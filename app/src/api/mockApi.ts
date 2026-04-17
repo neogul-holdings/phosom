@@ -20,7 +20,7 @@ export type FrameSummary = {
   layout: string;
   tone: Tone;
   likes: number;
-  saves: number;
+  saves?: number;
   tags: Tag[];
   tall?: boolean;
   thumbnail?: string;
