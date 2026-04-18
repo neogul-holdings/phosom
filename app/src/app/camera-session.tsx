@@ -1,16 +1,313 @@
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
-import React from 'react';
-import { Text, View, Pressable } from 'react-native';
-import { ThemeA } from '@/constants/theme';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function CameraSessionStub() {
-  const p = useLocalSearchParams();
+import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
+import { Icon, IconName } from '@/components/Icon';
+import { ThemeA } from '@/constants/theme';
+import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
+import { loadPreset } from '@/lib/preset';
+import { buildStarterPreset } from '@/lib/presetFactory';
+
+type CamState = 'preview' | 'live' | 'done';
+
+export default function CameraSession() {
+  const p = useLocalSearchParams<{
+    presetPath?: string;
+    type?: string;
+    layout?: string;
+    title?: string;
+  }>();
+  const insets = useSafeAreaInsets();
+
+  const [permission, requestPermission] = useCameraPermissions();
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [state, setState] = useState<CamState>('preview');
+  const [facing, setFacing] = useState<'front' | 'back'>('back');
+  const [captured, setCaptured] = useState<Record<string, string>>({});
+  const [activeSlot, setActiveSlot] = useState(0);
+  const frameRef = useRef<CameraFrameHandle>(null);
+  const cameraRef = useRef<CameraView | null>(null);
+
+  // Ensure permission
+  useEffect(() => {
+    if (!permission?.granted && permission?.canAskAgain) {
+      requestPermission();
+    }
+  }, [permission]);
+
+  // Load preset: from a saved preset path, else build from type/layout.
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (p.presetPath) {
+        try {
+          const loaded = await loadPreset(p.presetPath);
+          if (!cancelled) {
+            setPreset({ ...loaded.preset, operations: loaded.resolvedOperations });
+            return;
+          }
+        } catch (e) {
+          console.warn('Failed to load preset, falling back', e);
+        }
+      }
+      const starter = buildStarterPreset({
+        type: (p.type as any) ?? 'multi',
+        layout: p.layout ?? 'mv',
+      });
+      if (!cancelled) setPreset(starter);
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [p.presetPath]);
+
+  const slots = useMemo(
+    () => (preset ? (getRenderOps(preset).filter((o) => o.op === 'takeCamera') as TakeCameraOp[]) : []),
+    [preset],
+  );
+
+  const shotCount = Object.keys(captured).length;
+  const title = p.title ?? preset?.meta.name ?? 'Phosom';
+
+  const handleShutter = async () => {
+    if (!preset) return;
+    if (state === 'preview') {
+      setState('live');
+      return;
+    }
+    if (state === 'live') {
+      try {
+        const active = slots.find((s) => s.slot === activeSlot);
+        if (!active) return;
+        const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+        if (photo?.uri) {
+          setCaptured((m) => ({ ...m, [active.id]: photo.uri }));
+        }
+        const nextSlot = slots
+          .map((s) => s.slot)
+          .sort((a, b) => a - b)
+          .find((s) => s > activeSlot);
+        if (nextSlot !== undefined) {
+          setActiveSlot(nextSlot);
+          setState('live');
+        } else {
+          setState('done');
+        }
+      } catch (e) {
+        console.warn('shutter failed', e);
+      }
+      return;
+    }
+    // done → re-enter live on the last slot
+    setState('live');
+  };
+
+  const handleSave = async () => {
+    try {
+      const uri = await frameRef.current?.capture();
+      if (!uri) return;
+      const perm = await MediaLibrary.requestPermissionsAsync();
+      if (perm.granted) await MediaLibrary.saveToLibraryAsync(uri);
+      router.replace('/(tabs)/mypage');
+    } catch (e) {
+      console.warn('save composite failed', e);
+      router.back();
+    }
+  };
+
+  const hint =
+    state === 'preview'
+      ? '프레임 안을 터치하여 카메라를 시작하세요'
+      : state === 'live'
+        ? '셔터를 눌러 사진을 촬영합니다'
+        : '모든 컷을 촬영했어요! 저장해볼까요?';
+
+  if (!permission) {
+    return <View style={{ flex: 1, backgroundColor: '#1a1612' }} />;
+  }
+  if (!permission.granted) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1a1612', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700', marginBottom: 10 }}>카메라 권한이 필요해요</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'center', marginBottom: 20 }}>
+          프레임에 사진을 담으려면 카메라 접근 권한이 필요합니다.
+        </Text>
+        <Pressable
+          onPress={requestPermission}
+          style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, backgroundColor: ThemeA.accent }}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>권한 허용</Text>
+        </Pressable>
+        <Pressable onPress={() => router.back()} style={{ marginTop: 16 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.6)' }}>돌아가기</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#1a1612', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', marginBottom: 12 }}>Camera ({String(p.type ?? 'multi')}/{String(p.layout ?? 'mv')})</Text>
-      <Pressable onPress={() => router.back()}>
-        <Text style={{ color: ThemeA.accent }}>닫기</Text>
-      </Pressable>
+    <View style={{ flex: 1, backgroundColor: '#1a1612' }}>
+      {/* top bar */}
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.iconBtn} onPress={() => router.back()}>
+          <Icon name="close" size={18} color="#fff" />
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.subTitle}>
+            {shotCount} / {slots.length} 촬영됨
+          </Text>
+        </View>
+        <Pressable style={styles.iconBtn} onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))}>
+          <Icon name="flip" size={18} color="#fff" />
+        </Pressable>
+      </View>
+
+      <View style={styles.settingsRow}>
+        <CamSetting icon="timer" label="3s" active />
+        <CamSetting icon="flash" label="Auto" />
+        <CamSetting icon="sparkle" label="필터" />
+      </View>
+
+      {/* frame */}
+      <View style={styles.frameArea}>
+        <FrameFitter
+          render={(w, h) =>
+            preset ? (
+              <CameraFrameView
+                ref={frameRef}
+                preset={preset}
+                activeSlot={activeSlot}
+                captured={captured}
+                facing={facing}
+                maxWidth={w}
+                maxHeight={h}
+                cameraRef={cameraRef}
+              />
+            ) : null
+          }
+        />
+      </View>
+
+      {/* hint */}
+      <View style={{ alignItems: 'center', padding: 12 }}>
+        <View style={styles.hintPill}>
+          {state === 'live' && <View style={styles.liveDot} />}
+          <Text style={styles.hintText}>{hint}</Text>
+        </View>
+      </View>
+
+      {/* shutter row */}
+      <View style={[styles.shutterRow, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
+        <Pressable style={styles.circBtn}>
+          <Icon name="image" size={22} color="#fff" />
+        </Pressable>
+        <Pressable
+          onPress={state === 'done' ? handleSave : handleShutter}
+          style={[
+            styles.shutter,
+            {
+              backgroundColor:
+                state === 'live' ? '#ff4e4e' : state === 'done' ? ThemeA.accent : '#fff',
+            },
+          ]}>
+          {state === 'live' ? (
+            <View style={styles.shutterInner} />
+          ) : state === 'done' ? (
+            <Icon name="check" size={32} color="#fff" stroke={2.4} />
+          ) : null}
+        </Pressable>
+        <Pressable style={styles.circBtn} onPress={state === 'done' ? handleSave : undefined}>
+          <Icon name="check" size={22} color={state === 'done' ? ThemeA.accent : '#fff'} />
+        </Pressable>
+      </View>
     </View>
   );
 }
+
+function FrameFitter({ render }: { render: (w: number, h: number) => React.ReactNode }) {
+  const [d, setD] = useState<{ w: number; h: number } | null>(null);
+  return (
+    <View
+      onLayout={(e) => setD({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      {d && render(d.w, d.h)}
+    </View>
+  );
+}
+
+function CamSetting({ icon, label, active }: { icon: IconName; label: string; active?: boolean }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 4, opacity: active ? 1 : 0.55 }}>
+      <Icon name={icon} size={18} color="#fff" />
+      <Text style={{ fontSize: 10, color: '#fff', fontWeight: '700' }}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  subTitle: { fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
+  settingsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 24,
+    paddingVertical: 8,
+  },
+  frameArea: { flex: 1 },
+  hintPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#ff4e4e' },
+  hintText: { fontSize: 12, color: '#fff' },
+  shutterRow: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  circBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutter: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 4,
+    borderColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutterInner: { width: 28, height: 28, borderRadius: 6, backgroundColor: '#fff' },
+});
