@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { Icon, IconName } from '@/components/Icon';
@@ -26,6 +27,7 @@ import {
 } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
+import { usePresetHistory } from '@/lib/usePresetHistory';
 
 type Tool = 'photo' | 'text' | 'sticker' | 'draw' | 'bg';
 
@@ -63,7 +65,8 @@ export default function EditorScreen() {
     [],
   );
 
-  const [preset, setPreset] = useState<Preset>(initial);
+  const { preset, setPreset, undo, redo, canUndo, canRedo } =
+    usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
@@ -72,6 +75,7 @@ export default function EditorScreen() {
   const [drawOpen, setDrawOpen] = useState(false);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
+  const [cropTargetId, setCropTargetId] = useState<string | null>(null);
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
@@ -120,6 +124,56 @@ export default function EditorScreen() {
       return { ...prev, operations: ops };
     });
   };
+
+  // Randomize rotation/position of decorative elements. Photo slots keep
+  // their positions so the layout intent stays intact.
+  const shuffle = () => {
+    setPreset((prev) => {
+      const canvas = prev.operations[0] as any;
+      const jitterX = () => (Math.random() - 0.5) * canvas.width * 0.06;
+      const jitterY = () => (Math.random() - 0.5) * canvas.height * 0.06;
+      const randomRot = () => (Math.random() - 0.5) * 30;
+      const ops = prev.operations.map((op) => {
+        if (op.op === 'drawText') {
+          return {
+            ...op,
+            x: (op as DrawTextOp).x + jitterX(),
+            y: (op as DrawTextOp).y + jitterY(),
+            rotation: randomRot(),
+          } as Operation;
+        }
+        if (op.op === 'drawImage' && (op as DrawImageOp).kind !== 'background') {
+          return {
+            ...op,
+            x: (op as DrawImageOp).x + jitterX(),
+            y: (op as DrawImageOp).y + jitterY(),
+            rotation: randomRot(),
+          } as Operation;
+        }
+        return op;
+      });
+      return { ...prev, operations: ops };
+    });
+  };
+
+  // Crop is only meaningful for drawImage ops. Inspector + photo tool both
+  // call this to open the crop modal for the current drawImage selection.
+  const openCropForSelection = () => {
+    if (!selectedOp || selectedOp.op !== 'drawImage') return;
+    setCropTargetId(selectedOp.id);
+  };
+
+  const applyCrop = (newUri: string) => {
+    if (!cropTargetId) return;
+    updateOp(cropTargetId, { source: newUri } as Partial<Operation>);
+    setCropTargetId(null);
+  };
+
+  const cropTargetSource =
+    (cropTargetId &&
+      (preset.operations.find((o) => o.id === cropTargetId) as DrawImageOp | undefined)
+        ?.source) ||
+    undefined;
 
   const addPhotoSlot = () => {
     const slots = preset.operations.filter((o) => o.op === 'takeCamera') as TakeCameraOp[];
@@ -255,8 +309,22 @@ export default function EditorScreen() {
         <Pressable style={styles.iconBtn} onPress={() => router.back()}>
           <Icon name="close" size={18} color={ThemeA.ink} />
         </Pressable>
+        <Pressable
+          style={[styles.iconBtn, { opacity: canUndo ? 1 : 0.35 }]}
+          onPress={undo}
+          disabled={!canUndo}>
+          <Icon name="rotate" size={18} color={ThemeA.ink} />
+        </Pressable>
+        <Pressable
+          style={[styles.iconBtn, { opacity: canRedo ? 1 : 0.35 }]}
+          onPress={redo}
+          disabled={!canRedo}>
+          <View style={{ transform: [{ scaleX: -1 }] }}>
+            <Icon name="rotate" size={18} color={ThemeA.ink} />
+          </View>
+        </Pressable>
         <View style={{ flex: 1 }} />
-        <Pressable style={styles.iconBtn}>
+        <Pressable style={styles.iconBtn} onPress={shuffle}>
           <Icon name="shuffle" size={18} color={ThemeA.ink} />
         </Pressable>
         <Pressable style={styles.saveBtn} onPress={save}>
@@ -287,6 +355,8 @@ export default function EditorScreen() {
       {selectedOp && (
         <LayerInspector
           label={selectedOp.id.split('-')[0]}
+          canCrop={selectedOp.op === 'drawImage'}
+          onCrop={openCropForSelection}
           onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
           onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
           onRotate={() =>
@@ -308,6 +378,8 @@ export default function EditorScreen() {
         onAddSticker={addSticker}
         onStartDraw={() => setDrawOpen(true)}
         onBg={setBg}
+        onCropSelected={openCropForSelection}
+        cropEnabled={selectedOp?.op === 'drawImage'}
         drawColor={drawColor}
         drawSize={drawSize}
         setDrawColor={setDrawColor}
@@ -435,6 +507,14 @@ export default function EditorScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* crop modal */}
+      <CropModal
+        visible={!!cropTargetId}
+        source={cropTargetSource}
+        onClose={() => setCropTargetId(null)}
+        onConfirm={applyCrop}
+      />
     </View>
   );
 }
@@ -452,12 +532,16 @@ function CanvasFitter({ render }: { render: (w: number, h: number) => React.Reac
 
 function LayerInspector({
   label,
+  canCrop,
+  onCrop,
   onReorderUp,
   onReorderDown,
   onRotate,
   onDelete,
 }: {
   label: string;
+  canCrop?: boolean;
+  onCrop?: () => void;
   onReorderUp: () => void;
   onReorderDown: () => void;
   onRotate: () => void;
@@ -469,6 +553,7 @@ function LayerInspector({
         <Text style={{ fontSize: 10, fontWeight: '700', color: ThemeA.ink }}>{label}</Text>
       </View>
       <View style={{ flex: 1 }} />
+      {canCrop && <InspectorBtn icon="crop" label="자르기" onPress={onCrop ?? (() => {})} />}
       <InspectorBtn icon="chevron-right" label="위로" onPress={onReorderUp} />
       <InspectorBtn icon="chevron-left" label="아래" onPress={onReorderDown} />
       <InspectorBtn icon="rotate" label="회전" onPress={onRotate} />
@@ -505,6 +590,8 @@ function ToolPanel({
   onAddSticker,
   onStartDraw,
   onBg,
+  onCropSelected,
+  cropEnabled,
   drawColor,
   drawSize,
   setDrawColor,
@@ -517,6 +604,8 @@ function ToolPanel({
   onAddSticker: (char: string, color: string) => void;
   onStartDraw: () => void;
   onBg: (c: string) => void;
+  onCropSelected: () => void;
+  cropEnabled: boolean;
   drawColor: string;
   drawSize: number;
   setDrawColor: (c: string) => void;
@@ -531,7 +620,12 @@ function ToolPanel({
             <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
             <PhotoToolBtn icon="image" label="갤러리" onPress={onGallery} />
             <PhotoToolBtn icon="camera" label="촬영" onPress={() => {}} />
-            <PhotoToolBtn icon="crop" label="자르기" onPress={() => {}} />
+            <PhotoToolBtn
+              icon="crop"
+              label="자르기"
+              onPress={cropEnabled ? onCropSelected : () => {}}
+              disabled={!cropEnabled}
+            />
           </View>
         </>
       )}
@@ -670,14 +764,17 @@ function PhotoToolBtn({
   icon,
   label,
   onPress,
+  disabled,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       style={{
         flex: 1,
         paddingVertical: 10,
@@ -688,6 +785,7 @@ function PhotoToolBtn({
         borderColor: ThemeA.line,
         alignItems: 'center',
         gap: 4,
+        opacity: disabled ? 0.4 : 1,
       }}>
       <Icon name={icon} size={20} color={ThemeA.ink} />
       <Text style={{ fontSize: 10, color: ThemeA.ink2 }}>{label}</Text>
