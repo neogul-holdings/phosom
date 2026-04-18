@@ -56,7 +56,7 @@ export type DrawTextOp = BaseOperation & Transform & {
   fontSize: number;
   color: string;
   align?: 'left' | 'center' | 'right';
-  weight?: number | 'normal' | 'bold';
+  weight?: number | 'normal' | 'bold' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
   opacity?: number;
 };
 
