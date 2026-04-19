@@ -349,43 +349,51 @@ function EditorBody({ initial }: { initial: Preset }) {
         />
       </View>
 
-      {selectedOp && (
-        <LayerInspector
-          label={selectedOp.id.split('-')[0]}
-          canCrop={selectedOp.op === 'drawImage'}
-          onCrop={openCropForSelection}
-          onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
-          onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
-          onRotate={() =>
-            selectedId &&
-            updateOp(selectedId, {
-              rotation: ((selectedOp as any).rotation ?? 0) + 15,
-            } as any)
-          }
-          onDelete={() => selectedId && deleteOp(selectedId)}
+      {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
+          combined height. LayerInspector is an absolute overlay positioned
+          just above the cluster, so it covers the canvas edge instead of
+          shrinking the canvas. */}
+      <View>
+        {selectedOp && (
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%' }}>
+            <LayerInspector
+              label={selectedOp.id.split('-')[0]}
+              canCrop={selectedOp.op === 'drawImage'}
+              onCrop={openCropForSelection}
+              onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
+              onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
+              onRotate={() =>
+                selectedId &&
+                updateOp(selectedId, {
+                  rotation: ((selectedOp as any).rotation ?? 0) + 15,
+                } as any)
+              }
+              onDelete={() => selectedId && deleteOp(selectedId)}
+            />
+          </View>
+        )}
+
+        <ToolPanel
+          tool={tool}
+          onAddPhoto={addPhotoSlot}
+          onGallery={() => pickImage('image')}
+          onAddText={() => {
+            setTextDraft('');
+            setTextModalOpen(true);
+          }}
+          onAddSticker={addSticker}
+          onStartDraw={() => setDrawOpen(true)}
+          onBg={setBg}
+          onCropSelected={openCropForSelection}
+          cropEnabled={selectedOp?.op === 'drawImage'}
+          drawColor={drawColor}
+          drawSize={drawSize}
+          setDrawColor={setDrawColor}
+          setDrawSize={setDrawSize}
         />
-      )}
 
-      <ToolPanel
-        tool={tool}
-        onAddPhoto={addPhotoSlot}
-        onGallery={() => pickImage('image')}
-        onAddText={() => {
-          setTextDraft('');
-          setTextModalOpen(true);
-        }}
-        onAddSticker={addSticker}
-        onStartDraw={() => setDrawOpen(true)}
-        onBg={setBg}
-        onCropSelected={openCropForSelection}
-        cropEnabled={selectedOp?.op === 'drawImage'}
-        drawColor={drawColor}
-        drawSize={drawSize}
-        setDrawColor={setDrawColor}
-        setDrawSize={setDrawSize}
-      />
-
-      <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
+        <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
+      </View>
 
       <TextModal
         visible={textModalOpen}

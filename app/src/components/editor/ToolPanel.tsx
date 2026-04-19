@@ -103,9 +103,23 @@ function PhotoTool({
 function TextTool({ onAddText }: { onAddText: () => void }) {
   return (
     <>
-      <Text style={styles.label}>텍스트</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-        <PhotoToolBtn icon="plus" label="새 텍스트" onPress={onAddText} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+        <Text style={styles.label}>텍스트</Text>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={onAddText}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 10,
+            backgroundColor: ThemeA.ink,
+          }}>
+          <Icon name="plus" size={14} color="#fff" />
+          <Text style={{ fontSize: 12, color: '#fff', fontWeight: '700' }}>새 텍스트</Text>
+        </Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {TEXT_FONTS.map((f, i) => (
@@ -308,13 +322,16 @@ function PhotoToolBtn({
 }
 
 const styles = StyleSheet.create({
+  // Fixed height keeps the canvas stable when the user switches tools.
+  // Text tool content is tallest; 140 fits without vertical clipping.
   panel: {
     paddingHorizontal: Spacing.four,
     paddingVertical: 12,
     backgroundColor: ThemeA.bg,
     borderTopWidth: 1,
     borderTopColor: ThemeA.line,
-    minHeight: 92,
+    height: 140,
+    overflow: 'hidden',
   },
   label: { fontSize: 11, color: ThemeA.ink2, marginBottom: 8 },
   subLabel: { fontSize: 11, color: ThemeA.ink2, marginRight: 4 },
