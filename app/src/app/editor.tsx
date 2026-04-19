@@ -331,7 +331,7 @@ function EditorBody({ initial }: { initial: Preset }) {
       />
 
       <View
-        style={{ flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center' }}
+        style={{ flex: 1, padding: 16 }}
         onStartShouldSetResponder={() => true}
         onResponderRelease={() => setSelectedId(null)}>
         <CanvasFitter
