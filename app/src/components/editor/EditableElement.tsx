@@ -4,7 +4,7 @@
 // truth.
 
 import React, { useEffect } from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -125,12 +125,24 @@ export function EditableElement({
     transform: [{ rotate: `${tr.value}deg` }],
   }));
 
+  // Base style holds the layout dimensions for the first RN layout pass.
+  // Reanimated's useAnimatedStyle then mutates them on the UI thread for
+  // gesture-driven updates without re-rendering. Without the base style,
+  // children using '%' resolve against 0×0 on initial mount.
+  const baseStyle = {
+    position: 'absolute' as const,
+    left: transform.x,
+    top: transform.y,
+    width: transform.width,
+    height: transform.height,
+  };
+
   return (
     <GestureDetector gesture={composed}>
-      <Animated.View style={wrapStyle}>
+      <Animated.View style={[baseStyle, wrapStyle]}>
         <Pressable
           onPress={() => !locked && onSelect?.()}
-          style={{ width: '100%', height: '100%' }}>
+          style={StyleSheet.absoluteFill}>
           {children}
           {selected && <SelectionOverlay />}
         </Pressable>
