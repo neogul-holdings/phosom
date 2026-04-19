@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
@@ -16,10 +16,12 @@ import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
+import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import {
   DrawImageOp,
   DrawTextOp,
   Operation,
+  Preset,
   TakeCameraOp,
   uid,
 } from '@/lib/operations';
@@ -27,6 +29,12 @@ import { packPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
+/**
+ * Outer screen — resolves the initial preset (bundled asset for polaroid/
+ * multi, or synthesized via the factory for empty) before mounting the
+ * editor body. Splitting this keeps the body's state machine simple: it
+ * always starts from a concrete, canvas-first Preset.
+ */
 export default function EditorScreen() {
   const params = useLocalSearchParams<{
     type?: string;
@@ -34,19 +42,58 @@ export default function EditorScreen() {
     ratioW?: string;
     ratioH?: string;
   }>();
+  const type = (params.type as any) ?? 'empty';
+  const layout = params.layout ?? 'v';
+
+  const [initial, setInitial] = useState<Preset | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        if (hasBundledPreset(type, layout)) {
+          const { preset, operations } = await loadBundledPreset(type, layout);
+          if (!cancelled) setInitial({ ...preset, operations });
+          return;
+        }
+        const built = buildStarterPreset({
+          type,
+          layout,
+          ratioW: params.ratioW ? Number(params.ratioW) : undefined,
+          ratioH: params.ratioH ? Number(params.ratioH) : undefined,
+        });
+        if (!cancelled) setInitial(built);
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message ?? 'failed to load preset');
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [type, layout, params.ratioW, params.ratioH]);
+
+  if (error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg2, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: ThemeA.danger, marginBottom: 8 }}>프리셋을 불러오지 못했어요</Text>
+        <Text style={{ color: ThemeA.ink2, fontSize: 12 }}>{error}</Text>
+      </View>
+    );
+  }
+  if (!initial) {
+    return (
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg2, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={ThemeA.accent} />
+      </View>
+    );
+  }
+  return <EditorBody initial={initial} />;
+}
+
+function EditorBody({ initial }: { initial: Preset }) {
   const insets = useSafeAreaInsets();
-
-  const initial = useMemo(
-    () =>
-      buildStarterPreset({
-        type: (params.type as any) ?? 'empty',
-        layout: params.layout ?? 'v',
-        ratioW: params.ratioW ? Number(params.ratioW) : undefined,
-        ratioH: params.ratioH ? Number(params.ratioH) : undefined,
-      }),
-    [],
-  );
-
   const { preset, setPreset, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
