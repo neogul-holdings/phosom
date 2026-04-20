@@ -12,8 +12,7 @@ export const TEXT_FONTS = [
 ];
 
 export const TEXT_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#e8a07b', '#d5c7e0', '#ffffff'];
-export const STICKERS = ['♥', '✿', '☀', '★', '✧', '☘', '✦', '✸', '✶', '♡'];
-export const STICKER_COLORS = ['#e06b4b', '#e8a07b', '#d9b34a', '#9fb58a', '#d5c7e0', '#edc3c1'];
+
 export const BG_COLORS = ['#ffffff', '#faf3e8', '#f6bfa0', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2b2418'];
 export const DRAW_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#d5c7e0'];
 export const DRAW_SIZES = [2, 4, 6, 10];

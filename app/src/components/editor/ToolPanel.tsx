@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -5,21 +6,20 @@ import {
   BG_COLORS,
   DRAW_COLORS,
   DRAW_SIZES,
-  STICKER_COLORS,
-  STICKERS,
   TEXT_COLORS,
   TEXT_FONTS,
   Tool,
 } from '@/components/editor/editorConstants';
 import { Icon, IconName } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { STICKER_ASSETS, stickerUri } from '@/lib/stickerAssets';
 
 type Props = {
   tool: Tool;
   onAddPhoto: () => void;
   onGallery: () => void;
   onAddText: () => void;
-  onAddSticker: (char: string, color: string) => void;
+  onAddSticker: (uri: string) => void;
   onStartDraw: () => void;
   onBg: (c: string) => void;
   onCropSelected: () => void;
@@ -164,31 +164,28 @@ function TextTool({ onAddText }: { onAddText: () => void }) {
   );
 }
 
-function StickerTool({ onAddSticker }: { onAddSticker: (char: string, color: string) => void }) {
+function StickerTool({ onAddSticker }: { onAddSticker: (uri: string) => void }) {
   return (
     <>
       <Text style={styles.label}>스티커</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {STICKERS.map((s, i) => {
-          const c = STICKER_COLORS[i % STICKER_COLORS.length];
-          return (
-            <Pressable
-              key={s}
-              onPress={() => onAddSticker(s, c)}
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 12,
-                backgroundColor: ThemeA.card,
-                borderWidth: 1,
-                borderColor: ThemeA.line,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text style={{ fontSize: 22, color: c }}>{s}</Text>
-            </Pressable>
-          );
-        })}
+        {STICKER_ASSETS.map((s) => (
+          <Pressable
+            key={s.id}
+            onPress={() => onAddSticker(stickerUri(s.module))}
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: 12,
+              backgroundColor: ThemeA.card,
+              borderWidth: 1,
+              borderColor: ThemeA.line,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Image source={s.module} style={{ width: 34, height: 34 }} contentFit="contain" />
+          </Pressable>
+        ))}
       </ScrollView>
     </>
   );

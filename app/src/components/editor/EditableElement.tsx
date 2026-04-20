@@ -15,10 +15,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  runOnJS,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
 
 import { ThemeA } from '@/constants/theme';
 
@@ -115,8 +112,6 @@ export function EditableElement({
 
   const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
 
-  const animatedStyle = { transform: [{ rotate: `${transform.rotation}deg` }] };
-
   return (
     <View
       collapsable={false}
@@ -128,14 +123,18 @@ export function EditableElement({
         height: transform.height,
       }}>
       <GestureDetector gesture={composed}>
-        <Animated.View style={[StyleSheet.absoluteFill, animatedStyle]}>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { transform: [{ rotate: `${transform.rotation}deg` }] },
+          ]}>
           <Pressable
             onPress={() => !locked && onSelect?.()}
             style={StyleSheet.absoluteFill}>
             {children}
             {selected && <SelectionFrame />}
           </Pressable>
-        </Animated.View>
+        </View>
       </GestureDetector>
     </View>
   );

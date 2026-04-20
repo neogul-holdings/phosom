@@ -265,18 +265,17 @@ function EditorBody({ initial }: { initial: Preset }) {
     setTextModalOpen(false);
   };
 
-  const addSticker = (char: string, color: string) => {
-    const size = canvasOp.width * 0.18;
+  const addSticker = (uri: string) => {
+    const size = canvasOp.width * 0.25;
     addOp({
-      op: 'drawText',
+      op: 'drawImage',
       id: uid('sticker'),
-      text: char,
-      fontSize: Math.round(size),
-      color,
-      x: canvasOp.width * 0.4,
-      y: canvasOp.height * 0.4,
-      width: size * 1.4,
-      height: size * 1.4,
+      source: uri,
+      kind: 'sticker',
+      x: canvasOp.width * 0.375,
+      y: canvasOp.height * 0.375,
+      width: size,
+      height: size,
       rotation: 0,
     });
   };
