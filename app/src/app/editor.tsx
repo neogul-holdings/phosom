@@ -19,7 +19,6 @@ import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import {
   DrawImageOp,
-  DrawTextOp,
   Operation,
   Preset,
   TakeCameraOp,
@@ -151,37 +150,6 @@ function EditorBody({ initial }: { initial: Preset }) {
         o.op === 'createCanvas' ? { ...o, background: color } : o,
       ),
     }));
-  };
-
-  // Randomize rotation/position of decorative elements. Photo slots keep
-  // their positions so the layout intent stays intact.
-  const shuffle = () => {
-    setPreset((prev) => {
-      const canvas = prev.operations[0] as any;
-      const jitterX = () => (Math.random() - 0.5) * canvas.width * 0.06;
-      const jitterY = () => (Math.random() - 0.5) * canvas.height * 0.06;
-      const randomRot = () => (Math.random() - 0.5) * 30;
-      const ops = prev.operations.map((op) => {
-        if (op.op === 'drawText') {
-          return {
-            ...op,
-            x: (op as DrawTextOp).x + jitterX(),
-            y: (op as DrawTextOp).y + jitterY(),
-            rotation: randomRot(),
-          } as Operation;
-        }
-        if (op.op === 'drawImage' && (op as DrawImageOp).kind !== 'background') {
-          return {
-            ...op,
-            x: (op as DrawImageOp).x + jitterX(),
-            y: (op as DrawImageOp).y + jitterY(),
-            rotation: randomRot(),
-          } as Operation;
-        }
-        return op;
-      });
-      return { ...prev, operations: ops };
-    });
   };
 
   // Crop is only meaningful for drawImage ops. Inspector + photo tool both
@@ -363,7 +331,6 @@ function EditorBody({ initial }: { initial: Preset }) {
         onClose={() => router.back()}
         onUndo={undo}
         onRedo={redo}
-        onShuffle={shuffle}
         onSave={save}
       />
 
