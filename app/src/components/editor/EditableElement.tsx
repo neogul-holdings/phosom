@@ -34,8 +34,13 @@ type Props = {
   locked?: boolean;
   onSelect?: () => void;
   onChange?: (t: EditableTransform) => void;
-  /** Extra rotation (degrees) contributed by the canvas-level rotation handle. */
-  externalRotationDelta?: SharedValue<number>;
+  /**
+   * Live rotation override (degrees) driven by the canvas-level handle.
+   * When non-null, replaces transform.rotation on the UI thread so the
+   * element tracks the drag in real time. When null, the element uses
+   * its committed transform.rotation prop.
+   */
+  externalRotation?: SharedValue<number | null>;
   children: React.ReactNode;
 };
 
@@ -46,7 +51,7 @@ export function EditableElement({
   minSize = 24,
   onSelect,
   onChange,
-  externalRotationDelta,
+  externalRotation,
   children,
 }: Props) {
   // Deltas accumulated during an active gesture; committed on release.
@@ -121,12 +126,13 @@ export function EditableElement({
   const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
 
   const animatedStyle = useAnimatedStyle(() => {
-    const extRot = externalRotationDelta?.value ?? 0;
+    const live = externalRotation?.value;
+    const baseRot = live != null ? live : transform.rotation;
     return {
       transform: [
         { translateX: dx.value },
         { translateY: dy.value },
-        { rotate: `${transform.rotation + dr.value + extRot}deg` },
+        { rotate: `${baseRot + dr.value}deg` },
         { scale: ds.value },
       ],
     };

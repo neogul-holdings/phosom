@@ -2,7 +2,14 @@
 // screen pixels via a uniform scale so operation transforms stay in
 // canvas-space and round-trip to the preset JSON cleanly.
 
-import React, { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
@@ -51,9 +58,12 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     viewRef.current?.measureInWindow((x, y) => setCanvasAbs({ x, y }));
   }, []);
 
-  // Shared rotation delta, driven by the handle's pan gesture; the selected
-  // element reads it to stay visually in sync during drag.
-  const handleDelta = useSharedValue(0);
+  // Live rotation override. null = idle (use transform.rotation);
+  // number = the exact rotation to render during an active handle drag.
+  // The selected EditableElement reads the same value so it rotates in
+  // sync. We only nil it AFTER React has rendered the new committed
+  // rotation, which avoids a snap-back flicker on release.
+  const handleLive = useSharedValue<number | null>(null);
 
   // Fit canvas into available box while preserving aspect ratio.
   const ratio = canvas.width / canvas.height;
@@ -95,8 +105,20 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   const commitRotation = (newRotation: number) => {
     if (!selectedOp || !selectedId) return;
     onChangeOp?.(selectedId, { rotation: newRotation } as Partial<Operation>);
-    handleDelta.value = 0;
+    // NOTE: we don't null-out handleLive here — the useEffect below does
+    // that once the new rotation prop has actually been rendered.
   };
+
+  // Release the live override once the committed rotation matches what
+  // the handle was showing, so the element and handle swap smoothly from
+  // the live value back to the prop without a visible jump.
+  const selectedRotation =
+    selectedOp && (selectedOp.op === 'drawImage' || selectedOp.op === 'drawText' || selectedOp.op === 'takeCamera')
+      ? (selectedOp as any).rotation ?? 0
+      : null;
+  useEffect(() => {
+    handleLive.value = null;
+  }, [selectedId, selectedRotation]);
 
   return (
     <View
@@ -107,9 +129,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         width: w,
         height: h,
         backgroundColor: canvas.background ?? '#fff',
-      }}
-      onStartShouldSetResponder={() => true}
-      onResponderRelease={() => onSelect?.(null)}>
+      }}>
       {ops.map((op) => {
         if (op.op === 'drawImage' || op.op === 'drawText' || op.op === 'takeCamera') {
           const t: EditableTransform = {
@@ -125,7 +145,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
               key={op.id}
               transform={t}
               selected={isSelected}
-              externalRotationDelta={isSelected ? handleDelta : undefined}
+              externalRotation={isSelected ? handleLive : undefined}
               onSelect={() => onSelect?.(op.id)}
               onChange={(nt) =>
                 onChangeOp?.(op.id, {
@@ -152,7 +172,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         <RotationHandle
           transform={selectedTransform}
           canvasAbs={canvasAbs}
-          delta={handleDelta}
+          live={handleLive}
           onCommit={commitRotation}
         />
       )}

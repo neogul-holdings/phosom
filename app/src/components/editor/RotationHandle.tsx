@@ -1,14 +1,17 @@
-// Free-form rotation handle rendered at canvas level (not inside the
-// element) so it never gets clipped by its parent bounds.
+// Free-form rotation handle rendered at canvas level so it is never
+// clipped by the element's bounds.
 //
-// Drag behaviour: on each pointer move we compute the angle between the
-// element's absolute-screen center and the finger, and apply the delta to
-// a shared rotation value. The selected EditableElement reads the same
-// shared value so it rotates in sync during the drag. On release we
-// commit the new absolute rotation to the preset via onCommit.
+// The handle and the selected element share a nullable live rotation:
+//   - null              → idle; both show the committed transform.rotation
+//   - number (degrees)  → active drag; both show this exact rotation
+//
+// On release we runOnJS(onCommit)(live) to update the preset state. We do
+// NOT reset live to null in onEnd — the parent's useEffect does that once
+// React has rendered the new transform.rotation prop, so the element's
+// animated style never sees a mismatched (old rotation, no live) pair.
 
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -20,28 +23,22 @@ import Animated, {
 import { ThemeA } from '@/constants/theme';
 
 const HANDLE_SIZE = 28;
-const ARM = 30; // distance from element top edge to the handle center
+const ARM = 30;
 
 type Props = {
-  /** Element transform in canvas-scaled screen pixels. */
   transform: { x: number; y: number; width: number; height: number; rotation: number };
-  /** Canvas' absolute position on the window, for computing finger angle. */
   canvasAbs: { x: number; y: number };
-  /** Live rotation delta in degrees; read by the element for in-sync rotation. */
-  delta: SharedValue<number>;
-  /** Called on release with the new absolute rotation (degrees). */
+  live: SharedValue<number | null>;
   onCommit: (newRotation: number) => void;
 };
 
-export function RotationHandle({ transform, canvasAbs, delta, onCommit }: Props) {
-  // Distance from element center to handle along the element's "up" vector.
+export function RotationHandle({ transform, canvasAbs, live, onCommit }: Props) {
   const armLength = transform.height / 2 + ARM;
-
   const startAngle = useSharedValue(0);
-  const startRot = useSharedValue(transform.rotation);
 
   const handleStyle = useAnimatedStyle(() => {
-    const r = ((transform.rotation + delta.value) * Math.PI) / 180;
+    const rot = live.value != null ? live.value : transform.rotation;
+    const r = (rot * Math.PI) / 180;
     const cx = transform.x + transform.width / 2;
     const cy = transform.y + transform.height / 2;
     return {
@@ -51,12 +48,12 @@ export function RotationHandle({ transform, canvasAbs, delta, onCommit }: Props)
     };
   });
 
-  // Stem connects the element's top edge to the handle.
   const stemStyle = useAnimatedStyle(() => {
-    const r = ((transform.rotation + delta.value) * Math.PI) / 180;
+    const rot = live.value != null ? live.value : transform.rotation;
+    const r = (rot * Math.PI) / 180;
     const cx = transform.x + transform.width / 2;
     const cy = transform.y + transform.height / 2;
-    const innerR = transform.height / 2; // element edge
+    const innerR = transform.height / 2;
     const outerR = armLength - HANDLE_SIZE / 2;
     const innerX = cx + Math.sin(r) * innerR;
     const innerY = cy - Math.cos(r) * innerR;
@@ -71,27 +68,30 @@ export function RotationHandle({ transform, canvasAbs, delta, onCommit }: Props)
       top: midY - len / 2,
       width: 1,
       height: len,
-      transform: [{ rotate: `${transform.rotation + delta.value}deg` }],
+      transform: [{ rotate: `${rot}deg` }],
     };
   });
 
   const pan = Gesture.Pan()
-    .minDistance(0)
+    // Require a small drag before claiming so resting a finger on the
+    // handle never steals touches from the element's pinch/pan gestures.
+    .minDistance(4)
     .onStart((e) => {
       const absCx = canvasAbs.x + transform.x + transform.width / 2;
       const absCy = canvasAbs.y + transform.y + transform.height / 2;
       startAngle.value = Math.atan2(e.absoluteY - absCy, e.absoluteX - absCx);
-      startRot.value = transform.rotation;
+      live.value = transform.rotation;
     })
     .onUpdate((e) => {
       const absCx = canvasAbs.x + transform.x + transform.width / 2;
       const absCy = canvasAbs.y + transform.y + transform.height / 2;
       const a = Math.atan2(e.absoluteY - absCy, e.absoluteX - absCx);
-      delta.value = ((a - startAngle.value) * 180) / Math.PI;
+      const deltaDeg = ((a - startAngle.value) * 180) / Math.PI;
+      live.value = transform.rotation + deltaDeg;
     })
     .onEnd(() => {
-      const newRot = startRot.value + delta.value;
-      runOnJS(onCommit)(newRot);
+      const final = live.value ?? transform.rotation;
+      runOnJS(onCommit)(final);
     });
 
   return (

@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
@@ -330,10 +330,12 @@ function EditorBody({ initial }: { initial: Preset }) {
         onSave={save}
       />
 
-      <View
+      {/* Tap-to-deselect for empty space, without claiming every touch —
+          Pressable only fires on a true tap (no movement), so element
+          pinch/pan gestures aren't starved of touch events. */}
+      <Pressable
         style={{ flex: 1, padding: 16 }}
-        onStartShouldSetResponder={() => true}
-        onResponderRelease={() => setSelectedId(null)}>
+        onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
             <EditorCanvas
@@ -347,7 +349,7 @@ function EditorBody({ initial }: { initial: Preset }) {
             />
           )}
         />
-      </View>
+      </Pressable>
 
       {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
           combined height. LayerInspector is an absolute overlay positioned
