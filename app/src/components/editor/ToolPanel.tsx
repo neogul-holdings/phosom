@@ -210,57 +210,31 @@ function DrawTool({
   onClearDraw: () => void;
 }) {
   return (
-    <>
-      {/* Row 1: brush sizes + action buttons */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        {DRAW_SIZES.map((s) => (
-          <Pressable
-            key={s}
-            onPress={() => setDrawSize(s)}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      {DRAW_SIZES.map((s) => (
+        <Pressable
+          key={s}
+          onPress={() => setDrawSize(s)}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: drawSize === s ? ThemeA.bg : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <View
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
-              backgroundColor: drawSize === s ? ThemeA.bg : 'transparent',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <View
-              style={{
-                width: s * 2 + 2,
-                height: s * 2 + 2,
-                borderRadius: s + 1,
-                backgroundColor: ThemeA.ink,
-              }}
-            />
-          </Pressable>
-        ))}
-        <View style={{ flex: 1 }} />
-        <Pressable
-          onPress={onClearDraw}
-          style={{
-            paddingHorizontal: 10,
-            paddingVertical: 6,
-            borderRadius: 8,
-            backgroundColor: ThemeA.card,
-            borderWidth: 1,
-            borderColor: ThemeA.line,
-          }}>
-          <Text style={{ color: ThemeA.ink, fontWeight: '600', fontSize: 12 }}>지우기</Text>
+              width: s * 2 + 2,
+              height: s * 2 + 2,
+              borderRadius: s + 1,
+              backgroundColor: ThemeA.ink,
+            }}
+          />
         </Pressable>
-        <Pressable
-          onPress={onCommitDraw}
-          style={{
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            borderRadius: 8,
-            backgroundColor: ThemeA.ink,
-          }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>완료</Text>
-        </Pressable>
-      </View>
-      {/* Row 2: color palette */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      ))}
+      <View style={{ width: 1, height: 20, backgroundColor: ThemeA.line, marginHorizontal: 2 }} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
         {DRAW_COLORS.map((c) => (
           <Pressable
             key={c}
@@ -275,8 +249,35 @@ function DrawTool({
             }}
           />
         ))}
-      </View>
-    </>
+      </ScrollView>
+      <View style={{ width: 1, height: 20, backgroundColor: ThemeA.line, marginHorizontal: 2 }} />
+      <Pressable
+        onPress={onClearDraw}
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: ThemeA.card,
+          borderWidth: 1,
+          borderColor: ThemeA.line,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Icon name="trash" size={15} color={ThemeA.ink} />
+      </Pressable>
+      <Pressable
+        onPress={onCommitDraw}
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: ThemeA.ink,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Icon name="check" size={15} color="#fff" />
+      </Pressable>
+    </View>
   );
 }
 
