@@ -211,8 +211,8 @@ function DrawTool({
 }) {
   return (
     <>
-      <Text style={styles.label}>브러시</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {/* Row 1: brush sizes + action buttons */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         {DRAW_SIZES.map((s) => (
           <Pressable
             key={s}
@@ -236,24 +236,9 @@ function DrawTool({
           </Pressable>
         ))}
         <View style={{ flex: 1 }} />
-        {DRAW_COLORS.map((c) => (
-          <Pressable
-            key={c}
-            onPress={() => setDrawColor(c)}
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 11,
-              backgroundColor: c,
-              borderWidth: 2,
-              borderColor: drawColor === c ? ThemeA.accent : ThemeA.line,
-            }}
-          />
-        ))}
         <Pressable
           onPress={onClearDraw}
           style={{
-            marginLeft: 8,
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 8,
@@ -273,6 +258,23 @@ function DrawTool({
           }}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>완료</Text>
         </Pressable>
+      </View>
+      {/* Row 2: color palette */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {DRAW_COLORS.map((c) => (
+          <Pressable
+            key={c}
+            onPress={() => setDrawColor(c)}
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 11,
+              backgroundColor: c,
+              borderWidth: 2,
+              borderColor: drawColor === c ? ThemeA.accent : ThemeA.line,
+            }}
+          />
+        ))}
       </View>
     </>
   );
