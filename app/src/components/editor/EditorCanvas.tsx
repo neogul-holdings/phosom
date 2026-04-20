@@ -2,12 +2,14 @@
 // screen pixels via a uniform scale so operation transforms stay in
 // canvas-space and round-trip to the preset JSON cleanly.
 
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { LayoutChangeEvent, View } from 'react-native';
+import React, { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
 import { OpRenderer } from './OpRenderer';
+import { RotationHandle } from './RotationHandle';
 
 import {
   CreateCanvasOp,
@@ -42,6 +44,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
 
+  // Measured absolute screen position of the canvas — fed to RotationHandle
+  // so it can compute finger angle relative to the element center.
+  const [canvasAbs, setCanvasAbs] = useState({ x: 0, y: 0 });
+  const measure = useCallback(() => {
+    viewRef.current?.measureInWindow((x, y) => setCanvasAbs({ x, y }));
+  }, []);
+
+  // Shared rotation delta, driven by the handle's pan gesture; the selected
+  // element reads it to stay visually in sync during drag.
+  const handleDelta = useSharedValue(0);
+
   // Fit canvas into available box while preserving aspect ratio.
   const ratio = canvas.width / canvas.height;
   const boxRatio = maxWidth / maxHeight;
@@ -63,15 +76,37 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     },
   }));
 
+  // Resolve the selected op's scaled transform for the handle position.
+  let selectedTransform: EditableTransform | null = null;
+  const selectedOp = ops.find((o) => o.id === selectedId);
+  if (
+    selectedOp &&
+    (selectedOp.op === 'drawImage' || selectedOp.op === 'drawText' || selectedOp.op === 'takeCamera')
+  ) {
+    selectedTransform = {
+      x: (selectedOp as any).x * scale,
+      y: (selectedOp as any).y * scale,
+      width: (selectedOp as any).width * scale,
+      height: (selectedOp as any).height * scale,
+      rotation: (selectedOp as any).rotation ?? 0,
+    };
+  }
+
+  const commitRotation = (newRotation: number) => {
+    if (!selectedOp || !selectedId) return;
+    onChangeOp?.(selectedId, { rotation: newRotation } as Partial<Operation>);
+    handleDelta.value = 0;
+  };
+
   return (
     <View
       ref={viewRef}
       collapsable={false}
+      onLayout={measure}
       style={{
         width: w,
         height: h,
         backgroundColor: canvas.background ?? '#fff',
-        overflow: 'hidden',
       }}
       onStartShouldSetResponder={() => true}
       onResponderRelease={() => onSelect?.(null)}>
@@ -84,11 +119,13 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             height: (op as any).height * scale,
             rotation: (op as any).rotation ?? 0,
           };
+          const isSelected = selectedId === op.id;
           return (
             <EditableElement
               key={op.id}
               transform={t}
-              selected={selectedId === op.id}
+              selected={isSelected}
+              externalRotationDelta={isSelected ? handleDelta : undefined}
               onSelect={() => onSelect?.(op.id)}
               onChange={(nt) =>
                 onChangeOp?.(op.id, {
@@ -110,6 +147,15 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         }
         return null;
       })}
+
+      {selectedTransform && (
+        <RotationHandle
+          transform={selectedTransform}
+          canvasAbs={canvasAbs}
+          delta={handleDelta}
+          onCommit={commitRotation}
+        />
+      )}
     </View>
   );
 });

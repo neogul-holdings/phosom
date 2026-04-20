@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
+  SharedValue,
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
@@ -33,6 +34,8 @@ type Props = {
   locked?: boolean;
   onSelect?: () => void;
   onChange?: (t: EditableTransform) => void;
+  /** Extra rotation (degrees) contributed by the canvas-level rotation handle. */
+  externalRotationDelta?: SharedValue<number>;
   children: React.ReactNode;
 };
 
@@ -43,6 +46,7 @@ export function EditableElement({
   minSize = 24,
   onSelect,
   onChange,
+  externalRotationDelta,
   children,
 }: Props) {
   // Deltas accumulated during an active gesture; committed on release.
@@ -116,14 +120,17 @@ export function EditableElement({
 
   const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: dx.value },
-      { translateY: dy.value },
-      { rotate: `${transform.rotation + dr.value}deg` },
-      { scale: ds.value },
-    ],
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const extRot = externalRotationDelta?.value ?? 0;
+    return {
+      transform: [
+        { translateX: dx.value },
+        { translateY: dy.value },
+        { rotate: `${transform.rotation + dr.value + extRot}deg` },
+        { scale: ds.value },
+      ],
+    };
+  });
 
   return (
     <View
