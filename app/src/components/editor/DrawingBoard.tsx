@@ -47,9 +47,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
   };
 
   const onMove = (e: GestureResponderEvent) => {
+    const { locationX, locationY } = e.nativeEvent;
     setCurrent((prev) => {
       if (!prev) return prev;
-      const { locationX, locationY } = e.nativeEvent;
       return { ...prev, d: `${prev.d} L${locationX.toFixed(1)},${locationY.toFixed(1)}` };
     });
   };
