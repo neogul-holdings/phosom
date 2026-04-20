@@ -8,6 +8,7 @@ import {
   DRAW_SIZES,
   TEXT_COLORS,
   TEXT_FONTS,
+  TEXT_SIZES,
   Tool,
 } from '@/components/editor/editorConstants';
 import { Icon, IconName } from '@/components/Icon';
@@ -30,6 +31,12 @@ type Props = {
   drawSize: number;
   setDrawColor: (c: string) => void;
   setDrawSize: (s: number) => void;
+  textColor: string;
+  textFontId: string;
+  textSizeId: string;
+  setTextColor: (c: string) => void;
+  setTextFontId: (id: string) => void;
+  setTextSizeId: (id: string) => void;
 };
 
 export function ToolPanel({
@@ -48,6 +55,12 @@ export function ToolPanel({
   drawSize,
   setDrawColor,
   setDrawSize,
+  textColor,
+  textFontId,
+  textSizeId,
+  setTextColor,
+  setTextFontId,
+  setTextSizeId,
 }: Props) {
   return (
     <View style={styles.panel}>
@@ -60,7 +73,17 @@ export function ToolPanel({
           cropEnabled={cropEnabled}
         />
       )}
-      {tool === 'text' && <TextTool onAddText={onAddText} />}
+      {tool === 'text' && (
+        <TextTool
+          onAddText={onAddText}
+          textColor={textColor}
+          textFontId={textFontId}
+          textSizeId={textSizeId}
+          setTextColor={setTextColor}
+          setTextFontId={setTextFontId}
+          setTextSizeId={setTextSizeId}
+        />
+      )}
       {tool === 'sticker' && <StickerTool onAddSticker={onAddSticker} />}
       {tool === 'draw' && (
         <DrawTool
@@ -108,12 +131,49 @@ function PhotoTool({
   );
 }
 
-function TextTool({ onAddText }: { onAddText: () => void }) {
+function TextTool({
+  onAddText,
+  textColor,
+  textFontId,
+  textSizeId,
+  setTextColor,
+  setTextFontId,
+  setTextSizeId,
+}: {
+  onAddText: () => void;
+  textColor: string;
+  textFontId: string;
+  textSizeId: string;
+  setTextColor: (c: string) => void;
+  setTextFontId: (id: string) => void;
+  setTextSizeId: (id: string) => void;
+}) {
   return (
-    <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-        <Text style={styles.label}>텍스트</Text>
-        <View style={{ flex: 1 }} />
+    <View style={{ flex: 1 }}>
+      {/* Row 1: font chips + add button */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
+          {TEXT_FONTS.map((f) => {
+            const active = textFontId === f.id;
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => setTextFontId(f.id)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: active ? ThemeA.ink : ThemeA.card,
+                  borderWidth: 1,
+                  borderColor: active ? ThemeA.ink : ThemeA.line,
+                }}>
+                <Text style={{ color: active ? ThemeA.bg : ThemeA.ink, fontFamily: f.family, fontWeight: f.weight, fontSize: 12 }}>
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
         <Pressable
           onPress={onAddText}
           style={{
@@ -121,54 +181,54 @@ function TextTool({ onAddText }: { onAddText: () => void }) {
             alignItems: 'center',
             gap: 4,
             paddingHorizontal: 10,
-            paddingVertical: 6,
+            paddingVertical: 7,
             borderRadius: 10,
             backgroundColor: ThemeA.ink,
           }}>
-          <Icon name="plus" size={14} color="#fff" />
-          <Text style={{ fontSize: 12, color: '#fff', fontWeight: '700' }}>새 텍스트</Text>
+          <Icon name="plus" size={13} color="#fff" />
+          <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>추가</Text>
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {TEXT_FONTS.map((f, i) => (
-          <View
-            key={f.id}
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 12,
-              backgroundColor: i === 0 ? ThemeA.ink : ThemeA.card,
-              borderWidth: i === 0 ? 0 : 1,
-              borderColor: ThemeA.line,
-            }}>
-            <Text
+      {/* Row 2: size chips + color dots */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {TEXT_SIZES.map((s) => {
+          const active = textSizeId === s.id;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => setTextSizeId(s.id)}
               style={{
-                color: i === 0 ? ThemeA.bg : ThemeA.ink,
-                fontFamily: f.family,
-                fontWeight: f.weight,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: active ? ThemeA.accent : ThemeA.card,
+                borderWidth: 1,
+                borderColor: active ? ThemeA.accent : ThemeA.line,
               }}>
-              {f.label}
-            </Text>
-          </View>
-        ))}
-      </ScrollView>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingTop: 8 }}>
-        <Text style={styles.subLabel}>색상</Text>
-        {TEXT_COLORS.map((c, i) => (
-          <View
-            key={c}
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 11,
-              backgroundColor: c,
-              borderWidth: i === 0 ? 2 : 1,
-              borderColor: i === 0 ? ThemeA.accent : ThemeA.line,
-            }}
-          />
-        ))}
+              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#fff' : ThemeA.ink2 }}>{s.label}</Text>
+            </Pressable>
+          );
+        })}
+        <View style={{ width: 1, height: 18, backgroundColor: ThemeA.line, marginHorizontal: 2 }} />
+        {TEXT_COLORS.map((c) => {
+          const active = textColor === c;
+          return (
+            <Pressable
+              key={c}
+              onPress={() => setTextColor(c)}
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                backgroundColor: c,
+                borderWidth: active ? 2.5 : 1,
+                borderColor: active ? ThemeA.accent : ThemeA.line,
+              }}
+            />
+          );
+        })}
       </View>
-    </>
+    </View>
   );
 }
 

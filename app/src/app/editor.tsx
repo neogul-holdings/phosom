@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
-import { DRAW_COLORS, DRAW_SIZES, Tool } from '@/components/editor/editorConstants';
+import { DRAW_COLORS, DRAW_SIZES, TEXT_COLORS, TEXT_FONTS, TEXT_SIZES, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { LayerInspector } from '@/components/editor/LayerInspector';
@@ -100,6 +100,9 @@ function EditorBody({ initial }: { initial: Preset }) {
 
   const [textModalOpen, setTextModalOpen] = useState(false);
   const [textDraft, setTextDraft] = useState('');
+  const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
+  const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
+  const [textSizeId, setTextSizeId] = useState(TEXT_SIZES[2].id); // 'md'
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
@@ -239,14 +242,17 @@ function EditorBody({ initial }: { initial: Preset }) {
       setTextModalOpen(false);
       return;
     }
+    const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
+    const size = TEXT_SIZES.find((s) => s.id === textSizeId) ?? TEXT_SIZES[2];
     addOp({
       op: 'drawText',
       id: uid('text'),
       text: textDraft,
-      fontSize: Math.round(canvasOp.width * 0.06),
-      color: '#2b2418',
+      fontSize: Math.round(canvasOp.width * size.multiplier),
+      color: textColor,
+      fontFamily: font.family === 'System' ? undefined : font.family,
       align: 'center',
-      weight: '600',
+      weight: font.weight,
       x: canvasOp.width * 0.1,
       y: canvasOp.height * 0.45,
       width: canvasOp.width * 0.8,
@@ -408,6 +414,12 @@ function EditorBody({ initial }: { initial: Preset }) {
           drawSize={drawSize}
           setDrawColor={setDrawColor}
           setDrawSize={setDrawSize}
+          textColor={textColor}
+          textFontId={textFontId}
+          textSizeId={textSizeId}
+          setTextColor={setTextColor}
+          setTextFontId={setTextFontId}
+          setTextSizeId={setTextSizeId}
         />
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
