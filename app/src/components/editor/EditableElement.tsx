@@ -163,15 +163,9 @@ export function EditableElement({
 }
 
 function SelectionOverlay() {
-  const handleStyle = {
-    position: 'absolute' as const,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#fff',
-    borderWidth: 2,
-    borderColor: ThemeA.accent,
-  };
+  // Only the selection frame — the corner dots and rotation handle are
+  // rendered at canvas level (ResizeCorner + RotationHandle) so they are
+  // interactive and not clipped by the element's bbox.
   return (
     <View
       pointerEvents="none"
@@ -183,31 +177,7 @@ function SelectionOverlay() {
         bottom: -2,
         borderWidth: 2,
         borderColor: ThemeA.accent,
-      }}>
-      <View style={[handleStyle, { left: -7, top: -7 }]} />
-      <View style={[handleStyle, { right: -7, top: -7 }]} />
-      <View style={[handleStyle, { left: -7, bottom: -7 }]} />
-      <View style={[handleStyle, { right: -7, bottom: -7 }]} />
-      <View
-        style={{
-          ...handleStyle,
-          top: -28,
-          left: '50%',
-          transform: [{ translateX: -6 }],
-          backgroundColor: ThemeA.accent,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: -22,
-          left: '50%',
-          transform: [{ translateX: -0.5 }],
-          width: 1,
-          height: 18,
-          backgroundColor: ThemeA.accent,
-        }}
-      />
-    </View>
+      }}
+    />
   );
 }

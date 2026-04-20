@@ -16,6 +16,7 @@ import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
 import { OpRenderer } from './OpRenderer';
+import { ResizeCorner, Corner } from './ResizeCorner';
 import { RotationHandle } from './RotationHandle';
 
 import {
@@ -169,12 +170,30 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
       })}
 
       {selectedTransform && (
-        <RotationHandle
-          transform={selectedTransform}
-          canvasAbs={canvasAbs}
-          live={handleLive}
-          onCommit={commitRotation}
-        />
+        <>
+          {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (
+            <ResizeCorner
+              key={c}
+              transform={selectedTransform!}
+              corner={c}
+              onChange={(nt) =>
+                onChangeOp?.(selectedId!, {
+                  x: nt.x / scale,
+                  y: nt.y / scale,
+                  width: nt.width / scale,
+                  height: nt.height / scale,
+                  rotation: nt.rotation,
+                } as Partial<Operation>)
+              }
+            />
+          ))}
+          <RotationHandle
+            transform={selectedTransform}
+            canvasAbs={canvasAbs}
+            live={handleLive}
+            onCommit={commitRotation}
+          />
+        </>
       )}
     </View>
   );
