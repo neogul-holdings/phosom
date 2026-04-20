@@ -5,13 +5,11 @@
 import React, {
   forwardRef,
   useCallback,
-  useEffect,
   useImperativeHandle,
   useRef,
   useState,
 } from 'react';
 import { View } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
@@ -25,6 +23,8 @@ import {
   Preset,
   getCanvas,
   getRenderOps,
+  getTransform,
+  isTransformable,
 } from '@/lib/operations';
 
 export type EditorCanvasHandle = {
@@ -59,13 +59,6 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     viewRef.current?.measureInWindow((x, y) => setCanvasAbs({ x, y }));
   }, []);
 
-  // Live rotation override. null = idle (use transform.rotation);
-  // number = the exact rotation to render during an active handle drag.
-  // The selected EditableElement reads the same value so it rotates in
-  // sync. We only nil it AFTER React has rendered the new committed
-  // rotation, which avoids a snap-back flicker on release.
-  const handleLive = useSharedValue<number | null>(null);
-
   // Fit canvas into available box while preserving aspect ratio.
   const ratio = canvas.width / canvas.height;
   const boxRatio = maxWidth / maxHeight;
@@ -80,6 +73,27 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   }
   const scale = w / canvas.width;
 
+  // Convert an op's canvas-native transform to canvas-display pixels.
+  const toDisplay = (op: Operation): EditableTransform => {
+    const t = getTransform(op)!;
+    return {
+      x: t.x * scale,
+      y: t.y * scale,
+      width: t.width * scale,
+      height: t.height * scale,
+      rotation: t.rotation ?? 0,
+    };
+  };
+
+  // Convert a canvas-display transform back to canvas-native coords for storage.
+  const toCanvas = (t: EditableTransform): Partial<Operation> => ({
+    x: t.x / scale,
+    y: t.y / scale,
+    width: t.width / scale,
+    height: t.height / scale,
+    rotation: t.rotation,
+  } as Partial<Operation>);
+
   useImperativeHandle(ref, () => ({
     capture: async ({ format = 'png', quality = 1 } = {}) => {
       if (!viewRef.current) throw new Error('Canvas not ready');
@@ -87,39 +101,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     },
   }));
 
-  // Resolve the selected op's scaled transform for the handle position.
-  let selectedTransform: EditableTransform | null = null;
   const selectedOp = ops.find((o) => o.id === selectedId);
-  if (
-    selectedOp &&
-    (selectedOp.op === 'drawImage' || selectedOp.op === 'drawText' || selectedOp.op === 'takeCamera')
-  ) {
-    selectedTransform = {
-      x: (selectedOp as any).x * scale,
-      y: (selectedOp as any).y * scale,
-      width: (selectedOp as any).width * scale,
-      height: (selectedOp as any).height * scale,
-      rotation: (selectedOp as any).rotation ?? 0,
-    };
-  }
-
-  const commitRotation = (newRotation: number) => {
-    if (!selectedOp || !selectedId) return;
-    onChangeOp?.(selectedId, { rotation: newRotation } as Partial<Operation>);
-    // NOTE: we don't null-out handleLive here — the useEffect below does
-    // that once the new rotation prop has actually been rendered.
-  };
-
-  // Release the live override once the committed rotation matches what
-  // the handle was showing, so the element and handle swap smoothly from
-  // the live value back to the prop without a visible jump.
-  const selectedRotation =
-    selectedOp && (selectedOp.op === 'drawImage' || selectedOp.op === 'drawText' || selectedOp.op === 'takeCamera')
-      ? (selectedOp as any).rotation ?? 0
-      : null;
-  useEffect(() => {
-    handleLive.value = null;
-  }, [selectedId, selectedRotation]);
+  const selectedTransform =
+    selectedOp && isTransformable(selectedOp) ? toDisplay(selectedOp) : null;
 
   return (
     <View
@@ -132,41 +116,22 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         backgroundColor: canvas.background ?? '#fff',
       }}>
       {ops.map((op) => {
-        if (op.op === 'drawImage' || op.op === 'drawText' || op.op === 'takeCamera') {
-          const t: EditableTransform = {
-            x: (op as any).x * scale,
-            y: (op as any).y * scale,
-            width: (op as any).width * scale,
-            height: (op as any).height * scale,
-            rotation: (op as any).rotation ?? 0,
-          };
-          const isSelected = selectedId === op.id;
-          return (
-            <EditableElement
-              key={op.id}
-              transform={t}
-              selected={isSelected}
-              externalRotation={isSelected ? handleLive : undefined}
-              onSelect={() => onSelect?.(op.id)}
-              onChange={(nt) =>
-                onChangeOp?.(op.id, {
-                  x: nt.x / scale,
-                  y: nt.y / scale,
-                  width: nt.width / scale,
-                  height: nt.height / scale,
-                  rotation: nt.rotation,
-                } as Partial<Operation>)
-              }>
-              <OpRenderer
-                op={op}
-                capturedPhoto={
-                  op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined
-                }
-              />
-            </EditableElement>
-          );
-        }
-        return null;
+        if (!isTransformable(op)) return null;
+        const t = toDisplay(op);
+        const isSelected = selectedId === op.id;
+        return (
+          <EditableElement
+            key={op.id}
+            transform={t}
+            selected={isSelected}
+            onSelect={() => onSelect?.(op.id)}
+            onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}>
+            <OpRenderer
+              op={op}
+              capturedPhoto={op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined}
+            />
+          </EditableElement>
+        );
       })}
 
       {selectedTransform && (
@@ -174,24 +139,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
           {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (
             <ResizeCorner
               key={c}
-              transform={selectedTransform!}
+              transform={selectedTransform}
               corner={c}
-              onChange={(nt) =>
-                onChangeOp?.(selectedId!, {
-                  x: nt.x / scale,
-                  y: nt.y / scale,
-                  width: nt.width / scale,
-                  height: nt.height / scale,
-                  rotation: nt.rotation,
-                } as Partial<Operation>)
-              }
+              onChange={(nt) => onChangeOp?.(selectedId!, toCanvas(nt))}
             />
           ))}
           <RotationHandle
             transform={selectedTransform}
             canvasAbs={canvasAbs}
-            live={handleLive}
-            onCommit={commitRotation}
+            onCommit={(newRotation) =>
+              onChangeOp?.(selectedId!, { rotation: newRotation } as Partial<Operation>)
+            }
           />
         </>
       )}

@@ -17,8 +17,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
-  SharedValue,
-  useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
 
@@ -39,12 +37,6 @@ type Props = {
   locked?: boolean;
   onSelect?: () => void;
   onChange?: (t: EditableTransform) => void;
-  /**
-   * Live rotation override (degrees). When non-null the element renders
-   * at this rotation instead of transform.rotation — used by the canvas-
-   * level rotation handle so the element tracks the drag smoothly.
-   */
-  externalRotation?: SharedValue<number | null>;
   children: React.ReactNode;
 };
 
@@ -55,7 +47,6 @@ export function EditableElement({
   minSize = 24,
   onSelect,
   onChange,
-  externalRotation,
   children,
 }: Props) {
   // Gesture-start snapshots. Stored as shared values so they're readable
@@ -124,13 +115,7 @@ export function EditableElement({
 
   const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
 
-  const animatedStyle = useAnimatedStyle(() => {
-    const live = externalRotation?.value;
-    const rot = live != null ? live : transform.rotation;
-    return {
-      transform: [{ rotate: `${rot}deg` }],
-    };
-  });
+  const animatedStyle = { transform: [{ rotate: `${transform.rotation}deg` }] };
 
   return (
     <View
