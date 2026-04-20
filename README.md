@@ -37,8 +37,8 @@
 
 개발 및 협업을 위한 상세 문서는 아래 링크를 참조하세요.
 
-- [🏗️ 데이터베이스 설계도 (ERD)](ERD.md)
-- [📜 개발 및 커밋 컨벤션](CONVENTION.md)
+- [🏗️ 데이터베이스 설계도 (ERD)](docs/erd/ERD.md)
+- [📜 개발 및 커밋 컨벤션](docs/conventions/CONVENTION.md)
 - [🎨 API 명세서 (Swagger)](링크_예정)
 
 ---

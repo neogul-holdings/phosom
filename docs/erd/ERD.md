@@ -120,3 +120,4 @@ erDiagram
         boolean is_active "활성화 여부"
         datetime created_at "생성 일시"
     }
+```
