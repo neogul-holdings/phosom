@@ -19,6 +19,7 @@ type Props = {
   onAddPhoto: () => void;
   onGallery: () => void;
   onAddText: () => void;
+  onCamera: () => void;
   onAddSticker: (uri: string) => void;
   onCommitDraw: () => void;
   onClearDraw: () => void;
@@ -36,6 +37,7 @@ export function ToolPanel({
   onAddPhoto,
   onGallery,
   onAddText,
+  onCamera,
   onAddSticker,
   onCommitDraw,
   onClearDraw,
@@ -53,6 +55,7 @@ export function ToolPanel({
         <PhotoTool
           onAddPhoto={onAddPhoto}
           onGallery={onGallery}
+          onCamera={onCamera}
           onCropSelected={onCropSelected}
           cropEnabled={cropEnabled}
         />
@@ -77,11 +80,13 @@ export function ToolPanel({
 function PhotoTool({
   onAddPhoto,
   onGallery,
+  onCamera,
   onCropSelected,
   cropEnabled,
 }: {
   onAddPhoto: () => void;
   onGallery: () => void;
+  onCamera: () => void;
   onCropSelected: () => void;
   cropEnabled: boolean;
 }) {
@@ -91,7 +96,7 @@ function PhotoTool({
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
         <PhotoToolBtn icon="image" label="갤러리" onPress={onGallery} />
-        <PhotoToolBtn icon="camera" label="촬영" onPress={() => {}} />
+        <PhotoToolBtn icon="camera" label="촬영" onPress={onCamera} />
         <PhotoToolBtn
           icon="crop"
           label="자르기"

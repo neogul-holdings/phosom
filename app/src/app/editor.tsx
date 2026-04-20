@@ -217,6 +217,30 @@ function EditorBody({ initial }: { initial: Preset }) {
     });
   };
 
+  const takePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchCameraAsync({
+      quality: 0.9,
+      allowsEditing: false,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    const asset = res.assets[0];
+    const w = canvasOp.width * 0.5;
+    const h = (w * (asset.height || 1)) / (asset.width || 1);
+    addOp({
+      op: 'drawImage',
+      id: uid('img'),
+      source: asset.uri,
+      kind: 'image',
+      x: canvasOp.width * 0.25,
+      y: canvasOp.height * 0.25,
+      width: w,
+      height: h,
+      rotation: 0,
+    });
+  };
+
   const pickImage = async (kind: DrawImageOp['kind'] = 'image') => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return;
@@ -402,6 +426,7 @@ function EditorBody({ initial }: { initial: Preset }) {
           tool={tool}
           onAddPhoto={addPhotoSlot}
           onGallery={() => pickImage('image')}
+          onCamera={takePhoto}
           onAddText={() => {
             setTextDraft('');
             setTextModalOpen(true);
