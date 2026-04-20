@@ -20,7 +20,8 @@ type Props = {
   onGallery: () => void;
   onAddText: () => void;
   onAddSticker: (uri: string) => void;
-  onStartDraw: () => void;
+  onCommitDraw: () => void;
+  onClearDraw: () => void;
   onBg: (c: string) => void;
   onCropSelected: () => void;
   cropEnabled: boolean;
@@ -36,7 +37,8 @@ export function ToolPanel({
   onGallery,
   onAddText,
   onAddSticker,
-  onStartDraw,
+  onCommitDraw,
+  onClearDraw,
   onBg,
   onCropSelected,
   cropEnabled,
@@ -63,7 +65,8 @@ export function ToolPanel({
           drawSize={drawSize}
           setDrawColor={setDrawColor}
           setDrawSize={setDrawSize}
-          onStartDraw={onStartDraw}
+          onCommitDraw={onCommitDraw}
+          onClearDraw={onClearDraw}
         />
       )}
       {tool === 'bg' && <BgTool onBg={onBg} />}
@@ -196,13 +199,15 @@ function DrawTool({
   drawSize,
   setDrawColor,
   setDrawSize,
-  onStartDraw,
+  onCommitDraw,
+  onClearDraw,
 }: {
   drawColor: string;
   drawSize: number;
   setDrawColor: (c: string) => void;
   setDrawSize: (s: number) => void;
-  onStartDraw: () => void;
+  onCommitDraw: () => void;
+  onClearDraw: () => void;
 }) {
   return (
     <>
@@ -246,15 +251,27 @@ function DrawTool({
           />
         ))}
         <Pressable
-          onPress={onStartDraw}
+          onPress={onClearDraw}
           style={{
             marginLeft: 8,
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            borderRadius: 8,
+            backgroundColor: ThemeA.card,
+            borderWidth: 1,
+            borderColor: ThemeA.line,
+          }}>
+          <Text style={{ color: ThemeA.ink, fontWeight: '600', fontSize: 12 }}>지우기</Text>
+        </Pressable>
+        <Pressable
+          onPress={onCommitDraw}
+          style={{
             paddingHorizontal: 12,
             paddingVertical: 6,
             borderRadius: 8,
             backgroundColor: ThemeA.ink,
           }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>시작</Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>완료</Text>
         </Pressable>
       </View>
     </>

@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
@@ -42,10 +42,12 @@ type Props = {
   maxHeight: number;
   /** Optional per-slot captured image overrides (takeCamera ops). */
   capturedPhotos?: Record<string, string>;
+  /** Drawing surface overlaid on the canvas at exact canvas dimensions. */
+  drawingOverlay?: React.ReactNode;
 };
 
 export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function EditorCanvas(
-  { preset, selectedId, onSelect, onChangeOp, maxWidth, maxHeight, capturedPhotos },
+  { preset, selectedId, onSelect, onChangeOp, maxWidth, maxHeight, capturedPhotos, drawingOverlay },
   ref,
 ) {
   const viewRef = useRef<View>(null);
@@ -133,6 +135,12 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
           </EditableElement>
         );
       })}
+
+      {drawingOverlay && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          {drawingOverlay}
+        </View>
+      )}
 
       {selectedTransform && (
         <>

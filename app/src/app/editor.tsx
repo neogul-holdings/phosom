@@ -6,8 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CropModal } from '@/components/editor/CropModal';
-import { DrawingBoardHandle } from '@/components/editor/DrawingBoard';
-import { DrawingModal } from '@/components/editor/DrawingModal';
+import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { DRAW_COLORS, DRAW_SIZES, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
@@ -101,7 +100,6 @@ function EditorBody({ initial }: { initial: Preset }) {
 
   const [textModalOpen, setTextModalOpen] = useState(false);
   const [textDraft, setTextDraft] = useState('');
-  const [drawOpen, setDrawOpen] = useState(false);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
@@ -281,11 +279,9 @@ function EditorBody({ initial }: { initial: Preset }) {
   };
 
   const commitDrawing = async () => {
-    if (!drawRef.current?.hasStrokes()) {
-      setDrawOpen(false);
-      return;
-    }
+    if (!drawRef.current?.hasStrokes()) return;
     const sourceUri = await drawRef.current.captureAsPng();
+    drawRef.current.clear();
     addOp({
       op: 'drawImage',
       id: uid('draw'),
@@ -297,7 +293,6 @@ function EditorBody({ initial }: { initial: Preset }) {
       height: canvasOp.height,
       rotation: 0,
     });
-    setDrawOpen(false);
   };
 
   const save = async () => {
@@ -345,6 +340,16 @@ function EditorBody({ initial }: { initial: Preset }) {
               onChangeOp={updateOp}
               maxWidth={w}
               maxHeight={h}
+              drawingOverlay={
+                tool === 'draw' ? (
+                  <DrawingBoard
+                    ref={drawRef}
+                    color={drawColor}
+                    strokeWidth={drawSize}
+                    style={{ flex: 1 }}
+                  />
+                ) : undefined
+              }
             />
           )}
         />
@@ -383,7 +388,8 @@ function EditorBody({ initial }: { initial: Preset }) {
             setTextModalOpen(true);
           }}
           onAddSticker={addSticker}
-          onStartDraw={() => setDrawOpen(true)}
+          onCommitDraw={commitDrawing}
+          onClearDraw={() => drawRef.current?.clear()}
           onBg={setBg}
           onCropSelected={openCropForSelection}
           cropEnabled={selectedOp?.op === 'drawImage'}
@@ -402,17 +408,6 @@ function EditorBody({ initial }: { initial: Preset }) {
         onChangeDraft={setTextDraft}
         onCancel={() => setTextModalOpen(false)}
         onCommit={commitText}
-      />
-
-      <DrawingModal
-        visible={drawOpen}
-        boardRef={drawRef}
-        color={drawColor}
-        size={drawSize}
-        setColor={setDrawColor}
-        setSize={setDrawSize}
-        onClose={() => setDrawOpen(false)}
-        onCommit={commitDrawing}
       />
 
       <CropModal
