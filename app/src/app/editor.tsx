@@ -17,6 +17,7 @@ import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
+import { EditorSession } from '@/lib/editorSession';
 import {
   DrawImageOp,
   Operation,
@@ -24,7 +25,7 @@ import {
   TakeCameraOp,
   uid,
 } from '@/lib/operations';
-import { packPreset } from '@/lib/preset';
+import { loadPreset, packPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
@@ -40,6 +41,7 @@ export default function EditorScreen() {
     layout?: string;
     ratioW?: string;
     ratioH?: string;
+    presetPath?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
   const layout = params.layout ?? 'v';
@@ -51,6 +53,12 @@ export default function EditorScreen() {
     let cancelled = false;
     async function load() {
       try {
+        // Load from saved preset file (editing an existing frame)
+        if (params.presetPath) {
+          const { preset, resolvedOperations } = await loadPreset(params.presetPath);
+          if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
+          return;
+        }
         if (hasBundledPreset(type, layout)) {
           const { preset, operations } = await loadBundledPreset(type, layout);
           if (!cancelled) setInitial({ ...preset, operations });
@@ -88,10 +96,10 @@ export default function EditorScreen() {
       </View>
     );
   }
-  return <EditorBody initial={initial} />;
+  return <EditorBody initial={initial} presetPath={params.presetPath} />;
 }
 
-function EditorBody({ initial }: { initial: Preset }) {
+function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
   const { preset, setPreset, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial);
@@ -315,17 +323,19 @@ function EditorBody({ initial }: { initial: Preset }) {
   const save = async () => {
     try {
       const thumb = await canvasRef.current?.capture({ format: 'png' });
-      const path = await packPreset({
-        preset: { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } },
-        thumbnailUri: thumb ?? undefined,
-      });
-      router.replace({
-        pathname: '/camera-session',
-        params: { presetPath: path, title: preset.meta.name },
-      });
+      const updatedPreset = { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } };
+
+      if (presetPath) {
+        // Editing an existing frame — overwrite and go back to detail
+        const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
+        router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
+      } else {
+        // New frame — go to registration screen
+        EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
+        router.push('/frame-register');
+      }
     } catch (e) {
       console.warn('save failed', e);
-      router.back();
     }
   };
 
