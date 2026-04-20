@@ -13,6 +13,8 @@ export type DrawingBoardHandle = {
   captureAsPng: () => Promise<string>;
   clear: () => void;
   hasStrokes: () => boolean;
+  /** Bounding box of all strokes in display pixels, padded by stroke radius. */
+  getBoundingBox: () => { x: number; y: number; width: number; height: number } | null;
 };
 
 type Props = {
@@ -39,6 +41,23 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
       setCurrent(null);
     },
     hasStrokes: () => strokes.length > 0 || !!current,
+    getBoundingBox: () => {
+      const all = current ? [...strokes, current] : strokes;
+      if (all.length === 0) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const stroke of all) {
+        const nums = (stroke.d.match(/-?[\d.]+/g) ?? []).map(Number);
+        const pad = stroke.width / 2;
+        for (let i = 0; i + 1 < nums.length; i += 2) {
+          minX = Math.min(minX, nums[i] - pad);
+          minY = Math.min(minY, nums[i + 1] - pad);
+          maxX = Math.max(maxX, nums[i] + pad);
+          maxY = Math.max(maxY, nums[i + 1] + pad);
+        }
+      }
+      if (!isFinite(minX)) return null;
+      return { x: Math.max(0, minX), y: Math.max(0, minY), width: maxX - minX, height: maxY - minY };
+    },
   }));
 
   const onStart = (e: GestureResponderEvent) => {

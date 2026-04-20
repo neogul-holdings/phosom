@@ -1,7 +1,8 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
@@ -280,17 +281,35 @@ function EditorBody({ initial }: { initial: Preset }) {
 
   const commitDrawing = async () => {
     if (!drawRef.current?.hasStrokes()) return;
-    const sourceUri = await drawRef.current.captureAsPng();
+    const bbox = drawRef.current.getBoundingBox();
+    if (!bbox) return;
+
+    const fullUri = await drawRef.current.captureAsPng();
     drawRef.current.clear();
+
+    // captureRef captures at device pixel resolution
+    const pr = PixelRatio.get();
+    const cropped = await ImageManipulator.manipulate(fullUri)
+      .crop({
+        originX: Math.round(bbox.x * pr),
+        originY: Math.round(bbox.y * pr),
+        width: Math.max(1, Math.round(bbox.width * pr)),
+        height: Math.max(1, Math.round(bbox.height * pr)),
+      })
+      .renderAsync()
+      .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
+
+    // Convert display coords → canvas-native coords
+    const scale = canvasRef.current?.getScale() ?? 1;
     addOp({
       op: 'drawImage',
       id: uid('draw'),
-      source: sourceUri,
+      source: cropped.uri,
       kind: 'drawing',
-      x: 0,
-      y: 0,
-      width: canvasOp.width,
-      height: canvasOp.height,
+      x: bbox.x / scale,
+      y: bbox.y / scale,
+      width: bbox.width / scale,
+      height: bbox.height / scale,
       rotation: 0,
     });
   };

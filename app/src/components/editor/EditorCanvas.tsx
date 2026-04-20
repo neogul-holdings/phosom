@@ -30,6 +30,8 @@ import {
 export type EditorCanvasHandle = {
   /** Capture the rendered canvas as PNG. Returns local file URI. */
   capture: (opts?: { format?: 'png' | 'jpg'; quality?: number }) => Promise<string>;
+  /** Display pixels per canvas-native pixel. */
+  getScale: () => number;
 };
 
 type Props = {
@@ -101,6 +103,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
       if (!viewRef.current) throw new Error('Canvas not ready');
       return await captureRef(viewRef.current, { format, quality });
     },
+    getScale: () => scale,
   }));
 
   const selectedOp = ops.find((o) => o.id === selectedId);
