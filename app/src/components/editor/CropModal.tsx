@@ -2,15 +2,20 @@
 //
 // Flow:
 //  1. Load source image, read pixel dimensions via Image.getSize.
-//  2. Fit image into a square box; the crop rectangle lives in the box's
-//     coordinate space and is clamped to the image's visible bounds.
-//  3. Pan moves the rect; pinch resizes around its center.
+//  2. Fit image into the stage; the crop rect lives in stage pixel space
+//     and is clamped to the fitted image's bounds.
+//  3. Pan the rect body, or pinch anywhere on the rect, or drag one of
+//     the four corners to resize from that corner (opposite corner stays).
 //  4. Confirm maps container coords → image pixel coords and runs
-//     ImageManipulator.manipulateAsync({ crop: {...} }).
+//     ImageManipulator.manipulate().crop({...}).
+//
+// All gesture state lives in shared values so onStart/onUpdate worklets
+// can read it directly on the UI thread — React refs don't cross thread
+// boundaries in Reanimated 4.
 
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image as ExpoImage } from 'expo-image';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image as RNImage,
   Modal,
@@ -21,7 +26,11 @@ import {
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -35,9 +44,7 @@ type Props = {
 };
 
 type FittedImage = {
-  /** Image native pixel size. */
   px: { w: number; h: number };
-  /** Where the image lies inside the container after aspect-fit. */
   rect: { x: number; y: number; w: number; h: number };
 };
 
@@ -49,6 +56,15 @@ const ASPECT_PRESETS = [
   { id: '16:9', label: '16:9', ratio: 16 / 9 },
 ];
 
+const MIN_CROP = 40;
+type Corner = 'tl' | 'tr' | 'bl' | 'br';
+const CORNER_SIGN: Record<Corner, { sx: number; sy: number }> = {
+  tl: { sx: -1, sy: -1 },
+  tr: { sx: 1, sy: -1 },
+  bl: { sx: -1, sy: 1 },
+  br: { sx: 1, sy: 1 },
+};
+
 export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   const insets = useSafeAreaInsets();
   const [containerW, setContainerW] = useState(0);
@@ -57,17 +73,25 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   const [aspect, setAspect] = useState<string>('free');
   const [busy, setBusy] = useState(false);
 
-  // Crop rect in container pixel space, backed by shared values for gestures.
+  // Current crop rect (stage pixels).
   const cx = useSharedValue(0);
   const cy = useSharedValue(0);
   const cw = useSharedValue(0);
   const ch = useSharedValue(0);
-  const savedX = useRef(0);
-  const savedY = useRef(0);
-  const savedW = useRef(0);
-  const savedH = useRef(0);
 
-  // Load image size and compute fitted placement when source / container change.
+  // Fitted-image rect as shared values so worklets can clamp without
+  // referencing the fitted React state.
+  const fx = useSharedValue(0);
+  const fy = useSharedValue(0);
+  const fw = useSharedValue(0);
+  const fh = useSharedValue(0);
+
+  // Gesture-start snapshots (shared so worklets can read them).
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const startW = useSharedValue(0);
+  const startH = useSharedValue(0);
+
   useEffect(() => {
     if (!source || !containerW || !containerH) return;
     RNImage.getSize(
@@ -87,68 +111,104 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
         const rx = (containerW - rw) / 2;
         const ry = (containerH - rh) / 2;
         setFitted({ px: { w, h }, rect: { x: rx, y: ry, w: rw, h: rh } });
-        // start crop at 80% centered
-        const startW = rw * 0.8;
-        const startH = rh * 0.8;
-        cx.value = rx + (rw - startW) / 2;
-        cy.value = ry + (rh - startH) / 2;
-        cw.value = startW;
-        ch.value = startH;
+        fx.value = rx;
+        fy.value = ry;
+        fw.value = rw;
+        fh.value = rh;
+        const startCropW = rw * 0.8;
+        const startCropH = rh * 0.8;
+        cx.value = rx + (rw - startCropW) / 2;
+        cy.value = ry + (rh - startCropH) / 2;
+        cw.value = startCropW;
+        ch.value = startCropH;
       },
       () => {},
     );
   }, [source, containerW, containerH]);
 
-  const clamp = (x: number, y: number, w: number, h: number) => {
-    'worklet';
-    if (!fitted) return { x, y, w, h };
-    const r = fitted.rect;
-    const minSize = 40;
-    const nw = Math.max(minSize, Math.min(w, r.w));
-    const nh = Math.max(minSize, Math.min(h, r.h));
-    const nx = Math.max(r.x, Math.min(x, r.x + r.w - nw));
-    const ny = Math.max(r.y, Math.min(y, r.y + r.h - nh));
-    return { x: nx, y: ny, w: nw, h: nh };
-  };
-
-  const snapshot = () => {
-    savedX.current = cx.value;
-    savedY.current = cy.value;
-    savedW.current = cw.value;
-    savedH.current = ch.value;
-  };
-
-  const pan = Gesture.Pan()
-    .onStart(() => runOnJS(snapshot)())
+  // ── Pan body = translate ───────────────────────────────────────────
+  const bodyPan = Gesture.Pan()
+    .minDistance(2)
+    .onStart(() => {
+      startX.value = cx.value;
+      startY.value = cy.value;
+    })
     .onUpdate((e) => {
-      const c = clamp(
-        savedX.current + e.translationX,
-        savedY.current + e.translationY,
-        cw.value,
-        ch.value,
-      );
-      cx.value = c.x;
-      cy.value = c.y;
+      const minX = fx.value;
+      const maxX = fx.value + fw.value - cw.value;
+      const minY = fy.value;
+      const maxY = fy.value + fh.value - ch.value;
+      cx.value = Math.max(minX, Math.min(startX.value + e.translationX, maxX));
+      cy.value = Math.max(minY, Math.min(startY.value + e.translationY, maxY));
     });
 
-  const pinch = Gesture.Pinch()
-    .onStart(() => runOnJS(snapshot)())
+  // ── Pinch on body = scale around center ────────────────────────────
+  const bodyPinch = Gesture.Pinch()
+    .onStart(() => {
+      startX.value = cx.value;
+      startY.value = cy.value;
+      startW.value = cw.value;
+      startH.value = ch.value;
+    })
     .onUpdate((e) => {
-      const centerX = savedX.current + savedW.current / 2;
-      const centerY = savedY.current + savedH.current / 2;
-      let nw = savedW.current * e.scale;
-      let nh = savedH.current * e.scale;
-      // Respect current aspect preset if set
-      const preset = ASPECT_PRESETS.find((a) => a.id === aspect);
-      if (preset?.ratio) nh = nw / preset.ratio;
-      const c = clamp(centerX - nw / 2, centerY - nh / 2, nw, nh);
-      cx.value = c.x;
-      cy.value = c.y;
-      cw.value = c.w;
-      ch.value = c.h;
+      const centerX = startX.value + startW.value / 2;
+      const centerY = startY.value + startH.value / 2;
+      let nw = startW.value * e.scale;
+      let nh = startH.value * e.scale;
+      // Bound by image rect
+      nw = Math.max(MIN_CROP, Math.min(nw, fw.value));
+      nh = Math.max(MIN_CROP, Math.min(nh, fh.value));
+      let nx = centerX - nw / 2;
+      let ny = centerY - nh / 2;
+      // Clamp into image rect
+      nx = Math.max(fx.value, Math.min(nx, fx.value + fw.value - nw));
+      ny = Math.max(fy.value, Math.min(ny, fy.value + fh.value - nh));
+      cx.value = nx;
+      cy.value = ny;
+      cw.value = nw;
+      ch.value = nh;
     });
 
-  const composed = Gesture.Simultaneous(pan, pinch);
+  const bodyGesture = Gesture.Simultaneous(bodyPan, bodyPinch);
+
+  // ── Corner resize ──────────────────────────────────────────────────
+  const makeCornerGesture = (corner: Corner) => {
+    const { sx, sy } = CORNER_SIGN[corner];
+    return Gesture.Pan()
+      .minDistance(2)
+      .onStart(() => {
+        startX.value = cx.value;
+        startY.value = cy.value;
+        startW.value = cw.value;
+        startH.value = ch.value;
+      })
+      .onUpdate((e) => {
+        // Fixed opposite corner (in stage coords)
+        const oppX = startX.value + (sx > 0 ? 0 : startW.value);
+        const oppY = startY.value + (sy > 0 ? 0 : startH.value);
+        // New dragged-corner position (after clamping to image rect)
+        let dragX = startX.value + (sx > 0 ? startW.value : 0) + e.translationX;
+        let dragY = startY.value + (sy > 0 ? startH.value : 0) + e.translationY;
+        dragX = Math.max(fx.value, Math.min(dragX, fx.value + fw.value));
+        dragY = Math.max(fy.value, Math.min(dragY, fy.value + fh.value));
+        let nw = Math.abs(dragX - oppX);
+        let nh = Math.abs(dragY - oppY);
+        if (nw < MIN_CROP) nw = MIN_CROP;
+        if (nh < MIN_CROP) nh = MIN_CROP;
+        const nx = Math.min(oppX, dragX);
+        const ny = Math.min(oppY, dragY);
+        cx.value = nx;
+        cy.value = ny;
+        cw.value = nw;
+        ch.value = nh;
+      });
+  };
+  const cornerGestures: Record<Corner, ReturnType<typeof makeCornerGesture>> = {
+    tl: makeCornerGesture('tl'),
+    tr: makeCornerGesture('tr'),
+    bl: makeCornerGesture('bl'),
+    br: makeCornerGesture('br'),
+  };
 
   const applyAspect = (id: string) => {
     setAspect(id);
@@ -162,13 +222,21 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
       nh = fitted.rect.h;
       nw = nh * preset.ratio;
     }
-    const c = clamp(centerX - nw / 2, centerY - nh / 2, nw, nh);
-    cx.value = c.x;
-    cy.value = c.y;
-    cw.value = c.w;
-    ch.value = c.h;
+    const nx = Math.max(
+      fitted.rect.x,
+      Math.min(centerX - nw / 2, fitted.rect.x + fitted.rect.w - nw),
+    );
+    const ny = Math.max(
+      fitted.rect.y,
+      Math.min(centerY - nh / 2, fitted.rect.y + fitted.rect.h - nh),
+    );
+    cx.value = nx;
+    cy.value = ny;
+    cw.value = nw;
+    ch.value = nh;
   };
 
+  // ── Styles driven by shared values ─────────────────────────────────
   const overlayStyle = useAnimatedStyle(() => ({
     position: 'absolute' as const,
     left: cx.value,
@@ -176,8 +244,6 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
     width: cw.value,
     height: ch.value,
   }));
-
-  // Dim overlays outside the crop rect (top, bottom, left, right shades).
   const topShade = useAnimatedStyle(() => ({
     position: 'absolute' as const,
     left: 0,
@@ -211,11 +277,30 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
     backgroundColor: 'rgba(0,0,0,0.55)',
   }));
 
+  // Corner dot positions derived from the live crop rect.
+  const cornerAnim = (which: Corner) =>
+    useAnimatedStyle(() => {
+      const left =
+        which === 'tl' || which === 'bl' ? cx.value - 8 : cx.value + cw.value - 8;
+      const top =
+        which === 'tl' || which === 'tr' ? cy.value - 8 : cy.value + ch.value - 8;
+      return { position: 'absolute' as const, left, top };
+    });
+  const tlAnim = cornerAnim('tl');
+  const trAnim = cornerAnim('tr');
+  const blAnim = cornerAnim('bl');
+  const brAnim = cornerAnim('br');
+  const cornerAnims: Record<Corner, ReturnType<typeof cornerAnim>> = {
+    tl: tlAnim,
+    tr: trAnim,
+    bl: blAnim,
+    br: brAnim,
+  };
+
   const confirm = async () => {
     if (!source || !fitted || busy) return;
     setBusy(true);
     try {
-      // Map container coords → image pixel coords.
       const scale = fitted.px.w / fitted.rect.w;
       const originX = Math.max(0, Math.round((cx.value - fitted.rect.x) * scale));
       const originY = Math.max(0, Math.round((cy.value - fitted.rect.y) * scale));
@@ -237,7 +322,6 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#1a1612', paddingTop: insets.top + 8 }}>
-        {/* top bar */}
         <View style={styles.topBar}>
           <Pressable style={styles.iconBtn} onPress={onClose}>
             <Icon name="close" size={18} color="#fff" />
@@ -251,7 +335,6 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
           </Pressable>
         </View>
 
-        {/* stage */}
         <View
           style={styles.stage}
           onLayout={(e) => {
@@ -266,29 +349,36 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
             />
           )}
           {fitted && (
-            <GestureDetector gesture={composed}>
-              <Animated.View style={StyleSheet.absoluteFill}>
-                <Animated.View style={topShade} pointerEvents="none" />
-                <Animated.View style={bottomShade} pointerEvents="none" />
-                <Animated.View style={leftShade} pointerEvents="none" />
-                <Animated.View style={rightShade} pointerEvents="none" />
-                <Animated.View style={[overlayStyle, styles.cropRect]} pointerEvents="none">
-                  {/* grid */}
+            <>
+              <Animated.View style={topShade} pointerEvents="none" />
+              <Animated.View style={bottomShade} pointerEvents="none" />
+              <Animated.View style={leftShade} pointerEvents="none" />
+              <Animated.View style={rightShade} pointerEvents="none" />
+
+              {/* Body — pan + pinch. Sits under the corners in z-order
+                  so corners win at their touch areas. */}
+              <GestureDetector gesture={bodyGesture}>
+                <Animated.View style={[overlayStyle, styles.cropRect]}>
                   <View style={[styles.gridLine, { left: '33.333%' }]} />
                   <View style={[styles.gridLine, { left: '66.666%' }]} />
                   <View style={[styles.gridLineH, { top: '33.333%' }]} />
                   <View style={[styles.gridLineH, { top: '66.666%' }]} />
-                  {/* corners */}
-                  {(['tl', 'tr', 'bl', 'br'] as const).map((p) => (
-                    <View key={p} style={[styles.corner, cornerPos[p]]} />
-                  ))}
                 </Animated.View>
-              </Animated.View>
-            </GestureDetector>
+              </GestureDetector>
+
+              {/* Four corner dots — each its own resize gesture. */}
+              {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (
+                <GestureDetector key={c} gesture={cornerGestures[c]}>
+                  <Animated.View
+                    hitSlop={16}
+                    style={[cornerAnims[c], styles.corner]}
+                  />
+                </GestureDetector>
+              ))}
+            </>
           )}
         </View>
 
-        {/* aspect presets */}
         <View style={styles.bottomBar}>
           <ScrollView
             horizontal
@@ -319,19 +409,14 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
               );
             })}
           </ScrollView>
-          <Text style={styles.hint}>영역을 드래그·핀치해서 자를 부분을 맞춰주세요</Text>
+          <Text style={styles.hint}>
+            영역을 드래그·핀치하거나 꼭짓점을 끌어 맞춰주세요
+          </Text>
         </View>
       </View>
     </Modal>
   );
 }
-
-const cornerPos = {
-  tl: { top: -6, left: -6 },
-  tr: { top: -6, right: -6 },
-  bl: { bottom: -6, left: -6 },
-  br: { bottom: -6, right: -6 },
-} as const;
 
 const styles = StyleSheet.create({
   topBar: {
@@ -383,10 +468,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.4)',
   },
   corner: {
-    position: 'absolute',
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: '#fff',
     borderWidth: 2,
     borderColor: ThemeA.accent,

@@ -28,12 +28,18 @@ export function OpRenderer({ op, capturedPhoto }: Props) {
 }
 
 function DrawImage({ op }: { op: DrawImageOp }) {
+  // `fill` stretches the image to the bbox so corner-drag resize works
+  // as a free (non-uniform) resize for user-imported photos. Drawings
+  // were captured at canvas aspect already so either mode is fine, but
+  // `fill` keeps behaviour uniform across kinds.
+  const fit: 'fill' | 'contain' | 'cover' =
+    op.kind === 'background' ? 'cover' : 'fill';
   return (
     <View style={{ width: '100%', height: '100%', opacity: op.opacity ?? 1 }}>
       <Image
         source={{ uri: op.source }}
         style={StyleSheet.absoluteFill}
-        contentFit="contain"
+        contentFit={fit}
       />
     </View>
   );
