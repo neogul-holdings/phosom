@@ -150,6 +150,7 @@ function TextTool({
 }) {
   return (
     <View style={{ flex: 1, gap: 6 }}>
+      <Text style={styles.label}>텍스트</Text>
       {/* Row 1: font chips + add button */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
@@ -297,7 +298,9 @@ function DrawTool({
   onClearDraw: () => void;
 }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <>
+      <Text style={styles.label}>그리기</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {DRAW_SIZES.map((s) => (
         <Pressable
           key={s}
@@ -364,7 +367,8 @@ function DrawTool({
         }}>
         <Icon name="check" size={15} color="#fff" />
       </Pressable>
-    </View>
+      </View>
+    </>
   );
 }
 
