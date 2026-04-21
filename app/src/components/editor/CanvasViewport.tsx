@@ -89,5 +89,10 @@ export function CanvasViewport({ children }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  inner: { flex: 1 },
+  // transformOrigin top-left so scale applies around (0,0) of the inner
+  // view. With the default center origin the focal-point math drifts —
+  // zoom would pull toward the view center instead of the pinch midpoint.
+  // Kept as a static style so reanimated doesn't strip it from the
+  // animated style object.
+  inner: { flex: 1, transformOrigin: 'top left' },
 });
