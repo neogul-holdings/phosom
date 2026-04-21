@@ -366,7 +366,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
-            <CanvasViewport>
+            <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
               <EditorCanvas
                 ref={canvasRef}
                 preset={preset}

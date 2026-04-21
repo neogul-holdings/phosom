@@ -1,12 +1,15 @@
-// Viewport wrapper that adds two-finger pinch-zoom and two-finger pan on
-// top of the canvas. Two-finger gating avoids conflict with single-finger
-// element pan/pinch handled by EditableElement — the element gestures
-// keep working, and the viewport only claims multi-touch interactions.
+// Viewport wrapper that adds pinch-zoom and pan on top of the canvas.
 //
-// Zoom is anchored to the pinch focal point so the pixel under the user's
-// fingers stays put. Scale is clamped to [MIN_SCALE, MAX_SCALE]; there is
-// no translation clamp — the canvas can be panned off-screen freely,
-// matching the behaviour of most drawing apps.
+// Pinch is always two-finger. Pan is gated by the `singleFingerPan` prop:
+// when true (no element selected), a single-finger drag on the canvas
+// moves the whole viewport. When false (an element is selected), pan
+// requires two fingers so single-finger drags fall through to the
+// element's pan gesture.
+//
+// Zoom is anchored to the pinch focal point so the pixel under the
+// user's fingers stays put. Scale is clamped to [MIN_SCALE, MAX_SCALE];
+// there is no translation clamp — the canvas can be panned off-screen
+// freely, matching the behaviour of most drawing apps.
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -20,10 +23,13 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 5;
 
 type Props = {
+  /** When true, a single-finger drag pans the viewport. When false, pan
+   * requires two fingers so element gestures claim single-finger drags. */
+  singleFingerPan?: boolean;
   children: React.ReactNode;
 };
 
-export function CanvasViewport({ children }: Props) {
+export function CanvasViewport({ singleFingerPan = false, children }: Props) {
   const scale = useSharedValue(1);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
@@ -51,20 +57,24 @@ export function CanvasViewport({ children }: Props) {
       scale.value = next;
     });
 
-  // minPointers(2) so single-finger drags fall through to element gestures
-  // and the tap-to-deselect Pressable. maxPointers(2) keeps three-finger
-  // gestures out of our way.
-  const pan = Gesture.Pan()
-    .minPointers(2)
-    .maxPointers(2)
-    .onStart(() => {
-      startTx.value = tx.value;
-      startTy.value = ty.value;
-    })
-    .onUpdate((e) => {
-      tx.value = startTx.value + e.translationX;
-      ty.value = startTy.value + e.translationY;
-    });
+  // Recreate the pan gesture when singleFingerPan flips so the pointer
+  // gating is always up to date.
+  const pan = React.useMemo(
+    () =>
+      Gesture.Pan()
+        .minPointers(singleFingerPan ? 1 : 2)
+        .maxPointers(2)
+        .onStart(() => {
+          startTx.value = tx.value;
+          startTy.value = ty.value;
+        })
+        .onUpdate((e) => {
+          tx.value = startTx.value + e.translationX;
+          ty.value = startTy.value + e.translationY;
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [singleFingerPan],
+  );
 
   const composed = Gesture.Simultaneous(pinch, pan);
 
