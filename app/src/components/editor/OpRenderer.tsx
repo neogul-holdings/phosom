@@ -46,6 +46,12 @@ function DrawImage({ op }: { op: DrawImageOp }) {
 }
 
 function DrawText({ op }: { op: DrawTextOp }) {
+  // RN Text has no native stroke; we approximate with a zero-offset
+  // textShadow which produces an outline-like halo in the stroke color.
+  // This preserves auto-wrap (numberOfLines) that an SVG rewrite would
+  // lose.
+  const stroke = op.strokeColor;
+  const strokeW = op.strokeWidth ?? Math.max(1, Math.round((op.fontSize ?? 24) * 0.06));
   return (
     <View
       style={{
@@ -64,6 +70,13 @@ function DrawText({ op }: { op: DrawTextOp }) {
           fontWeight: (op.weight as any) ?? '500',
           fontFamily: op.fontFamily,
           textAlign: op.align ?? 'center',
+          ...(stroke
+            ? {
+                textShadowColor: stroke,
+                textShadowOffset: { width: 0, height: 0 },
+                textShadowRadius: strokeW,
+              }
+            : null),
         }}>
         {op.text}
       </Text>
