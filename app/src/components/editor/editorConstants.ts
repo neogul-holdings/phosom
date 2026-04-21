@@ -1,7 +1,7 @@
 // Shared constants for editor tool panels. Keeping them out of the screen
 // file lets panels be iterated on in isolation.
 
-export type Tool = 'photo' | 'text' | 'sticker' | 'draw' | 'bg';
+export type Tool = 'photo' | 'camera' | 'text' | 'sticker' | 'draw' | 'bg';
 
 export const TEXT_FONTS = [
   { id: 'sans', label: 'Pretendard', family: 'System', weight: '600' as const },

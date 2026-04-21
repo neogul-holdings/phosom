@@ -60,13 +60,8 @@ export function ToolPanel({
 }: Props) {
   return (
     <View style={styles.panel}>
-      {tool === 'photo' && (
-        <PhotoTool
-          onAddPhoto={onAddPhoto}
-          onGallery={onGallery}
-          onCamera={onCamera}
-        />
-      )}
+      {tool === 'photo' && <PhotoTool onGallery={onGallery} onCamera={onCamera} />}
+      {tool === 'camera' && <CameraTool onAddPhoto={onAddPhoto} />}
       {tool === 'text' && (
         <TextTool
           onAddText={onAddText}
@@ -95,21 +90,29 @@ export function ToolPanel({
 }
 
 function PhotoTool({
-  onAddPhoto,
   onGallery,
   onCamera,
 }: {
-  onAddPhoto: () => void;
   onGallery: () => void;
   onCamera: () => void;
 }) {
   return (
     <>
-      <Text style={styles.label}>사진 영역</Text>
+      <Text style={styles.label}>이미지</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
         <PhotoToolBtn icon="image" label="갤러리" onPress={onGallery} />
         <PhotoToolBtn icon="camera" label="촬영" onPress={onCamera} />
+      </View>
+    </>
+  );
+}
+
+function CameraTool({ onAddPhoto }: { onAddPhoto: () => void }) {
+  return (
+    <>
+      <Text style={styles.label}>카메라</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
       </View>
     </>
   );
