@@ -6,6 +6,7 @@ import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
+import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import {
@@ -365,30 +366,32 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
-            <EditorCanvas
-              ref={canvasRef}
-              preset={preset}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onChangeOp={updateOp}
-              maxWidth={w}
-              maxHeight={h}
-              canCropSelected={selectedOp?.op === 'drawImage'}
-              onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
-              onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
-              onCropSelected={openCropForSelection}
-              onDeleteSelected={() => selectedId && deleteOp(selectedId)}
-              drawingOverlay={
-                tool === 'draw' ? (
-                  <DrawingBoard
-                    ref={drawRef}
-                    color={drawColor}
-                    strokeWidth={drawSize}
-                    style={{ flex: 1 }}
-                  />
-                ) : undefined
-              }
-            />
+            <CanvasViewport>
+              <EditorCanvas
+                ref={canvasRef}
+                preset={preset}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onChangeOp={updateOp}
+                maxWidth={w}
+                maxHeight={h}
+                canCropSelected={selectedOp?.op === 'drawImage'}
+                onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+                onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+                onCropSelected={openCropForSelection}
+                onDeleteSelected={() => selectedId && deleteOp(selectedId)}
+                drawingOverlay={
+                  tool === 'draw' ? (
+                    <DrawingBoard
+                      ref={drawRef}
+                      color={drawColor}
+                      strokeWidth={drawSize}
+                      style={{ flex: 1 }}
+                    />
+                  ) : undefined
+                }
+              />
+            </CanvasViewport>
           )}
         />
       </Pressable>
