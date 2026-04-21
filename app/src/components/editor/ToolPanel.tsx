@@ -149,7 +149,7 @@ function TextTool({
   setTextStrokeColor: (c: string | null) => void;
 }) {
   return (
-    <View style={{ flex: 1, gap: 6 }}>
+    <View style={{ gap: 6 }}>
       <Text style={styles.label}>텍스트</Text>
       {/* Row 1: font chips + add button */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -426,16 +426,12 @@ function PhotoToolBtn({
 }
 
 const styles = StyleSheet.create({
-  // Fixed height keeps the canvas stable when the user switches tools.
-  // Text tool content is tallest (3 rows: font chips, size+fill, stroke).
   panel: {
     paddingHorizontal: Spacing.four,
     paddingVertical: 12,
     backgroundColor: ThemeA.bg,
     borderTopWidth: 1,
     borderTopColor: ThemeA.line,
-    height: 150,
-    overflow: 'hidden',
   },
   label: { fontSize: 11, color: ThemeA.ink2, marginBottom: 8 },
   subLabel: { fontSize: 11, color: ThemeA.ink2, marginRight: 4 },
