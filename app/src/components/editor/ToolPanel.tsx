@@ -25,8 +25,6 @@ type Props = {
   onCommitDraw: () => void;
   onClearDraw: () => void;
   onBg: (c: string) => void;
-  onCropSelected: () => void;
-  cropEnabled: boolean;
   drawColor: string;
   drawSize: number;
   setDrawColor: (c: string) => void;
@@ -49,8 +47,6 @@ export function ToolPanel({
   onCommitDraw,
   onClearDraw,
   onBg,
-  onCropSelected,
-  cropEnabled,
   drawColor,
   drawSize,
   setDrawColor,
@@ -69,8 +65,6 @@ export function ToolPanel({
           onAddPhoto={onAddPhoto}
           onGallery={onGallery}
           onCamera={onCamera}
-          onCropSelected={onCropSelected}
-          cropEnabled={cropEnabled}
         />
       )}
       {tool === 'text' && (
@@ -104,14 +98,10 @@ function PhotoTool({
   onAddPhoto,
   onGallery,
   onCamera,
-  onCropSelected,
-  cropEnabled,
 }: {
   onAddPhoto: () => void;
   onGallery: () => void;
   onCamera: () => void;
-  onCropSelected: () => void;
-  cropEnabled: boolean;
 }) {
   return (
     <>
@@ -120,12 +110,6 @@ function PhotoTool({
         <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
         <PhotoToolBtn icon="image" label="갤러리" onPress={onGallery} />
         <PhotoToolBtn icon="camera" label="촬영" onPress={onCamera} />
-        <PhotoToolBtn
-          icon="crop"
-          label="자르기"
-          onPress={cropEnabled ? onCropSelected : () => {}}
-          disabled={!cropEnabled}
-        />
       </View>
     </>
   );
@@ -374,17 +358,14 @@ function PhotoToolBtn({
   icon,
   label,
   onPress,
-  disabled,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
-  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
       style={{
         flex: 1,
         paddingVertical: 10,
@@ -395,7 +376,6 @@ function PhotoToolBtn({
         borderColor: ThemeA.line,
         alignItems: 'center',
         gap: 4,
-        opacity: disabled ? 0.4 : 1,
       }}>
       <Icon name={icon} size={20} color={ThemeA.ink} />
       <Text style={{ fontSize: 10, color: ThemeA.ink2 }}>{label}</Text>

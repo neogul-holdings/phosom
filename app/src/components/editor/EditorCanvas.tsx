@@ -16,6 +16,7 @@ import { EditableElement, EditableTransform } from './EditableElement';
 import { OpRenderer } from './OpRenderer';
 import { ResizeCorner, Corner } from './ResizeCorner';
 import { RotationHandle } from './RotationHandle';
+import { SelectionPopover } from './SelectionPopover';
 
 import {
   CreateCanvasOp,
@@ -46,10 +47,30 @@ type Props = {
   capturedPhotos?: Record<string, string>;
   /** Drawing surface overlaid on the canvas at exact canvas dimensions. */
   drawingOverlay?: React.ReactNode;
+  /** Selection popover handlers — rendered anchored to the selected op. */
+  canCropSelected?: boolean;
+  onReorderSelectedUp?: () => void;
+  onReorderSelectedDown?: () => void;
+  onCropSelected?: () => void;
+  onDeleteSelected?: () => void;
 };
 
 export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function EditorCanvas(
-  { preset, selectedId, onSelect, onChangeOp, maxWidth, maxHeight, capturedPhotos, drawingOverlay },
+  {
+    preset,
+    selectedId,
+    onSelect,
+    onChangeOp,
+    maxWidth,
+    maxHeight,
+    capturedPhotos,
+    drawingOverlay,
+    canCropSelected,
+    onReorderSelectedUp,
+    onReorderSelectedDown,
+    onCropSelected,
+    onDeleteSelected,
+  },
   ref,
 ) {
   const viewRef = useRef<View>(null);
@@ -161,6 +182,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             onCommit={(newRotation) =>
               onChangeOp?.(selectedId!, { rotation: newRotation } as Partial<Operation>)
             }
+          />
+          <SelectionPopover
+            x={selectedTransform.x}
+            y={selectedTransform.y}
+            width={selectedTransform.width}
+            canvasWidth={w}
+            canCrop={canCropSelected}
+            onReorderUp={onReorderSelectedUp ?? (() => {})}
+            onReorderDown={onReorderSelectedDown ?? (() => {})}
+            onCrop={onCropSelected}
+            onDelete={onDeleteSelected ?? (() => {})}
           />
         </>
       )}

@@ -11,7 +11,6 @@ import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoa
 import { DRAW_COLORS, DRAW_SIZES, TEXT_COLORS, TEXT_FONTS, TEXT_SIZES, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
-import { LayerInspector } from '@/components/editor/LayerInspector';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
@@ -366,6 +365,11 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               onChangeOp={updateOp}
               maxWidth={w}
               maxHeight={h}
+              canCropSelected={selectedOp?.op === 'drawImage'}
+              onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+              onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+              onCropSelected={openCropForSelection}
+              onDeleteSelected={() => selectedId && deleteOp(selectedId)}
               drawingOverlay={
                 tool === 'draw' ? (
                   <DrawingBoard
@@ -382,29 +386,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       </Pressable>
 
       {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
-          combined height. LayerInspector is an absolute overlay positioned
-          just above the cluster, so it covers the canvas edge instead of
-          shrinking the canvas. */}
+          combined height. Per-selection actions are rendered inside the
+          canvas as a floating popover anchored to the selected element. */}
       <View>
-        {selectedOp && (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%' }}>
-            <LayerInspector
-              label={selectedOp.id.split('-')[0]}
-              canCrop={selectedOp.op === 'drawImage'}
-              onCrop={openCropForSelection}
-              onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
-              onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
-              onRotate={() =>
-                selectedId &&
-                updateOp(selectedId, {
-                  rotation: ((selectedOp as any).rotation ?? 0) + 15,
-                } as any)
-              }
-              onDelete={() => selectedId && deleteOp(selectedId)}
-            />
-          </View>
-        )}
-
         <ToolPanel
           tool={tool}
           onAddPhoto={addPhotoSlot}
@@ -418,8 +402,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
           onCommitDraw={commitDrawing}
           onClearDraw={() => drawRef.current?.clear()}
           onBg={setBg}
-          onCropSelected={openCropForSelection}
-          cropEnabled={selectedOp?.op === 'drawImage'}
           drawColor={drawColor}
           drawSize={drawSize}
           setDrawColor={setDrawColor}
