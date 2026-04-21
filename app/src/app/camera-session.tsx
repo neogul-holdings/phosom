@@ -12,7 +12,7 @@ import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 
-type CamState = 'preview' | 'live' | 'done';
+type CamState = 'live' | 'done';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -25,7 +25,7 @@ export default function CameraSession() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const [preset, setPreset] = useState<Preset | null>(null);
-  const [state, setState] = useState<CamState>('preview');
+  const [state, setState] = useState<CamState>('live');
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [captured, setCaptured] = useState<Record<string, string>>({});
   const [activeSlot, setActiveSlot] = useState(0);
@@ -76,10 +76,6 @@ export default function CameraSession() {
 
   const handleShutter = async () => {
     if (!preset) return;
-    if (state === 'preview') {
-      setState('live');
-      return;
-    }
     if (state === 'live') {
       try {
         const active = slots.find((s) => s.slot === activeSlot);
@@ -120,12 +116,7 @@ export default function CameraSession() {
     }
   };
 
-  const hint =
-    state === 'preview'
-      ? '프레임 안을 터치하여 카메라를 시작하세요'
-      : state === 'live'
-        ? '셔터를 눌러 사진을 촬영합니다'
-        : '모든 컷을 촬영했어요! 저장해볼까요?';
+  const hint = state === 'live' ? '셔터를 눌러 사진을 촬영합니다' : '모든 컷을 촬영했어요! 저장해볼까요?';
 
   if (!permission) {
     return <View style={{ flex: 1, backgroundColor: '#1a1612' }} />;
