@@ -1,0 +1,173 @@
+// Renders the preset frame during a camera session. Each takeCamera slot
+// progresses through three states: empty → live (active slot, shows camera
+// preview) → captured (shows the photo). Other op types render normally.
+
+import { CameraView } from 'expo-camera';
+import { Image } from 'expo-image';
+import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+
+import { Icon } from '@/components/Icon';
+import { OpRenderer } from '@/components/editor/OpRenderer';
+import { ThemeA } from '@/constants/theme';
+import {
+  CreateCanvasOp,
+  Operation,
+  Preset,
+  TakeCameraOp,
+  getCanvas,
+  getRenderOps,
+} from '@/lib/operations';
+
+export type CameraFrameHandle = {
+  /** Capture the visible frame (including captured photos + decorations). */
+  capture: () => Promise<string>;
+};
+
+type Props = {
+  preset: Preset;
+  /** Currently active slot index for the live preview. */
+  activeSlot: number;
+  /** URI per takeCamera op id for slots already captured. */
+  captured: Record<string, string>;
+  /** expo-camera facing. */
+  facing: 'front' | 'back';
+  maxWidth: number;
+  maxHeight: number;
+  /** Pass the ref to allow the parent to drive shutter via capture(). */
+  cameraRef?: React.MutableRefObject<CameraView | null>;
+};
+
+export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function CameraFrameView(
+  { preset, activeSlot, captured, facing, maxWidth, maxHeight, cameraRef },
+  ref,
+) {
+  const frameRef = useRef<View>(null);
+  const canvas: CreateCanvasOp = getCanvas(preset);
+  const ops = getRenderOps(preset);
+
+  const ratio = canvas.width / canvas.height;
+  const boxRatio = maxWidth / maxHeight;
+  let w: number;
+  let h: number;
+  if (ratio > boxRatio) {
+    w = maxWidth;
+    h = maxWidth / ratio;
+  } else {
+    h = maxHeight;
+    w = maxHeight * ratio;
+  }
+  const scale = w / canvas.width;
+
+  useImperativeHandle(ref, () => ({
+    capture: async () => {
+      if (!frameRef.current) throw new Error('Frame not ready');
+      return await captureRef(frameRef.current, { format: 'png', quality: 1 });
+    },
+  }));
+
+  return (
+    <View
+      ref={frameRef}
+      collapsable={false}
+      style={{
+        width: w,
+        height: h,
+        backgroundColor: canvas.background ?? '#fff',
+        overflow: 'hidden',
+        shadowColor: '#000',
+        shadowOpacity: 0.4,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 12 },
+        elevation: 12,
+      }}>
+      {ops.map((op) => {
+        const x = (op as any).x * scale;
+        const y = (op as any).y * scale;
+        const wi = (op as any).width * scale;
+        const hi = (op as any).height * scale;
+        const rot = (op as any).rotation ?? 0;
+        const layerStyle = {
+          position: 'absolute' as const,
+          left: x,
+          top: y,
+          width: wi,
+          height: hi,
+          transform: [{ rotate: `${rot}deg` }],
+        };
+        if (op.op === 'takeCamera') {
+          const slot = (op as TakeCameraOp).slot;
+          const photo = captured[op.id];
+          if (photo) {
+            return (
+              <View key={op.id} style={layerStyle}>
+                <Image source={{ uri: photo }} style={{ flex: 1 }} contentFit="cover" />
+              </View>
+            );
+          }
+          if (slot === activeSlot) {
+            return (
+              <View key={op.id} style={[layerStyle, { overflow: 'hidden', backgroundColor: '#1a1a1a' }]}>
+                <CameraView
+                  ref={(r) => {
+                    if (cameraRef) cameraRef.current = r;
+                  }}
+                  style={StyleSheet.absoluteFill}
+                  facing={facing}
+                />
+                <View style={styles.liveBadge}>
+                  <View style={styles.liveDot} />
+                  <Text style={styles.liveText}>LIVE</Text>
+                </View>
+              </View>
+            );
+          }
+          return (
+            <View key={op.id} style={[layerStyle, styles.emptySlot]}>
+              <View style={styles.emptySlotIcon}>
+                <Icon name="camera" size={16} color={ThemeA.muted} />
+              </View>
+            </View>
+          );
+        }
+        // drawImage / drawText — render normally.
+        return (
+          <View key={op.id} style={layerStyle}>
+            <OpRenderer op={op as Operation} />
+          </View>
+        );
+      })}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  emptySlot: {
+    backgroundColor: '#f6f0e5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySlotIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  liveBadge: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#ff4e4e' },
+  liveText: { fontSize: 9, fontWeight: '700', color: '#ff4e4e' },
+});
