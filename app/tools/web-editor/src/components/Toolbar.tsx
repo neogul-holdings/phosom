@@ -8,6 +8,7 @@ type Props = {
   onAddImage: (file: File) => void;
   onAddCameraSlot: () => void;
   onReorder: (dir: 'up' | 'down') => void;
+  onDuplicate: () => void;
   onDelete: () => void;
   canAct: boolean;
   bg: string;
@@ -24,6 +25,7 @@ export function Toolbar({
   onAddImage,
   onAddCameraSlot,
   onReorder,
+  onDuplicate,
   onDelete,
   canAct,
   bg,
@@ -109,6 +111,9 @@ export function Toolbar({
         </button>
         <button disabled={!canAct} onClick={() => onReorder('down')}>
           ▼ 아래로
+        </button>
+        <button disabled={!canAct} onClick={onDuplicate}>
+          복제
         </button>
         <button disabled={!canAct} onClick={onDelete} className="danger">
           🗑 삭제

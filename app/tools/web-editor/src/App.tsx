@@ -58,6 +58,18 @@ function App() {
     setSelectedId(op.id);
   }, []);
 
+  const duplicateOp = useCallback((id: string) => {
+    setPreset((prev) => {
+      const op = prev.operations.find((o) => o.id === id);
+      if (!op) return prev;
+      const clone = { ...op, id: uid(op.op) } as Operation;
+      if ('x' in clone) (clone as { x: number }).x += 20;
+      if ('y' in clone) (clone as { y: number }).y += 20;
+      setSelectedId(clone.id);
+      return { ...prev, operations: [...prev.operations, clone] };
+    });
+  }, []);
+
   const deleteOp = useCallback((id: string) => {
     setPreset((prev) => ({
       ...prev,
@@ -243,6 +255,7 @@ function App() {
         onAddImage={onAddImage}
         onAddCameraSlot={onAddCameraSlot}
         onReorder={(d) => selectedId && reorderOp(selectedId, d)}
+        onDuplicate={() => selectedId && duplicateOp(selectedId)}
         onDelete={() => selectedId && deleteOp(selectedId)}
         canAct={!!selectedId}
         bg={canvas.background ?? '#ffffff'}
