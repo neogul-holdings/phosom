@@ -79,11 +79,6 @@ pipeline {
                             sh "docker build -t ${WEB_IMAGE}:${IMAGE_TAG} ./web"
                             sh "docker push ${WEB_IMAGE}:${IMAGE_TAG}"
                         }
-
-                        if (env.BACKEND_CHANGED == "false" && env.WEB_CHANGED == "false") {
-                            echo "변경사항 없음, Docker 빌드 스킵"
-                            return
-                        }
                     }
                 }
             }
@@ -140,7 +135,7 @@ pipeline {
                 mattermostSend(
                     endpoint: env.MATTERMOST_URL,
                     color: 'danger',
-                    message: "❌ **[${env.BRANCH_NAME == 'develop' ? '배포' : '빌드'} 실패] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}\n🔗 [상세 로그](${env.BUILD_URL}console)\n\`\`\`\n${log}\n\`\`\`"
+                    message: "❌ **[${env.BRANCH_NAME == 'develop' ? '배포' : '빌드'} 실패] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}\n🔗 [상세 로그](${env.BUILD_URL}console)\n```\n${log}\n```"
                 )
             }
         }
