@@ -1,121 +1,233 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useCallback, useMemo, useState } from 'react';
+
+import { EditorCanvas } from './components/EditorCanvas';
+import { Inspector } from './components/Inspector';
+import { Toolbar } from './components/Toolbar';
+import {
+  emptyPreset,
+  getCanvas,
+  uid,
+  type CreateCanvasOp,
+  type DrawImageOp,
+  type DrawTextOp,
+  type Operation,
+  type Preset,
+  type TakeCameraOp,
+} from './lib/operations';
+import {
+  loadPreset,
+  packPreset,
+  triggerDownload,
+} from './lib/preset';
+
+import './App.css';
+
+type AssetEntry = { archivePath: string; blob: Blob };
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [preset, setPreset] = useState<Preset>(() =>
+    emptyPreset('새 프레임', 1080, 1920, '#ffffff'),
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Map from blob: URL → archive path + blob. Used on save to re-embed.
+  const [assets, setAssets] = useState<Map<string, AssetEntry>>(new Map());
+
+  const canvas: CreateCanvasOp = getCanvas(preset);
+  const selectedOp =
+    preset.operations.find((o) => o.id === selectedId) ?? null;
+
+  const updateOp = useCallback(
+    (id: string, patch: Partial<Operation>) => {
+      setPreset((prev) => ({
+        ...prev,
+        operations: prev.operations.map((o) =>
+          o.id === id ? ({ ...o, ...patch } as Operation) : o,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const addOp = useCallback((op: Operation) => {
+    setPreset((prev) => ({ ...prev, operations: [...prev.operations, op] }));
+    setSelectedId(op.id);
+  }, []);
+
+  const deleteOp = useCallback((id: string) => {
+    setPreset((prev) => ({
+      ...prev,
+      operations: prev.operations.filter((o) => o.id !== id),
+    }));
+    setSelectedId(null);
+  }, []);
+
+  const reorderOp = useCallback((id: string, dir: 'up' | 'down') => {
+    setPreset((prev) => {
+      const ops = [...prev.operations];
+      const i = ops.findIndex((o) => o.id === id);
+      if (i < 0) return prev;
+      // Skip index 0 (createCanvas).
+      const j = dir === 'up' ? i + 1 : i - 1;
+      if (j < 1 || j >= ops.length) return prev;
+      [ops[i], ops[j]] = [ops[j], ops[i]];
+      return { ...prev, operations: ops };
+    });
+  }, []);
+
+  const onNew = () => {
+    setPreset(emptyPreset('새 프레임', 1080, 1920, '#ffffff'));
+    setSelectedId(null);
+    setAssets(new Map());
+  };
+
+  const onOpenFile = async (file: File) => {
+    try {
+      const loaded = await loadPreset(file);
+      const nextAssets = new Map<string, AssetEntry>();
+      // For each resolved op, re-index the blob URL → archive path mapping
+      // so we can save back to zip without losing assets.
+      for (const op of loaded.resolvedOperations) {
+        if (op.op === 'drawImage' || op.op === 'takeCamera') {
+          const src = (op as DrawImageOp | TakeCameraOp).source;
+          if (src && src.startsWith('blob:')) {
+            const orig = loaded.preset.operations.find((p) => p.id === op.id) as
+              | DrawImageOp
+              | TakeCameraOp
+              | undefined;
+            const archivePath = orig?.source;
+            if (archivePath && archivePath.startsWith('assets/')) {
+              const blob = loaded.assets.get(archivePath);
+              if (blob) nextAssets.set(src, { archivePath, blob });
+            }
+          }
+        }
+      }
+      setPreset({
+        ...loaded.preset,
+        operations: loaded.resolvedOperations,
+      });
+      setSelectedId(null);
+      setAssets(nextAssets);
+    } catch (e) {
+      console.error(e);
+      alert('프리셋 로드 실패: ' + (e as Error).message);
+    }
+  };
+
+  const onSave = async () => {
+    try {
+      const blob = await packPreset({ preset, assetsByBlobUrl: assets });
+      const filename = `${preset.meta.id || 'preset'}.frame.preset`;
+      triggerDownload(blob, filename);
+    } catch (e) {
+      console.error(e);
+      alert('저장 실패: ' + (e as Error).message);
+    }
+  };
+
+  const centerRect = useMemo(() => {
+    const w = Math.round(canvas.width * 0.5);
+    const h = Math.round(canvas.height * 0.15);
+    return {
+      x: (canvas.width - w) / 2,
+      y: (canvas.height - h) / 2,
+      width: w,
+      height: h,
+    };
+  }, [canvas.width, canvas.height]);
+
+  const onAddText = () => {
+    const op: DrawTextOp = {
+      op: 'drawText',
+      id: uid('text'),
+      ...centerRect,
+      text: '새 텍스트',
+      fontSize: Math.round(canvas.width * 0.07),
+      color: '#2b2418',
+      align: 'center',
+      weight: '600',
+    };
+    addOp(op);
+  };
+
+  const onAddImage = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const archivePath = `assets/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`;
+    setAssets((prev) => {
+      const next = new Map(prev);
+      next.set(url, { archivePath, blob: file });
+      return next;
+    });
+    const w = Math.round(canvas.width * 0.6);
+    const h = Math.round(canvas.height * 0.4);
+    const op: DrawImageOp = {
+      op: 'drawImage',
+      id: uid('img'),
+      x: (canvas.width - w) / 2,
+      y: (canvas.height - h) / 2,
+      width: w,
+      height: h,
+      source: url,
+      kind: 'image',
+    };
+    addOp(op);
+  };
+
+  const onAddCameraSlot = () => {
+    const existing = preset.operations.filter((o) => o.op === 'takeCamera').length;
+    const w = Math.round(canvas.width * 0.7);
+    const h = Math.round(w * 1.2);
+    const op: TakeCameraOp = {
+      op: 'takeCamera',
+      id: uid('cam'),
+      x: (canvas.width - w) / 2,
+      y: (canvas.height - h) / 2,
+      width: w,
+      height: h,
+      slot: existing,
+    };
+    addOp(op);
+  };
+
+  const updateCanvas = (patch: Partial<CreateCanvasOp>) => {
+    setPreset((prev) => ({
+      ...prev,
+      operations: prev.operations.map((o, i) =>
+        i === 0 && o.op === 'createCanvas' ? ({ ...o, ...patch } as CreateCanvasOp) : o,
+      ),
+    }));
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    <div className="app">
+      <Toolbar
+        onOpenFile={onOpenFile}
+        onSave={onSave}
+        onNew={onNew}
+        onAddText={onAddText}
+        onAddImage={onAddImage}
+        onAddCameraSlot={onAddCameraSlot}
+        onReorder={(d) => selectedId && reorderOp(selectedId, d)}
+        onDelete={() => selectedId && deleteOp(selectedId)}
+        canAct={!!selectedId}
+        bg={canvas.background ?? '#ffffff'}
+        onChangeBg={(bg) => updateCanvas({ background: bg })}
+        canvasName={preset.meta.name}
+        onRename={(name) =>
+          setPreset((prev) => ({ ...prev, meta: { ...prev.meta, name } }))
+        }
+      />
+      <div className="workspace">
+        <EditorCanvas
+          preset={preset}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onChangeOp={updateOp}
+        />
+        <Inspector op={selectedOp} onChange={updateOp} />
+      </div>
+    </div>
+  );
 }
 
-export default App
+export default App;
