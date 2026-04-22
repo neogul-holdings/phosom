@@ -6,6 +6,7 @@ import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
+import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import {
@@ -365,38 +366,45 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
-            <EditorCanvas
-              ref={canvasRef}
-              preset={preset}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onChangeOp={updateOp}
-              maxWidth={w}
-              maxHeight={h}
-              canCropSelected={selectedOp?.op === 'drawImage'}
-              onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
-              onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
-              onCropSelected={openCropForSelection}
-              onDeleteSelected={() => selectedId && deleteOp(selectedId)}
-              drawingOverlay={
-                tool === 'draw' ? (
-                  <DrawingBoard
-                    ref={drawRef}
-                    color={drawColor}
-                    strokeWidth={drawSize}
-                    style={{ flex: 1 }}
-                  />
-                ) : undefined
-              }
-            />
+            <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
+              <EditorCanvas
+                ref={canvasRef}
+                preset={preset}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onChangeOp={updateOp}
+                maxWidth={w}
+                maxHeight={h}
+                canCropSelected={selectedOp?.op === 'drawImage'}
+                onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+                onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+                onCropSelected={openCropForSelection}
+                onDeleteSelected={() => selectedId && deleteOp(selectedId)}
+                drawingOverlay={
+                  tool === 'draw' ? (
+                    <DrawingBoard
+                      ref={drawRef}
+                      color={drawColor}
+                      strokeWidth={drawSize}
+                      style={{ flex: 1 }}
+                    />
+                  ) : undefined
+                }
+              />
+            </CanvasViewport>
           )}
         />
       </Pressable>
 
-      {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
-          combined height. Per-selection actions are rendered inside the
-          canvas as a floating popover anchored to the selected element. */}
+      {/* Bottom cluster: ToolPanel + ToolRail stay in flow. The panel is
+          wrapped in a fixed-height slot anchored to the bottom so the
+          canvas area above stays the same size regardless of which tool
+          tab is active. Short panels leave transparent space above them
+          instead of stretching the canvas. Per-selection actions are
+          rendered inside the canvas as a floating popover anchored to
+          the selected element. */}
       <View>
+        <View style={{ height: 150, justifyContent: 'flex-end' }}>
         <ToolPanel
           tool={tool}
           onAddPhoto={addPhotoSlot}
@@ -423,6 +431,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
           setTextSizeMultiplier={setTextSizeMultiplier}
           setTextStrokeColor={setTextStrokeColor}
         />
+        </View>
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
       </View>

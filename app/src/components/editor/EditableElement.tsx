@@ -1,16 +1,18 @@
-// Wraps an editor element with pan/pinch/rotate gestures.
+// Wraps an editor element with a pan gesture for moving.
 //
 // Layout lives on a plain View (static left/top/width/height) so Yoga
 // measures synchronously; this is important because children use percent
 // sizing. Rotation lives on an inner Animated.View so the canvas-level
 // rotation handle can drive it on the UI thread via a shared value.
 //
-// Pan and pinch commit on every gesture update (not on release). That
-// keeps the transform prop exactly in sync with the on-screen position,
-// which in turn keeps the canvas-level corner handles and rotation
-// handle glued to the element during a drag instead of snapping forward
-// only on release. The cost is O(frames) setStates during an active
-// gesture — fine for a single selected element.
+// Pan commits on every gesture update (not on release) so the canvas-
+// level corner handles and rotation handle stay glued to the element
+// during a drag instead of snapping forward only on release. The cost
+// is O(frames) setStates during an active gesture — fine for a single
+// selected element. Resize is handled by the corner handles; pinch and
+// rotate gestures on the element itself are intentionally disabled so
+// that two-finger gestures on the canvas are consumed by the viewport
+// (pan + zoom).
 
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -29,7 +31,6 @@ export type EditableTransform = {
 
 type Props = {
   transform: EditableTransform;
-  minSize?: number;
   selected?: boolean;
   locked?: boolean;
   onSelect?: () => void;
@@ -41,7 +42,6 @@ export function EditableElement({
   transform,
   selected = false,
   locked = false,
-  minSize = 24,
   onSelect,
   onChange,
   children,
@@ -50,9 +50,6 @@ export function EditableElement({
   // from worklets without any JS-thread ref plumbing.
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
-  const startW = useSharedValue(0);
-  const startH = useSharedValue(0);
-  const startRot = useSharedValue(0);
 
   const emit = (t: EditableTransform) => onChange?.(t);
 
@@ -72,46 +69,6 @@ export function EditableElement({
       });
     });
 
-  const pinch = Gesture.Pinch()
-    .enabled(!locked && selected)
-    .onStart(() => {
-      startX.value = transform.x;
-      startY.value = transform.y;
-      startW.value = transform.width;
-      startH.value = transform.height;
-    })
-    .onUpdate((e) => {
-      const s = Math.max(0.2, e.scale);
-      const newW = Math.max(minSize, startW.value * s);
-      const newH = Math.max(minSize, startH.value * s);
-      const cx = startX.value + startW.value / 2;
-      const cy = startY.value + startH.value / 2;
-      runOnJS(emit)({
-        x: cx - newW / 2,
-        y: cy - newH / 2,
-        width: newW,
-        height: newH,
-        rotation: transform.rotation,
-      });
-    });
-
-  const rotate = Gesture.Rotation()
-    .enabled(!locked && selected)
-    .onStart(() => {
-      startRot.value = transform.rotation;
-    })
-    .onUpdate((e) => {
-      runOnJS(emit)({
-        x: transform.x,
-        y: transform.y,
-        width: transform.width,
-        height: transform.height,
-        rotation: startRot.value + (e.rotation * 180) / Math.PI,
-      });
-    });
-
-  const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
-
   return (
     <View
       collapsable={false}
@@ -122,7 +79,7 @@ export function EditableElement({
         width: transform.width,
         height: transform.height,
       }}>
-      <GestureDetector gesture={composed}>
+      <GestureDetector gesture={pan}>
         <View
           style={[
             StyleSheet.absoluteFill,
