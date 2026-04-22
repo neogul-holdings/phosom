@@ -1,0 +1,109 @@
+// Renders a single operation (non-canvas) inside the editor canvas,
+// in canvas-native pixel coordinates. Pure render — no gestures.
+
+import { Image } from 'expo-image';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Icon } from '@/components/Icon';
+import { ThemeA } from '@/constants/theme';
+import {
+  DrawImageOp,
+  DrawTextOp,
+  Operation,
+  TakeCameraOp,
+} from '@/lib/operations';
+
+type Props = {
+  op: Operation;
+  /** Preview mode for captured photos in camera/editor playback. */
+  capturedPhoto?: string;
+};
+
+export function OpRenderer({ op, capturedPhoto }: Props) {
+  if (op.op === 'drawImage') return <DrawImage op={op as DrawImageOp} />;
+  if (op.op === 'drawText') return <DrawText op={op as DrawTextOp} />;
+  if (op.op === 'takeCamera') return <TakeCamera op={op as TakeCameraOp} capturedPhoto={capturedPhoto} />;
+  return null;
+}
+
+function DrawImage({ op }: { op: DrawImageOp }) {
+  return (
+    <View style={{ width: '100%', height: '100%', opacity: op.opacity ?? 1 }}>
+      <Image
+        source={{ uri: op.source }}
+        style={StyleSheet.absoluteFill}
+        contentFit="contain"
+      />
+    </View>
+  );
+}
+
+function DrawText({ op }: { op: DrawTextOp }) {
+  return (
+    <View
+      style={{
+        width: '100%',
+        height: '100%',
+        opacity: op.opacity ?? 1,
+        alignItems:
+          op.align === 'right' ? 'flex-end' : op.align === 'left' ? 'flex-start' : 'center',
+        justifyContent: 'center',
+      }}>
+      <Text
+        numberOfLines={3}
+        style={{
+          color: op.color ?? ThemeA.ink,
+          fontSize: op.fontSize ?? 24,
+          fontWeight: (op.weight as any) ?? '500',
+          fontFamily: op.fontFamily,
+          textAlign: op.align ?? 'center',
+        }}>
+        {op.text}
+      </Text>
+    </View>
+  );
+}
+
+function TakeCamera({ op, capturedPhoto }: { op: TakeCameraOp; capturedPhoto?: string }) {
+  if (capturedPhoto) {
+    return (
+      <Image
+        source={{ uri: capturedPhoto }}
+        style={{ width: '100%', height: '100%' }}
+        contentFit="cover"
+      />
+    );
+  }
+  return (
+    <View style={styles.slot}>
+      <View style={styles.slotIcon}>
+        <Icon name="camera" size={18} color={ThemeA.muted} />
+      </View>
+      <Text style={styles.slotLabel}>사진 {op.slot + 1}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  slot: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#f6f0e5',
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: '#d4c5a9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  slotIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slotLabel: { fontSize: 11, color: ThemeA.muted, fontWeight: '600' },
+});
