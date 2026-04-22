@@ -192,19 +192,28 @@ function App() {
       next.set(url, { archivePath, blob: file });
       return next;
     });
-    const w = Math.round(canvas.width * 0.6);
-    const h = Math.round(canvas.height * 0.4);
-    const op: DrawImageOp = {
-      op: 'drawImage',
-      id: uid('img'),
-      x: (canvas.width - w) / 2,
-      y: (canvas.height - h) / 2,
-      width: w,
-      height: h,
-      source: url,
-      kind: 'image',
+    const place = (nw: number, nh: number) => {
+      const maxW = canvas.width * 0.8;
+      const maxH = canvas.height * 0.8;
+      const scale = Math.min(maxW / nw, maxH / nh);
+      const w = Math.round(nw * scale);
+      const h = Math.round(nh * scale);
+      const op: DrawImageOp = {
+        op: 'drawImage',
+        id: uid('img'),
+        x: Math.round((canvas.width - w) / 2),
+        y: Math.round((canvas.height - h) / 2),
+        width: w,
+        height: h,
+        source: url,
+        kind: 'image',
+      };
+      addOp(op);
     };
-    addOp(op);
+    const img = new Image();
+    img.onload = () => place(img.naturalWidth, img.naturalHeight);
+    img.onerror = () => place(canvas.width * 0.6, canvas.height * 0.6);
+    img.src = url;
   };
 
   const onAddCameraSlot = () => {
