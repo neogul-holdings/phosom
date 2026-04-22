@@ -31,8 +31,6 @@ USER appuser
 
 COPY --from=builder /app/build/libs/*.jar app.jar
 
-ENV JAVA_OPTS="-Xms1g -Xmx1g"
-
 EXPOSE 8080
 
-ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
