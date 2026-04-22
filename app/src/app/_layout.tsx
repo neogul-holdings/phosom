@@ -1,0 +1,29 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { ThemeA } from '@/constants/theme';
+
+export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: ThemeA.bg }}>
+      <SafeAreaProvider>
+        <StatusBar style="dark" backgroundColor={ThemeA.bg} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: ThemeA.bg },
+            animation: 'slide_from_right',
+          }}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+          <Stack.Screen name="create-layout" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="editor" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="camera-session" options={{ animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="market" options={{ animation: 'slide_from_right' }} />
+        </Stack>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

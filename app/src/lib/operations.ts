@@ -1,0 +1,164 @@
+// Operation schema for frame presets.
+//
+// A frame preset is an ordered list of operations. Each operation is a
+// uniform object shape so new operations (filters, adjustments, effects)
+// can be added without changing the engine contract.
+//
+// Ordering: list index = z-order (earlier = behind). The first operation
+// must be `createCanvas`, which establishes the document dimensions.
+
+export type OperationId = string;
+
+export type BaseOperation = {
+  /** Discriminator for the operation. */
+  op: 'createCanvas' | 'drawImage' | 'drawText' | 'takeCamera';
+  /** Stable identifier for selection, updates, addressing. */
+  id: OperationId;
+  /** Toggle without deleting. */
+  visible?: boolean;
+  /** Locked layers cannot be selected in the editor. */
+  locked?: boolean;
+};
+
+export type Transform = {
+  /** Top-left in canvas coordinates (pixels). */
+  x: number;
+  y: number;
+  /** Bounding-box size in canvas pixels. */
+  width: number;
+  height: number;
+  /** Degrees, clockwise, around the bbox center. */
+  rotation?: number;
+};
+
+export type CreateCanvasOp = BaseOperation & {
+  op: 'createCanvas';
+  /** Canvas size in logical pixels. */
+  width: number;
+  height: number;
+  /** Background fill (css color). */
+  background?: string;
+};
+
+export type DrawImageOp = BaseOperation & Transform & {
+  op: 'drawImage';
+  /** Archive-relative ("assets/sticker.png") or absolute/remote URI. */
+  source: string;
+  /** Used for stickers/backgrounds/drawings to tag categories. */
+  kind?: 'image' | 'sticker' | 'drawing' | 'background';
+  opacity?: number;
+};
+
+export type DrawTextOp = BaseOperation & Transform & {
+  op: 'drawText';
+  text: string;
+  fontFamily?: string;
+  fontSize: number;
+  color: string;
+  align?: 'left' | 'center' | 'right';
+  weight?: number | 'normal' | 'bold' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
+  opacity?: number;
+};
+
+/**
+ * Photo area. At capture time, the app shoots a photo into this slot.
+ * The `slot` index orders multi-shot presets (0 first, 1 second, ...).
+ * `source` becomes the captured image after shooting.
+ */
+export type TakeCameraOp = BaseOperation & Transform & {
+  op: 'takeCamera';
+  slot: number;
+  source?: string;
+  facing?: 'front' | 'back';
+};
+
+export type Operation = CreateCanvasOp | DrawImageOp | DrawTextOp | TakeCameraOp;
+
+export type PresetMeta = {
+  /** Preset identifier (uuid-like). */
+  id: string;
+  /** User-facing name. */
+  name: string;
+  /** Free-text description. */
+  description?: string;
+  /** Creation timestamp (ms). */
+  createdAt: number;
+  /** Last modification timestamp (ms). */
+  updatedAt: number;
+  /** Tags for search. */
+  tags?: string[];
+  /** Layout kind — 'polaroid' | 'multi' | 'empty'. */
+  type?: string;
+  /** Layout variant identifier (e.g. 'mv', 'msq', 'ph'). */
+  layout?: string;
+  /** Author username or display name. */
+  author?: string;
+  /** Preset format version (semver). */
+  schemaVersion: string;
+  /** Thumbnail filename inside the archive. */
+  thumbnail?: string;
+};
+
+export type Preset = {
+  meta: PresetMeta;
+  /** Ordered render list. operations[0] must be `createCanvas`. */
+  operations: Operation[];
+};
+
+export const SCHEMA_VERSION = '1.0.0';
+
+export function emptyPreset(
+  name: string,
+  width: number,
+  height: number,
+  background: string = '#ffffff',
+): Preset {
+  const now = Date.now();
+  return {
+    meta: {
+      id: `preset-${now}`,
+      name,
+      createdAt: now,
+      updatedAt: now,
+      schemaVersion: SCHEMA_VERSION,
+    },
+    operations: [
+      {
+        op: 'createCanvas',
+        id: 'canvas',
+        width,
+        height,
+        background,
+      },
+    ],
+  };
+}
+
+/** Does the first operation define the canvas? If not, prepend a default one. */
+export function ensureCanvas(preset: Preset): Preset {
+  if (preset.operations[0]?.op === 'createCanvas') return preset;
+  return {
+    ...preset,
+    operations: [
+      { op: 'createCanvas', id: 'canvas', width: 1080, height: 1920, background: '#ffffff' },
+      ...preset.operations,
+    ],
+  };
+}
+
+export function getCanvas(preset: Preset): CreateCanvasOp {
+  const first = preset.operations[0];
+  if (first?.op === 'createCanvas') return first;
+  return { op: 'createCanvas', id: 'canvas', width: 1080, height: 1920, background: '#ffffff' };
+}
+
+export function getRenderOps(preset: Preset): Exclude<Operation, CreateCanvasOp>[] {
+  return preset.operations.filter((o) => o.op !== 'createCanvas') as Exclude<
+    Operation,
+    CreateCanvasOp
+  >[];
+}
+
+export function uid(prefix = 'op') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
