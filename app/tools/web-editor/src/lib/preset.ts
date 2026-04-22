@@ -9,10 +9,10 @@
 import JSZip from 'jszip';
 
 import {
-  DrawImageOp,
-  Operation,
-  Preset,
   SCHEMA_VERSION,
+  type DrawImageOp,
+  type Operation,
+  type Preset,
 } from './operations';
 
 export type AssetMap = Map<string, Blob>;
