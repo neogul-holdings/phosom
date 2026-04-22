@@ -584,3 +584,6 @@ logs/
 **/application-local.properties
 
 **/jacoco/
+
+# Claude Code worktrees
+.claude/worktrees/
