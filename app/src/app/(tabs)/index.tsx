@@ -40,9 +40,6 @@ export default function HomeScreen() {
           <Pressable style={styles.iconBtn}>
             <Icon name="search" size={20} color={ThemeA.ink} />
           </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => router.push('/market')}>
-            <Icon name="store" size={20} color={ThemeA.ink} />
-          </Pressable>
           <Pressable style={styles.iconBtn}>
             <Icon name="bookmark" size={20} color={ThemeA.ink} />
           </Pressable>
@@ -99,16 +96,16 @@ export default function HomeScreen() {
       {/* quick actions */}
       <View style={styles.quickRow}>
         <Pressable
+          style={[styles.quickBtn, { backgroundColor: ThemeA.cream }]}
+          onPress={() => router.push('/market')}>
+          <Icon name="store" size={20} color={ThemeA.ink} />
+          <Text style={[styles.quickLabel, { color: ThemeA.ink }]}>마켓</Text>
+        </Pressable>
+        <Pressable
           style={[styles.quickBtn, { backgroundColor: ThemeA.ink }]}
           onPress={() => router.push('/(tabs)/create')}>
           <Icon name="plus" size={20} color="#fff" />
-          <Text style={[styles.quickLabel, { color: '#fff' }]}>새 프레임 만들기</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.quickBtn, { backgroundColor: ThemeA.cream }]}
-          onPress={() => router.push('/(tabs)/camera')}>
-          <Icon name="camera" size={20} color={ThemeA.ink} />
-          <Text style={[styles.quickLabel, { color: ThemeA.ink }]}>바로 촬영</Text>
+          <Text style={[styles.quickLabel, { color: '#fff' }]}>새 프레임</Text>
         </Pressable>
       </View>
 

@@ -8,10 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
-import { DRAW_COLORS, DRAW_SIZES, TEXT_COLORS, TEXT_FONTS, TEXT_SIZES, Tool } from '@/components/editor/editorConstants';
+import {
+  DRAW_COLORS,
+  DRAW_SIZES,
+  TEXT_COLORS,
+  TEXT_FONTS,
+  TEXT_SIZE_DEFAULT_MULTIPLIER,
+  Tool,
+} from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
-import { LayerInspector } from '@/components/editor/LayerInspector';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
@@ -110,7 +116,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [textDraft, setTextDraft] = useState('');
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
-  const [textSizeId, setTextSizeId] = useState(TEXT_SIZES[2].id); // 'md'
+  const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
+  const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
@@ -251,13 +258,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       return;
     }
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
-    const size = TEXT_SIZES.find((s) => s.id === textSizeId) ?? TEXT_SIZES[2];
     addOp({
       op: 'drawText',
       id: uid('text'),
       text: textDraft,
-      fontSize: Math.round(canvasOp.width * size.multiplier),
+      fontSize: Math.round(canvasOp.width * textSizeMultiplier),
       color: textColor,
+      strokeColor: textStrokeColor ?? undefined,
       fontFamily: font.family === 'System' ? undefined : font.family,
       align: 'center',
       weight: font.weight,
@@ -366,6 +373,11 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               onChangeOp={updateOp}
               maxWidth={w}
               maxHeight={h}
+              canCropSelected={selectedOp?.op === 'drawImage'}
+              onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+              onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+              onCropSelected={openCropForSelection}
+              onDeleteSelected={() => selectedId && deleteOp(selectedId)}
               drawingOverlay={
                 tool === 'draw' ? (
                   <DrawingBoard
@@ -382,29 +394,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       </Pressable>
 
       {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
-          combined height. LayerInspector is an absolute overlay positioned
-          just above the cluster, so it covers the canvas edge instead of
-          shrinking the canvas. */}
+          combined height. Per-selection actions are rendered inside the
+          canvas as a floating popover anchored to the selected element. */}
       <View>
-        {selectedOp && (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%' }}>
-            <LayerInspector
-              label={selectedOp.id.split('-')[0]}
-              canCrop={selectedOp.op === 'drawImage'}
-              onCrop={openCropForSelection}
-              onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
-              onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
-              onRotate={() =>
-                selectedId &&
-                updateOp(selectedId, {
-                  rotation: ((selectedOp as any).rotation ?? 0) + 15,
-                } as any)
-              }
-              onDelete={() => selectedId && deleteOp(selectedId)}
-            />
-          </View>
-        )}
-
         <ToolPanel
           tool={tool}
           onAddPhoto={addPhotoSlot}
@@ -418,18 +410,18 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
           onCommitDraw={commitDrawing}
           onClearDraw={() => drawRef.current?.clear()}
           onBg={setBg}
-          onCropSelected={openCropForSelection}
-          cropEnabled={selectedOp?.op === 'drawImage'}
           drawColor={drawColor}
           drawSize={drawSize}
           setDrawColor={setDrawColor}
           setDrawSize={setDrawSize}
           textColor={textColor}
           textFontId={textFontId}
-          textSizeId={textSizeId}
+          textSizeMultiplier={textSizeMultiplier}
+          textStrokeColor={textStrokeColor}
           setTextColor={setTextColor}
           setTextFontId={setTextFontId}
-          setTextSizeId={setTextSizeId}
+          setTextSizeMultiplier={setTextSizeMultiplier}
+          setTextStrokeColor={setTextStrokeColor}
         />
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />

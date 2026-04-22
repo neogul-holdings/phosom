@@ -8,9 +8,12 @@ import {
   DRAW_SIZES,
   TEXT_COLORS,
   TEXT_FONTS,
-  TEXT_SIZES,
+  TEXT_SIZE_MAX_MULTIPLIER,
+  TEXT_SIZE_MIN_MULTIPLIER,
+  TEXT_STROKE_COLORS,
   Tool,
 } from '@/components/editor/editorConstants';
+import { Slider } from '@/components/editor/Slider';
 import { Icon, IconName } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { STICKER_ASSETS, stickerUri } from '@/lib/stickerAssets';
@@ -25,18 +28,18 @@ type Props = {
   onCommitDraw: () => void;
   onClearDraw: () => void;
   onBg: (c: string) => void;
-  onCropSelected: () => void;
-  cropEnabled: boolean;
   drawColor: string;
   drawSize: number;
   setDrawColor: (c: string) => void;
   setDrawSize: (s: number) => void;
   textColor: string;
   textFontId: string;
-  textSizeId: string;
+  textSizeMultiplier: number;
+  textStrokeColor: string | null;
   setTextColor: (c: string) => void;
   setTextFontId: (id: string) => void;
-  setTextSizeId: (id: string) => void;
+  setTextSizeMultiplier: (v: number) => void;
+  setTextStrokeColor: (c: string | null) => void;
 };
 
 export function ToolPanel({
@@ -49,39 +52,34 @@ export function ToolPanel({
   onCommitDraw,
   onClearDraw,
   onBg,
-  onCropSelected,
-  cropEnabled,
   drawColor,
   drawSize,
   setDrawColor,
   setDrawSize,
   textColor,
   textFontId,
-  textSizeId,
+  textSizeMultiplier,
+  textStrokeColor,
   setTextColor,
   setTextFontId,
-  setTextSizeId,
+  setTextSizeMultiplier,
+  setTextStrokeColor,
 }: Props) {
   return (
     <View style={styles.panel}>
-      {tool === 'photo' && (
-        <PhotoTool
-          onAddPhoto={onAddPhoto}
-          onGallery={onGallery}
-          onCamera={onCamera}
-          onCropSelected={onCropSelected}
-          cropEnabled={cropEnabled}
-        />
-      )}
+      {tool === 'photo' && <PhotoTool onGallery={onGallery} onCamera={onCamera} />}
+      {tool === 'camera' && <CameraTool onAddPhoto={onAddPhoto} />}
       {tool === 'text' && (
         <TextTool
           onAddText={onAddText}
           textColor={textColor}
           textFontId={textFontId}
-          textSizeId={textSizeId}
+          textSizeMultiplier={textSizeMultiplier}
+          textStrokeColor={textStrokeColor}
           setTextColor={setTextColor}
           setTextFontId={setTextFontId}
-          setTextSizeId={setTextSizeId}
+          setTextSizeMultiplier={setTextSizeMultiplier}
+          setTextStrokeColor={setTextStrokeColor}
         />
       )}
       {tool === 'sticker' && <StickerTool onAddSticker={onAddSticker} />}
@@ -101,31 +99,29 @@ export function ToolPanel({
 }
 
 function PhotoTool({
-  onAddPhoto,
   onGallery,
   onCamera,
-  onCropSelected,
-  cropEnabled,
 }: {
-  onAddPhoto: () => void;
   onGallery: () => void;
   onCamera: () => void;
-  onCropSelected: () => void;
-  cropEnabled: boolean;
 }) {
   return (
     <>
-      <Text style={styles.label}>사진 영역</Text>
+      <Text style={styles.label}>이미지</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
         <PhotoToolBtn icon="image" label="갤러리" onPress={onGallery} />
         <PhotoToolBtn icon="camera" label="촬영" onPress={onCamera} />
-        <PhotoToolBtn
-          icon="crop"
-          label="자르기"
-          onPress={cropEnabled ? onCropSelected : () => {}}
-          disabled={!cropEnabled}
-        />
+      </View>
+    </>
+  );
+}
+
+function CameraTool({ onAddPhoto }: { onAddPhoto: () => void }) {
+  return (
+    <>
+      <Text style={styles.label}>카메라</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <PhotoToolBtn icon="plus" label="영역 추가" onPress={onAddPhoto} />
       </View>
     </>
   );
@@ -135,23 +131,27 @@ function TextTool({
   onAddText,
   textColor,
   textFontId,
-  textSizeId,
+  textSizeMultiplier,
+  textStrokeColor,
   setTextColor,
   setTextFontId,
-  setTextSizeId,
+  setTextSizeMultiplier,
+  setTextStrokeColor,
 }: {
   onAddText: () => void;
   textColor: string;
   textFontId: string;
-  textSizeId: string;
+  textSizeMultiplier: number;
+  textStrokeColor: string | null;
   setTextColor: (c: string) => void;
   setTextFontId: (id: string) => void;
-  setTextSizeId: (id: string) => void;
+  setTextSizeMultiplier: (v: number) => void;
+  setTextStrokeColor: (c: string | null) => void;
 }) {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, gap: 6 }}>
       {/* Row 1: font chips + add button */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
           {TEXT_FONTS.map((f) => {
             const active = textFontId === f.id;
@@ -189,27 +189,16 @@ function TextTool({
           <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>추가</Text>
         </Pressable>
       </View>
-      {/* Row 2: size chips + color dots */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {TEXT_SIZES.map((s) => {
-          const active = textSizeId === s.id;
-          return (
-            <Pressable
-              key={s.id}
-              onPress={() => setTextSizeId(s.id)}
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 4,
-                borderRadius: 8,
-                backgroundColor: active ? ThemeA.accent : ThemeA.card,
-                borderWidth: 1,
-                borderColor: active ? ThemeA.accent : ThemeA.line,
-              }}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#fff' : ThemeA.ink2 }}>{s.label}</Text>
-            </Pressable>
-          );
-        })}
-        <View style={{ width: 1, height: 18, backgroundColor: ThemeA.line, marginHorizontal: 2 }} />
+      {/* Row 2: size slider + fill color dots */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Slider
+          value={textSizeMultiplier}
+          min={TEXT_SIZE_MIN_MULTIPLIER}
+          max={TEXT_SIZE_MAX_MULTIPLIER}
+          onChange={setTextSizeMultiplier}
+          style={{ flex: 1 }}
+        />
+        <View style={{ width: 1, height: 18, backgroundColor: ThemeA.line }} />
         {TEXT_COLORS.map((c) => {
           const active = textColor === c;
           return (
@@ -217,14 +206,47 @@ function TextTool({
               key={c}
               onPress={() => setTextColor(c)}
               style={{
-                width: 22,
-                height: 22,
-                borderRadius: 11,
+                width: 20,
+                height: 20,
+                borderRadius: 10,
                 backgroundColor: c,
                 borderWidth: active ? 2.5 : 1,
                 borderColor: active ? ThemeA.accent : ThemeA.line,
               }}
             />
+          );
+        })}
+      </View>
+      {/* Row 3: stroke (outline) color dots. `null` entry = no stroke. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={styles.subLabel}>테두리</Text>
+        {TEXT_STROKE_COLORS.map((c) => {
+          const active = textStrokeColor === c;
+          return (
+            <Pressable
+              key={c ?? 'none'}
+              onPress={() => setTextStrokeColor(c)}
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 10,
+                backgroundColor: c ?? '#fff',
+                borderWidth: active ? 2.5 : 1,
+                borderColor: active ? ThemeA.accent : ThemeA.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              {c === null && (
+                <View
+                  style={{
+                    width: 16,
+                    height: 1.5,
+                    backgroundColor: ThemeA.muted,
+                    transform: [{ rotate: '-45deg' }],
+                  }}
+                />
+              )}
+            </Pressable>
           );
         })}
       </View>
@@ -374,17 +396,14 @@ function PhotoToolBtn({
   icon,
   label,
   onPress,
-  disabled,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
-  disabled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
       style={{
         flex: 1,
         paddingVertical: 10,
@@ -395,7 +414,6 @@ function PhotoToolBtn({
         borderColor: ThemeA.line,
         alignItems: 'center',
         gap: 4,
-        opacity: disabled ? 0.4 : 1,
       }}>
       <Icon name={icon} size={20} color={ThemeA.ink} />
       <Text style={{ fontSize: 10, color: ThemeA.ink2 }}>{label}</Text>
@@ -405,14 +423,14 @@ function PhotoToolBtn({
 
 const styles = StyleSheet.create({
   // Fixed height keeps the canvas stable when the user switches tools.
-  // Text tool content is tallest; 140 fits without vertical clipping.
+  // Text tool content is tallest (3 rows: font chips, size+fill, stroke).
   panel: {
     paddingHorizontal: Spacing.four,
     paddingVertical: 12,
     backgroundColor: ThemeA.bg,
     borderTopWidth: 1,
     borderTopColor: ThemeA.line,
-    height: 140,
+    height: 150,
     overflow: 'hidden',
   },
   label: { fontSize: 11, color: ThemeA.ink2, marginBottom: 8 },

@@ -55,6 +55,10 @@ export type DrawTextOp = BaseOperation & Transform & {
   fontFamily?: string;
   fontSize: number;
   color: string;
+  /** Outline color. `null`/undefined means no stroke. */
+  strokeColor?: string | null;
+  /** Outline thickness in px. Defaults to ~6% of fontSize when stroke is set. */
+  strokeWidth?: number;
   align?: 'left' | 'center' | 'right';
   weight?: number | 'normal' | 'bold' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
   opacity?: number;
