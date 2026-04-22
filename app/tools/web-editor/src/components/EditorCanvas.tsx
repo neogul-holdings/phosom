@@ -53,8 +53,8 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
-      const rect = entries[0].contentRect;
-      setContainerSize({ w: rect.width, h: rect.height });
+      const rect = entries[0]?.contentRect;
+      if (rect) setContainerSize({ w: rect.width, h: rect.height });
     });
     ro.observe(el);
     return () => ro.disconnect();

@@ -75,9 +75,12 @@ function App() {
   }, []);
 
   const onNew = () => {
+    setAssets((prev) => {
+      prev.forEach((_, url) => URL.revokeObjectURL(url));
+      return new Map();
+    });
     setPreset(emptyPreset('새 프레임', 1080, 1920, '#ffffff'));
     setSelectedId(null);
-    setAssets(new Map());
   };
 
   const onOpenFile = async (file: File) => {
