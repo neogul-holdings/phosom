@@ -586,4 +586,4 @@ logs/
 **/jacoco/
 
 # Claude Code worktrees
-.claude/worktrees/
+.claude/
