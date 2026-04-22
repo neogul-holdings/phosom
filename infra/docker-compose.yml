@@ -1,7 +1,9 @@
+name: phosom
+
 services:
   db:
     image: postgres:16-alpine
-    container_name: posom-db
+    container_name: phosom-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
@@ -25,7 +27,7 @@ services:
 
   redis:
     image: redis:7.2-alpine
-    container_name: posom-redis
+    container_name: phosom-redis
     restart: unless-stopped
     command: >
       redis-server
