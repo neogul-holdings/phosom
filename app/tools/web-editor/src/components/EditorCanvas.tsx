@@ -4,14 +4,13 @@
 // paint them at display size. This keeps all math in canvas coords.
 
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-
-const PAN_THRESHOLD = 4;
 
 import {
   getCanvas,
@@ -24,12 +23,19 @@ import {
 } from '../lib/operations';
 import { OpRenderer } from './OpRenderer';
 
+const PAN_THRESHOLD = 4;
+const ZOOM_FACTOR = 1.1;
+const ZOOM_MIN = 0.05;
+const ZOOM_MAX = 20;
+
 type Props = {
   preset: Preset;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onChangeOp: (id: string, patch: Partial<Operation>) => void;
 };
+
+type Viewport = { zoom: number; panX: number; panY: number };
 
 type Drag =
   | { kind: 'move'; id: string; startX: number; startY: number; opX: number; opY: number }
@@ -52,8 +58,11 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [viewport, setViewport] = useState<Viewport>({ zoom: 1, panX: 0, panY: 0 });
   const [panning, setPanning] = useState(false);
+
+  // Always-current ref for use inside non-React event listeners.
+  const stateRef = useRef({ viewport, baseScale: 0, canvasW: canvas.width, canvasH: canvas.height, containerW: containerSize.w, containerH: containerSize.h });
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -66,14 +75,56 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
     return () => ro.disconnect();
   }, []);
 
-  const scale = useMemo(() => {
+  const baseScale = useMemo(() => {
     if (!containerSize.w || !containerSize.h) return 0;
     return Math.min(containerSize.w / canvas.width, containerSize.h / canvas.height);
   }, [canvas.width, canvas.height, containerSize]);
 
+  const totalScale = baseScale * viewport.zoom;
+
+  // Keep stateRef in sync on every render.
+  stateRef.current = {
+    viewport,
+    baseScale,
+    canvasW: canvas.width,
+    canvasH: canvas.height,
+    containerW: containerSize.w,
+    containerH: containerSize.h,
+  };
+
+  // Wheel zoom — must be non-passive to prevent page scroll.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { viewport: vp, baseScale: bs, canvasW, canvasH, containerW, containerH } = stateRef.current;
+      if (bs === 0) return;
+
+      const factor = e.deltaY < 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR;
+      const newZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vp.zoom * factor));
+      const oldTotal = bs * vp.zoom;
+      const newTotal = bs * newZoom;
+
+      const rect = el.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      // Layout offset: flexbox centers the stage's layout box.
+      const ox = (containerW - canvasW) / 2;
+      const oy = (containerH - canvasH) / 2;
+      // Keep the canvas point under cursor fixed.
+      const newPanX = mouseX - ox - (mouseX - ox - vp.panX) * newTotal / oldTotal;
+      const newPanY = mouseY - oy - (mouseY - oy - vp.panY) * newTotal / oldTotal;
+
+      setViewport({ zoom: newZoom, panX: newPanX, panY: newPanY });
+    };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, []);
+
   const dragRef = useRef<Drag | null>(null);
 
-  const pxToCanvas = (pxDelta: number) => (scale > 0 ? pxDelta / scale : 0);
+  const pxToCanvas = (pxDelta: number) => (totalScale > 0 ? pxDelta / totalScale : 0);
 
   const onStageBackgroundPointerDown = (e: ReactPointerEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -82,8 +133,8 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
       kind: 'pan',
       startX: e.clientX,
       startY: e.clientY,
-      fromX: panOffset.x,
-      fromY: panOffset.y,
+      fromX: viewport.panX,
+      fromY: viewport.panY,
       moved: false,
     };
   };
@@ -133,7 +184,7 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
         d.moved = true;
         setPanning(true);
       }
-      if (d.moved) setPanOffset({ x: d.fromX + dx, y: d.fromY + dy });
+      if (d.moved) setViewport((v) => ({ ...v, panX: d.fromX + dx, panY: d.fromY + dy }));
       return;
     }
     const dx = pxToCanvas(e.clientX - d.startX);
@@ -179,7 +230,7 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
 
   return (
     <div ref={containerRef} className="canvas-container">
-      {scale > 0 && (
+      {totalScale > 0 && (
         <div
           ref={stageRef}
           className="canvas-stage"
@@ -190,7 +241,7 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
             width: canvas.width,
             height: canvas.height,
             background: canvas.background ?? '#ffffff',
-            transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${scale})`,
+            transform: `translate(${viewport.panX}px, ${viewport.panY}px) scale(${totalScale})`,
             cursor: panning ? 'grabbing' : 'grab',
           }}>
           {renderOps.map((op) => {
