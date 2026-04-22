@@ -23,7 +23,7 @@ pipeline {
             steps {
                 script {
                     def changes = sh(
-                        script: "git diff --name-only origin/master HEAD",
+                        script: "git diff --name-only HEAD^1 HEAD",
                         returnStdout: true
                     ).trim()
 
@@ -79,13 +79,23 @@ pipeline {
                             sh "docker build -t ${WEB_IMAGE}:${IMAGE_TAG} ./web"
                             sh "docker push ${WEB_IMAGE}:${IMAGE_TAG}"
                         }
+
+                        if (env.BACKEND_CHANGED == "false" && env.WEB_CHANGED == "false") {
+                            echo "변경사항 없음, Docker 빌드 스킵"
+                            return
+                        }
                     }
                 }
             }
         }
 
         stage('5. Deploy (Blue/Green)') {
-            when { branch 'develop' }
+            when {
+                allOf {
+                    branch 'develop'
+                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
+                }
+            }
             steps {
                 script {
                     def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
@@ -95,6 +105,10 @@ pipeline {
                         endpoint: env.MATTERMOST_URL,
                         message: "🚀 **[배포 시작] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}"
                     )
+
+                    withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
+                        sh "cp $ENV_FILE /home/ubuntu/infra/.env.prod"
+                    }
 
                     sh "IMAGE_TAG=${IMAGE_TAG} BACKEND_IMAGE=${BACKEND_IMAGE} WEB_IMAGE=${WEB_IMAGE} bash ./scripts/deploy.sh"
                 }
