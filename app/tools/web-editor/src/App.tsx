@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
 import { NewPresetDialog } from './components/NewPresetDialog';
+import { SaveDialog } from './components/SaveDialog';
 import { Toolbar } from './components/Toolbar';
 import {
   emptyPreset,
@@ -32,7 +33,9 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Map from blob: URL → archive path + blob. Used on save to re-embed.
   const [assets, setAssets] = useState<Map<string, AssetEntry>>(new Map());
+  const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   const canvas: CreateCanvasOp = getCanvas(preset);
   const selectedOp =
@@ -83,6 +86,7 @@ function App() {
       prev.forEach((_, url) => URL.revokeObjectURL(url));
       return new Map();
     });
+    setThumbnailBlob(null);
     setPreset(emptyPreset('새 프레임', width, height, '#ffffff'));
     setSelectedId(null);
     setShowNewDialog(false);
@@ -116,15 +120,25 @@ function App() {
       });
       setSelectedId(null);
       setAssets(nextAssets);
+      const thumbPath = loaded.preset.meta.thumbnail;
+      setThumbnailBlob(thumbPath ? (loaded.assets.get(thumbPath) ?? null) : null);
     } catch (e) {
       console.error(e);
       alert('프리셋 로드 실패: ' + (e as Error).message);
     }
   };
 
-  const onSave = async () => {
+  const onSave = () => setShowSaveDialog(true);
+
+  const onSaveConfirm = async (thumbnail: Blob | null) => {
+    setShowSaveDialog(false);
+    setThumbnailBlob(thumbnail);
     try {
-      const blob = await packPreset({ preset, assetsByBlobUrl: assets });
+      const blob = await packPreset({
+        preset,
+        assetsByBlobUrl: assets,
+        thumbnail: thumbnail ?? undefined,
+      });
       const filename = `${preset.meta.id || 'preset'}.frame.preset`;
       triggerDownload(blob, filename);
     } catch (e) {
@@ -208,6 +222,13 @@ function App() {
 
   return (
     <div className="app">
+      {showSaveDialog && (
+        <SaveDialog
+          initialThumbnail={thumbnailBlob}
+          onConfirm={onSaveConfirm}
+          onCancel={() => setShowSaveDialog(false)}
+        />
+      )}
       {showNewDialog && (
         <NewPresetDialog
           onConfirm={onNewConfirm}
