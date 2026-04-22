@@ -48,6 +48,12 @@ const NAMES: Record<string, string> = {
   multi: '멀티샷',
 };
 
+function chunk<T>(arr: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
 export default function CreateLayoutScreen() {
   const { type: rawType } = useLocalSearchParams<{ type?: string }>();
   const type = (rawType ?? 'empty') as keyof typeof LAYOUTS;
@@ -94,48 +100,55 @@ export default function CreateLayoutScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}>
-        <View style={[styles.gridRow, { paddingHorizontal: Spacing.five }]}>
-          {options.map((l) => {
-            const isSel = l.id === sel;
-            return (
-              <Pressable
-                key={l.id}
-                onPress={() => setSel(l.id)}
-                style={[
-                  styles.optCard,
-                  {
-                    width: `${100 / gridCols - 2}%`,
-                    backgroundColor: isSel ? ThemeA.ink : ThemeA.card,
-                    borderColor: isSel ? ThemeA.ink : ThemeA.line,
-                  },
-                ]}>
-                <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}>
-                  <LayoutPreview
-                    render={l.render}
-                    selected={isSel}
-                    customW={customW}
-                    customH={customH}
-                  />
-                </View>
-                <View style={{ alignItems: 'center' }}>
-                  <Text
+        <View style={{ paddingHorizontal: Spacing.five, gap: 12 }}>
+          {chunk(options, gridCols).map((row, ri) => (
+            <View key={ri} style={{ flexDirection: 'row', gap: 12 }}>
+              {row.map((l) => {
+                const isSel = l.id === sel;
+                return (
+                  <Pressable
+                    key={l.id}
+                    onPress={() => setSel(l.id)}
                     style={[
-                      styles.optTitle,
-                      { color: isSel ? ThemeA.bg : ThemeA.ink },
+                      styles.optCard,
+                      {
+                        flex: 1,
+                        backgroundColor: isSel ? ThemeA.ink : ThemeA.card,
+                        borderColor: isSel ? ThemeA.ink : ThemeA.line,
+                      },
                     ]}>
-                    {l.name}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.optDesc,
-                      { color: isSel ? ThemeA.bg : ThemeA.ink2, opacity: isSel ? 0.7 : 1 },
-                    ]}>
-                    {l.desc}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
+                    <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}>
+                      <LayoutPreview
+                        render={l.render}
+                        selected={isSel}
+                        customW={customW}
+                        customH={customH}
+                      />
+                    </View>
+                    <View style={{ alignItems: 'center' }}>
+                      <Text
+                        style={[
+                          styles.optTitle,
+                          { color: isSel ? ThemeA.bg : ThemeA.ink },
+                        ]}>
+                        {l.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.optDesc,
+                          { color: isSel ? ThemeA.bg : ThemeA.ink2, opacity: isSel ? 0.7 : 1 },
+                        ]}>
+                        {l.desc}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+              {Array.from({ length: gridCols - row.length }).map((_, i) => (
+                <View key={`pad-${i}`} style={{ flex: 1 }} />
+              ))}
+            </View>
+          ))}
         </View>
 
         {type === 'empty' && sel === 'custom' && (
@@ -206,11 +219,6 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   sub: { fontSize: 13, color: ThemeA.ink2 },
-  gridRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
   optCard: {
     borderRadius: Radii.xl,
     borderWidth: 1,
