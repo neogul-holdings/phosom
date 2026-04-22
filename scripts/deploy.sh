@@ -26,7 +26,7 @@ echo "[Deploy] $IDLE_COLOR 컨테이너 띄우는 중..."
 IMAGE_TAG=$IMAGE_TAG \
 BACKEND_IMAGE=$BACKEND_IMAGE \
 WEB_IMAGE=$WEB_IMAGE \
-docker compose -f $COMPOSE_FILE --env-file $ENV_FILE up -d phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
+docker compose -f $COMPOSE_FILE --env-file $ENV_FILE up -d backend-$IDLE_COLOR web-$IDLE_COLOR
 
 # 3. 헬스체크 (Spring Boot Actuator)
 echo "[Health Check] $IDLE_PORT 포트로 접속 시도 중..."
@@ -41,15 +41,17 @@ do
     sleep 5
     if [ $i -eq 12 ]; then
         echo "❌ 헬스체크 실패. 배포를 중단합니다."
-        docker stop phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
-        docker rm phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
+        docker compose -f $COMPOSE_FILE stop backend-$IDLE_COLOR web-$IDLE_COLOR
+        docker compose -f $COMPOSE_FILE rm -f backend-$IDLE_COLOR web-$IDLE_COLOR
         exit 1
     fi
 done
 
 # 4. Nginx 트래픽 전환
-echo "set \$service_url http://127.0.0.1:$IDLE_PORT;" > $SERVICE_URL_FILE
-docker exec nginx nginx -s reload
+WEB_IDLE_PORT=$([ "$IDLE_COLOR" == "blue" ] && echo "3000" || echo "3001")
+echo "set \$backend_url http://127.0.0.1:$IDLE_PORT;" > $SERVICE_URL_FILE
+echo "set \$web_url http://127.0.0.1:$WEB_IDLE_PORT;" >> $SERVICE_URL_FILE
+docker exec phosom-nginx nginx -s reload
 echo "🔄 Nginx 트래픽 전환 완료!"
 
 # 5. 이전 버전 컨테이너 종료
