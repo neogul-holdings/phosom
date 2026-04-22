@@ -11,6 +11,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
+const PAN_THRESHOLD = 4;
+
 import {
   getCanvas,
   getRenderOps,
@@ -41,13 +43,17 @@ type Drag =
       opY: number;
       opW: number;
       opH: number;
-    };
+    }
+  | { kind: 'pan'; startX: number; startY: number; fromX: number; fromY: number; moved: boolean };
 
 export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const renderOps = getRenderOps(preset);
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -70,8 +76,16 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
   const pxToCanvas = (pxDelta: number) => (scale > 0 ? pxDelta / scale : 0);
 
   const onStageBackgroundPointerDown = (e: ReactPointerEvent) => {
-    // Clicking empty space deselects.
-    if (e.target === e.currentTarget) onSelect(null);
+    if (e.target !== e.currentTarget) return;
+    stageRef.current?.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      kind: 'pan',
+      startX: e.clientX,
+      startY: e.clientY,
+      fromX: panOffset.x,
+      fromY: panOffset.y,
+      moved: false,
+    };
   };
 
   const onElementPointerDown = (e: ReactPointerEvent, op: Operation) => {
@@ -112,6 +126,16 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
   const onPointerMove = (e: ReactPointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
+    if (d.kind === 'pan') {
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (!d.moved && Math.hypot(dx, dy) >= PAN_THRESHOLD) {
+        d.moved = true;
+        setPanning(true);
+      }
+      if (d.moved) setPanOffset({ x: d.fromX + dx, y: d.fromY + dy });
+      return;
+    }
     const dx = pxToCanvas(e.clientX - d.startX);
     const dy = pxToCanvas(e.clientY - d.startY);
     if (d.kind === 'move') {
@@ -145,6 +169,11 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
   };
 
   const onPointerUp = () => {
+    const d = dragRef.current;
+    if (d?.kind === 'pan') {
+      setPanning(false);
+      if (!d.moved) onSelect(null);
+    }
     dragRef.current = null;
   };
 
@@ -152,6 +181,7 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
     <div ref={containerRef} className="canvas-container">
       {scale > 0 && (
         <div
+          ref={stageRef}
           className="canvas-stage"
           onPointerDown={onStageBackgroundPointerDown}
           onPointerMove={onPointerMove}
@@ -160,7 +190,8 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
             width: canvas.width,
             height: canvas.height,
             background: canvas.background ?? '#ffffff',
-            transform: `scale(${scale})`,
+            transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${scale})`,
+            cursor: panning ? 'grabbing' : 'grab',
           }}>
           {renderOps.map((op) => {
             if (!isTransformable(op)) return null;
