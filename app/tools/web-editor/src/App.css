@@ -164,6 +164,22 @@ body,
   border: 2px solid var(--accent);
 }
 
+.handle-rotate {
+  left: calc(50% - 7px);
+  top: -30px;
+  cursor: grab;
+}
+
+.handle-rotate::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 16px;
+  background: var(--accent);
+  left: 5px;
+  top: 100%;
+}
+
 .handle-nw {
   left: -7px;
   top: -7px;

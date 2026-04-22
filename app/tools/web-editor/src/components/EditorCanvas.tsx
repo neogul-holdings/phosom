@@ -50,6 +50,14 @@ type Drag =
       opW: number;
       opH: number;
     }
+  | {
+      kind: 'rotate';
+      id: string;
+      centerX: number;
+      centerY: number;
+      startAngle: number;
+      startRotation: number;
+    }
   | { kind: 'pan'; startX: number; startY: number; fromX: number; fromY: number; moved: boolean };
 
 export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props) {
@@ -174,9 +182,34 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
     };
   };
 
+  const onRotateHandlePointerDown = (e: ReactPointerEvent, op: Operation & Transform) => {
+    e.stopPropagation();
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    const containerRect = containerRef.current!.getBoundingClientRect();
+    const ox = (containerSize.w - canvas.width) / 2;
+    const oy = (containerSize.h - canvas.height) / 2;
+    const cx = containerRect.left + ox + viewport.panX + (op.x + op.width / 2) * totalScale;
+    const cy = containerRect.top + oy + viewport.panY + (op.y + op.height / 2) * totalScale;
+    dragRef.current = {
+      kind: 'rotate',
+      id: op.id,
+      centerX: cx,
+      centerY: cy,
+      startAngle: Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI),
+      startRotation: op.rotation ?? 0,
+    };
+  };
+
   const onPointerMove = (e: ReactPointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
+    if (d.kind === 'rotate') {
+      const angle = Math.atan2(e.clientY - d.centerY, e.clientX - d.centerX) * (180 / Math.PI);
+      let rotation = d.startRotation + (angle - d.startAngle);
+      if (e.shiftKey) rotation = Math.round(rotation / 15) * 15;
+      onChangeOp(d.id, { rotation } as Partial<Operation>);
+      return;
+    }
     if (d.kind === 'pan') {
       const dx = e.clientX - d.startX;
       const dy = e.clientY - d.startY;
@@ -262,6 +295,10 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
                 <OpRenderer op={op} />
                 {selected && (
                   <>
+                    <div
+                      className="handle handle-rotate"
+                      onPointerDown={(e) => onRotateHandlePointerDown(e, op)}
+                    />
                     {(['nw', 'ne', 'sw', 'se'] as const).map((c) => (
                       <div
                         key={c}
