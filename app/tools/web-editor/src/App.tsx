@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
+import { NewPresetDialog } from './components/NewPresetDialog';
 import { Toolbar } from './components/Toolbar';
 import {
   emptyPreset,
@@ -31,6 +32,7 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Map from blob: URL → archive path + blob. Used on save to re-embed.
   const [assets, setAssets] = useState<Map<string, AssetEntry>>(new Map());
+  const [showNewDialog, setShowNewDialog] = useState(false);
 
   const canvas: CreateCanvasOp = getCanvas(preset);
   const selectedOp =
@@ -74,13 +76,16 @@ function App() {
     });
   }, []);
 
-  const onNew = () => {
+  const onNew = () => setShowNewDialog(true);
+
+  const onNewConfirm = (width: number, height: number) => {
     setAssets((prev) => {
       prev.forEach((_, url) => URL.revokeObjectURL(url));
       return new Map();
     });
-    setPreset(emptyPreset('새 프레임', 1080, 1920, '#ffffff'));
+    setPreset(emptyPreset('새 프레임', width, height, '#ffffff'));
     setSelectedId(null);
+    setShowNewDialog(false);
   };
 
   const onOpenFile = async (file: File) => {
@@ -203,6 +208,12 @@ function App() {
 
   return (
     <div className="app">
+      {showNewDialog && (
+        <NewPresetDialog
+          onConfirm={onNewConfirm}
+          onCancel={() => setShowNewDialog(false)}
+        />
+      )}
       <Toolbar
         onOpenFile={onOpenFile}
         onSave={onSave}
