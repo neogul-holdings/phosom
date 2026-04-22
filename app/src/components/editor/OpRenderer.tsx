@@ -28,18 +28,30 @@ export function OpRenderer({ op, capturedPhoto }: Props) {
 }
 
 function DrawImage({ op }: { op: DrawImageOp }) {
+  // `fill` stretches the image to the bbox so corner-drag resize works
+  // as a free (non-uniform) resize for user-imported photos. Drawings
+  // were captured at canvas aspect already so either mode is fine, but
+  // `fill` keeps behaviour uniform across kinds.
+  const fit: 'fill' | 'contain' | 'cover' =
+    op.kind === 'background' ? 'cover' : 'fill';
   return (
     <View style={{ width: '100%', height: '100%', opacity: op.opacity ?? 1 }}>
       <Image
         source={{ uri: op.source }}
         style={StyleSheet.absoluteFill}
-        contentFit="contain"
+        contentFit={fit}
       />
     </View>
   );
 }
 
 function DrawText({ op }: { op: DrawTextOp }) {
+  // RN Text has no native stroke; we approximate with a zero-offset
+  // textShadow which produces an outline-like halo in the stroke color.
+  // This preserves auto-wrap (numberOfLines) that an SVG rewrite would
+  // lose.
+  const stroke = op.strokeColor;
+  const strokeW = op.strokeWidth ?? Math.max(1, Math.round((op.fontSize ?? 24) * 0.06));
   return (
     <View
       style={{
@@ -58,6 +70,13 @@ function DrawText({ op }: { op: DrawTextOp }) {
           fontWeight: (op.weight as any) ?? '500',
           fontFamily: op.fontFamily,
           textAlign: op.align ?? 'center',
+          ...(stroke
+            ? {
+                textShadowColor: stroke,
+                textShadowOffset: { width: 0, height: 0 },
+                textShadowRadius: strokeW,
+              }
+            : null),
         }}>
         {op.text}
       </Text>

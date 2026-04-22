@@ -8,7 +8,8 @@ import { ThemeA } from '@/constants/theme';
 type Item = { id: Tool; icon: IconName; label: string };
 
 const ITEMS: Item[] = [
-  { id: 'photo', icon: 'image', label: '사진' },
+  { id: 'photo', icon: 'image', label: '이미지' },
+  { id: 'camera', icon: 'camera', label: '카메라' },
   { id: 'text', icon: 'text', label: '텍스트' },
   { id: 'sticker', icon: 'sticker', label: '스티커' },
   { id: 'draw', icon: 'pen', label: '그리기' },

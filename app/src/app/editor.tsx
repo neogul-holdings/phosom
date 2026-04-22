@@ -1,31 +1,38 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
+import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { CropModal } from '@/components/editor/CropModal';
-import { DrawingBoardHandle } from '@/components/editor/DrawingBoard';
-import { DrawingModal } from '@/components/editor/DrawingModal';
-import { DRAW_COLORS, DRAW_SIZES, Tool } from '@/components/editor/editorConstants';
+import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import {
+  DRAW_COLORS,
+  DRAW_SIZES,
+  TEXT_COLORS,
+  TEXT_FONTS,
+  TEXT_SIZE_DEFAULT_MULTIPLIER,
+  Tool,
+} from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
-import { LayerInspector } from '@/components/editor/LayerInspector';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
+import { EditorSession } from '@/lib/editorSession';
 import {
   DrawImageOp,
-  DrawTextOp,
   Operation,
   Preset,
   TakeCameraOp,
   uid,
 } from '@/lib/operations';
-import { packPreset } from '@/lib/preset';
+import { loadPreset, packPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
@@ -41,6 +48,7 @@ export default function EditorScreen() {
     layout?: string;
     ratioW?: string;
     ratioH?: string;
+    presetPath?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
   const layout = params.layout ?? 'v';
@@ -52,6 +60,12 @@ export default function EditorScreen() {
     let cancelled = false;
     async function load() {
       try {
+        // Load from saved preset file (editing an existing frame)
+        if (params.presetPath) {
+          const { preset, resolvedOperations } = await loadPreset(params.presetPath);
+          if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
+          return;
+        }
         if (hasBundledPreset(type, layout)) {
           const { preset, operations } = await loadBundledPreset(type, layout);
           if (!cancelled) setInitial({ ...preset, operations });
@@ -89,10 +103,10 @@ export default function EditorScreen() {
       </View>
     );
   }
-  return <EditorBody initial={initial} />;
+  return <EditorBody initial={initial} presetPath={params.presetPath} />;
 }
 
-function EditorBody({ initial }: { initial: Preset }) {
+function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
   const { preset, setPreset, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial);
@@ -101,7 +115,10 @@ function EditorBody({ initial }: { initial: Preset }) {
 
   const [textModalOpen, setTextModalOpen] = useState(false);
   const [textDraft, setTextDraft] = useState('');
-  const [drawOpen, setDrawOpen] = useState(false);
+  const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
+  const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
+  const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
+  const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
@@ -154,37 +171,6 @@ function EditorBody({ initial }: { initial: Preset }) {
     }));
   };
 
-  // Randomize rotation/position of decorative elements. Photo slots keep
-  // their positions so the layout intent stays intact.
-  const shuffle = () => {
-    setPreset((prev) => {
-      const canvas = prev.operations[0] as any;
-      const jitterX = () => (Math.random() - 0.5) * canvas.width * 0.06;
-      const jitterY = () => (Math.random() - 0.5) * canvas.height * 0.06;
-      const randomRot = () => (Math.random() - 0.5) * 30;
-      const ops = prev.operations.map((op) => {
-        if (op.op === 'drawText') {
-          return {
-            ...op,
-            x: (op as DrawTextOp).x + jitterX(),
-            y: (op as DrawTextOp).y + jitterY(),
-            rotation: randomRot(),
-          } as Operation;
-        }
-        if (op.op === 'drawImage' && (op as DrawImageOp).kind !== 'background') {
-          return {
-            ...op,
-            x: (op as DrawImageOp).x + jitterX(),
-            y: (op as DrawImageOp).y + jitterY(),
-            rotation: randomRot(),
-          } as Operation;
-        }
-        return op;
-      });
-      return { ...prev, operations: ops };
-    });
-  };
-
   // Crop is only meaningful for drawImage ops. Inspector + photo tool both
   // call this to open the crop modal for the current drawImage selection.
   const openCropForSelection = () => {
@@ -214,6 +200,30 @@ function EditorBody({ initial }: { initial: Preset }) {
       y: canvasOp.height * 0.2,
       width: canvasOp.width * 0.6,
       height: canvasOp.height * 0.4,
+      rotation: 0,
+    });
+  };
+
+  const takePhoto = async () => {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return;
+    const res = await ImagePicker.launchCameraAsync({
+      quality: 0.9,
+      allowsEditing: false,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    const asset = res.assets[0];
+    const w = canvasOp.width * 0.5;
+    const h = (w * (asset.height || 1)) / (asset.width || 1);
+    addOp({
+      op: 'drawImage',
+      id: uid('img'),
+      source: asset.uri,
+      kind: 'image',
+      x: canvasOp.width * 0.25,
+      y: canvasOp.height * 0.25,
+      width: w,
+      height: h,
       rotation: 0,
     });
   };
@@ -248,14 +258,17 @@ function EditorBody({ initial }: { initial: Preset }) {
       setTextModalOpen(false);
       return;
     }
+    const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
     addOp({
       op: 'drawText',
       id: uid('text'),
       text: textDraft,
-      fontSize: Math.round(canvasOp.width * 0.06),
-      color: '#2b2418',
+      fontSize: Math.round(canvasOp.width * textSizeMultiplier),
+      color: textColor,
+      strokeColor: textStrokeColor ?? undefined,
+      fontFamily: font.family === 'System' ? undefined : font.family,
       align: 'center',
-      weight: '600',
+      weight: font.weight,
       x: canvasOp.width * 0.1,
       y: canvasOp.height * 0.45,
       width: canvasOp.width * 0.8,
@@ -265,56 +278,72 @@ function EditorBody({ initial }: { initial: Preset }) {
     setTextModalOpen(false);
   };
 
-  const addSticker = (char: string, color: string) => {
-    const size = canvasOp.width * 0.18;
+  const addSticker = (uri: string) => {
+    const size = canvasOp.width * 0.25;
     addOp({
-      op: 'drawText',
+      op: 'drawImage',
       id: uid('sticker'),
-      text: char,
-      fontSize: Math.round(size),
-      color,
-      x: canvasOp.width * 0.4,
-      y: canvasOp.height * 0.4,
-      width: size * 1.4,
-      height: size * 1.4,
+      source: uri,
+      kind: 'sticker',
+      x: canvasOp.width * 0.375,
+      y: canvasOp.height * 0.375,
+      width: size,
+      height: size,
       rotation: 0,
     });
   };
 
   const commitDrawing = async () => {
-    if (!drawRef.current?.hasStrokes()) {
-      setDrawOpen(false);
-      return;
-    }
-    const sourceUri = await drawRef.current.captureAsPng();
+    if (!drawRef.current?.hasStrokes()) return;
+    const bbox = drawRef.current.getBoundingBox();
+    if (!bbox) return;
+
+    const fullUri = await drawRef.current.captureAsPng();
+    drawRef.current.clear();
+
+    // captureRef captures at device pixel resolution
+    const pr = PixelRatio.get();
+    const cropped = await ImageManipulator.manipulate(fullUri)
+      .crop({
+        originX: Math.round(bbox.x * pr),
+        originY: Math.round(bbox.y * pr),
+        width: Math.max(1, Math.round(bbox.width * pr)),
+        height: Math.max(1, Math.round(bbox.height * pr)),
+      })
+      .renderAsync()
+      .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
+
+    // Convert display coords → canvas-native coords
+    const scale = canvasRef.current?.getScale() ?? 1;
     addOp({
       op: 'drawImage',
       id: uid('draw'),
-      source: sourceUri,
+      source: cropped.uri,
       kind: 'drawing',
-      x: 0,
-      y: 0,
-      width: canvasOp.width,
-      height: canvasOp.height,
+      x: bbox.x / scale,
+      y: bbox.y / scale,
+      width: bbox.width / scale,
+      height: bbox.height / scale,
       rotation: 0,
     });
-    setDrawOpen(false);
   };
 
   const save = async () => {
     try {
       const thumb = await canvasRef.current?.capture({ format: 'png' });
-      const path = await packPreset({
-        preset: { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } },
-        thumbnailUri: thumb ?? undefined,
-      });
-      router.replace({
-        pathname: '/camera-session',
-        params: { presetPath: path, title: preset.meta.name },
-      });
+      const updatedPreset = { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } };
+
+      if (presetPath) {
+        // Editing an existing frame — overwrite and go back to detail
+        const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
+        router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
+      } else {
+        // New frame — go to registration screen
+        EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
+        router.push('/frame-register');
+      }
     } catch (e) {
       console.warn('save failed', e);
-      router.back();
     }
   };
 
@@ -326,71 +355,83 @@ function EditorBody({ initial }: { initial: Preset }) {
         onClose={() => router.back()}
         onUndo={undo}
         onRedo={redo}
-        onShuffle={shuffle}
         onSave={save}
       />
 
-      <View
+      {/* Tap-to-deselect for empty space, without claiming every touch —
+          Pressable only fires on a true tap (no movement), so element
+          pinch/pan gestures aren't starved of touch events. */}
+      <Pressable
         style={{ flex: 1, padding: 16 }}
-        onStartShouldSetResponder={() => true}
-        onResponderRelease={() => setSelectedId(null)}>
+        onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
-            <EditorCanvas
-              ref={canvasRef}
-              preset={preset}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onChangeOp={updateOp}
-              maxWidth={w}
-              maxHeight={h}
-            />
+            <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
+              <EditorCanvas
+                ref={canvasRef}
+                preset={preset}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onChangeOp={updateOp}
+                maxWidth={w}
+                maxHeight={h}
+                canCropSelected={selectedOp?.op === 'drawImage'}
+                onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+                onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+                onCropSelected={openCropForSelection}
+                onDeleteSelected={() => selectedId && deleteOp(selectedId)}
+                drawingOverlay={
+                  tool === 'draw' ? (
+                    <DrawingBoard
+                      ref={drawRef}
+                      color={drawColor}
+                      strokeWidth={drawSize}
+                      style={{ flex: 1 }}
+                    />
+                  ) : undefined
+                }
+              />
+            </CanvasViewport>
           )}
         />
-      </View>
+      </Pressable>
 
-      {/* Bottom cluster: ToolPanel + ToolRail stay in flow at a fixed
-          combined height. LayerInspector is an absolute overlay positioned
-          just above the cluster, so it covers the canvas edge instead of
-          shrinking the canvas. */}
+      {/* Bottom cluster: ToolPanel + ToolRail stay in flow. The panel is
+          wrapped in a fixed-height slot anchored to the bottom so the
+          canvas area above stays the same size regardless of which tool
+          tab is active. Short panels leave transparent space above them
+          instead of stretching the canvas. Per-selection actions are
+          rendered inside the canvas as a floating popover anchored to
+          the selected element. */}
       <View>
-        {selectedOp && (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%' }}>
-            <LayerInspector
-              label={selectedOp.id.split('-')[0]}
-              canCrop={selectedOp.op === 'drawImage'}
-              onCrop={openCropForSelection}
-              onReorderUp={() => selectedId && reorderOp(selectedId, 'up')}
-              onReorderDown={() => selectedId && reorderOp(selectedId, 'down')}
-              onRotate={() =>
-                selectedId &&
-                updateOp(selectedId, {
-                  rotation: ((selectedOp as any).rotation ?? 0) + 15,
-                } as any)
-              }
-              onDelete={() => selectedId && deleteOp(selectedId)}
-            />
-          </View>
-        )}
-
+        <View style={{ height: 150, justifyContent: 'flex-end' }}>
         <ToolPanel
           tool={tool}
           onAddPhoto={addPhotoSlot}
           onGallery={() => pickImage('image')}
+          onCamera={takePhoto}
           onAddText={() => {
             setTextDraft('');
             setTextModalOpen(true);
           }}
           onAddSticker={addSticker}
-          onStartDraw={() => setDrawOpen(true)}
+          onCommitDraw={commitDrawing}
+          onClearDraw={() => drawRef.current?.clear()}
           onBg={setBg}
-          onCropSelected={openCropForSelection}
-          cropEnabled={selectedOp?.op === 'drawImage'}
           drawColor={drawColor}
           drawSize={drawSize}
           setDrawColor={setDrawColor}
           setDrawSize={setDrawSize}
+          textColor={textColor}
+          textFontId={textFontId}
+          textSizeMultiplier={textSizeMultiplier}
+          textStrokeColor={textStrokeColor}
+          setTextColor={setTextColor}
+          setTextFontId={setTextFontId}
+          setTextSizeMultiplier={setTextSizeMultiplier}
+          setTextStrokeColor={setTextStrokeColor}
         />
+        </View>
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
       </View>
@@ -401,17 +442,6 @@ function EditorBody({ initial }: { initial: Preset }) {
         onChangeDraft={setTextDraft}
         onCancel={() => setTextModalOpen(false)}
         onCommit={commitText}
-      />
-
-      <DrawingModal
-        visible={drawOpen}
-        boardRef={drawRef}
-        color={drawColor}
-        size={drawSize}
-        setColor={setDrawColor}
-        setSize={setDrawSize}
-        onClose={() => setDrawOpen(false)}
-        onCommit={commitDrawing}
       />
 
       <CropModal

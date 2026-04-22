@@ -2,12 +2,21 @@
 // screen pixels via a uniform scale so operation transforms stay in
 // canvas-space and round-trip to the preset JSON cleanly.
 
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { LayoutChangeEvent, View } from 'react-native';
+import React, {
+  forwardRef,
+  useCallback,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
 import { OpRenderer } from './OpRenderer';
+import { ResizeCorner, Corner } from './ResizeCorner';
+import { RotationHandle } from './RotationHandle';
+import { SelectionPopover } from './SelectionPopover';
 
 import {
   CreateCanvasOp,
@@ -15,11 +24,15 @@ import {
   Preset,
   getCanvas,
   getRenderOps,
+  getTransform,
+  isTransformable,
 } from '@/lib/operations';
 
 export type EditorCanvasHandle = {
   /** Capture the rendered canvas as PNG. Returns local file URI. */
   capture: (opts?: { format?: 'png' | 'jpg'; quality?: number }) => Promise<string>;
+  /** Display pixels per canvas-native pixel. */
+  getScale: () => number;
 };
 
 type Props = {
@@ -32,15 +45,44 @@ type Props = {
   maxHeight: number;
   /** Optional per-slot captured image overrides (takeCamera ops). */
   capturedPhotos?: Record<string, string>;
+  /** Drawing surface overlaid on the canvas at exact canvas dimensions. */
+  drawingOverlay?: React.ReactNode;
+  /** Selection popover handlers — rendered anchored to the selected op. */
+  canCropSelected?: boolean;
+  onReorderSelectedUp?: () => void;
+  onReorderSelectedDown?: () => void;
+  onCropSelected?: () => void;
+  onDeleteSelected?: () => void;
 };
 
 export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function EditorCanvas(
-  { preset, selectedId, onSelect, onChangeOp, maxWidth, maxHeight, capturedPhotos },
+  {
+    preset,
+    selectedId,
+    onSelect,
+    onChangeOp,
+    maxWidth,
+    maxHeight,
+    capturedPhotos,
+    drawingOverlay,
+    canCropSelected,
+    onReorderSelectedUp,
+    onReorderSelectedDown,
+    onCropSelected,
+    onDeleteSelected,
+  },
   ref,
 ) {
   const viewRef = useRef<View>(null);
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
+
+  // Measured absolute screen position of the canvas — fed to RotationHandle
+  // so it can compute finger angle relative to the element center.
+  const [canvasAbs, setCanvasAbs] = useState({ x: 0, y: 0 });
+  const measure = useCallback(() => {
+    viewRef.current?.measureInWindow((x, y) => setCanvasAbs({ x, y }));
+  }, []);
 
   // Fit canvas into available box while preserving aspect ratio.
   const ratio = canvas.width / canvas.height;
@@ -56,60 +98,104 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   }
   const scale = w / canvas.width;
 
+  // Convert an op's canvas-native transform to canvas-display pixels.
+  const toDisplay = (op: Operation): EditableTransform => {
+    const t = getTransform(op)!;
+    return {
+      x: t.x * scale,
+      y: t.y * scale,
+      width: t.width * scale,
+      height: t.height * scale,
+      rotation: t.rotation ?? 0,
+    };
+  };
+
+  // Convert a canvas-display transform back to canvas-native coords for storage.
+  const toCanvas = (t: EditableTransform): Partial<Operation> => ({
+    x: t.x / scale,
+    y: t.y / scale,
+    width: t.width / scale,
+    height: t.height / scale,
+    rotation: t.rotation,
+  } as Partial<Operation>);
+
   useImperativeHandle(ref, () => ({
     capture: async ({ format = 'png', quality = 1 } = {}) => {
       if (!viewRef.current) throw new Error('Canvas not ready');
       return await captureRef(viewRef.current, { format, quality });
     },
+    getScale: () => scale,
   }));
+
+  const selectedOp = ops.find((o) => o.id === selectedId);
+  const selectedTransform =
+    selectedOp && isTransformable(selectedOp) ? toDisplay(selectedOp) : null;
 
   return (
     <View
       ref={viewRef}
       collapsable={false}
+      onLayout={measure}
       style={{
         width: w,
         height: h,
         backgroundColor: canvas.background ?? '#fff',
-        overflow: 'hidden',
-      }}
-      onStartShouldSetResponder={() => true}
-      onResponderRelease={() => onSelect?.(null)}>
+      }}>
       {ops.map((op) => {
-        if (op.op === 'drawImage' || op.op === 'drawText' || op.op === 'takeCamera') {
-          const t: EditableTransform = {
-            x: (op as any).x * scale,
-            y: (op as any).y * scale,
-            width: (op as any).width * scale,
-            height: (op as any).height * scale,
-            rotation: (op as any).rotation ?? 0,
-          };
-          return (
-            <EditableElement
-              key={op.id}
-              transform={t}
-              selected={selectedId === op.id}
-              onSelect={() => onSelect?.(op.id)}
-              onChange={(nt) =>
-                onChangeOp?.(op.id, {
-                  x: nt.x / scale,
-                  y: nt.y / scale,
-                  width: nt.width / scale,
-                  height: nt.height / scale,
-                  rotation: nt.rotation,
-                } as Partial<Operation>)
-              }>
-              <OpRenderer
-                op={op}
-                capturedPhoto={
-                  op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined
-                }
-              />
-            </EditableElement>
-          );
-        }
-        return null;
+        if (!isTransformable(op)) return null;
+        const t = toDisplay(op);
+        const isSelected = selectedId === op.id;
+        return (
+          <EditableElement
+            key={op.id}
+            transform={t}
+            selected={isSelected}
+            onSelect={() => onSelect?.(op.id)}
+            onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}>
+            <OpRenderer
+              op={op}
+              capturedPhoto={op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined}
+            />
+          </EditableElement>
+        );
       })}
+
+      {drawingOverlay && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          {drawingOverlay}
+        </View>
+      )}
+
+      {selectedTransform && (
+        <>
+          {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (
+            <ResizeCorner
+              key={c}
+              transform={selectedTransform}
+              corner={c}
+              onChange={(nt) => onChangeOp?.(selectedId!, toCanvas(nt))}
+            />
+          ))}
+          <RotationHandle
+            transform={selectedTransform}
+            canvasAbs={canvasAbs}
+            onCommit={(newRotation) =>
+              onChangeOp?.(selectedId!, { rotation: newRotation } as Partial<Operation>)
+            }
+          />
+          <SelectionPopover
+            x={selectedTransform.x}
+            y={selectedTransform.y}
+            width={selectedTransform.width}
+            canvasWidth={w}
+            canCrop={canCropSelected}
+            onReorderUp={onReorderSelectedUp ?? (() => {})}
+            onReorderDown={onReorderSelectedDown ?? (() => {})}
+            onCrop={onCropSelected}
+            onDelete={onDeleteSelected ?? (() => {})}
+          />
+        </>
+      )}
     </View>
   );
 });

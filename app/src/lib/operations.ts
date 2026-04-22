@@ -55,6 +55,10 @@ export type DrawTextOp = BaseOperation & Transform & {
   fontFamily?: string;
   fontSize: number;
   color: string;
+  /** Outline color. `null`/undefined means no stroke. */
+  strokeColor?: string | null;
+  /** Outline thickness in px. Defaults to ~6% of fontSize when stroke is set. */
+  strokeWidth?: number;
   align?: 'left' | 'center' | 'right';
   weight?: number | 'normal' | 'bold' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900';
   opacity?: number;
@@ -161,4 +165,15 @@ export function getRenderOps(preset: Preset): Exclude<Operation, CreateCanvasOp>
 
 export function uid(prefix = 'op') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export type TransformableOp = DrawImageOp | DrawTextOp | TakeCameraOp;
+
+export function isTransformable(op: Operation): op is TransformableOp {
+  return op.op === 'drawImage' || op.op === 'drawText' || op.op === 'takeCamera';
+}
+
+export function getTransform(op: Operation): Transform | null {
+  if (!isTransformable(op)) return null;
+  return { x: op.x, y: op.y, width: op.width, height: op.height, rotation: op.rotation };
 }

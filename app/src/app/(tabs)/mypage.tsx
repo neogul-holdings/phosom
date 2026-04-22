@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -18,6 +19,10 @@ import {
 import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Radii, Spacing, ThemeA, Tone, TonePairs } from '@/constants/theme';
+import { loadPreset, listPresets } from '@/lib/preset';
+
+type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
+
 
 type TabId = 'frames' | 'photos' | 'saved';
 const TABS: { id: TabId; label: string }[] = [
@@ -30,23 +35,40 @@ export default function MyPage() {
   const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tab, setTab] = useState<TabId>('frames');
-  const [frames, setFrames] = useState<FrameSummary[]>([]);
+  const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const [saved, setSaved] = useState<FrameSummary[]>([]);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
-    MockAPI.getMyFrames().then(setFrames);
     MockAPI.getMyShots().then(setPhotos);
     MockAPI.getSaved().then(setSaved);
   }, []);
 
-  const tiles: { id: string; tone: Tone; isNew?: boolean }[] =
-    tab === 'frames'
-      ? frames.map((f) => ({ id: f.id, tone: f.tone }))
-      : tab === 'photos'
-        ? photos.map((p) => ({ id: p.id, tone: p.tone, isNew: p.isNew }))
-        : saved.map((s) => ({ id: s.id, tone: s.tone }));
+  // Reload real local frames whenever this tab gains focus
+  useFocusEffect(
+    useCallback(() => {
+      listPresets().then(async (paths) => {
+        const settled = await Promise.allSettled(
+          paths.map(async (path) => {
+            const loaded = await loadPreset(path);
+            return { presetPath: path, name: loaded.preset.meta.name, thumbnailUri: loaded.thumbnailUri };
+          }),
+        );
+        setLocalFrames(
+          settled
+            .filter((r) => r.status === 'fulfilled')
+            .map((r) => (r as PromiseFulfilledResult<LocalFrame>).value)
+            .reverse(), // newest first
+        );
+      });
+    }, []),
+  );
+
+  const mockTiles: { id: string; tone: Tone; isNew?: boolean }[] =
+    tab === 'photos'
+      ? photos.map((p) => ({ id: p.id, tone: p.tone, isNew: p.isNew }))
+      : saved.map((s) => ({ id: s.id, tone: s.tone }));
 
   return (
     <ScrollView
@@ -139,16 +161,43 @@ export default function MyPage() {
 
       {/* grid */}
       <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {tiles.map((tile) => (
-          <View key={tile.id} style={{ width: '31.7%', aspectRatio: 3 / 4, position: 'relative' }}>
-            <PhotoPlaceholder w="100%" h="100%" tone={tile.tone} radius={10} />
-            {tile.isNew && (
-              <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>NEW</Text>
-              </View>
-            )}
-          </View>
-        ))}
+        {tab === 'frames' ? (
+          localFrames.length === 0 ? (
+            <View style={{ flex: 1, alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+              <Icon name="layers" size={32} color={ThemeA.muted} />
+              <Text style={{ color: ThemeA.muted, fontSize: 13 }}>아직 만든 프레임이 없어요</Text>
+            </View>
+          ) : (
+            localFrames.map((frame) => (
+              <Pressable
+                key={frame.presetPath}
+                onPress={() => router.push({ pathname: '/frame-detail', params: { presetPath: frame.presetPath } })}
+                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                {frame.thumbnailUri ? (
+                  <ExpoImage source={{ uri: frame.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                ) : (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="image" size={24} color={ThemeA.muted} />
+                  </View>
+                )}
+                <View style={styles.frameTileLabel}>
+                  <Text style={styles.frameTileName} numberOfLines={1}>{frame.name}</Text>
+                </View>
+              </Pressable>
+            ))
+          )
+        ) : (
+          mockTiles.map((tile) => (
+            <View key={tile.id} style={{ width: '31.7%', aspectRatio: 3 / 4, position: 'relative' }}>
+              <PhotoPlaceholder w="100%" h="100%" tone={tile.tone} radius={10} />
+              {tile.isNew && (
+                <View style={styles.newBadge}>
+                  <Text style={styles.newBadgeText}>NEW</Text>
+                </View>
+              )}
+            </View>
+          ))
+        )}
       </View>
     </ScrollView>
   );
@@ -237,4 +286,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
   newBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
+  frameTileLabel: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    backgroundColor: 'rgba(43,36,24,0.55)',
+  },
+  frameTileName: { color: '#fff', fontSize: 10, fontWeight: '600' },
 });
