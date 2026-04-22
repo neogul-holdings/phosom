@@ -1,8 +1,14 @@
 #!/bin/bash
 cd "$(dirname "$0")/.."
 
+INFRA_PATH="${INFRA_PATH:-/home/ubuntu/infra}"
+SERVICE_URL_FILE="${INFRA_PATH}/nginx/service-url.inc"
+COMPOSE_FILE="./infra/docker-compose.prod.yml"
+ENV_FILE="${INFRA_PATH}/.env.prod"
+
+
 # 1. 현재 가동 중인 색상 확인
-if [ "$(docker ps -q -f name=backend-blue)" ]; then
+if [ "$(docker ps -q -f name=phosom-backend-blue)" ]; then
     CURRENT_COLOR="blue"
     IDLE_COLOR="green"
     IDLE_PORT=8081
@@ -20,7 +26,7 @@ echo "[Deploy] $IDLE_COLOR 컨테이너 띄우는 중..."
 IMAGE_TAG=$IMAGE_TAG \
 BACKEND_IMAGE=$BACKEND_IMAGE \
 WEB_IMAGE=$WEB_IMAGE \
-docker compose -f ./infra/docker-compose.prod.yml --env-file /home/ubuntu/infra/.env.prod up -d backend-$IDLE_COLOR web-$IDLE_COLOR
+docker compose -f $COMPOSE_FILE --env-file $ENV_FILE up -d phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
 
 # 3. 헬스체크 (Spring Boot Actuator)
 echo "[Health Check] $IDLE_PORT 포트로 접속 시도 중..."
@@ -35,22 +41,20 @@ do
     sleep 5
     if [ $i -eq 12 ]; then
         echo "❌ 헬스체크 실패. 배포를 중단합니다."
-        docker stop backend-$IDLE_COLOR web-$IDLE_COLOR
-        docker rm backend-$IDLE_COLOR web-$IDLE_COLOR
+        docker stop phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
+        docker rm phosom-backend-$IDLE_COLOR phosom-web-$IDLE_COLOR
         exit 1
     fi
 done
 
 # 4. Nginx 트래픽 전환
-SERVICE_URL_FILE="/home/ubuntu/infra/nginx/service-url.inc"
 echo "set \$service_url http://127.0.0.1:$IDLE_PORT;" > $SERVICE_URL_FILE
-
 docker exec nginx nginx -s reload
 echo "🔄 Nginx 트래픽 전환 완료!"
 
 # 5. 이전 버전 컨테이너 종료
 echo "[Cleanup] 이전 버전($CURRENT_COLOR) 종료 중..."
-docker stop backend-$CURRENT_COLOR web-$CURRENT_COLOR || true
-docker rm backend-$CURRENT_COLOR web-$CURRENT_COLOR || true
+docker stop phosom-backend-$CURRENT_COLOR phosom-web-$CURRENT_COLOR || true
+docker rm phosom-backend-$CURRENT_COLOR phosom-web-$CURRENT_COLOR || true
 
-echo "무중단 배포 완료!"
+echo "✨ 무중단 배포 완료!"

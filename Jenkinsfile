@@ -23,7 +23,7 @@ pipeline {
             steps {
                 script {
                     def changes = sh(
-                        script: "git diff --name-only HEAD~1 HEAD",
+                        script: "git diff --name-only origin/master HEAD",
                         returnStdout: true
                     ).trim()
 
