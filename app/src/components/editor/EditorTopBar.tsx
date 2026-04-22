@@ -10,11 +10,10 @@ type Props = {
   onClose: () => void;
   onUndo: () => void;
   onRedo: () => void;
-  onShuffle: () => void;
   onSave: () => void;
 };
 
-export function EditorTopBar({ canUndo, canRedo, onClose, onUndo, onRedo, onShuffle, onSave }: Props) {
+export function EditorTopBar({ canUndo, canRedo, onClose, onUndo, onRedo, onSave }: Props) {
   return (
     <View style={styles.bar}>
       <Pressable style={styles.iconBtn} onPress={onClose}>
@@ -35,9 +34,6 @@ export function EditorTopBar({ canUndo, canRedo, onClose, onUndo, onRedo, onShuf
         </View>
       </Pressable>
       <View style={{ flex: 1 }} />
-      <Pressable style={styles.iconBtn} onPress={onShuffle}>
-        <Icon name="shuffle" size={18} color={ThemeA.ink} />
-      </Pressable>
       <Pressable style={styles.saveBtn} onPress={onSave}>
         <Text style={styles.saveBtnText}>저장</Text>
       </Pressable>

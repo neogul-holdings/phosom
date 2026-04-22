@@ -1,0 +1,166 @@
+import { Image as ExpoImage } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { CreateCanvasOp } from '@/lib/operations';
+import { LoadedPreset, loadPreset } from '@/lib/preset';
+
+export default function FrameDetail() {
+  const insets = useSafeAreaInsets();
+  const { presetPath } = useLocalSearchParams<{ presetPath: string }>();
+  const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!presetPath) return;
+    loadPreset(presetPath)
+      .then(setLoaded)
+      .catch((e) => setError(e?.message ?? '불러오기 실패'));
+  }, [presetPath]);
+
+  if (error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <Text style={{ color: ThemeA.danger, textAlign: 'center' }}>{error}</Text>
+        <Pressable onPress={() => router.back()} style={{ marginTop: 16 }}>
+          <Text style={{ color: ThemeA.ink2 }}>돌아가기</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (!loaded) {
+    return (
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={ThemeA.accent} />
+      </View>
+    );
+  }
+
+  const { preset, thumbnailUri } = loaded;
+  const canvas = preset.operations.find((o) => o.op === 'createCanvas') as CreateCanvasOp | undefined;
+  const aspectRatio = canvas ? canvas.width / canvas.height : 1;
+
+  const editFrame = () => {
+    router.push({ pathname: '/editor', params: { presetPath } });
+  };
+
+  const shootFrame = () => {
+    router.push({
+      pathname: '/camera-session',
+      params: { presetPath, title: preset.meta.name },
+    });
+  };
+
+  const updatedDate = new Date(preset.meta.updatedAt).toLocaleDateString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+      <View style={styles.topBar}>
+        <Pressable style={styles.iconBtn} onPress={() => router.back()}>
+          <Icon name="chevron-left" size={18} color={ThemeA.ink} />
+        </Pressable>
+        <Text style={styles.topTitle} numberOfLines={1}>{preset.meta.name}</Text>
+        <View style={{ width: 38 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <View style={{ padding: Spacing.five }}>
+          {thumbnailUri ? (
+            <ExpoImage
+              source={{ uri: thumbnailUri }}
+              style={{ width: '100%', aspectRatio, borderRadius: Radii.xl }}
+              contentFit="cover"
+            />
+          ) : (
+            <View style={{ width: '100%', aspectRatio, borderRadius: Radii.xl, backgroundColor: ThemeA.bg2, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="image" size={48} color={ThemeA.muted} />
+            </View>
+          )}
+        </View>
+
+        <View style={{ paddingHorizontal: Spacing.five, gap: 6 }}>
+          <Text style={styles.frameName}>{preset.meta.name}</Text>
+          {preset.meta.description ? (
+            <Text style={styles.frameDesc}>{preset.meta.description}</Text>
+          ) : null}
+          <Text style={styles.frameDate}>{updatedDate} 수정</Text>
+        </View>
+
+        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.six, gap: 12 }}>
+          <Pressable style={styles.shootBtn} onPress={shootFrame}>
+            <Icon name="camera" size={18} color="#fff" />
+            <Text style={styles.shootBtnText}>촬영하기</Text>
+          </Pressable>
+          <Pressable style={styles.editBtn} onPress={editFrame}>
+            <Icon name="pen" size={18} color={ThemeA.ink} />
+            <Text style={styles.editBtnText}>수정하기</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: ThemeA.line,
+  },
+  topTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: ThemeA.ink },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: ThemeA.card,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  frameName: { fontSize: 22, fontWeight: '700', color: ThemeA.ink },
+  frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20 },
+  frameDate: { fontSize: 11, color: ThemeA.muted, marginTop: 4 },
+  shootBtn: {
+    backgroundColor: ThemeA.accent,
+    borderRadius: Radii.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  shootBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  editBtn: {
+    backgroundColor: ThemeA.card,
+    borderRadius: Radii.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+  },
+  editBtnText: { color: ThemeA.ink, fontWeight: '700', fontSize: 15 },
+});

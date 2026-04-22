@@ -1,19 +1,21 @@
 // Wraps an editor element with pan/pinch/rotate gestures.
 //
-// Layout lives on a plain View so Yoga measures width/height synchronously
-// on mount — this is critical because children use percentage sizing.
-// Gestures drive an inner Animated.View via transform deltas (translate/
-// scale/rotate) on the UI thread for 60fps dragging. On gesture end we
-// commit the deltas into the persisted transform and reset them.
+// Layout lives on a plain View (static left/top/width/height) so Yoga
+// measures synchronously; this is important because children use percent
+// sizing. Rotation lives on an inner Animated.View so the canvas-level
+// rotation handle can drive it on the UI thread via a shared value.
+//
+// Pan and pinch commit on every gesture update (not on release). That
+// keeps the transform prop exactly in sync with the on-screen position,
+// which in turn keeps the canvas-level corner handles and rotation
+// handle glued to the element during a drag instead of snapping forward
+// only on release. The cost is O(frames) setStates during an active
+// gesture — fine for a single selected element.
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
 
 import { ThemeA } from '@/constants/theme';
 
@@ -27,7 +29,6 @@ export type EditableTransform = {
 
 type Props = {
   transform: EditableTransform;
-  /** Minimum bbox size in screen pixels. */
   minSize?: number;
   selected?: boolean;
   locked?: boolean;
@@ -45,32 +46,26 @@ export function EditableElement({
   onChange,
   children,
 }: Props) {
-  // Deltas accumulated during an active gesture; committed on release.
-  const dx = useSharedValue(0);
-  const dy = useSharedValue(0);
-  const ds = useSharedValue(1);
-  const dr = useSharedValue(0);
+  // Gesture-start snapshots. Stored as shared values so they're readable
+  // from worklets without any JS-thread ref plumbing.
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const startW = useSharedValue(0);
+  const startH = useSharedValue(0);
+  const startRot = useSharedValue(0);
 
-  useEffect(() => {
-    // Reset deltas whenever the committed transform changes from outside.
-    dx.value = 0;
-    dy.value = 0;
-    ds.value = 1;
-    dr.value = 0;
-  }, [transform.x, transform.y, transform.width, transform.height, transform.rotation]);
-
-  const commit = (t: EditableTransform) => onChange?.(t);
+  const emit = (t: EditableTransform) => onChange?.(t);
 
   const pan = Gesture.Pan()
     .enabled(!locked && selected)
-    .onUpdate((e) => {
-      dx.value = e.translationX;
-      dy.value = e.translationY;
+    .onStart(() => {
+      startX.value = transform.x;
+      startY.value = transform.y;
     })
-    .onEnd(() => {
-      runOnJS(commit)({
-        x: transform.x + dx.value,
-        y: transform.y + dy.value,
+    .onUpdate((e) => {
+      runOnJS(emit)({
+        x: startX.value + e.translationX,
+        y: startY.value + e.translationY,
         width: transform.width,
         height: transform.height,
         rotation: transform.rotation,
@@ -79,18 +74,19 @@ export function EditableElement({
 
   const pinch = Gesture.Pinch()
     .enabled(!locked && selected)
-    .onUpdate((e) => {
-      const minScale = Math.max(0.2, minSize / Math.max(1, transform.width));
-      ds.value = Math.max(minScale, e.scale);
+    .onStart(() => {
+      startX.value = transform.x;
+      startY.value = transform.y;
+      startW.value = transform.width;
+      startH.value = transform.height;
     })
-    .onEnd(() => {
-      const s = ds.value;
-      const newW = transform.width * s;
-      const newH = transform.height * s;
-      // Keep center fixed.
-      const cx = transform.x + transform.width / 2;
-      const cy = transform.y + transform.height / 2;
-      runOnJS(commit)({
+    .onUpdate((e) => {
+      const s = Math.max(0.2, e.scale);
+      const newW = Math.max(minSize, startW.value * s);
+      const newH = Math.max(minSize, startH.value * s);
+      const cx = startX.value + startW.value / 2;
+      const cy = startY.value + startH.value / 2;
+      runOnJS(emit)({
         x: cx - newW / 2,
         y: cy - newH / 2,
         width: newW,
@@ -101,29 +97,20 @@ export function EditableElement({
 
   const rotate = Gesture.Rotation()
     .enabled(!locked && selected)
-    .onUpdate((e) => {
-      dr.value = (e.rotation * 180) / Math.PI;
+    .onStart(() => {
+      startRot.value = transform.rotation;
     })
-    .onEnd(() => {
-      runOnJS(commit)({
+    .onUpdate((e) => {
+      runOnJS(emit)({
         x: transform.x,
         y: transform.y,
         width: transform.width,
         height: transform.height,
-        rotation: transform.rotation + dr.value,
+        rotation: startRot.value + (e.rotation * 180) / Math.PI,
       });
     });
 
   const composed = Gesture.Simultaneous(pan, Gesture.Simultaneous(pinch, rotate));
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: dx.value },
-      { translateY: dy.value },
-      { rotate: `${transform.rotation + dr.value}deg` },
-      { scale: ds.value },
-    ],
-  }));
 
   return (
     <View
@@ -136,29 +123,27 @@ export function EditableElement({
         height: transform.height,
       }}>
       <GestureDetector gesture={composed}>
-        <Animated.View style={[StyleSheet.absoluteFill, animatedStyle]}>
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { transform: [{ rotate: `${transform.rotation}deg` }] },
+          ]}>
           <Pressable
             onPress={() => !locked && onSelect?.()}
             style={StyleSheet.absoluteFill}>
             {children}
-            {selected && <SelectionOverlay />}
+            {selected && <SelectionFrame />}
           </Pressable>
-        </Animated.View>
+        </View>
       </GestureDetector>
     </View>
   );
 }
 
-function SelectionOverlay() {
-  const handleStyle = {
-    position: 'absolute' as const,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#fff',
-    borderWidth: 2,
-    borderColor: ThemeA.accent,
-  };
+function SelectionFrame() {
+  // Thin accent border around the element. The corner dots and rotation
+  // handle are rendered at canvas level (ResizeCorner + RotationHandle)
+  // so they're interactive and not clipped by the element's bbox.
   return (
     <View
       pointerEvents="none"
@@ -170,31 +155,7 @@ function SelectionOverlay() {
         bottom: -2,
         borderWidth: 2,
         borderColor: ThemeA.accent,
-      }}>
-      <View style={[handleStyle, { left: -7, top: -7 }]} />
-      <View style={[handleStyle, { right: -7, top: -7 }]} />
-      <View style={[handleStyle, { left: -7, bottom: -7 }]} />
-      <View style={[handleStyle, { right: -7, bottom: -7 }]} />
-      <View
-        style={{
-          ...handleStyle,
-          top: -28,
-          left: '50%',
-          transform: [{ translateX: -6 }],
-          backgroundColor: ThemeA.accent,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: -22,
-          left: '50%',
-          transform: [{ translateX: -0.5 }],
-          width: 1,
-          height: 18,
-          backgroundColor: ThemeA.accent,
-        }}
-      />
-    </View>
+      }}
+    />
   );
 }
