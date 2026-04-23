@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        GITLAB_REGISTRY = "lab.ssafy.io:5050"
+        GITLAB_REGISTRY = "lab.ssafy.com:5050"
         PROJECT_PATH    = "s14-final/s14p31f201"
         MATTERMOST_URL  = credentials('PHOSOM_MM_WEBHOOK_JENKINS')
 
@@ -70,7 +70,7 @@ pipeline {
                         usernameVariable: 'REGISTRY_USER',
                         passwordVariable: 'REGISTRY_PASS'
                     )]) {
-                        sh "echo ${REGISTRY_PASS} | docker login ${GITLAB_REGISTRY} -u ${REGISTRY_USER} --password-stdin"
+                        sh 'echo ${REGISTRY_PASS} | docker login ${GITLAB_REGISTRY} -u ${REGISTRY_USER} --password-stdin'
 
                         if (env.BACKEND_CHANGED == "true") {
                             sh "docker build -t ${BACKEND_IMAGE}:${IMAGE_TAG} ./backend"
