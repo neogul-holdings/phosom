@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        GITLAB_REGISTRY = "lab.ssafy.io:5050"
+        GITLAB_REGISTRY = "lab.ssafy.com:5050"
         PROJECT_PATH    = "s14-final/s14p31f201"
         MATTERMOST_URL  = credentials('PHOSOM_MM_WEBHOOK_JENKINS')
 
@@ -70,7 +70,7 @@ pipeline {
                         usernameVariable: 'REGISTRY_USER',
                         passwordVariable: 'REGISTRY_PASS'
                     )]) {
-                        sh "echo ${REGISTRY_PASS} | docker login ${GITLAB_REGISTRY} -u ${REGISTRY_USER} --password-stdin"
+                        sh 'echo $REGISTRY_PASS | docker login $GITLAB_REGISTRY -u $REGISTRY_USER --password-stdin'
 
                         if (env.BACKEND_CHANGED == "true") {
                             sh "docker build -t ${BACKEND_IMAGE}:${IMAGE_TAG} ./backend"
@@ -115,51 +115,41 @@ pipeline {
 
     post {
         success {
-            script {
-                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "")
-                
-                if (currentBranch == 'develop') {
-                    def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-                    def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
-
-                    def mmMessage = "✅ **[배포 성공] PHOSOM**\n" +
-                                    "**작성자**: ${author}\n" +
-                                    "**브랜치**: ${currentBranch}\n" +
-                                    "**커밋**: ${commitMsg}\n" +
-                                    "🔗 [빌드 로그 보러가기](${env.BUILD_URL}console)"
-
-                    mattermostSend(
-                        endpoint: env.MATTERMOST_URL,
-                        color: 'good',
-                        message: mmMessage
-                    )
-                }
-            }
+            sendMattermostAlert('성공', 'good')
         }
         failure {
-            script {
-                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
-                def author = "알 수 없음"
-                def commitMsg = "알 수 없음"
-                try {
-                    author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-                    commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
-                } catch (e) {
-                    echo "Git 정보를 가져오지 못했습니다."
-                }
-
-                def mmMessage = "❌ **[CI/CD 빌드 실패] PHOSOM 비상!**\n" +
-                                "**작성자**: ${author}\n" +
-                                "**브랜치**: ${currentBranch}\n" +
-                                "**커밋**: ${commitMsg}\n" +
-                                "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
-
-                mattermostSend(
-                    endpoint: env.MATTERMOST_URL,
-                    color: 'danger',
-                    message: mmMessage
-                )
-            }
+            sendMattermostAlert('실패', 'danger')
         }
+    }
+}
+
+def sendMattermostAlert(status, colorCode) {
+    script {
+        def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
+        def author = "알 수 없음"
+        def commitMsg = "알 수 없음"
+        
+        try {
+            author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
+            commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
+        } catch (e) {
+            echo "Git 정보를 가져오지 못했습니다."
+        }
+
+        def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
+
+        def icon = (status == '성공') ? '✅' : '❌'
+
+        def mmMessage = "${icon} **[${actionType} ${status}] PHOSOM**\n" +
+                        "**작성자**: ${author}\n" +
+                        "**브랜치**: ${currentBranch}\n" +
+                        "**커밋**: ${commitMsg}\n" +
+                        "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
+
+        mattermostSend(
+            endpoint: env.MATTERMOST_URL,
+            color: colorCode,
+            message: mmMessage
+        )
     }
 }
