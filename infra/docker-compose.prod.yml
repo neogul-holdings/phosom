@@ -117,8 +117,6 @@ services:
       - /home/ubuntu/infra/certbot/conf:/etc/letsencrypt:ro
       - /home/ubuntu/infra/certbot/www:/var/www/certbot:ro
     depends_on:
-      - backend-blue
-      - web-blue
       - notify-server
     networks: [phosom-network]
     restart: unless-stopped
