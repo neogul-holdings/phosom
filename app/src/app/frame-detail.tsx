@@ -13,21 +13,39 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CreateCanvasOp } from '@/lib/operations';
 import { LoadedPreset, loadPreset } from '@/lib/preset';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetPath } = useLocalSearchParams<{ presetPath: string }>();
+  const { presetPath, presetId } = useLocalSearchParams<{
+    presetPath?: string;
+    presetId?: string;
+  }>();
   const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
+  const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!presetPath) return;
-    loadPreset(presetPath)
-      .then(setLoaded)
-      .catch((e) => setError(e?.message ?? '불러오기 실패'));
-  }, [presetPath]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const path = presetPath ?? (presetId ? await resolveBundledPresetUri(presetId) : null);
+        if (!path) return;
+        const result = await loadPreset(path);
+        if (cancelled) return;
+        setResolvedPath(path);
+        setLoaded(result);
+      } catch (e: any) {
+        if (!cancelled) setError(e?.message ?? '불러오기 실패');
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [presetPath, presetId]);
 
   if (error) {
     return (
@@ -53,13 +71,15 @@ export default function FrameDetail() {
   const aspectRatio = canvas ? canvas.width / canvas.height : 1;
 
   const editFrame = () => {
-    router.push({ pathname: '/editor', params: { presetPath } });
+    if (!resolvedPath) return;
+    router.push({ pathname: '/editor', params: { presetPath: resolvedPath } });
   };
 
   const shootFrame = () => {
+    if (!resolvedPath) return;
     router.push({
       pathname: '/camera-session',
-      params: { presetPath, title: preset.meta.name },
+      params: { presetPath: resolvedPath, title: preset.meta.name },
     });
   };
 

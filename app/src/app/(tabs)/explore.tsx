@@ -1,3 +1,5 @@
+import { Image as ExpoImage } from 'expo-image';
+import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
@@ -13,7 +15,12 @@ import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
-const CATS = ['전체', '인기', '최신', '4컷', '폴라', '필름', '2컷', '자유'];
+const CATS = ['전체', '인기', '최신', '폴라로이드', '3컷', '2컷', '밈', '카드형'];
+
+function openFrame(frame: { presetId?: string }) {
+  if (!frame.presetId) return;
+  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+}
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
@@ -90,11 +97,19 @@ export default function ExploreScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
           {picks.map((p, i) => (
-            <View key={p.id} style={{ width: 120 }}>
-              <PhotoPlaceholder w={120} h={160} tone={p.tone} radius={Radii.lg} label={`pick-${i + 1}`} />
+            <Pressable key={p.id} style={{ width: 120 }} onPress={() => openFrame(p)}>
+              {p.thumbnail ? (
+                <ExpoImage
+                  source={p.thumbnail}
+                  style={{ width: 120, height: 160, borderRadius: Radii.lg }}
+                  contentFit="cover"
+                />
+              ) : (
+                <PhotoPlaceholder w={120} h={160} tone={p.tone} radius={Radii.lg} label={`pick-${i + 1}`} />
+              )}
               <Text style={styles.pickTitle}>{p.title}</Text>
               <Text style={styles.pickAuthor}>{p.author}</Text>
-            </View>
+            </Pressable>
           ))}
         </ScrollView>
       </View>
@@ -114,20 +129,29 @@ export default function ExploreScreen() {
 }
 
 function GridCard({ frame }: { frame: FrameSummary }) {
+  const h = frame.tall ? 280 : 170;
   return (
-    <View style={styles.card}>
-      <PhotoPlaceholder
-        w="100%"
-        h={frame.tall ? 280 : 170}
-        tone={frame.tone}
-        radius={0}
-        label={frame.layout}
-      />
+    <Pressable style={styles.card} onPress={() => openFrame(frame)}>
+      {frame.thumbnail ? (
+        <ExpoImage
+          source={frame.thumbnail}
+          style={{ width: '100%', height: h }}
+          contentFit="cover"
+        />
+      ) : (
+        <PhotoPlaceholder
+          w="100%"
+          h={h}
+          tone={frame.tone}
+          radius={0}
+          label={frame.layout}
+        />
+      )}
       <View style={{ padding: 10 }}>
         <Text style={styles.cardTitle}>{frame.title}</Text>
         <Text style={styles.cardMeta}>♡ {frame.likes}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
