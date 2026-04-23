@@ -116,13 +116,15 @@ pipeline {
     post {
         success {
             script {
-                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "")
+                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
                 
                 if (currentBranch == 'develop') {
                     def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
                     def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
 
-                    def mmMessage = "✅ **[배포 성공] PHOSOM**\n" +
+                    def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
+
+                    def mmMessage = "✅ **[${actionType} 성공] PHOSOM**\n" +
                                     "**작성자**: ${author}\n" +
                                     "**브랜치**: ${currentBranch}\n" +
                                     "**커밋**: ${commitMsg}\n" +
@@ -148,7 +150,9 @@ pipeline {
                     echo "Git 정보를 가져오지 못했습니다."
                 }
 
-                def mmMessage = "❌ **[CI/CD 빌드 실패] PHOSOM 비상!**\n" +
+                 def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
+
+                def mmMessage = "❌ **[${actionType} 실패] PHOSOM 비상!**\n" +
                                 "**작성자**: ${author}\n" +
                                 "**브랜치**: ${currentBranch}\n" +
                                 "**커밋**: ${commitMsg}\n" +
