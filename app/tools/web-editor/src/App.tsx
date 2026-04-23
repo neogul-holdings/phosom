@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
 import { NewPresetDialog } from './components/NewPresetDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { Toolbar } from './components/Toolbar';
+import { type WebcamSlotHandle } from './components/WebcamSlot';
 import {
   emptyPreset,
   getCanvas,
@@ -17,11 +18,7 @@ import {
   type TakeCameraOp,
 } from './lib/operations';
 import { exportPreviewImage } from './lib/export';
-import {
-  loadPreset,
-  packPreset,
-  triggerDownload,
-} from './lib/preset';
+import { loadPreset, packPreset, triggerDownload } from './lib/preset';
 
 import './App.css';
 
@@ -37,21 +34,40 @@ function App() {
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
 
-  // ── 미리보기 모드 상태 ──────────────────────────────────────────────
+  // ── 미리보기 모드 ────────────────────────────────────────────────────
   const [previewMode, setPreviewMode] = useState(false);
-  /** slotId → blob URL (미리보기에서 채운 사진) */
   const [previewFills, setPreviewFills] = useState<Map<string, string>>(new Map());
-  /** 현재 웹캠이 활성화된 슬롯 ID */
   const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const clearPreviewFills = (fills: Map<string, string>) => {
-    fills.forEach((url) => URL.revokeObjectURL(url));
-  };
+  // 툴바 캡처 버튼이 현재 활성 WebcamSlot 의 capture() 를 호출하기 위한 ref
+  const webcamRef = useRef<WebcamSlotHandle>(null);
 
+  // preset 을 useCallback 클로저에서 최신 값으로 읽기 위한 ref
+  const presetRef = useRef(preset);
+  presetRef.current = preset;
+
+  /** slot 번호 순으로 정렬된 카메라 슬롯 목록 */
+  const cameraSlots = useMemo(
+    () =>
+      preset.operations
+        .filter((o): o is TakeCameraOp => o.op === 'takeCamera')
+        .sort((a, b) => a.slot - b.slot),
+    [preset.operations],
+  );
+
+  const clearPreviewFills = (fills: Map<string, string>) =>
+    fills.forEach((url) => URL.revokeObjectURL(url));
+
+  /** 미리보기 진입 시 첫 슬롯 자동 활성화 */
   const togglePreview = () => {
     setPreviewMode((m) => {
-      if (m) {
+      if (!m) {
+        const slots = presetRef.current.operations
+          .filter((o): o is TakeCameraOp => o.op === 'takeCamera')
+          .sort((a, b) => a.slot - b.slot);
+        setActiveSlotId(slots[0]?.id ?? null);
+      } else {
         setPreviewFills((prev) => { clearPreviewFills(prev); return new Map(); });
         setActiveSlotId(null);
       }
@@ -61,7 +77,9 @@ function App() {
   };
 
   const onActivateSlot = (slotId: string) => setActiveSlotId(slotId);
+  const onCancelSlot = () => setActiveSlotId(null);
 
+  /** 촬영/파일 완료 → 슬롯 채우기 + 다음 슬롯으로 자동 이동 */
   const onFillSlot = useCallback((slotId: string, blob: Blob) => {
     const url = URL.createObjectURL(blob);
     setPreviewFills((prev) => {
@@ -71,10 +89,16 @@ function App() {
       next.set(slotId, url);
       return next;
     });
-    setActiveSlotId(null);
+    // 다음 슬롯으로 이동
+    const slots = presetRef.current.operations
+      .filter((o): o is TakeCameraOp => o.op === 'takeCamera')
+      .sort((a, b) => a.slot - b.slot);
+    const idx = slots.findIndex((s) => s.id === slotId);
+    setActiveSlotId(slots[idx + 1]?.id ?? null);
   }, []);
 
-  const onCancelSlot = () => setActiveSlotId(null);
+  /** 툴바 촬영 버튼 → 현재 활성 슬롯에서 캡처 */
+  const onCapture = () => webcamRef.current?.capture();
 
   const onExport = async () => {
     setExporting(true);
@@ -88,7 +112,14 @@ function App() {
       setExporting(false);
     }
   };
-  // ───────────────────────────────────────────────────────────────────
+
+  // 툴바 캡처 버튼 레이블
+  const captureLabel = useMemo(() => {
+    if (!activeSlotId || cameraSlots.length === 0) return '📸 촬영';
+    const idx = cameraSlots.findIndex((s) => s.id === activeSlotId);
+    return `📸 촬영 (${idx + 1}/${cameraSlots.length})`;
+  }, [activeSlotId, cameraSlots]);
+  // ─────────────────────────────────────────────────────────────────────
 
   const canvas: CreateCanvasOp = getCanvas(preset);
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
@@ -123,10 +154,7 @@ function App() {
   }, []);
 
   const deleteOp = useCallback((id: string) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.filter((o) => o.id !== id),
-    }));
+    setPreset((prev) => ({ ...prev, operations: prev.operations.filter((o) => o.id !== id) }));
     setSelectedId(null);
   }, []);
 
@@ -142,7 +170,13 @@ function App() {
     });
   }, []);
 
-  const onNew = () => setShowNewDialog(true);
+  const resetPreview = () => {
+    if (previewMode) {
+      setPreviewMode(false);
+      setPreviewFills((prev) => { clearPreviewFills(prev); return new Map(); });
+      setActiveSlotId(null);
+    }
+  };
 
   const onNewConfirm = (width: number, height: number) => {
     setAssets((prev) => { prev.forEach((_, url) => URL.revokeObjectURL(url)); return new Map(); });
@@ -150,10 +184,7 @@ function App() {
     setPreset(emptyPreset('새 프레임', width, height, '#ffffff'));
     setSelectedId(null);
     setShowNewDialog(false);
-    if (previewMode) {
-      setPreviewMode(false);
-      setPreviewFills((prev) => { clearPreviewFills(prev); return new Map(); });
-    }
+    resetPreview();
   };
 
   const onOpenFile = async (file: File) => {
@@ -163,11 +194,10 @@ function App() {
       for (const op of loaded.resolvedOperations) {
         if (op.op === 'drawImage' || op.op === 'takeCamera') {
           const src = (op as DrawImageOp | TakeCameraOp).source;
-          if (src && src.startsWith('blob:')) {
-            const orig = loaded.preset.operations.find((p) => p.id === op.id) as
-              | DrawImageOp | TakeCameraOp | undefined;
+          if (src?.startsWith('blob:')) {
+            const orig = loaded.preset.operations.find((p) => p.id === op.id) as DrawImageOp | TakeCameraOp | undefined;
             const archivePath = orig?.source;
-            if (archivePath && archivePath.startsWith('assets/')) {
+            if (archivePath?.startsWith('assets/')) {
               const blob = loaded.assets.get(archivePath);
               if (blob) nextAssets.set(src, { archivePath, blob });
             }
@@ -179,17 +209,12 @@ function App() {
       setAssets(nextAssets);
       const thumbPath = loaded.preset.meta.thumbnail;
       setThumbnailBlob(thumbPath ? (loaded.assets.get(thumbPath) ?? null) : null);
-      if (previewMode) {
-        setPreviewMode(false);
-        setPreviewFills((prev) => { clearPreviewFills(prev); return new Map(); });
-      }
+      resetPreview();
     } catch (e) {
       console.error(e);
       alert('프리셋 로드 실패: ' + (e as Error).message);
     }
   };
-
-  const onSave = () => setShowSaveDialog(true);
 
   const onSaveConfirm = async (thumbnail: Blob | null) => {
     setShowSaveDialog(false);
@@ -210,16 +235,7 @@ function App() {
   }, [canvas.width, canvas.height]);
 
   const onAddText = () => {
-    addOp({
-      op: 'drawText',
-      id: uid('text'),
-      ...centerRect,
-      text: '새 텍스트',
-      fontSize: Math.round(canvas.width * 0.07),
-      color: '#2b2418',
-      align: 'center',
-      weight: '600',
-    } satisfies DrawTextOp);
+    addOp({ op: 'drawText', id: uid('text'), ...centerRect, text: '새 텍스트', fontSize: Math.round(canvas.width * 0.07), color: '#2b2418', align: 'center', weight: '600' } satisfies DrawTextOp);
   };
 
   const onAddImage = (file: File) => {
@@ -227,19 +243,8 @@ function App() {
     const archivePath = `assets/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`;
     setAssets((prev) => { const next = new Map(prev); next.set(url, { archivePath, blob: file }); return next; });
     const place = (nw: number, nh: number) => {
-      const maxW = canvas.width * 0.8;
-      const maxH = canvas.height * 0.8;
-      const scale = Math.min(maxW / nw, maxH / nh);
-      addOp({
-        op: 'drawImage',
-        id: uid('img'),
-        x: Math.round((canvas.width - Math.round(nw * scale)) / 2),
-        y: Math.round((canvas.height - Math.round(nh * scale)) / 2),
-        width: Math.round(nw * scale),
-        height: Math.round(nh * scale),
-        source: url,
-        kind: 'image',
-      } satisfies DrawImageOp);
+      const scale = Math.min((canvas.width * 0.8) / nw, (canvas.height * 0.8) / nh);
+      addOp({ op: 'drawImage', id: uid('img'), x: Math.round((canvas.width - Math.round(nw * scale)) / 2), y: Math.round((canvas.height - Math.round(nh * scale)) / 2), width: Math.round(nw * scale), height: Math.round(nh * scale), source: url, kind: 'image' } satisfies DrawImageOp);
     };
     const img = new Image();
     img.onload = () => place(img.naturalWidth, img.naturalHeight);
@@ -251,45 +256,25 @@ function App() {
     const existing = preset.operations.filter((o) => o.op === 'takeCamera').length;
     const w = Math.round(canvas.width * 0.7);
     const h = Math.round(w * 1.2);
-    addOp({
-      op: 'takeCamera',
-      id: uid('cam'),
-      x: (canvas.width - w) / 2,
-      y: (canvas.height - h) / 2,
-      width: w,
-      height: h,
-      slot: existing,
-    } satisfies TakeCameraOp);
+    addOp({ op: 'takeCamera', id: uid('cam'), x: (canvas.width - w) / 2, y: (canvas.height - h) / 2, width: w, height: h, slot: existing } satisfies TakeCameraOp);
   };
 
   const updateCanvas = (patch: Partial<CreateCanvasOp>) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.map((o, i) =>
-        i === 0 && o.op === 'createCanvas' ? ({ ...o, ...patch } as CreateCanvasOp) : o,
-      ),
-    }));
+    setPreset((prev) => ({ ...prev, operations: prev.operations.map((o, i) => i === 0 && o.op === 'createCanvas' ? ({ ...o, ...patch } as CreateCanvasOp) : o) }));
   };
 
   return (
     <div className="app">
       {showSaveDialog && (
-        <SaveDialog
-          initialThumbnail={thumbnailBlob}
-          onConfirm={onSaveConfirm}
-          onCancel={() => setShowSaveDialog(false)}
-        />
+        <SaveDialog initialThumbnail={thumbnailBlob} onConfirm={onSaveConfirm} onCancel={() => setShowSaveDialog(false)} />
       )}
       {showNewDialog && (
-        <NewPresetDialog
-          onConfirm={onNewConfirm}
-          onCancel={() => setShowNewDialog(false)}
-        />
+        <NewPresetDialog onConfirm={onNewConfirm} onCancel={() => setShowNewDialog(false)} />
       )}
       <Toolbar
         onOpenFile={onOpenFile}
-        onSave={onSave}
-        onNew={onNew}
+        onSave={() => setShowSaveDialog(true)}
+        onNew={() => setShowNewDialog(true)}
         onAddText={onAddText}
         onAddImage={onAddImage}
         onAddCameraSlot={onAddCameraSlot}
@@ -300,11 +285,12 @@ function App() {
         bg={canvas.background ?? '#ffffff'}
         onChangeBg={(bg) => updateCanvas({ background: bg })}
         canvasName={preset.meta.name}
-        onRename={(name) =>
-          setPreset((prev) => ({ ...prev, meta: { ...prev.meta, name } }))
-        }
+        onRename={(name) => setPreset((prev) => ({ ...prev, meta: { ...prev.meta, name } }))}
         previewMode={previewMode}
         onTogglePreview={togglePreview}
+        onCapture={onCapture}
+        captureLabel={captureLabel}
+        canCapture={activeSlotId !== null}
         onExport={onExport}
         exporting={exporting}
       />
@@ -318,8 +304,9 @@ function App() {
           previewFills={previewFills}
           activeSlotId={activeSlotId}
           onActivateSlot={onActivateSlot}
-          onFillSlot={onFillSlot}
           onCancelSlot={onCancelSlot}
+          onFillSlot={onFillSlot}
+          webcamRef={webcamRef}
         />
         {!previewMode && <Inspector op={selectedOp} onChange={updateOp} />}
       </div>

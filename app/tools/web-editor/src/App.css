@@ -393,6 +393,33 @@ body,
   grid-template-columns: 1fr;
 }
 
+/* 툴바 촬영 버튼 */
+.toolbar button.capture-btn {
+  background: var(--bg2);
+  color: var(--ink2);
+  border-color: var(--line);
+  min-width: 130px;
+  font-weight: 500;
+}
+
+.toolbar-preview-mode button.capture-btn {
+  background: #2e2618;
+  color: rgba(255, 255, 255, 0.4);
+  border-color: #4a3f2e;
+}
+
+.toolbar-preview-mode button.capture-btn.capture-btn-active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(224, 107, 75, 0.3);
+}
+
+.toolbar-preview-mode button.capture-btn.capture-btn-active:hover {
+  background: #c85c3e;
+}
+
 /* --- Preview: 캔버스 요소 --- */
 .canvas-el.preview-el {
   cursor: default;
@@ -400,6 +427,19 @@ body,
 
 .canvas-el.preview-slot-el {
   cursor: pointer;
+}
+
+/* 현재 활성(웹캠) 슬롯 — 주황 링 */
+.canvas-el.preview-slot-active {
+  cursor: pointer;
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+  animation: slot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes slot-pulse {
+  0%, 100% { outline-color: var(--accent); }
+  50%       { outline-color: rgba(224, 107, 75, 0.4); }
 }
 
 /* 슬롯 오버레이: 기본 숨김, 호버 시 표시 */
@@ -488,85 +528,31 @@ body,
   pointer-events: none;
 }
 
-/* 촬영/파일/취소 컨트롤 바 */
-.webcam-slot-controls {
+/* 우하단 파일 선택 버튼 */
+.webcam-slot-corner {
   position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 14px 0 18px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
-  transform-origin: bottom center;
+  bottom: 10px;
+  right: 10px;
+  transform-origin: bottom right;
 }
 
-.webcam-slot-controls-hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.webcam-btn {
+.webcam-corner-file-btn {
+  width: 36px;
+  height: 36px;
   border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(4px);
+  font-size: 16px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
-  font-size: 20px;
-  transition: transform 100ms, opacity 100ms;
+  transition: background 120ms;
 }
 
-.webcam-btn:active {
-  transform: scale(0.92);
-}
-
-/* 파일 선택 버튼 (작은 원) */
-.webcam-btn-file {
-  width: 44px;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
-  font-size: 18px;
-}
-
-.webcam-btn-file:hover {
-  background: rgba(255, 255, 255, 0.35);
-}
-
-/* 촬영 버튼 (큰 흰 원) */
-.webcam-btn-capture {
-  width: 64px;
-  height: 64px;
-  background: #fff;
-  font-size: 28px;
-  box-shadow: 0 0 0 3px rgba(255,255,255,0.4);
-}
-
-.webcam-btn-capture:hover:not(:disabled) {
-  background: #f0f0f0;
-}
-
-.webcam-btn-capture:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* 취소 버튼 (작은 원) */
-.webcam-btn-cancel {
-  width: 44px;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.webcam-btn-cancel:hover {
-  background: rgba(255, 255, 255, 0.35);
+.webcam-corner-file-btn:hover {
+  background: rgba(255, 255, 255, 0.45);
 }
 
 /* 카메라 접근 불가 fallback */
