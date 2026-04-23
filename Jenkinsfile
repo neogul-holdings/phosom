@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        SERVER_IP      = "13.125.128.160"
+        SERVER_HOST    = "k14f201.p.ssafy.io"
         MATTERMOST_URL = credentials('PHOSOM_MM_WEBHOOK_JENKINS')
         SSH_KEY_ID     = "phosom-ec2-key"
         REPO_PATH      = "/home/ubuntu/S14P31F201"
@@ -70,7 +70,7 @@ pipeline {
 
                     sshagent(credentials: [env.SSH_KEY_ID]) {
                         sh """
-                            ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_IP} '
+                            ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_HOST} '
                                 echo "[1/2] 코드 최신화 중..."
                                 cd ${REPO_PATH} && git pull origin develop
 
