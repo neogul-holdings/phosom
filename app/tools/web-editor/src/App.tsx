@@ -15,6 +15,7 @@ import {
   type DrawTextOp,
   type Operation,
   type Preset,
+  type PresetMeta,
   type TakeCameraOp,
 } from './lib/operations';
 import { exportPreviewImage } from './lib/export';
@@ -284,8 +285,6 @@ function App() {
         canAct={!!selectedId}
         bg={canvas.background ?? '#ffffff'}
         onChangeBg={(bg) => updateCanvas({ background: bg })}
-        canvasName={preset.meta.name}
-        onRename={(name) => setPreset((prev) => ({ ...prev, meta: { ...prev.meta, name } }))}
         previewMode={previewMode}
         onTogglePreview={togglePreview}
         onCapture={onCapture}
@@ -308,7 +307,16 @@ function App() {
           onFillSlot={onFillSlot}
           webcamRef={webcamRef}
         />
-        {!previewMode && <Inspector op={selectedOp} onChange={updateOp} />}
+        {!previewMode && (
+          <Inspector
+            op={selectedOp}
+            onChange={updateOp}
+            meta={preset.meta}
+            onChangeMeta={(patch) =>
+              setPreset((prev) => ({ ...prev, meta: { ...prev.meta, ...patch } as PresetMeta }))
+            }
+          />
+        )}
       </div>
     </div>
   );

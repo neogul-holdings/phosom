@@ -1,15 +1,19 @@
-import type { DrawTextOp, Operation } from '../lib/operations';
+import type { DrawTextOp, Operation, PresetMeta } from '../lib/operations';
 
 type Props = {
   op: Operation | null;
   onChange: (id: string, patch: Partial<Operation>) => void;
+  meta: PresetMeta;
+  onChangeMeta: (patch: Partial<PresetMeta>) => void;
 };
 
-export function Inspector({ op, onChange }: Props) {
+export function Inspector({ op, onChange, meta, onChangeMeta }: Props) {
   if (!op) {
     return (
-      <div className="inspector empty">
-        <p>요소를 선택하면 속성이 여기에 표시됩니다.</p>
+      <div className="inspector">
+        <h3>프리셋 정보</h3>
+        <PresetMetaFields meta={meta} onChangeMeta={onChangeMeta} />
+        <p className="inspector-hint">요소를 선택하면 속성이 여기에 표시됩니다.</p>
       </div>
     );
   }
@@ -55,6 +59,45 @@ function labelFor(op: Operation['op']) {
     default:
       return op;
   }
+}
+
+function PresetMetaFields({
+  meta,
+  onChangeMeta,
+}: {
+  meta: PresetMeta;
+  onChangeMeta: (patch: Partial<PresetMeta>) => void;
+}) {
+  return (
+    <>
+      <label className="field field-wide">
+        <span>이름</span>
+        <input
+          type="text"
+          value={meta.name}
+          onChange={(e) => onChangeMeta({ name: e.target.value })}
+        />
+      </label>
+      <label className="field field-wide">
+        <span>제작자</span>
+        <input
+          type="text"
+          value={meta.author ?? ''}
+          placeholder="이름 또는 스튜디오명"
+          onChange={(e) => onChangeMeta({ author: e.target.value || undefined })}
+        />
+      </label>
+      <label className="field field-wide">
+        <span>설명</span>
+        <textarea
+          rows={3}
+          value={meta.description ?? ''}
+          placeholder="이 프레임에 대한 짧은 설명"
+          onChange={(e) => onChangeMeta({ description: e.target.value || undefined })}
+        />
+      </label>
+    </>
+  );
 }
 
 function NumberField({

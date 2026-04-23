@@ -13,8 +13,6 @@ type Props = {
   canAct: boolean;
   bg: string;
   onChangeBg: (bg: string) => void;
-  canvasName: string;
-  onRename: (name: string) => void;
   previewMode: boolean;
   onTogglePreview: () => void;
   /** 현재 활성 슬롯 촬영 */
@@ -31,7 +29,7 @@ export function Toolbar({
   onOpenFile, onSave, onNew,
   onAddText, onAddImage, onAddCameraSlot,
   onReorder, onDuplicate, onDelete, canAct,
-  bg, onChangeBg, canvasName, onRename,
+  bg, onChangeBg,
   previewMode, onTogglePreview,
   onCapture, captureLabel, canCapture,
   onExport, exporting,
@@ -63,10 +61,6 @@ export function Toolbar({
       {!previewMode ? (
         <>
           <div className="toolbar-group">
-            <label className="toolbar-field">
-              이름
-              <input type="text" value={canvasName} onChange={(e) => onRename(e.target.value)} />
-            </label>
             <label className="toolbar-field">
               배경
               <input type="color" value={bg} onChange={(e) => onChangeBg(e.target.value)} />
