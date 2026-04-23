@@ -70,7 +70,7 @@ pipeline {
                         usernameVariable: 'REGISTRY_USER',
                         passwordVariable: 'REGISTRY_PASS'
                     )]) {
-                        sh 'echo ${REGISTRY_PASS} | docker login ${GITLAB_REGISTRY} -u ${REGISTRY_USER} --password-stdin'
+                        sh 'echo $REGISTRY_PASS | docker login $GITLAB_REGISTRY -u $REGISTRY_USER --password-stdin'
 
                         if (env.BACKEND_CHANGED == "true") {
                             sh "docker build -t ${BACKEND_IMAGE}:${IMAGE_TAG} ./backend"
@@ -118,24 +118,22 @@ pipeline {
             script {
                 def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
                 
-                if (currentBranch == 'develop') {
-                    def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-                    def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
+                def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
+                def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
 
-                    def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
+                def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
 
-                    def mmMessage = "✅ **[${actionType} 성공] PHOSOM**\n" +
-                                    "**작성자**: ${author}\n" +
-                                    "**브랜치**: ${currentBranch}\n" +
-                                    "**커밋**: ${commitMsg}\n" +
-                                    "🔗 [빌드 로그 보러가기](${env.BUILD_URL}console)"
+                def mmMessage = "✅ **[${actionType} 성공] PHOSOM**\n" +
+                                "**작성자**: ${author}\n" +
+                                "**브랜치**: ${currentBranch}\n" +
+                                "**커밋**: ${commitMsg}\n" +
+                                "🔗 [빌드 로그 보러가기](${env.BUILD_URL}console)"
 
-                    mattermostSend(
-                        endpoint: env.MATTERMOST_URL,
-                        color: 'good',
-                        message: mmMessage
-                    )
-                }
+                mattermostSend(
+                    endpoint: env.MATTERMOST_URL,
+                    color: 'good',
+                    message: mmMessage
+                )
             }
         }
         failure {
