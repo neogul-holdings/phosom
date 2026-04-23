@@ -13,8 +13,16 @@ function delay<T>(value: T, ms = 220): Promise<T> {
 
 export type Tag = string;
 
+/**
+ * Thumbnail may be either a bundled `require(...)` module id (number) or a
+ * remote/local URI string. Backed by the same source as the RN <Image> prop.
+ */
+export type ThumbnailSource = number | { uri: string };
+
 export type FrameSummary = {
   id: string;
+  /** Bundled preset id (matches CONTENT_SOURCES in bundledPresets.ts). */
+  presetId?: string;
   title: string;
   author: string;
   layout: string;
@@ -23,7 +31,7 @@ export type FrameSummary = {
   saves?: number;
   tags: Tag[];
   tall?: boolean;
-  thumbnail?: string;
+  thumbnail?: ThumbnailSource;
 };
 
 export type FrameDetail = FrameSummary & {
@@ -61,48 +69,83 @@ export type MarketItem = FrameDetail & {
 };
 
 // ─────── Seed data ───────
+// Content frames backed by real bundled .frame.preset files. Each id matches
+// CONTENT_SOURCES in src/lib/bundledPresets.ts so the UI can resolve the
+// preset file at runtime through resolveBundledPresetUri().
+const CONTENT_FRAMES: FrameSummary[] = [
+  {
+    id: 'polaroid-portrait',
+    presetId: 'polaroid-portrait',
+    title: '폴라로이드 세로',
+    author: '@phosom',
+    layout: '폴라로이드',
+    tone: 'peach',
+    likes: 2184,
+    saves: 612,
+    tags: ['폴라로이드', '세로'],
+    tall: true,
+    thumbnail: require('@/assets/presets/thumbnails/polaroid-portrait.png'),
+  },
+  {
+    id: 'comic-3cut',
+    presetId: 'comic-3cut',
+    title: '세 컷 만화',
+    author: '@phosom',
+    layout: '3컷',
+    tone: 'cream',
+    likes: 1542,
+    saves: 388,
+    tags: ['만화', '3컷'],
+    thumbnail: require('@/assets/presets/thumbnails/comic-3cut.png'),
+  },
+  {
+    id: 'comics-2cut',
+    presetId: 'comics-2cut',
+    title: '2컷 만화',
+    author: '@phosom',
+    layout: '2컷',
+    tone: 'blush',
+    likes: 1189,
+    saves: 276,
+    tags: ['만화', '2컷'],
+    thumbnail: require('@/assets/presets/thumbnails/comics-2cut.png'),
+  },
+  {
+    id: 'pepe-sweat',
+    presetId: 'pepe-sweat',
+    title: '페페 삐질',
+    author: '@phosom',
+    layout: '밈',
+    tone: 'sage',
+    likes: 3021,
+    saves: 845,
+    tags: ['밈', '페페'],
+    thumbnail: require('@/assets/presets/thumbnails/pepe-sweat.png'),
+  },
+  {
+    id: 'jp-driver-licence',
+    presetId: 'jp-driver-licence',
+    title: '일본 주민등록증',
+    author: '@phosom',
+    layout: '카드형',
+    tone: 'sky',
+    likes: 892,
+    saves: 201,
+    tags: ['증명사진', '일본'],
+    thumbnail: require('@/assets/presets/thumbnails/jp-driver-licence.png'),
+  },
+];
+
 const FEATURED_TODAY: FrameDetail = {
-  id: 'today-featured',
-  title: 'Peach Garden',
-  author: '@editor',
-  layout: '4컷',
-  tone: 'peach',
-  likes: 4120,
-  saves: 930,
-  tags: ['봄', '따뜻한'],
-  description: '따뜻한 봄날의 네 컷 프레임',
+  ...CONTENT_FRAMES[0],
+  description: '따뜻한 감성의 세로 폴라로이드 프레임',
 };
 
-const TRENDING: FrameSummary[] = [
-  { id: 't1', title: 'Cafe Noon', author: '@noon', layout: '4컷 세로', tone: 'peach', likes: 1284, saves: 412, tags: ['따뜻한', '카페'] },
-  { id: 't2', title: 'Polaroid Spring', author: '@hana', layout: '폴라로이드', tone: 'sage', likes: 982, saves: 311, tags: ['봄', '꽃'] },
-  { id: 't3', title: 'Film Memories', author: '@velvet', layout: '필름스트립', tone: 'blush', likes: 2104, saves: 620, tags: ['빈티지', '필름'] },
-];
+const TRENDING: FrameSummary[] = [...CONTENT_FRAMES].sort((a, b) => b.likes - a.likes);
 
-const EXPLORE: FrameSummary[] = [
-  { id: 'e1', title: 'Sunny Four', author: '@soul', layout: '4컷', tone: 'peach', likes: 892, tags: [], tall: true },
-  { id: 'e2', title: 'Polaroid Mint', author: '@mint', layout: '폴라', tone: 'sage', likes: 621, tags: [] },
-  { id: 'e3', title: 'Film Strip 01', author: '@film', layout: '필름', tone: 'blush', likes: 1204, tags: [] },
-  { id: 'e4', title: 'Cloud', author: '@sky', layout: '폴라', tone: 'sky', likes: 334, tags: [], tall: true },
-  { id: 'e5', title: 'Soft Duo', author: '@duo', layout: '2컷', tone: 'lilac', likes: 456, tags: [] },
-  { id: 'e6', title: 'Warm Hour', author: '@warm', layout: '4컷', tone: 'cream', likes: 789, tags: [] },
-  { id: 'e7', title: 'Linen', author: '@linen', layout: '자유', tone: 'mono', likes: 210, tags: [] },
-  { id: 'e8', title: 'Seoul Sunset', author: '@seoul', layout: '필름', tone: 'peach', likes: 1876, tags: ['도시'] },
-  { id: 'e9', title: 'Velvet', author: '@vel', layout: '2컷', tone: 'rose', likes: 502, tags: [] },
-];
+const EXPLORE: FrameSummary[] = CONTENT_FRAMES;
 
-const EDITOR_PICKS: FrameSummary[] = (
-  ['peach', 'sage', 'lilac', 'sky', 'blush'] as Tone[]
-).map((t, i) => ({
-  id: `pick-${i + 1}`,
-  title: `Pick ${i + 1}`,
-  author: `@user_${i}`,
-  layout: '4컷',
-  tone: t,
-  likes: 300 + i * 40,
-  saves: 80 + i * 12,
-  tags: [],
-}));
+const EDITOR_PICKS: FrameSummary[] = CONTENT_FRAMES;
 
 const MARKET: MarketItem[] = [
   { id: 'm1', title: 'Aurora', author: '@velvet', layout: '4컷 세로', tone: 'lilac', likes: 3210, saves: 840, tags: ['아우라', '네온'], price: 1900, featured: true, badge: 'NEW' },
@@ -158,7 +201,7 @@ export const MockAPI = {
     return delay(EDITOR_PICKS);
   },
   async getCategories(): Promise<string[]> {
-    return delay(['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유']);
+    return delay(['전체', '인기', '폴라로이드', '3컷', '2컷', '밈', '카드형']);
   },
   async getProfile(): Promise<UserProfile> {
     return delay(PROFILE);

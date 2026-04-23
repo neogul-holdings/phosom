@@ -1,3 +1,4 @@
+import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -14,6 +15,11 @@ import { FrameDetail, FrameSummary, MockAPI } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+
+function openFrame(frame: { presetId?: string }) {
+  if (!frame.presetId) return;
+  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+}
 
 const CATS = ['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유'];
 
@@ -55,14 +61,17 @@ export default function HomeScreen() {
       {/* hero */}
       {featured && (
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }}>
-          <Pressable
-            onPress={() =>
-              router.push(
-                `/camera-session?type=multi&layout=mv&title=${encodeURIComponent(featured.title + ' · 4컷')}`,
-              )
-            }>
+          <Pressable onPress={() => openFrame(featured)}>
             <View style={styles.hero}>
-              <PhotoPlaceholder w="100%" h="100%" tone={featured.tone} radius={Radii.xxl} label="today-featured" />
+              {featured.thumbnail ? (
+                <ExpoImage
+                  source={featured.thumbnail}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                />
+              ) : (
+                <PhotoPlaceholder w="100%" h="100%" tone={featured.tone} radius={Radii.xxl} label="today-featured" />
+              )}
               <LinearGradient
                 colors={['transparent', 'rgba(43,36,24,0.5)']}
                 style={StyleSheet.absoluteFill}
@@ -151,9 +160,17 @@ export default function HomeScreen() {
 
 function FeedCard({ frame }: { frame: FrameSummary }) {
   return (
-    <View style={styles.card}>
+    <Pressable style={styles.card} onPress={() => openFrame(frame)}>
       <View style={{ height: 260, position: 'relative' }}>
-        <PhotoPlaceholder w="100%" h="100%" tone={frame.tone} radius={0} label={frame.layout} />
+        {frame.thumbnail ? (
+          <ExpoImage
+            source={frame.thumbnail}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+          />
+        ) : (
+          <PhotoPlaceholder w="100%" h="100%" tone={frame.tone} radius={0} label={frame.layout} />
+        )}
         <Pressable style={styles.saveBtn}>
           <Icon name="bookmark" size={18} color={ThemeA.ink} />
         </Pressable>
@@ -174,7 +191,7 @@ function FeedCard({ frame }: { frame: FrameSummary }) {
           </View>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
