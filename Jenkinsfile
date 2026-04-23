@@ -23,7 +23,7 @@ pipeline {
             steps {
                 script {
                     def changes = sh(
-                        script: "git diff --name-only origin/master HEAD",
+                        script: "git diff --name-only HEAD^1 HEAD",
                         returnStdout: true
                     ).trim()
 
@@ -85,7 +85,12 @@ pipeline {
         }
 
         stage('5. Deploy (Blue/Green)') {
-            when { branch 'develop' }
+            when {
+                allOf {
+                    branch 'develop'
+                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
+                }
+            }
             steps {
                 script {
                     def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
@@ -95,6 +100,10 @@ pipeline {
                         endpoint: env.MATTERMOST_URL,
                         message: "🚀 **[배포 시작] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}"
                     )
+
+                    withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
+                        sh "cp $ENV_FILE /home/ubuntu/infra/.env.prod"
+                    }
 
                     sh "IMAGE_TAG=${IMAGE_TAG} BACKEND_IMAGE=${BACKEND_IMAGE} WEB_IMAGE=${WEB_IMAGE} bash ./scripts/deploy.sh"
                 }
@@ -109,10 +118,16 @@ pipeline {
                     def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
                     def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
 
+                    def mmMessage = "✅ **[배포 성공] PHOSOM**\n" +
+                                    "**작성자**: ${author}\n" +
+                                    "**브랜치**: ${env.BRANCH_NAME}\n" +
+                                    "**커밋**: ${commitMsg}\n" +
+                                    "🔗 [빌드 로그](${env.BUILD_URL}console)"
+
                     mattermostSend(
                         endpoint: env.MATTERMOST_URL,
                         color: 'good',
-                        message: "✅ **[배포 성공] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}\n🔗 [빌드 로그](${env.BUILD_URL}console)"
+                        message: mmMessage
                     )
                 }
             }
@@ -123,10 +138,17 @@ pipeline {
                 def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
                 def log       = currentBuild.rawBuild.getLog(30).join('\n')
 
+                def mmMessage = "❌ **[${env.BRANCH_NAME == 'develop' ? '배포' : '빌드'} 실패] PHOSOM**\n" +
+                                "**작성자**: ${author}\n" +
+                                "**브랜치**: ${env.BRANCH_NAME}\n" +
+                                "**커밋**: ${commitMsg}\n" +
+                                "🔗 [상세 로그](${env.BUILD_URL}console)\n" +
+                                log
+
                 mattermostSend(
                     endpoint: env.MATTERMOST_URL,
                     color: 'danger',
-                    message: "❌ **[${env.BRANCH_NAME == 'develop' ? '배포' : '빌드'} 실패] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}\n🔗 [상세 로그](${env.BUILD_URL}console)\n\`\`\`\n${log}\n\`\`\`"
+                    message: mmMessage
                 )
             }
         }
