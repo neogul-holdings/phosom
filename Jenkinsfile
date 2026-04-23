@@ -2,13 +2,11 @@ pipeline {
     agent any
 
     environment {
-        GITLAB_REGISTRY = "lab.ssafy.com:5050"
-        PROJECT_PATH    = "s14-final/s14p31f201"
-        MATTERMOST_URL  = credentials('PHOSOM_MM_WEBHOOK_JENKINS')
-
-        BACKEND_IMAGE   = "${GITLAB_REGISTRY}/${PROJECT_PATH}/backend"
-        WEB_IMAGE       = "${GITLAB_REGISTRY}/${PROJECT_PATH}/web"
-        IMAGE_TAG       = "${env.BUILD_NUMBER}"
+        SERVER_IP      = "13.125.128.160"
+        MATTERMOST_URL = credentials('PHOSOM_MM_WEBHOOK_JENKINS')
+        SSH_KEY_ID     = "phosom-ec2-key"
+        REPO_PATH      = "/home/ubuntu/S14P31F201"
+        INFRA_PATH     = "/home/ubuntu/infra"
     }
 
     stages {
@@ -36,7 +34,7 @@ pipeline {
             }
         }
 
-        stage('3. Build') {
+        stage('3. Build (CI)') {
             parallel {
                 stage('Build Backend') {
                     when { expression { env.BACKEND_CHANGED == "true" } }
@@ -51,7 +49,7 @@ pipeline {
                     when { expression { env.WEB_CHANGED == "true" } }
                     steps {
                         dir('web') {
-                            sh "npm install"
+                            sh "npm ci"
                             sh "npm run build"
                         }
                     }
@@ -59,55 +57,29 @@ pipeline {
             }
         }
 
-        stage('4. Docker Build & Push') {
-            when { 
-                expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
-             }
-            steps {
-                script {
-                    withCredentials([usernamePassword(
-                        credentialsId: 'gitlab-registry-credentials',
-                        usernameVariable: 'REGISTRY_USER',
-                        passwordVariable: 'REGISTRY_PASS'
-                    )]) {
-                        sh 'echo $REGISTRY_PASS | docker login $GITLAB_REGISTRY -u $REGISTRY_USER --password-stdin'
-
-                        if (env.BACKEND_CHANGED == "true") {
-                            sh "docker build -t ${BACKEND_IMAGE}:${IMAGE_TAG} ./backend"
-                            sh "docker push ${BACKEND_IMAGE}:${IMAGE_TAG}"
-                        }
-
-                        if (env.WEB_CHANGED == "true") {
-                            sh "docker build -t ${WEB_IMAGE}:${IMAGE_TAG} ./web"
-                            sh "docker push ${WEB_IMAGE}:${IMAGE_TAG}"
-                        }
-                    }
-                }
-            }
-        }
-
-        stage('5. Deploy (Blue/Green)') {
+        stage('4. Deploy (CD)') {
             when {
                 allOf {
-                    expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
+                    branch 'develop'
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
                 }
             }
             steps {
                 script {
-                    def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-                    def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
+                    sendMattermostAlert('배포 시작', '#3498db', '🚀')
 
-                    mattermostSend(
-                        endpoint: env.MATTERMOST_URL,
-                        message: "🚀 **[배포 시작] PHOSOM**\n**작성자**: ${author}\n**브랜치**: ${env.BRANCH_NAME}\n**커밋**: ${commitMsg}"
-                    )
+                    sshagent(credentials: [env.SSH_KEY_ID]) {
+                        sh """
+                            ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_IP} '
+                                echo "[1/2] 코드 최신화 중..."
+                                cd ${REPO_PATH} && git pull origin develop
 
-                    withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
-                        sh "cp $ENV_FILE /home/ubuntu/infra/.env.prod"
+                                echo "[2/2] 배포 스크립트 실행 중..."
+                                chmod +x ${REPO_PATH}/scripts/deploy.sh
+                                REPO_PATH=${REPO_PATH} INFRA_PATH=${INFRA_PATH} bash ${REPO_PATH}/scripts/deploy.sh
+                            '
+                        """
                     }
-
-                    sh "IMAGE_TAG=${IMAGE_TAG} BACKEND_IMAGE=${BACKEND_IMAGE} WEB_IMAGE=${WEB_IMAGE} bash ./scripts/deploy.sh"
                 }
             }
         }
@@ -115,41 +87,43 @@ pipeline {
 
     post {
         success {
-            sendMattermostAlert('성공', 'good')
+            script {
+                if (env.BRANCH_NAME == 'develop') {
+                    sendMattermostAlert('배포 성공', 'good', '✅')
+                }
+            }
         }
         failure {
-            sendMattermostAlert('실패', 'danger')
+            script {
+                sendMattermostAlert('실패', 'danger', '❌')
+            }
         }
     }
 }
 
-def sendMattermostAlert(status, colorCode) {
-    script {
-        def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
-        def author = "알 수 없음"
-        def commitMsg = "알 수 없음"
-        
-        try {
-            author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-            commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
-        } catch (e) {
-            echo "Git 정보를 가져오지 못했습니다."
-        }
+def sendMattermostAlert(String status, String colorCode, String icon) {
+    def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: env.BRANCH_NAME ?: "알 수 없음"
+    def author    = "알 수 없음"
+    def commitMsg = "알 수 없음"
 
-        def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
-
-        def icon = (status == '성공') ? '✅' : '❌'
-
-        def mmMessage = "${icon} **[${actionType} ${status}] PHOSOM**\n" +
-                        "**작성자**: ${author}\n" +
-                        "**브랜치**: ${currentBranch}\n" +
-                        "**커밋**: ${commitMsg}\n" +
-                        "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
-
-        mattermostSend(
-            endpoint: env.MATTERMOST_URL,
-            color: colorCode,
-            message: mmMessage
-        )
+    try {
+        author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
+        commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
+    } catch (e) {
+        echo "Git 정보를 가져오지 못했습니다."
     }
+
+    def actionType = (currentBranch == 'develop') ? 'CD' : 'CI'
+
+    def mmMessage = "${icon} **[${actionType} ${status}] PHOSOM**\n" +
+                    "**작성자**: ${author}\n" +
+                    "**브랜치**: ${currentBranch}\n" +
+                    "**커밋**: ${commitMsg}\n" +
+                    "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
+
+    mattermostSend(
+        endpoint: env.MATTERMOST_URL,
+        color: colorCode,
+        message: mmMessage
+    )
 }
