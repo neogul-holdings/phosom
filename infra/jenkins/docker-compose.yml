@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  jenkins:
+    image: jenkins/jenkins:2.555.1-lts
+    container_name: jenkins
+    user: root 
+    ports:
+      - "127.0.0.1:9090:8080" 
+      - "50000:50000" 
+    environment:
+      - TZ=Asia/Seoul
+      - JENKINS_OPTS=--prefix=/jenkins
+    volumes:
+      - ./jenkins_home:/var/jenkins_home 
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /usr/bin/docker:/usr/bin/docker
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro        
+    restart: always
+    networks:
+      - phosom-network
+
+networks:
+  phosom-network:
+    external: true
+    name: infra_phosom-network
