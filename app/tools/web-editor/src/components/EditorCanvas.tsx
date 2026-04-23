@@ -99,7 +99,7 @@ export function EditorCanvas({
     if (!el) return;
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const { viewport: vp, baseScale: bs, canvasW, canvasH, containerW, containerH } = stateRef.current;
+      const { viewport: vp, baseScale: bs, containerW, containerH } = stateRef.current;
       if (bs === 0) return;
       const factor = e.deltaY < 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR;
       const newZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vp.zoom * factor));
@@ -108,9 +108,10 @@ export function EditorCanvas({
       const rect = el.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
-      const ox = (containerW - canvasW) / 2;
-      const oy = (containerH - canvasH) / 2;
-      setViewport({ zoom: newZoom, panX: mouseX - ox - (mouseX - ox - vp.panX) * newTotal / oldTotal, panY: mouseY - oy - (mouseY - oy - vp.panY) * newTotal / oldTotal });
+      // transform-origin: 50% 50% → scale 중심이 컨테이너 중심이므로 ox 대신 containerW/2 사용
+      const hw = containerW / 2;
+      const hh = containerH / 2;
+      setViewport({ zoom: newZoom, panX: mouseX - hw - (mouseX - hw - vp.panX) * newTotal / oldTotal, panY: mouseY - hh - (mouseY - hh - vp.panY) * newTotal / oldTotal });
     };
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
@@ -144,10 +145,9 @@ export function EditorCanvas({
     e.stopPropagation();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const containerRect = containerRef.current!.getBoundingClientRect();
-    const ox = (containerSize.w - canvas.width) / 2;
-    const oy = (containerSize.h - canvas.height) / 2;
-    const cx = containerRect.left + ox + viewport.panX + (op.x + op.width / 2) * totalScale;
-    const cy = containerRect.top + oy + viewport.panY + (op.y + op.height / 2) * totalScale;
+    // transform-origin: 50% 50% 기준 — 요소 중심의 화면 좌표
+    const cx = containerRect.left + containerSize.w / 2 + viewport.panX + (op.x + op.width / 2 - canvas.width / 2) * totalScale;
+    const cy = containerRect.top + containerSize.h / 2 + viewport.panY + (op.y + op.height / 2 - canvas.height / 2) * totalScale;
     dragRef.current = { kind: 'rotate', id: op.id, centerX: cx, centerY: cy, startAngle: Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI), startRotation: op.rotation ?? 0 };
   };
 
