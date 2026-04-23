@@ -60,7 +60,9 @@ pipeline {
         }
 
         stage('4. Docker Build & Push') {
-            when { branch 'develop' }
+            when { 
+                expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
+             }
             steps {
                 script {
                     withCredentials([usernamePassword(
@@ -87,7 +89,7 @@ pipeline {
         stage('5. Deploy (Blue/Green)') {
             when {
                 allOf {
-                    branch 'develop'
+                    expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
                 }
             }
