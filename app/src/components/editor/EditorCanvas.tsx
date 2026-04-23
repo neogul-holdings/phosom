@@ -155,6 +155,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             <OpRenderer
               op={op}
               capturedPhoto={op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined}
+              displayScale={scale}
             />
           </EditableElement>
         );

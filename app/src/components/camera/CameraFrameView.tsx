@@ -134,7 +134,7 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
         // drawImage / drawText — render normally.
         return (
           <View key={op.id} style={layerStyle}>
-            <OpRenderer op={op as Operation} />
+            <OpRenderer op={op as Operation} displayScale={scale} />
           </View>
         );
       })}

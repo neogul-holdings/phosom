@@ -139,10 +139,13 @@ body,
 
 .canvas-stage {
   position: relative;
-  transform-origin: top left;
+  transform-origin: 50% 50%;
   box-shadow: 0 10px 40px rgba(40, 30, 15, 0.18);
   border-radius: 2px;
   overflow: hidden;
+  /* flex 컨테이너가 stage 의 width/height 를 강제로 축소하지 않도록 고정.
+     축소되면 레이아웃 박스 비율이 망가져 scale 적용 후에도 비율이 깨진다. */
+  flex: none;
 }
 
 .canvas-el {
@@ -337,6 +340,259 @@ body,
   border-color: #e7c4bb;
 }
 
+/* --- Preview mode toolbar --- */
+.toolbar-preview-mode {
+  background: #1d1910;
+  border-bottom-color: #3a3020;
+}
+
+.toolbar-preview-mode button {
+  border-color: #4a3f2e;
+  background: #2e2618;
+  color: #e8dcc8;
+}
+
+.toolbar-preview-mode button:hover:not(:disabled) {
+  background: #3d3222;
+}
+
+.toolbar-preview-mode button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.toolbar-preview-mode button.primary:hover {
+  background: #c85c3e;
+}
+
+.toolbar-preview-mode .toolbar-divider {
+  background: #3a3020;
+}
+
+.toolbar button.preview-toggle {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.toolbar button.preview-toggle:hover {
+  background: #c85c3e;
+}
+
+.toolbar button.preview-active {
+  background: #2e2618;
+  color: #e8dcc8;
+  border-color: #4a3f2e;
+}
+
+.toolbar-preview-mode .toolbar-field {
+  color: #a89878;
+}
+
+/* --- Preview workspace --- */
+.workspace-preview {
+  grid-template-columns: 1fr;
+}
+
+/* 툴바 촬영 버튼 */
+.toolbar button.capture-btn {
+  background: var(--bg2);
+  color: var(--ink2);
+  border-color: var(--line);
+  min-width: 130px;
+  font-weight: 500;
+}
+
+.toolbar-preview-mode button.capture-btn {
+  background: #2e2618;
+  color: rgba(255, 255, 255, 0.4);
+  border-color: #4a3f2e;
+}
+
+.toolbar-preview-mode button.capture-btn.capture-btn-active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(224, 107, 75, 0.3);
+}
+
+.toolbar-preview-mode button.capture-btn.capture-btn-active:hover {
+  background: #c85c3e;
+}
+
+/* --- Preview: 캔버스 요소 --- */
+.canvas-el.preview-el {
+  cursor: default;
+}
+
+.canvas-el.preview-slot-el {
+  cursor: pointer;
+}
+
+/* 현재 활성(웹캠) 슬롯 — 주황 링 */
+.canvas-el.preview-slot-active {
+  cursor: pointer;
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+  animation: slot-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes slot-pulse {
+  0%, 100% { outline-color: var(--accent); }
+  50%       { outline-color: rgba(224, 107, 75, 0.4); }
+}
+
+/* 슬롯 오버레이: 기본 숨김, 호버 시 표시 */
+.preview-slot-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0);
+  transition: background 150ms;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.preview-slot-el:hover .preview-slot-overlay {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.preview-slot-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 150ms, transform 150ms;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+}
+
+.preview-slot-el:hover .preview-slot-hint {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.preview-slot-icon {
+  font-size: 28px;
+}
+
+.preview-slot-change {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(0,0,0,0.55);
+  padding: 6px 14px;
+  border-radius: 20px;
+  opacity: 0;
+  transition: opacity 150ms;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+
+.preview-slot-el:hover .preview-slot-change {
+  opacity: 1;
+}
+
+/* --- WebcamSlot (슬롯 내부 웹캠) --- */
+.webcam-slot {
+  position: absolute;
+  inset: 0;
+  background: #111;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.webcam-slot-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  /* 전면 카메라 미러 효과 */
+  transform: scaleX(-1);
+}
+
+.webcam-slot-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* 우하단 파일 선택 버튼 */
+.webcam-slot-corner {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  transform-origin: bottom right;
+}
+
+.webcam-corner-file-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(4px);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 120ms;
+}
+
+.webcam-corner-file-btn:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* 카메라 접근 불가 fallback */
+.webcam-slot-error {
+  background: #1a1412;
+}
+
+.webcam-slot-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+}
+
+.webcam-slot-fallback p {
+  margin: 0;
+}
+
+.webcam-slot-fallback button {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.webcam-slot-fallback button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
 /* --- Inspector --- */
 .inspector {
   background: var(--card);
@@ -351,6 +607,15 @@ body,
   justify-content: center;
   color: var(--muted);
   font-size: 13px;
+}
+
+.inspector-hint {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 .inspector h3 {
