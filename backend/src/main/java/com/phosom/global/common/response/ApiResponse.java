@@ -1,7 +1,7 @@
-package com.phosom.common.response;
+package com.phosom.global.common.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.phosom.common.exception.ErrorCode;
+import com.phosom.global.common.exception.ErrorCode;
 import lombok.Getter;
 
 @Getter
