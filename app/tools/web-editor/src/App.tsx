@@ -4,6 +4,7 @@ import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
 import { NewPresetDialog } from './components/NewPresetDialog';
 import { SaveDialog } from './components/SaveDialog';
+import { SlotFillModal } from './components/SlotFillModal';
 import { Toolbar } from './components/Toolbar';
 import {
   emptyPreset,
@@ -16,6 +17,7 @@ import {
   type Preset,
   type TakeCameraOp,
 } from './lib/operations';
+import { exportPreviewImage } from './lib/export';
 import {
   loadPreset,
   packPreset,
@@ -36,6 +38,66 @@ function App() {
   const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
+
+  // ── 미리보기 모드 상태 ──────────────────────────────────────────────
+  const [previewMode, setPreviewMode] = useState(false);
+  /** slotId → blob URL  (미리보기에서 채운 사진) */
+  const [previewFills, setPreviewFills] = useState<Map<string, string>>(new Map());
+  /** 현재 채우기 팝업이 열린 slotId */
+  const [fillTargetId, setFillTargetId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  // 미리보기 팝업을 열 슬롯의 slot 번호 (1-indexed, 표시용)
+  const fillTargetNumber = useMemo(() => {
+    if (!fillTargetId) return 1;
+    const op = preset.operations.find((o) => o.id === fillTargetId);
+    return op?.op === 'takeCamera' ? (op as TakeCameraOp).slot + 1 : 1;
+  }, [fillTargetId, preset.operations]);
+
+  const togglePreview = () => {
+    setPreviewMode((m) => {
+      if (m) {
+        // 편집으로 돌아갈 때 채우기 초기화
+        setPreviewFills((prev) => {
+          prev.forEach((url) => URL.revokeObjectURL(url));
+          return new Map();
+        });
+        setFillTargetId(null);
+      }
+      return !m;
+    });
+    setSelectedId(null);
+  };
+
+  const onFillSlot = (slotId: string) => setFillTargetId(slotId);
+
+  const onSlotFilled = (blob: Blob) => {
+    if (!fillTargetId) return;
+    const url = URL.createObjectURL(blob);
+    setPreviewFills((prev) => {
+      const next = new Map(prev);
+      // 기존 blob URL 해제
+      const old = next.get(fillTargetId);
+      if (old) URL.revokeObjectURL(old);
+      next.set(fillTargetId, url);
+      return next;
+    });
+  };
+
+  const onExport = async () => {
+    setExporting(true);
+    try {
+      const blob = await exportPreviewImage(preset, previewFills);
+      const name = `${preset.meta.name || 'preview'}-${Date.now()}.png`;
+      triggerDownload(blob, name);
+    } catch (e) {
+      console.error(e);
+      alert('내보내기 실패: ' + (e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  };
+  // ───────────────────────────────────────────────────────────────────
 
   const canvas: CreateCanvasOp = getCanvas(preset);
   const selectedOp =
@@ -102,6 +164,11 @@ function App() {
     setPreset(emptyPreset('새 프레임', width, height, '#ffffff'));
     setSelectedId(null);
     setShowNewDialog(false);
+    // 미리보기 모드였으면 해제
+    if (previewMode) {
+      setPreviewMode(false);
+      setPreviewFills(new Map());
+    }
   };
 
   const onOpenFile = async (file: File) => {
@@ -134,6 +201,11 @@ function App() {
       setAssets(nextAssets);
       const thumbPath = loaded.preset.meta.thumbnail;
       setThumbnailBlob(thumbPath ? (loaded.assets.get(thumbPath) ?? null) : null);
+      // 미리보기 모드였으면 해제
+      if (previewMode) {
+        setPreviewMode(false);
+        setPreviewFills(new Map());
+      }
     } catch (e) {
       console.error(e);
       alert('프리셋 로드 실패: ' + (e as Error).message);
@@ -256,6 +328,13 @@ function App() {
           onCancel={() => setShowNewDialog(false)}
         />
       )}
+      {fillTargetId && (
+        <SlotFillModal
+          slotNumber={fillTargetNumber}
+          onFill={onSlotFilled}
+          onClose={() => setFillTargetId(null)}
+        />
+      )}
       <Toolbar
         onOpenFile={onOpenFile}
         onSave={onSave}
@@ -273,15 +352,22 @@ function App() {
         onRename={(name) =>
           setPreset((prev) => ({ ...prev, meta: { ...prev.meta, name } }))
         }
+        previewMode={previewMode}
+        onTogglePreview={togglePreview}
+        onExport={onExport}
+        exporting={exporting}
       />
-      <div className="workspace">
+      <div className={`workspace${previewMode ? ' workspace-preview' : ''}`}>
         <EditorCanvas
           preset={preset}
           selectedId={selectedId}
           onSelect={setSelectedId}
           onChangeOp={updateOp}
+          previewMode={previewMode}
+          previewFills={previewFills}
+          onFillSlot={onFillSlot}
         />
-        <Inspector op={selectedOp} onChange={updateOp} />
+        {!previewMode && <Inspector op={selectedOp} onChange={updateOp} />}
       </div>
     </div>
   );

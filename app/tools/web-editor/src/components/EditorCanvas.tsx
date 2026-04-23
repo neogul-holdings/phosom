@@ -19,6 +19,7 @@ import {
   type CreateCanvasOp,
   type Operation,
   type Preset,
+  type TakeCameraOp,
   type Transform,
 } from '../lib/operations';
 import { OpRenderer } from './OpRenderer';
@@ -33,6 +34,12 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onChangeOp: (id: string, patch: Partial<Operation>) => void;
+  /** 미리보기 모드: 요소 편집 비활성화, 카메라 슬롯 클릭으로 사진 채우기 */
+  previewMode?: boolean;
+  /** 미리보기에서 채운 사진 (slotId → blob URL) */
+  previewFills?: Map<string, string>;
+  /** 슬롯 클릭 시 호출 (slotId 전달) */
+  onFillSlot?: (slotId: string) => void;
 };
 
 type Viewport = { zoom: number; panX: number; panY: number };
@@ -60,7 +67,15 @@ type Drag =
     }
   | { kind: 'pan'; startX: number; startY: number; fromX: number; fromY: number; moved: boolean };
 
-export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props) {
+export function EditorCanvas({
+  preset,
+  selectedId,
+  onSelect,
+  onChangeOp,
+  previewMode = false,
+  previewFills,
+  onFillSlot,
+}: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const renderOps = getRenderOps(preset);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -148,6 +163,7 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
   };
 
   const onElementPointerDown = (e: ReactPointerEvent, op: Operation) => {
+    if (previewMode) return;
     if (!isTransformable(op)) return;
     e.stopPropagation();
     onSelect(op.id);
@@ -279,12 +295,36 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
           }}>
           {renderOps.map((op) => {
             if (!isTransformable(op)) return null;
-            const selected = op.id === selectedId;
+            const selected = !previewMode && op.id === selectedId;
+
+            // 미리보기 모드에서 슬롯에 채운 사진으로 대체 렌더링
+            const isCamSlot = op.op === 'takeCamera';
+            const fillUrl = isCamSlot ? previewFills?.get(op.id) : undefined;
+            const renderOp =
+              previewMode && isCamSlot && fillUrl
+                ? ({ ...op, source: fillUrl } as TakeCameraOp)
+                : op;
+
             return (
               <div
                 key={op.id}
-                className={`canvas-el${selected ? ' selected' : ''}`}
+                className={[
+                  'canvas-el',
+                  selected ? 'selected' : '',
+                  previewMode ? 'preview-el' : '',
+                  previewMode && isCamSlot ? 'preview-slot-el' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 onPointerDown={(e) => onElementPointerDown(e, op)}
+                onClick={
+                  previewMode && isCamSlot
+                    ? (e) => {
+                        e.stopPropagation();
+                        onFillSlot?.(op.id);
+                      }
+                    : undefined
+                }
                 style={{
                   left: op.x,
                   top: op.y,
@@ -292,7 +332,9 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
                   height: op.height,
                   transform: op.rotation ? `rotate(${op.rotation}deg)` : undefined,
                 }}>
-                <OpRenderer op={op} />
+                <OpRenderer op={renderOp} />
+
+                {/* 편집 모드: 선택 핸들 */}
                 {selected && (
                   <>
                     <div
@@ -307,6 +349,20 @@ export function EditorCanvas({ preset, selectedId, onSelect, onChangeOp }: Props
                       />
                     ))}
                   </>
+                )}
+
+                {/* 미리보기 모드: 카메라 슬롯 오버레이 */}
+                {previewMode && isCamSlot && (
+                  <div className="preview-slot-overlay">
+                    {fillUrl ? (
+                      <div className="preview-slot-change">🔄 교체</div>
+                    ) : (
+                      <div className="preview-slot-hint">
+                        <span className="preview-slot-icon">📷</span>
+                        <span>클릭해서 사진 채우기</span>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             );
