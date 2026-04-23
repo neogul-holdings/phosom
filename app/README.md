@@ -95,12 +95,14 @@ phosom-react-v2/
 
 ## 사전 준비
 
-- **Node.js** 20.19.4 이상 / 22.13.0 이상 / 24.3.0 이상
-- **npm** (또는 pnpm/yarn, 본 리포는 npm lockfile 사용)
+- **Node.js 24.11.1** 권장 (`.nvmrc` / `.tool-versions` 참조). 최소 Node 20.19.4 / 22.13.0 / 24.3.0 이상이면 동작.
+- **npm 11.x** (리포는 npm lockfile 사용)
 - Android 빌드용
-  - Android Studio 또는 Android SDK (API 36, NDK 27.1.12297006 권장)
+  - Android Studio 또는 Android SDK
+  - Build-tools **35.0.0**, compileSdk **35**, minSdk **24** (Expo autolinking 기본값)
+  - NDK **27.1.12297006**, CMake 3.22.1
   - `ANDROID_HOME` 환경변수, 또는 `android/local.properties`의 `sdk.dir`
-  - JDK 17
+  - **JDK 17** (BellSoft Liberica 권장, Temurin/Microsoft OpenJDK도 OK) — Gradle은 JDK 17을 자동 탐지하므로 시스템에 Java 21이 있어도 무방
 - iOS 빌드용 (선택)
   - macOS + Xcode
 - 실기기 디버깅 시 `adb devices`로 연결 확인
@@ -109,19 +111,23 @@ phosom-react-v2/
 
 아래 조합으로 Windows 11에서 `./gradlew assembleRelease`가 14분 17초에 성공했습니다. 동일 환경 재현 시 참고하세요.
 
-| 항목 | 버전 |
-|------|------|
-| OS | Windows 11 Pro (10.0.26200) |
-| Node.js | 24.11.1 |
-| npm | 11.6.2 |
-| Gradle | 9.0.0 (프로젝트 wrapper, `android/gradlew`) |
-| JDK (Gradle 런타임) | BellSoft Liberica JDK 17.0.17 — Gradle이 자동 탐지해서 사용 |
-| JDK (시스템 PATH) | 21.0.10 (있어도 되지만 Gradle은 17을 선택) |
-| Android SDK Platforms | android-36 (target), android-35/34/31 설치됨 |
-| Android Build-Tools | 37.0.0 / 36.1.0 / 36.0.0 / 35.0.0 |
-| Android NDK | **27.1.12297006** (필수), 28.2.13676358 |
-| CMake | 3.22.1 |
-| Android SDK 경로 | `%LOCALAPPDATA%\Android\Sdk` |
+| 항목 | 버전 / 값 | 출처 |
+|------|----------|------|
+| OS | Windows 11 Pro (10.0.26200) | `winver` |
+| Node.js | **24.11.1** | `node --version` |
+| npm | 11.6.2 | `npm --version` |
+| Expo CLI | **55.0.24** (SDK 55.0.15) | `npx expo --version` / `package.json` |
+| Gradle | **9.0.0** (wrapper) | `android/gradle/wrapper/gradle-wrapper.properties` |
+| JDK (Gradle 런타임) | **BellSoft Liberica JDK 17.0.17** (`17.0.17+11-LTS`) | `./gradlew --version` |
+| JDK (시스템 PATH) | 21.0.10 (있어도 무관, Gradle은 17을 자동 선택) | `java -version` |
+| Android Gradle Plugin | RN 0.83.4 기본값 (prebuild 시 재생성) | `android/build.gradle` (gitignored) |
+| Kotlin | **2.0.21** (Expo autolinking 기본값) | `expo-modules-autolinking/.../ExpoRootProjectPlugin.kt` |
+| Android compileSdk / targetSdk | **35** (Expo autolinking 기본값) | 동상 |
+| Android minSdk | **24** | 동상 |
+| Android Build-Tools | **35.0.0** (autolinking 기본값, 로컬 37.0.0/36.x도 설치) | 동상 |
+| Android NDK | **27.1.12297006** (Expo autolinking 기본값) | 동상 |
+| CMake | 3.22.1 | `$ANDROID_HOME/cmake/` |
+| Android SDK 경로 | `%LOCALAPPDATA%\Android\Sdk` | `$ANDROID_HOME` |
 
 **주의사항:**
 - Gradle wrapper는 로컬에 JDK 17이 있어야 실행됩니다. Java 21만 있으면 실패할 수 있으므로 **JDK 17을 별도로 설치**하세요 (BellSoft Liberica, Temurin, Microsoft Build of OpenJDK 중 아무거나).
@@ -147,9 +153,14 @@ CI는 Ubuntu 러너에서 동일한 JDK 17 + Android SDK 조합을 사용하며,
 
 ### 1. 의존성 설치
 
+재현 가능한 빌드를 위해 **`npm ci`** 사용을 권장합니다. 이 명령은 `package-lock.json`을 정확히 따라 설치하며 lockfile을 변경하지 않습니다.
+
 ```bash
-npm install
+npm ci          # 권장 — lockfile 기반 정확한 재현
+# npm install  # 새 의존성 추가 시에만 (lockfile 갱신됨)
 ```
+
+> `.nvmrc` / `.tool-versions`가 포함되어 있어 nvm, fnm, asdf, volta 등의 도구를 사용하면 프로젝트에 맞는 Node 버전을 자동 전환할 수 있습니다.
 
 ### 2. 개발 서버 시작
 
