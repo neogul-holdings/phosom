@@ -57,6 +57,6 @@ docker compose -f $COMPOSE_FILE stop backend-$CURRENT_COLOR web-$CURRENT_COLOR |
 docker compose -f $COMPOSE_FILE rm -f backend-$CURRENT_COLOR web-$CURRENT_COLOR || true
 
 # ── 6. 이전 이미지 정리 ───────────────────────────────────────────
-docker image prune -f
+docker image prune -f --filter "until=24h"
 
 echo "✨ 무중단 배포 완료!"
