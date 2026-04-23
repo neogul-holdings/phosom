@@ -18,11 +18,17 @@ type Props = {
   op: Operation;
   /** Preview mode for captured photos in camera/editor playback. */
   capturedPhoto?: string;
+  /**
+   * Display pixels per canvas-native pixel. Element bounds (x/y/width/height)
+   * are scaled by the parent but fontSize/strokeWidth are intrinsic so we
+   * apply the scale inside DrawText to keep text proportional to the canvas.
+   */
+  displayScale?: number;
 };
 
-export function OpRenderer({ op, capturedPhoto }: Props) {
+export function OpRenderer({ op, capturedPhoto, displayScale = 1 }: Props) {
   if (op.op === 'drawImage') return <DrawImage op={op as DrawImageOp} />;
-  if (op.op === 'drawText') return <DrawText op={op as DrawTextOp} />;
+  if (op.op === 'drawText') return <DrawText op={op as DrawTextOp} displayScale={displayScale} />;
   if (op.op === 'takeCamera') return <TakeCamera op={op as TakeCameraOp} capturedPhoto={capturedPhoto} />;
   return null;
 }
@@ -45,13 +51,16 @@ function DrawImage({ op }: { op: DrawImageOp }) {
   );
 }
 
-function DrawText({ op }: { op: DrawTextOp }) {
+function DrawText({ op, displayScale }: { op: DrawTextOp; displayScale: number }) {
   // RN Text has no native stroke; we approximate with a zero-offset
   // textShadow which produces an outline-like halo in the stroke color.
   // This preserves auto-wrap (numberOfLines) that an SVG rewrite would
   // lose.
   const stroke = op.strokeColor;
-  const strokeW = op.strokeWidth ?? Math.max(1, Math.round((op.fontSize ?? 24) * 0.06));
+  const baseFontSize = op.fontSize ?? 24;
+  const baseStrokeW = op.strokeWidth ?? Math.max(1, Math.round(baseFontSize * 0.06));
+  const fontSize = baseFontSize * displayScale;
+  const strokeW = baseStrokeW * displayScale;
   return (
     <View
       style={{
@@ -66,7 +75,7 @@ function DrawText({ op }: { op: DrawTextOp }) {
         numberOfLines={3}
         style={{
           color: op.color ?? ThemeA.ink,
-          fontSize: op.fontSize ?? 24,
+          fontSize,
           fontWeight: (op.weight as any) ?? '500',
           fontFamily: op.fontFamily,
           textAlign: op.align ?? 'center',
