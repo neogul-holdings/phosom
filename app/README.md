@@ -105,6 +105,44 @@ phosom-react-v2/
   - macOS + Xcode
 - 실기기 디버깅 시 `adb devices`로 연결 확인
 
+### 검증된 빌드 환경 (2026-04-22, Android release APK 빌드 성공)
+
+아래 조합으로 Windows 11에서 `./gradlew assembleRelease`가 14분 17초에 성공했습니다. 동일 환경 재현 시 참고하세요.
+
+| 항목 | 버전 |
+|------|------|
+| OS | Windows 11 Pro (10.0.26200) |
+| Node.js | 24.11.1 |
+| npm | 11.6.2 |
+| Gradle | 9.0.0 (프로젝트 wrapper, `android/gradlew`) |
+| JDK (Gradle 런타임) | BellSoft Liberica JDK 17.0.17 — Gradle이 자동 탐지해서 사용 |
+| JDK (시스템 PATH) | 21.0.10 (있어도 되지만 Gradle은 17을 선택) |
+| Android SDK Platforms | android-36 (target), android-35/34/31 설치됨 |
+| Android Build-Tools | 37.0.0 / 36.1.0 / 36.0.0 / 35.0.0 |
+| Android NDK | **27.1.12297006** (필수), 28.2.13676358 |
+| CMake | 3.22.1 |
+| Android SDK 경로 | `%LOCALAPPDATA%\Android\Sdk` |
+
+**주의사항:**
+- Gradle wrapper는 로컬에 JDK 17이 있어야 실행됩니다. Java 21만 있으면 실패할 수 있으므로 **JDK 17을 별도로 설치**하세요 (BellSoft Liberica, Temurin, Microsoft Build of OpenJDK 중 아무거나).
+- `ANDROID_HOME` 환경변수가 비어 있으면 빌드 실패합니다. PowerShell/Git Bash 세션마다 export 하거나, 시스템 환경변수로 영구 등록하세요.
+  ```bash
+  # Git Bash (세션 한정)
+  export ANDROID_HOME="/c/Users/<you>/AppData/Local/Android/Sdk"
+  export ANDROID_SDK_ROOT="$ANDROID_HOME"
+  ```
+- 첫 빌드는 Gradle/Maven 의존성 다운로드 때문에 14~15분, 두 번째부터는 캐시 히트로 수십 초~1분대입니다.
+- 결과물: `android/app/build/outputs/apk/release/app-release.apk` (약 **117 MB**, 모든 ABI 포함). 실기기 설치만 필요하다면 arm64 단일 빌드로 ~35MB까지 축소 가능.
+- 현재 release 빌드는 **debug keystore로 서명**되어 있어 사이드로드 설치는 되지만 Play Store 업로드는 불가합니다.
+
+### CI 빌드 (GitHub Actions)
+
+리포지토리에 `.github/workflows/android-release.yml`이 포함돼 있어 다음 경우에 자동으로 APK를 빌드합니다.
+- `v*` 패턴의 git tag push (예: `v1.0.0`)
+- Actions 탭에서 수동 "Run workflow"
+
+CI는 Ubuntu 러너에서 동일한 JDK 17 + Android SDK 조합을 사용하며, 빌드된 APK는 워크플로우 Artifacts로 업로드됩니다. 릴리즈 keystore를 Secrets(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`)로 등록하면 자동으로 프로덕션 서명이 적용됩니다.
+
 ## 개발 실행
 
 ### 1. 의존성 설치
