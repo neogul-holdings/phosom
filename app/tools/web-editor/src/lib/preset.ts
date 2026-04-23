@@ -13,6 +13,7 @@ import {
   type DrawImageOp,
   type Operation,
   type Preset,
+  type TakeCameraOp,
 } from './operations';
 
 export type AssetMap = Map<string, Blob>;
@@ -54,9 +55,9 @@ export async function loadPreset(file: Blob): Promise<LoadedPreset> {
 
   const resolvedOperations: Operation[] = preset.operations.map((op) => {
     if (op.op === 'drawImage' || op.op === 'takeCamera') {
-      const src = (op as DrawImageOp).source;
+      const src = (op as DrawImageOp | TakeCameraOp).source;
       if (src && src.startsWith('assets/') && blobUrls.has(src)) {
-        return { ...op, source: blobUrls.get(src)! } as Operation;
+        return { ...op, source: blobUrls.get(src) } as Operation;
       }
     }
     return op;
@@ -81,14 +82,14 @@ export async function packPreset(input: PackInput): Promise<Blob> {
   // Rewrite drawImage/takeCamera sources: blob: URLs → assets/<name>.
   for (const op of preset.operations) {
     if (op.op !== 'drawImage' && op.op !== 'takeCamera') continue;
-    const src = (op as DrawImageOp).source;
+    const src = (op as DrawImageOp | TakeCameraOp).source;
     if (!src) continue;
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
     const entry = input.assetsByBlobUrl.get(src);
     if (!entry) continue;
     zip.file(entry.archivePath, entry.blob);
-    (op as DrawImageOp).source = entry.archivePath;
+    (op as DrawImageOp | TakeCameraOp).source = entry.archivePath;
   }
 
   if (input.thumbnail) {

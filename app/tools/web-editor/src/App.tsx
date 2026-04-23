@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
+import { NewPresetDialog } from './components/NewPresetDialog';
+import { SaveDialog } from './components/SaveDialog';
 import { Toolbar } from './components/Toolbar';
 import {
   emptyPreset,
@@ -31,6 +33,9 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Map from blob: URL → archive path + blob. Used on save to re-embed.
   const [assets, setAssets] = useState<Map<string, AssetEntry>>(new Map());
+  const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
+  const [showNewDialog, setShowNewDialog] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   const canvas: CreateCanvasOp = getCanvas(preset);
   const selectedOp =
@@ -51,6 +56,18 @@ function App() {
   const addOp = useCallback((op: Operation) => {
     setPreset((prev) => ({ ...prev, operations: [...prev.operations, op] }));
     setSelectedId(op.id);
+  }, []);
+
+  const duplicateOp = useCallback((id: string) => {
+    setPreset((prev) => {
+      const op = prev.operations.find((o) => o.id === id);
+      if (!op) return prev;
+      const clone = { ...op, id: uid(op.op) } as Operation;
+      if ('x' in clone) (clone as { x: number }).x += 20;
+      if ('y' in clone) (clone as { y: number }).y += 20;
+      setSelectedId(clone.id);
+      return { ...prev, operations: [...prev.operations, clone] };
+    });
   }, []);
 
   const deleteOp = useCallback((id: string) => {
@@ -74,10 +91,17 @@ function App() {
     });
   }, []);
 
-  const onNew = () => {
-    setPreset(emptyPreset('새 프레임', 1080, 1920, '#ffffff'));
+  const onNew = () => setShowNewDialog(true);
+
+  const onNewConfirm = (width: number, height: number) => {
+    setAssets((prev) => {
+      prev.forEach((_, url) => URL.revokeObjectURL(url));
+      return new Map();
+    });
+    setThumbnailBlob(null);
+    setPreset(emptyPreset('새 프레임', width, height, '#ffffff'));
     setSelectedId(null);
-    setAssets(new Map());
+    setShowNewDialog(false);
   };
 
   const onOpenFile = async (file: File) => {
@@ -108,15 +132,25 @@ function App() {
       });
       setSelectedId(null);
       setAssets(nextAssets);
+      const thumbPath = loaded.preset.meta.thumbnail;
+      setThumbnailBlob(thumbPath ? (loaded.assets.get(thumbPath) ?? null) : null);
     } catch (e) {
       console.error(e);
       alert('프리셋 로드 실패: ' + (e as Error).message);
     }
   };
 
-  const onSave = async () => {
+  const onSave = () => setShowSaveDialog(true);
+
+  const onSaveConfirm = async (thumbnail: Blob | null) => {
+    setShowSaveDialog(false);
+    setThumbnailBlob(thumbnail);
     try {
-      const blob = await packPreset({ preset, assetsByBlobUrl: assets });
+      const blob = await packPreset({
+        preset,
+        assetsByBlobUrl: assets,
+        thumbnail: thumbnail ?? undefined,
+      });
       const filename = `${preset.meta.id || 'preset'}.frame.preset`;
       triggerDownload(blob, filename);
     } catch (e) {
@@ -158,19 +192,28 @@ function App() {
       next.set(url, { archivePath, blob: file });
       return next;
     });
-    const w = Math.round(canvas.width * 0.6);
-    const h = Math.round(canvas.height * 0.4);
-    const op: DrawImageOp = {
-      op: 'drawImage',
-      id: uid('img'),
-      x: (canvas.width - w) / 2,
-      y: (canvas.height - h) / 2,
-      width: w,
-      height: h,
-      source: url,
-      kind: 'image',
+    const place = (nw: number, nh: number) => {
+      const maxW = canvas.width * 0.8;
+      const maxH = canvas.height * 0.8;
+      const scale = Math.min(maxW / nw, maxH / nh);
+      const w = Math.round(nw * scale);
+      const h = Math.round(nh * scale);
+      const op: DrawImageOp = {
+        op: 'drawImage',
+        id: uid('img'),
+        x: Math.round((canvas.width - w) / 2),
+        y: Math.round((canvas.height - h) / 2),
+        width: w,
+        height: h,
+        source: url,
+        kind: 'image',
+      };
+      addOp(op);
     };
-    addOp(op);
+    const img = new Image();
+    img.onload = () => place(img.naturalWidth, img.naturalHeight);
+    img.onerror = () => place(canvas.width * 0.6, canvas.height * 0.6);
+    img.src = url;
   };
 
   const onAddCameraSlot = () => {
@@ -200,6 +243,19 @@ function App() {
 
   return (
     <div className="app">
+      {showSaveDialog && (
+        <SaveDialog
+          initialThumbnail={thumbnailBlob}
+          onConfirm={onSaveConfirm}
+          onCancel={() => setShowSaveDialog(false)}
+        />
+      )}
+      {showNewDialog && (
+        <NewPresetDialog
+          onConfirm={onNewConfirm}
+          onCancel={() => setShowNewDialog(false)}
+        />
+      )}
       <Toolbar
         onOpenFile={onOpenFile}
         onSave={onSave}
@@ -208,6 +264,7 @@ function App() {
         onAddImage={onAddImage}
         onAddCameraSlot={onAddCameraSlot}
         onReorder={(d) => selectedId && reorderOp(selectedId, d)}
+        onDuplicate={() => selectedId && duplicateOp(selectedId)}
         onDelete={() => selectedId && deleteOp(selectedId)}
         canAct={!!selectedId}
         bg={canvas.background ?? '#ffffff'}
