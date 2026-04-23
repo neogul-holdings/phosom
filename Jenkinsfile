@@ -60,7 +60,9 @@ pipeline {
         }
 
         stage('4. Docker Build & Push') {
-            when { branch 'develop' }
+            when { 
+                expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
+             }
             steps {
                 script {
                     withCredentials([usernamePassword(
@@ -87,7 +89,7 @@ pipeline {
         stage('5. Deploy (Blue/Green)') {
             when {
                 allOf {
-                    branch 'develop'
+                    expression { env.gitlabBranch == 'develop' || env.GIT_BRANCH?.contains('develop') }
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
                 }
             }
@@ -114,15 +116,17 @@ pipeline {
     post {
         success {
             script {
-                if (env.BRANCH_NAME == 'develop') {
+                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "")
+                
+                if (currentBranch == 'develop') {
                     def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
                     def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
 
                     def mmMessage = "✅ **[배포 성공] PHOSOM**\n" +
                                     "**작성자**: ${author}\n" +
-                                    "**브랜치**: ${env.BRANCH_NAME}\n" +
+                                    "**브랜치**: ${currentBranch}\n" +
                                     "**커밋**: ${commitMsg}\n" +
-                                    "🔗 [빌드 로그](${env.BUILD_URL}console)"
+                                    "🔗 [빌드 로그 보러가기](${env.BUILD_URL}console)"
 
                     mattermostSend(
                         endpoint: env.MATTERMOST_URL,
@@ -134,16 +138,21 @@ pipeline {
         }
         failure {
             script {
-                def author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
-                def commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
-                def log       = currentBuild.rawBuild.getLog(30).join('\n')
+                def currentBranch = env.gitlabBranch ?: env.GIT_BRANCH?.replace("origin/", "") ?: "알 수 없음"
+                def author = "알 수 없음"
+                def commitMsg = "알 수 없음"
+                try {
+                    author    = sh(script: "git show -s --format='%an' HEAD", returnStdout: true).trim()
+                    commitMsg = sh(script: "git show -s --format='%s' HEAD", returnStdout: true).trim()
+                } catch (e) {
+                    echo "Git 정보를 가져오지 못했습니다."
+                }
 
-                def mmMessage = "❌ **[${env.BRANCH_NAME == 'develop' ? '배포' : '빌드'} 실패] PHOSOM**\n" +
+                def mmMessage = "❌ **[CI/CD 빌드 실패] PHOSOM 비상!**\n" +
                                 "**작성자**: ${author}\n" +
-                                "**브랜치**: ${env.BRANCH_NAME}\n" +
+                                "**브랜치**: ${currentBranch}\n" +
                                 "**커밋**: ${commitMsg}\n" +
-                                "🔗 [상세 로그](${env.BUILD_URL}console)\n" +
-                                log
+                                "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
 
                 mattermostSend(
                     endpoint: env.MATTERMOST_URL,
