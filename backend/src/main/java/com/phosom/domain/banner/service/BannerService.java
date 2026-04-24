@@ -16,7 +16,7 @@ public class BannerService {
 
     public List<BannerResponse> getActiveBanners() {
         return bannerRepository
-                .findAllByIsActiveTrueOrderByPriorityDescCreatedAtDesc()
+                .findActiveBanners()
                 .stream()
                 .map(BannerResponse::from)
                 .toList();
