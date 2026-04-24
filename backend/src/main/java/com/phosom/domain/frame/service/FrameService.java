@@ -1,5 +1,9 @@
 package com.phosom.domain.frame.service;
 
+import com.phosom.domain.frame.entity.LikedFrame;
+import com.phosom.domain.frame.entity.LikedFrameId;
+import com.phosom.domain.frame.repository.LikedFrameRepository;
+import com.phosom.domain.user.repository.UserRepository;
 import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.dto.FrameShareResponse;
@@ -8,6 +12,7 @@ import com.phosom.domain.frame.repository.FrameRepository;
 import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,6 +26,8 @@ import java.util.UUID;
 public class FrameService {
 
     private final FrameRepository frameRepository;
+    private final LikedFrameRepository likedFrameRepository;
+    private final UserRepository userRepository;
 
     public Page<FrameResponse> getPublicFrames(Pageable pageable) {
         return frameRepository
@@ -39,5 +46,23 @@ public class FrameService {
                 .filter(f -> f.getIsPublic() != PublicStatus.PRIVATE)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
         return FrameShareResponse.from(frame);
+    }
+
+    @Transactional
+    public void like(Long userId, Long frameId) {
+        if (!frameRepository.existsById(frameId)) {
+            throw new BusinessException(ErrorCode.FRAME_NOT_FOUND);
+        }
+
+        try {
+            LikedFrame liked = LikedFrame.builder()
+                    .id(new LikedFrameId(userId, frameId))
+                    .user(userRepository.getReferenceById(userId))
+                    .frame(frameRepository.getReferenceById(frameId))
+                    .build();
+            likedFrameRepository.save(liked);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.ALREADY_LIKED);
+        }
     }
 }
