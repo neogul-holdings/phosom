@@ -41,7 +41,7 @@ app.post('/api/webhook/gitlab', async (req, res) => {
             // MR 생성
             if (action === 'open') {
                 const message =
-                    `### 🔀 새 MR이 등록됐어요!\n` +
+                    `### 🆕 ${author}님의 MR이 등록됐어요!\n` +
                     `- **작성자**: ${author}\n` +
                     `- **제목**: ${mr.title}\n` +
                     `- **브랜치**: \`${mr.source_branch}\` → \`${mr.target_branch}\`\n` +
@@ -53,7 +53,7 @@ app.post('/api/webhook/gitlab', async (req, res) => {
             // MR Approve
             if (action === 'approved') {
                 const message =
-                    `### ✅ MR이 Approve됐어요!\n` +
+                    `### ✅ ${author}님의 MR이 Approve됐어요!\n` +
                     `- **승인자**: ${author}\n` +
                     `- **제목**: ${mr.title}\n` +
                     `- 🔗 [MR 보러가기](${mr.url})`;
@@ -64,7 +64,7 @@ app.post('/api/webhook/gitlab', async (req, res) => {
             // MR 머지
             if (action === 'merge' || action === 'merged') {
                 const message =
-                    `### 🎉 MR이 성공적으로 머지됐어요!\n` +
+                    `### 🎉 ${author}님의 MR이 성공적으로 머지됐어요!\n` +
                     `- **머지한 사람**: ${author}\n` +
                     `- **제목**: ${mr.title}\n` +
                     `- 🔗 [MR 보러가기](${mr.url})`;
