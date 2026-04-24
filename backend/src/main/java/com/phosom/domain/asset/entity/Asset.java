@@ -1,6 +1,12 @@
+<<<<<<< HEAD:backend/src/main/java/com/phosom/domain/asset/entity/Asset.java
 package com.phosom.domain.asset.entity;
 
 import com.phosom.global.type.PublicStatus;
+=======
+package com.phosom.domain.sticker.entity;
+
+import com.phosom.common.type.PublicStatus;
+>>>>>>> f9b77c3f7fb2c2473a3a8473234ec53314fc1937:backend/src/main/java/com/phosom/domain/sticker/entity/Sticker.java
 import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+import java.util.UUID;
+
 public interface FrameRepository extends JpaRepository<Frame, Long> {
 
     @EntityGraph(attributePaths = "creator")
@@ -30,4 +33,7 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
     Page<Frame> findByTag(@Param("tag") String tag,
                           @Param("status") PublicStatus status,
                           Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    Optional<Frame> findByShareId(UUID shareId);
 }

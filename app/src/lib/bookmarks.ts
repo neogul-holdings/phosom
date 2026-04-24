@@ -1,11 +1,8 @@
 // Bookmarks — user-saved frame shortcuts. A bookmark points to either a
 // bundled preset (by id, as listed in bundledPresets.ts) or a local
-// .frame.preset file (by path). Persisted as a single JSON array in
-// AsyncStorage under BOOKMARKS_KEY.
+// .frame.preset file (by path). Persisted in SQLite (see db.ts).
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const BOOKMARKS_KEY = '@phosom/bookmarks/v1';
+import { getDb } from './db';
 
 export type BookmarkRecord =
   | { kind: 'bundled'; presetId: string; addedAt: number }
@@ -16,57 +13,68 @@ export function bookmarkKey(b: BookmarkRecord): string {
   return b.kind === 'bundled' ? `id:${b.presetId}` : `path:${b.presetPath}`;
 }
 
-async function read(): Promise<BookmarkRecord[]> {
-  const raw = await AsyncStorage.getItem(BOOKMARKS_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+function keyFromTarget(target: { presetId?: string; presetPath?: string }): string | null {
+  if (target.presetId) return `id:${target.presetId}`;
+  if (target.presetPath) return `path:${target.presetPath}`;
+  return null;
 }
 
-async function write(records: BookmarkRecord[]): Promise<void> {
-  await AsyncStorage.setItem(BOOKMARKS_KEY, JSON.stringify(records));
+type Row = {
+  key: string;
+  kind: string;
+  preset_id: string | null;
+  preset_path: string | null;
+  added_at: number;
+};
+
+function rowToRecord(row: Row): BookmarkRecord {
+  return row.kind === 'bundled'
+    ? { kind: 'bundled', presetId: row.preset_id!, addedAt: row.added_at }
+    : { kind: 'local', presetPath: row.preset_path!, addedAt: row.added_at };
 }
 
 /** Return all bookmarks sorted newest-first. */
 export async function listBookmarks(): Promise<BookmarkRecord[]> {
-  const records = await read();
-  return [...records].sort((a, b) => b.addedAt - a.addedAt);
+  const db = await getDb();
+  const rows = await db.getAllAsync<Row>(
+    'SELECT key, kind, preset_id, preset_path, added_at FROM bookmarks ORDER BY added_at DESC',
+  );
+  return rows.map(rowToRecord);
 }
 
 export async function isBookmarked(target: { presetId?: string; presetPath?: string }): Promise<boolean> {
-  const records = await read();
-  const key = target.presetId ? `id:${target.presetId}` : target.presetPath ? `path:${target.presetPath}` : null;
+  const key = keyFromTarget(target);
   if (!key) return false;
-  return records.some((r) => bookmarkKey(r) === key);
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ c: number }>(
+    'SELECT COUNT(*) as c FROM bookmarks WHERE key = ?',
+    key,
+  );
+  return (row?.c ?? 0) > 0;
 }
 
 /** Add a bookmark if missing. Returns true when a new bookmark was added. */
 export async function addBookmark(target: { presetId?: string; presetPath?: string }): Promise<boolean> {
-  const records = await read();
-  const record: BookmarkRecord | null = target.presetId
-    ? { kind: 'bundled', presetId: target.presetId, addedAt: Date.now() }
-    : target.presetPath
-      ? { kind: 'local', presetPath: target.presetPath, addedAt: Date.now() }
-      : null;
-  if (!record) return false;
-  const key = bookmarkKey(record);
-  if (records.some((r) => bookmarkKey(r) === key)) return false;
-  await write([record, ...records]);
-  return true;
+  const key = keyFromTarget(target);
+  if (!key) return false;
+  const db = await getDb();
+  const result = await db.runAsync(
+    'INSERT OR IGNORE INTO bookmarks (key, kind, preset_id, preset_path, added_at) VALUES (?, ?, ?, ?, ?)',
+    key,
+    target.presetId ? 'bundled' : 'local',
+    target.presetId ?? null,
+    target.presetPath ?? null,
+    Date.now(),
+  );
+  return result.changes > 0;
 }
 
 export async function removeBookmark(target: { presetId?: string; presetPath?: string }): Promise<boolean> {
-  const records = await read();
-  const key = target.presetId ? `id:${target.presetId}` : target.presetPath ? `path:${target.presetPath}` : null;
+  const key = keyFromTarget(target);
   if (!key) return false;
-  const next = records.filter((r) => bookmarkKey(r) !== key);
-  if (next.length === records.length) return false;
-  await write(next);
-  return true;
+  const db = await getDb();
+  const result = await db.runAsync('DELETE FROM bookmarks WHERE key = ?', key);
+  return result.changes > 0;
 }
 
 /** Flip bookmarked state. Returns the new state (true = bookmarked). */
