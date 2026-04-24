@@ -1,12 +1,10 @@
 // Captured photos storage: composited preset + photo renders saved after a
-// camera session. Each photo is a file under documentDirectory/captured-photos/
-// with a sibling JSON sidecar holding metadata.
-//
-// Layout:
-//   captured-photos/<id>.jpg     composited image (produced by view-shot)
-//   captured-photos/<id>.json    { id, presetId, presetName, createdAt }
+// camera session. The image file lives under documentDirectory/captured-photos/
+// and its metadata lives in SQLite (captured_photos table).
 
 import * as FileSystem from 'expo-file-system/legacy';
+
+import { getDb } from './db';
 
 const DIR = FileSystem.documentDirectory + 'captured-photos/';
 
@@ -39,7 +37,25 @@ export type SaveInput = {
   presetName?: string;
 };
 
-/** Copy a captured composite into app storage and write metadata. */
+type Row = {
+  id: string;
+  uri: string;
+  preset_id: string | null;
+  preset_name: string | null;
+  created_at: number;
+};
+
+function rowToRecord(row: Row): CapturedPhotoRecord {
+  return {
+    id: row.id,
+    uri: row.uri,
+    presetId: row.preset_id ?? undefined,
+    presetName: row.preset_name ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+/** Copy a captured composite into app storage and insert metadata. */
 export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhotoRecord> {
   await ensureDir();
   const id = makeId();
@@ -54,44 +70,38 @@ export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhoto
     createdAt: Date.now(),
     uri: dest,
   };
-  await FileSystem.writeAsStringAsync(`${DIR}${id}.json`, JSON.stringify(record));
+
+  const db = await getDb();
+  await db.runAsync(
+    'INSERT INTO captured_photos (id, uri, preset_id, preset_name, created_at) VALUES (?, ?, ?, ?, ?)',
+    record.id,
+    record.uri,
+    record.presetId ?? null,
+    record.presetName ?? null,
+    record.createdAt,
+  );
   return record;
 }
 
 /** List saved captured photos, newest first. */
 export async function listCapturedPhotos(): Promise<CapturedPhotoRecord[]> {
-  await ensureDir();
-  const entries = await FileSystem.readDirectoryAsync(DIR);
-  const metas = entries.filter((f) => f.endsWith('.json'));
-
-  const records = await Promise.all(
-    metas.map(async (f) => {
-      try {
-        const raw = await FileSystem.readAsStringAsync(DIR + f);
-        const parsed = JSON.parse(raw) as CapturedPhotoRecord;
-        // Re-derive uri in case the sandbox path changed between app installs.
-        const imageName = f.replace(/\.json$/, '');
-        const ext = entries.find((e) => e.startsWith(imageName + '.') && !e.endsWith('.json'));
-        if (ext) parsed.uri = DIR + ext;
-        return parsed;
-      } catch {
-        return null;
-      }
-    }),
+  const db = await getDb();
+  const rows = await db.getAllAsync<Row>(
+    'SELECT id, uri, preset_id, preset_name, created_at FROM captured_photos ORDER BY created_at DESC',
   );
-
-  return records
-    .filter((r): r is CapturedPhotoRecord => r !== null)
-    .sort((a, b) => b.createdAt - a.createdAt);
+  return rows.map(rowToRecord);
 }
 
 export async function deleteCapturedPhoto(id: string): Promise<void> {
-  await ensureDir();
-  const entries = await FileSystem.readDirectoryAsync(DIR);
-  const targets = entries.filter((f) => f.startsWith(id + '.'));
-  await Promise.all(
-    targets.map((f) => FileSystem.deleteAsync(DIR + f, { idempotent: true })),
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ uri: string }>(
+    'SELECT uri FROM captured_photos WHERE id = ?',
+    id,
   );
+  if (row?.uri) {
+    await FileSystem.deleteAsync(row.uri, { idempotent: true });
+  }
+  await db.runAsync('DELETE FROM captured_photos WHERE id = ?', id);
 }
 
 export { DIR as CAPTURED_PHOTOS_DIR };
