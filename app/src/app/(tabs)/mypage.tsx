@@ -216,7 +216,7 @@ export default function MyPage() {
               <Pressable
                 key={frame.presetPath}
                 onPress={() => router.push({ pathname: '/frame-detail', params: { presetPath: frame.presetPath } })}
-                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 {frame.thumbnailUri ? (
                   <ExpoImage source={{ uri: frame.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
@@ -241,7 +241,7 @@ export default function MyPage() {
               <Pressable
                 key={photo.id}
                 onPress={() => setPreviewPhoto(photo)}
-                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 <ExpoImage source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 {photo.presetName && (
                   <View style={styles.frameTileLabel}>
@@ -261,7 +261,7 @@ export default function MyPage() {
             <Pressable
               key={bm.key}
               onPress={() => router.push({ pathname: '/frame-detail', params: bm.openParams })}
-              style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+              style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
               {bm.thumbnailUri ? (
                 <ExpoImage source={{ uri: bm.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
               ) : (
