@@ -27,9 +27,11 @@ pipeline {
 
                     env.BACKEND_CHANGED = changes.contains("backend/") ? "true" : "false"
                     env.WEB_CHANGED     = changes.contains("web/")     ? "true" : "false"
+                    env.INFRA_CHANGED   = changes.contains("infra/")   ? "true" : "false"
 
                     echo "Backend changed: ${env.BACKEND_CHANGED}"
                     echo "Web changed: ${env.WEB_CHANGED}"
+                    echo "Infra changed: ${env.INFRA_CHANGED}"
                 }
             }
         }
@@ -61,7 +63,7 @@ pipeline {
             when {
                 allOf {
                     branch 'develop'
-                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" }
+                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" }
                 }
             }
             steps {
@@ -71,12 +73,22 @@ pipeline {
                     sshagent(credentials: [env.SSH_KEY_ID]) {
                         sh """
                             ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_HOST} '
-                                echo "[1/2] 코드 최신화 중..."
+                                echo "[1/3] 코드 최신화 중..."
                                 cd ${REPO_PATH} && git pull origin develop
 
-                                echo "[2/2] 배포 스크립트 실행 중..."
-                                chmod +x ${REPO_PATH}/scripts/deploy.sh
-                                REPO_PATH=${REPO_PATH} INFRA_PATH=${INFRA_PATH} bash ${REPO_PATH}/scripts/deploy.sh
+                                echo "[2/3] infra 변경 확인..."
+                                if [ "${env.INFRA_CHANGED}" == "true" ]; then
+                                    echo "Nginx 설정 반영 중..."
+                                    cp -r ${REPO_PATH}/infra/nginx/. ${INFRA_PATH}/nginx/
+                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d --force-recreate nginx
+                                    echo "Nginx 재시작 완료!"
+                                fi
+
+                                echo "[3/3] 배포 스크립트 실행 중..."
+                                if [ "${env.BACKEND_CHANGED}" == "true" ] || [ "${env.WEB_CHANGED}" == "true" ]; then
+                                    chmod +x ${REPO_PATH}/scripts/deploy.sh
+                                    REPO_PATH=${REPO_PATH} INFRA_PATH=${INFRA_PATH} bash ${REPO_PATH}/scripts/deploy.sh
+                                fi
                             '
                         """
                     }
