@@ -10,26 +10,30 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  FrameSummary,
-  MockAPI,
-  UserProfile,
-} from '@/api/mockApi';
+import { MockAPI, UserProfile } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
-import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
+import { BookmarkRecord, bookmarkKey, listBookmarks } from '@/lib/bookmarks';
+import { resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { loadPreset, listPresets } from '@/lib/preset';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
+type BookmarkedFrame = {
+  key: string;
+  record: BookmarkRecord;
+  name: string;
+  thumbnailUri?: string;
+  openParams: { presetId?: string; presetPath?: string };
+};
 
 
-type TabId = 'frames' | 'photos' | 'saved';
+type TabId = 'frames' | 'photos' | 'bookmarks';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'frames', label: '내 프레임' },
   { id: 'photos', label: '촬영한 사진' },
-  { id: 'saved', label: '저장함' },
+  { id: 'bookmarks', label: '책갈피' },
 ];
 
 export default function MyPage() {
@@ -38,15 +42,14 @@ export default function MyPage() {
   const [tab, setTab] = useState<TabId>('frames');
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
-  const [saved, setSaved] = useState<FrameSummary[]>([]);
+  const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
-    MockAPI.getSaved().then(setSaved);
   }, []);
 
-  // Reload local frames + captured photos whenever this tab gains focus
+  // Reload local frames + captured photos + bookmarks whenever this tab gains focus
   useFocusEffect(
     useCallback(() => {
       listPresets().then(async (paths) => {
@@ -64,6 +67,7 @@ export default function MyPage() {
         );
       });
       listCapturedPhotos().then(setPhotos);
+      loadBookmarks().then(setBookmarks);
     }, []),
   );
 
@@ -101,7 +105,7 @@ export default function MyPage() {
               </Text>
               <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
                 <ProfileStat n={localFrames.length} label="프레임" />
-                <ProfileStat n={profile.counts.saved} label="저장" />
+                <ProfileStat n={bookmarks.length} label="책갈피" />
                 <ProfileStat n={photos.length} label="촬영" />
               </View>
             </View>
@@ -113,7 +117,7 @@ export default function MyPage() {
       {profile && (
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, flexDirection: 'row', gap: 10 }}>
           <StatCard num={localFrames.length} label="만든 프레임" />
-          <StatCard num={profile.counts.saved} label="저장함" />
+          <StatCard num={bookmarks.length} label="책갈피" />
           <StatCard num={photos.length} label="촬영 수" />
         </View>
       )}
@@ -205,11 +209,28 @@ export default function MyPage() {
               </Pressable>
             ))
           )
+        ) : bookmarks.length === 0 ? (
+          <View style={{ flex: 1, alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+            <Icon name="bookmark" size={32} color={ThemeA.muted} />
+            <Text style={{ color: ThemeA.muted, fontSize: 13 }}>아직 책갈피한 프레임이 없어요</Text>
+          </View>
         ) : (
-          saved.map((tile) => (
-            <View key={tile.id} style={{ width: '31.7%', aspectRatio: 3 / 4, position: 'relative' }}>
-              <PhotoPlaceholder w="100%" h="100%" tone={tile.tone} radius={10} />
-            </View>
+          bookmarks.map((bm) => (
+            <Pressable
+              key={bm.key}
+              onPress={() => router.push({ pathname: '/frame-detail', params: bm.openParams })}
+              style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+              {bm.thumbnailUri ? (
+                <ExpoImage source={{ uri: bm.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+              ) : (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="image" size={24} color={ThemeA.muted} />
+                </View>
+              )}
+              <View style={styles.frameTileLabel}>
+                <Text style={styles.frameTileName} numberOfLines={1}>{bm.name}</Text>
+              </View>
+            </Pressable>
           ))
         )}
       </View>
@@ -225,6 +246,32 @@ export default function MyPage() {
     />
     </>
   );
+}
+
+async function loadBookmarks(): Promise<BookmarkedFrame[]> {
+  const records = await listBookmarks();
+  const settled = await Promise.allSettled(
+    records.map(async (record): Promise<BookmarkedFrame> => {
+      const path =
+        record.kind === 'bundled'
+          ? await resolveBundledPresetUri(record.presetId)
+          : record.presetPath;
+      const loaded = await loadPreset(path);
+      return {
+        key: bookmarkKey(record),
+        record,
+        name: loaded.preset.meta.name,
+        thumbnailUri: loaded.thumbnailUri,
+        openParams:
+          record.kind === 'bundled'
+            ? { presetId: record.presetId }
+            : { presetPath: record.presetPath },
+      };
+    }),
+  );
+  return settled
+    .filter((r) => r.status === 'fulfilled')
+    .map((r) => (r as PromiseFulfilledResult<BookmarkedFrame>).value);
 }
 
 function ProfileStat({ n, label }: { n: number; label: string }) {
