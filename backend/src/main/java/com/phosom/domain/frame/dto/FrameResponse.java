@@ -1,6 +1,6 @@
 package com.phosom.domain.frame.dto;
 
-import com.phosom.domain.frame.Frame;
+import com.phosom.domain.frame.entity.Frame;
 
 public record FrameResponse(
         Long id,

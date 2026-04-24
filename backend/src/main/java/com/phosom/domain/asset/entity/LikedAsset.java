@@ -1,6 +1,7 @@
-package com.phosom.domain.sticker;
+package com.phosom.domain.asset.entity;
 
-import com.phosom.domain.user.User;
+import com.phosom.domain.asset.entity.Asset;
+import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
@@ -17,25 +18,25 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "liked_stickers")
+@Table(name = "liked_assets")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder
-public class LikedSticker {
+public class LikedAsset {
 
     @EmbeddedId
-    private LikedStickerId id;
+    private LikedAssetId id;
 
     @MapsId("userId")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
 
-    @MapsId("stickerId")
+    @MapsId("assetId")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sticker_id")
-    private Sticker sticker;
+    @JoinColumn(name = "asset_id")
+    private Asset asset;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;

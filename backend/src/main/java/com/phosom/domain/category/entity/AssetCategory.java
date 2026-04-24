@@ -1,6 +1,6 @@
-package com.phosom.domain.category;
+package com.phosom.domain.category.entity;
 
-import com.phosom.domain.sticker.Sticker;
+import com.phosom.domain.asset.entity.Asset;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -15,23 +15,23 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "sticker_categories")
+@Table(name = "asset_categories")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder
-public class StickerCategory {
+public class AssetCategory {
 
     @EmbeddedId
-    private StickerCategoryId id;
+    private AssetCategoryId id;
 
     @MapsId("categoryId")
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
 
-    @MapsId("stickerId")
+    @MapsId("assetId")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sticker_id")
-    private Sticker sticker;
+    @JoinColumn(name = "asset_id")
+    private Asset asset;
 }

@@ -1,4 +1,4 @@
-package com.phosom.domain.notification;
+package com.phosom.domain.notification.entity;
 
 public enum NotificationType {
     LIKE,

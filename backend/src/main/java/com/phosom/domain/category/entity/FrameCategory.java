@@ -1,6 +1,6 @@
-package com.phosom.domain.category;
+package com.phosom.domain.category.entity;
 
-import com.phosom.domain.frame.Frame;
+import com.phosom.domain.frame.entity.Frame;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

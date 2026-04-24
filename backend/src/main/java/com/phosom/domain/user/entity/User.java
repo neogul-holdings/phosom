@@ -1,4 +1,4 @@
-package com.phosom.domain.user;
+package com.phosom.domain.user.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

@@ -50,6 +50,7 @@ logs/
 
 ### test ###
 **/jacoco/
+*.http
 
 ### etc ###
 *.hprof

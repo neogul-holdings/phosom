@@ -1,6 +1,6 @@
 package com.phosom.domain.banner.dto;
 
-import com.phosom.domain.banner.Banner;
+import com.phosom.domain.banner.entity.Banner;
 
 public record BannerResponse(
         Long id,

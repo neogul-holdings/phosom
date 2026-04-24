@@ -1,0 +1,107 @@
+package com.phosom.domain.asset.service;
+
+import com.phosom.domain.asset.dto.AssetUpdateRequest;
+import com.phosom.domain.category.entity.Category;
+import com.phosom.domain.category.entity.AssetCategory;
+import com.phosom.domain.category.entity.AssetCategoryId;
+import com.phosom.domain.category.repository.CategoryRepository;
+import com.phosom.domain.category.repository.AssetCategoryRepository;
+import com.phosom.domain.asset.dto.AssetCreateRequest;
+import com.phosom.domain.asset.dto.AssetResponse;
+import com.phosom.domain.asset.entity.Asset;
+import com.phosom.domain.asset.repository.AssetRepository;
+import com.phosom.domain.user.entity.User;
+import com.phosom.domain.user.repository.UserRepository;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
+import com.phosom.global.type.PublicStatus;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AssetService {
+
+    private final AssetRepository assetRepository;
+    private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
+    private final AssetCategoryRepository assetCategoryRepository;
+
+    @Transactional
+    public AssetResponse createAsset(Long userId, AssetCreateRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+        PublicStatus status = request.isPublic() != null ? request.isPublic() : PublicStatus.PRIVATE;
+
+        if (status == PublicStatus.PUBLIC && (request.title() == null || request.title().isBlank())) {
+            throw new BusinessException(ErrorCode.ASSET_TITLE_REQUIRED);
+        }
+
+        Asset asset = Asset.builder()
+                .creator(user)
+                .title(request.title())
+                .description(request.description())
+                .imageUrl(request.imageUrl())
+                .isPublic(status)
+                .build();
+
+        assetRepository.save(asset);
+
+        if (request.categoryIds() != null && !request.categoryIds().isEmpty()) {
+            request.categoryIds().forEach(categoryId -> {
+                Category category = categoryRepository.findById(categoryId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+
+                assetCategoryRepository.save(AssetCategory.builder()
+                        .id(new AssetCategoryId(categoryId, asset.getId()))
+                        .category(category)
+                        .asset(asset)
+                        .build());
+            });
+        }
+
+        return AssetResponse.from(asset);
+    }
+
+    @Transactional
+    public void deleteAsset(Long userId, Long assetId) {
+        Asset asset = assetRepository.findByIdAndCreatorId(assetId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND,
+                        "에셋을 찾을 수 없거나 권한이 없습니다."));
+
+        asset.softDelete();
+    }
+
+    @Transactional
+    public AssetResponse updateAsset(Long userId, Long assetId, AssetUpdateRequest request) {
+        Asset asset = assetRepository.findByIdAndCreatorId(assetId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND,
+                        "에셋을 찾을 수 없거나 권한이 없습니다."));
+
+        PublicStatus status = request.isPublic() != null ? request.isPublic() : asset.getIsPublic();
+
+        if (status == PublicStatus.PUBLIC && (request.title() == null || request.title().isBlank())) {
+            throw new BusinessException(ErrorCode.ASSET_TITLE_REQUIRED);
+        }
+
+        asset.update(request.title(), request.description(), status);
+
+        if (request.categoryIds() != null) {
+            assetCategoryRepository.deleteByAssetId(assetId);
+            request.categoryIds().forEach(categoryId -> {
+                Category category = categoryRepository.findById(categoryId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+                assetCategoryRepository.save(AssetCategory.builder()
+                        .id(new AssetCategoryId(categoryId, assetId))
+                        .category(category)
+                        .asset(asset)
+                        .build());
+            });
+        }
+
+        return AssetResponse.from(asset);
+    }
+}

@@ -1,6 +1,6 @@
 package com.phosom.domain.banner.repository;
 
-import com.phosom.domain.banner.Banner;
+import com.phosom.domain.banner.entity.Banner;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

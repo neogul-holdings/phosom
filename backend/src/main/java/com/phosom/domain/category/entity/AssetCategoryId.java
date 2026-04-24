@@ -1,4 +1,4 @@
-package com.phosom.domain.sticker;
+package com.phosom.domain.category.entity;
 
 import jakarta.persistence.Embeddable;
 import java.io.Serializable;
@@ -11,20 +11,20 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class LikedStickerId implements Serializable {
+public class AssetCategoryId implements Serializable {
 
-    private Long userId;
-    private Long stickerId;
+    private Long categoryId;
+    private Long assetId;
 
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof LikedStickerId that)) return false;
-        return Objects.equals(userId, that.userId) && Objects.equals(stickerId, that.stickerId);
+        if (!(o instanceof AssetCategoryId that)) return false;
+        return Objects.equals(categoryId, that.categoryId) && Objects.equals(assetId, that.assetId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(userId, stickerId);
+        return Objects.hash(categoryId, assetId);
     }
 }
