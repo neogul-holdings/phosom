@@ -1,6 +1,6 @@
 package com.phosom.domain.frame.dto;
 
-import com.phosom.common.type.PublicStatus;
+import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.frame.entity.Frame;
 import java.util.UUID;
 
