@@ -1,5 +1,6 @@
 package com.phosom.domain.asset.service;
 
+import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.category.entity.Category;
 import com.phosom.domain.category.entity.AssetCategory;
 import com.phosom.domain.category.entity.AssetCategoryId;
@@ -72,5 +73,35 @@ public class AssetService {
                         "에셋을 찾을 수 없거나 권한이 없습니다."));
 
         asset.softDelete();
+    }
+
+    @Transactional
+    public AssetResponse updateAsset(Long userId, Long assetId, AssetUpdateRequest request) {
+        Asset asset = assetRepository.findByIdAndCreatorId(assetId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND,
+                        "에셋을 찾을 수 없거나 권한이 없습니다."));
+
+        PublicStatus status = request.isPublic() != null ? request.isPublic() : asset.getIsPublic();
+
+        if (status == PublicStatus.PUBLIC && (request.title() == null || request.title().isBlank())) {
+            throw new BusinessException(ErrorCode.ASSET_TITLE_REQUIRED);
+        }
+
+        asset.update(request.title(), request.description(), status);
+
+        if (request.categoryIds() != null) {
+            assetCategoryRepository.deleteByAssetId(assetId);
+            request.categoryIds().forEach(categoryId -> {
+                Category category = categoryRepository.findById(categoryId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+                assetCategoryRepository.save(AssetCategory.builder()
+                        .id(new AssetCategoryId(categoryId, assetId))
+                        .category(category)
+                        .asset(asset)
+                        .build());
+            });
+        }
+
+        return AssetResponse.from(asset);
     }
 }

@@ -91,4 +91,10 @@ public class Asset {
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
     }
+
+    public void update(String title, String description, PublicStatus isPublic) {
+        if (title != null) this.title = title;
+        if (description != null) this.description = description;
+        if (isPublic != null) this.isPublic = isPublic;
+    }
 }
