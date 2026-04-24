@@ -12,6 +12,7 @@ import com.phosom.domain.frame.repository.FrameRepository;
 import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -49,22 +50,19 @@ public class FrameService {
 
     @Transactional
     public void like(Long userId, Long frameId) {
-        LikedFrameId id = new LikedFrameId(userId, frameId);
-
-        if (likedFrameRepository.existsById(id)) {
-            throw new BusinessException(ErrorCode.ALREADY_LIKED);
-        }
-
         if (!frameRepository.existsById(frameId)) {
             throw new BusinessException(ErrorCode.FRAME_NOT_FOUND);
         }
 
-        LikedFrame liked = LikedFrame.builder()
-                .id(id)
-                .user(userRepository.getReferenceById(userId))
-                .frame(frameRepository.getReferenceById(frameId))
-                .build();
-
-        likedFrameRepository.save(liked);
+        try {
+            LikedFrame liked = LikedFrame.builder()
+                    .id(new LikedFrameId(userId, frameId))
+                    .user(userRepository.getReferenceById(userId))
+                    .frame(frameRepository.getReferenceById(frameId))
+                    .build();
+            likedFrameRepository.save(liked);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.ALREADY_LIKED);
+        }
     }
 }
