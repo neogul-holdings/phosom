@@ -1,7 +1,9 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +19,7 @@ import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
 import { BookmarkRecord, bookmarkKey, listBookmarks } from '@/lib/bookmarks';
 import { resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
-import { loadPreset, listPresets } from '@/lib/preset';
+import { importPreset, loadPreset, listPresets } from '@/lib/preset';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
 type BookmarkedFrame = {
@@ -44,31 +46,62 @@ export default function MyPage() {
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
   }, []);
 
+  const reloadLocalFrames = useCallback(async () => {
+    const paths = await listPresets();
+    const settled = await Promise.allSettled(
+      paths.map(async (path) => {
+        const loaded = await loadPreset(path);
+        return { presetPath: path, name: loaded.preset.meta.name, thumbnailUri: loaded.thumbnailUri };
+      }),
+    );
+    setLocalFrames(
+      settled
+        .filter((r) => r.status === 'fulfilled')
+        .map((r) => (r as PromiseFulfilledResult<LocalFrame>).value)
+        .reverse(),
+    );
+  }, []);
+
+  const handleImportPreset = useCallback(async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      if (!asset.name.endsWith('.frame.preset')) {
+        Alert.alert('가져오기 실패', '.frame.preset 파일만 가져올 수 있어요.');
+        return;
+      }
+      const path = await importPreset(asset.uri);
+      await reloadLocalFrames();
+      setTab('frames');
+      const loaded = await loadPreset(path);
+      Alert.alert('가져오기 완료', `"${loaded.preset.meta.name}" 프레임이 추가되었어요.`);
+    } catch (e: any) {
+      Alert.alert('가져오기 실패', e?.message ?? '알 수 없는 오류');
+    } finally {
+      setImporting(false);
+    }
+  }, [importing, reloadLocalFrames]);
+
   // Reload local frames + captured photos + bookmarks whenever this tab gains focus
   useFocusEffect(
     useCallback(() => {
-      listPresets().then(async (paths) => {
-        const settled = await Promise.allSettled(
-          paths.map(async (path) => {
-            const loaded = await loadPreset(path);
-            return { presetPath: path, name: loaded.preset.meta.name, thumbnailUri: loaded.thumbnailUri };
-          }),
-        );
-        setLocalFrames(
-          settled
-            .filter((r) => r.status === 'fulfilled')
-            .map((r) => (r as PromiseFulfilledResult<LocalFrame>).value)
-            .reverse(), // newest first
-        );
-      });
+      reloadLocalFrames();
       listCapturedPhotos().then(setPhotos);
       loadBookmarks().then(setBookmarks);
-    }, []),
+    }, [reloadLocalFrames]),
   );
 
   return (
@@ -79,9 +112,18 @@ export default function MyPage() {
       showsVerticalScrollIndicator={false}>
       <View style={styles.topBar}>
         <Text style={styles.title}>마이페이지</Text>
-        <Pressable style={styles.iconBtn}>
-          <Icon name="settings" size={18} color={ThemeA.ink} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+          <Pressable
+            style={styles.iconBtn}
+            onPress={handleImportPreset}
+            disabled={importing}
+            accessibilityLabel="프레임 가져오기">
+            <Icon name="download" size={18} color={importing ? ThemeA.muted : ThemeA.ink} />
+          </Pressable>
+          <Pressable style={styles.iconBtn}>
+            <Icon name="settings" size={18} color={ThemeA.ink} />
+          </Pressable>
+        </View>
       </View>
 
       {profile && (
@@ -174,7 +216,7 @@ export default function MyPage() {
               <Pressable
                 key={frame.presetPath}
                 onPress={() => router.push({ pathname: '/frame-detail', params: { presetPath: frame.presetPath } })}
-                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 {frame.thumbnailUri ? (
                   <ExpoImage source={{ uri: frame.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
@@ -199,7 +241,7 @@ export default function MyPage() {
               <Pressable
                 key={photo.id}
                 onPress={() => setPreviewPhoto(photo)}
-                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 <ExpoImage source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 {photo.presetName && (
                   <View style={styles.frameTileLabel}>
@@ -219,7 +261,7 @@ export default function MyPage() {
             <Pressable
               key={bm.key}
               onPress={() => router.push({ pathname: '/frame-detail', params: bm.openParams })}
-              style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+              style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
               {bm.thumbnailUri ? (
                 <ExpoImage source={{ uri: bm.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
               ) : (

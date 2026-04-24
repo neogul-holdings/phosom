@@ -192,4 +192,32 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
   await FileSystem.deleteAsync(presetFileUri, { idempotent: true });
 }
 
+/**
+ * Copy an external .frame.preset into the app's presets directory after
+ * validating it loads. Returns the new path on success. If a preset with the
+ * same id already exists, the imported copy is saved under a new filename so
+ * the original isn't overwritten.
+ */
+export async function importPreset(sourceUri: string): Promise<string> {
+  await ensureDir(PRESETS_DIR);
+  const b64 = await FileSystem.readAsStringAsync(sourceUri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  const bytes = await base64ToUint8(b64);
+  const zip = await JSZip.loadAsync(bytes);
+  const frameRaw = await zip.file('frame.json')?.async('string');
+  if (!frameRaw) throw new Error('frame.json을 찾을 수 없어요');
+  const preset: Preset = JSON.parse(frameRaw);
+  const baseId = preset.meta.id || `imported-${Date.now()}`;
+
+  let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
+  if ((await FileSystem.getInfoAsync(candidate)).exists) {
+    candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
+  }
+  await FileSystem.writeAsStringAsync(candidate, b64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  return candidate;
+}
+
 export { PRESETS_DIR, EXTRACT_DIR };
