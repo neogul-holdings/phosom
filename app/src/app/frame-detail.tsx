@@ -146,9 +146,17 @@ export default function FrameDetail() {
 
         <View style={{ paddingHorizontal: Spacing.five, gap: 6 }}>
           <Text style={styles.frameName}>{preset.meta.name}</Text>
+          {preset.meta.author ? (
+            <View style={styles.authorRow}>
+              <Icon name="user" size={13} color={ThemeA.ink2} />
+              <Text style={styles.frameAuthor}>{preset.meta.author}</Text>
+            </View>
+          ) : null}
           {preset.meta.description ? (
             <Text style={styles.frameDesc}>{preset.meta.description}</Text>
-          ) : null}
+          ) : (
+            <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
+          )}
           <Text style={styles.frameDate}>{updatedDate} 수정</Text>
         </View>
 
@@ -189,7 +197,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   frameName: { fontSize: 22, fontWeight: '700', color: ThemeA.ink },
-  frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20 },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },
+  frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20, marginTop: 4 },
   frameDate: { fontSize: 11, color: ThemeA.muted, marginTop: 4 },
   shootBtn: {
     backgroundColor: ThemeA.accent,
