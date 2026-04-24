@@ -1,4 +1,4 @@
-package com.phosom.domain.category;
+package com.phosom.domain.category.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

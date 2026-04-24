@@ -1,4 +1,4 @@
-package com.phosom.domain.category;
+package com.phosom.domain.category.entity;
 
 import com.phosom.domain.sticker.Sticker;
 import jakarta.persistence.EmbeddedId;
