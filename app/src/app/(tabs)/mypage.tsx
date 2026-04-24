@@ -19,7 +19,7 @@ import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
-import { CapturedPhotoRecord, listCapturedPhotos } from '@/lib/capturedPhotos';
+import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { loadPreset, listPresets } from '@/lib/preset';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
@@ -214,7 +214,15 @@ export default function MyPage() {
         )}
       </View>
     </ScrollView>
-    <PhotoPreviewModal photo={previewPhoto} onClose={() => setPreviewPhoto(null)} />
+    <PhotoPreviewModal
+      photo={previewPhoto}
+      onClose={() => setPreviewPhoto(null)}
+      onDelete={async (p) => {
+        await deleteCapturedPhoto(p.id);
+        setPreviewPhoto(null);
+        setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+      }}
+    />
     </>
   );
 }

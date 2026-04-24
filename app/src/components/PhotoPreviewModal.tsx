@@ -1,6 +1,6 @@
 import { Image as ExpoImage } from 'expo-image';
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
@@ -9,11 +9,24 @@ import { CapturedPhotoRecord } from '@/lib/capturedPhotos';
 type Props = {
   photo: CapturedPhotoRecord | null;
   onClose: () => void;
+  onDelete?: (photo: CapturedPhotoRecord) => void;
 };
 
-export function PhotoPreviewModal({ photo, onClose }: Props) {
+export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
   const insets = useSafeAreaInsets();
   const visible = photo !== null;
+
+  const confirmDelete = () => {
+    if (!photo || !onDelete) return;
+    Alert.alert('사진 삭제', '이 사진을 삭제할까요?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () => onDelete(photo),
+      },
+    ]);
+  };
 
   return (
     <Modal
@@ -44,6 +57,15 @@ export function PhotoPreviewModal({ photo, onClose }: Props) {
           )}
           <View style={{ width: 40 }} />
         </View>
+
+        {onDelete && (
+          <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 20 }]}>
+            <Pressable style={styles.deleteBtn} onPress={confirmDelete} hitSlop={8}>
+              <Icon name="trash" size={18} color="#fff" />
+              <Text style={styles.deleteLabel}>삭제</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </Modal>
   );
@@ -84,5 +106,28 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 13,
     fontWeight: '600',
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    alignItems: 'center',
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 78, 78, 0.9)',
+  },
+  deleteLabel: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
