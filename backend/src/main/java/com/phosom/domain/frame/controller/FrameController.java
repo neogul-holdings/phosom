@@ -39,4 +39,12 @@ public class FrameController {
     public ApiResponse<FrameShareResponse> getSharedFrame(@PathVariable UUID shareId) {
         return ApiResponse.success(frameService.getFrameByShareId(shareId));
     }
+
+    @PostMapping("/{id}/likes")
+    public ApiResponse<Void> likeFrame(
+            @PathVariable("id") Long frameId,
+            @RequestParam Long userId) {
+        frameService.like(userId, frameId);
+        return ApiResponse.success();
+    }
 }
