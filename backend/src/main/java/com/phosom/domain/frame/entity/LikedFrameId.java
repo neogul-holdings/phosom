@@ -1,4 +1,4 @@
-package com.phosom.domain.frame;
+package com.phosom.domain.frame.entity;
 
 import jakarta.persistence.Embeddable;
 import java.io.Serializable;
