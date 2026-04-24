@@ -1,7 +1,7 @@
-package com.phosom.domain.frame;
+package com.phosom.domain.frame.entity;
 
 import com.phosom.common.type.PublicStatus;
-import com.phosom.domain.user.User;
+import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

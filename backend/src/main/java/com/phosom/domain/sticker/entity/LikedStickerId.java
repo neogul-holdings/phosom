@@ -1,4 +1,4 @@
-package com.phosom.domain.sticker;
+package com.phosom.domain.sticker.entity;
 
 import jakarta.persistence.Embeddable;
 import java.io.Serializable;
