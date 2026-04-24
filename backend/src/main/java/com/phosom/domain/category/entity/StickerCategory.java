@@ -1,6 +1,6 @@
 package com.phosom.domain.category.entity;
 
-import com.phosom.domain.sticker.Sticker;
+import com.phosom.domain.sticker.entity.Sticker;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

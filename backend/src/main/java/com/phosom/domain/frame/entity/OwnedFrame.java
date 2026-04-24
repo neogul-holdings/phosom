@@ -1,6 +1,6 @@
 package com.phosom.domain.frame.entity;
 
-import com.phosom.domain.user.User;
+import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
