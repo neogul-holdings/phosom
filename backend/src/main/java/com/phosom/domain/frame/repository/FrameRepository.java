@@ -2,13 +2,32 @@ package com.phosom.domain.frame.repository;
 
 import com.phosom.common.type.PublicStatus;
 import com.phosom.domain.frame.Frame;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface FrameRepository extends JpaRepository<Frame, Long> {
 
-    @Query("SELECT f FROM Frame f JOIN FETCH f.creator WHERE f.isPublic = :status ORDER BY f.createdAt DESC")
-    List<Frame> findPublicFrames(@Param("status") PublicStatus status);
+    @EntityGraph(attributePaths = "creator")
+    Page<Frame> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+            SELECT f FROM Frame f
+            JOIN FrameCategory fc ON fc.frame = f
+            WHERE fc.category.name = :tag
+              AND f.isPublic = :status
+            """,
+            countQuery = """
+            SELECT COUNT(f) FROM Frame f
+            JOIN FrameCategory fc ON fc.frame = f
+            WHERE fc.category.name = :tag
+              AND f.isPublic = :status
+            """)
+    Page<Frame> findByTag(@Param("tag") String tag,
+                          @Param("status") PublicStatus status,
+                          Pageable pageable);
 }

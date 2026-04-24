@@ -3,8 +3,9 @@ package com.phosom.domain.frame.service;
 import com.phosom.common.type.PublicStatus;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.repository.FrameRepository;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,11 +16,15 @@ public class FrameService {
 
     private final FrameRepository frameRepository;
 
-    public List<FrameResponse> getPublicFrames() {
+    public Page<FrameResponse> getPublicFrames(Pageable pageable) {
         return frameRepository
-                .findPublicFrames(PublicStatus.PUBLIC)
-                .stream()
-                .map(FrameResponse::from)
-                .toList();
+                .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
+                .map(FrameResponse::from);
+    }
+
+    public Page<FrameResponse> getFramesByTag(String tag, Pageable pageable) {
+        return frameRepository
+                .findByTag(tag, PublicStatus.PUBLIC, pageable)
+                .map(FrameResponse::from);
     }
 }
