@@ -1,4 +1,4 @@
-package com.phosom.domain.banner;
+package com.phosom.domain.banner.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
