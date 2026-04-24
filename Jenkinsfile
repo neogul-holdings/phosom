@@ -79,10 +79,8 @@ pipeline {
                                 echo "[2/3] infra 변경 확인..."
                                 if [ "${env.INFRA_CHANGED}" == "true" ]; then
                                     echo "Nginx 설정 반영 중..."
-                                    cp ${REPO_PATH}/infra/nginx/default.conf ${INFRA_PATH}/nginx/default.conf
-                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod stop nginx
-                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod rm -f nginx
-                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d nginx
+                                    cp -r ${REPO_PATH}/infra/nginx/. ${INFRA_PATH}/nginx/
+                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d --force-recreate nginx
                                     echo "Nginx 재시작 완료!"
                                 fi
 
