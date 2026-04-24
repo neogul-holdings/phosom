@@ -17,6 +17,7 @@ import {
 } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
+import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
 import { CapturedPhotoRecord, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { loadPreset, listPresets } from '@/lib/preset';
@@ -38,6 +39,7 @@ export default function MyPage() {
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [saved, setSaved] = useState<FrameSummary[]>([]);
+  const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
@@ -66,6 +68,7 @@ export default function MyPage() {
   );
 
   return (
+    <>
     <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
@@ -189,8 +192,9 @@ export default function MyPage() {
             </View>
           ) : (
             photos.map((photo) => (
-              <View
+              <Pressable
                 key={photo.id}
+                onPress={() => setPreviewPhoto(photo)}
                 style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 <ExpoImage source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 {photo.presetName && (
@@ -198,7 +202,7 @@ export default function MyPage() {
                     <Text style={styles.frameTileName} numberOfLines={1}>{photo.presetName}</Text>
                   </View>
                 )}
-              </View>
+              </Pressable>
             ))
           )
         ) : (
@@ -210,6 +214,8 @@ export default function MyPage() {
         )}
       </View>
     </ScrollView>
+    <PhotoPreviewModal photo={previewPhoto} onClose={() => setPreviewPhoto(null)} />
+    </>
   );
 }
 
