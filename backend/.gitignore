@@ -48,9 +48,6 @@ out/
 *.log
 logs/
 
-src/main/resources/application-local.yml
-src/main/resources/application-local.properties
-
 ### test ###
 **/jacoco/
 
