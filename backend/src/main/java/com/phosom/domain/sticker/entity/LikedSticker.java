@@ -1,4 +1,4 @@
-package com.phosom.domain.sticker;
+package com.phosom.domain.sticker.entity;
 
 import com.phosom.domain.user.User;
 import jakarta.persistence.Column;
