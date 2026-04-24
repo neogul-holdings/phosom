@@ -1,7 +1,9 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,25 +12,31 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  CapturedPhoto,
-  FrameSummary,
-  MockAPI,
-  UserProfile,
-} from '@/api/mockApi';
+import { MockAPI, UserProfile } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
-import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
-import { Radii, Spacing, ThemeA, Tone, TonePairs } from '@/constants/theme';
-import { loadPreset, listPresets } from '@/lib/preset';
+import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
+import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
+import { BookmarkRecord, bookmarkKey, listBookmarks } from '@/lib/bookmarks';
+import { resolveBundledPresetUri } from '@/lib/bundledPresets';
+import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
+import { importPreset, loadPreset } from '@/lib/preset';
+import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
+type BookmarkedFrame = {
+  key: string;
+  record: BookmarkRecord;
+  name: string;
+  thumbnailUri?: string;
+  openParams: { presetId?: string; presetPath?: string };
+};
 
 
-type TabId = 'frames' | 'photos' | 'saved';
+type TabId = 'frames' | 'photos' | 'bookmarks';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'frames', label: '내 프레임' },
   { id: 'photos', label: '촬영한 사진' },
-  { id: 'saved', label: '저장함' },
+  { id: 'bookmarks', label: '책갈피' },
 ];
 
 export default function MyPage() {
@@ -36,50 +44,82 @@ export default function MyPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tab, setTab] = useState<TabId>('frames');
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
-  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
-  const [saved, setSaved] = useState<FrameSummary[]>([]);
+  const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
+  const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
+  const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
-    MockAPI.getMyShots().then(setPhotos);
-    MockAPI.getSaved().then(setSaved);
   }, []);
 
-  // Reload real local frames whenever this tab gains focus
+  const reloadLocalFrames = useCallback(async () => {
+    const entries = await reconcileIndex();
+    setLocalFrames(
+      entries.map((e) => ({
+        presetPath: e.presetPath,
+        name: e.name,
+        thumbnailUri: e.thumbnailUri,
+      })),
+    );
+  }, []);
+
+  const handleImportPreset = useCallback(async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets?.[0]) return;
+      const asset = picked.assets[0];
+      if (!asset.name.endsWith('.frame.preset')) {
+        Alert.alert('가져오기 실패', '.frame.preset 파일만 가져올 수 있어요.');
+        return;
+      }
+      const path = await importPreset(asset.uri);
+      await reloadLocalFrames();
+      setTab('frames');
+      const loaded = await loadPreset(path);
+      Alert.alert('가져오기 완료', `"${loaded.preset.meta.name}" 프레임이 추가되었어요.`);
+    } catch (e: any) {
+      Alert.alert('가져오기 실패', e?.message ?? '알 수 없는 오류');
+    } finally {
+      setImporting(false);
+    }
+  }, [importing, reloadLocalFrames]);
+
+  // Reload local frames + captured photos + bookmarks whenever this tab gains focus
   useFocusEffect(
     useCallback(() => {
-      listPresets().then(async (paths) => {
-        const settled = await Promise.allSettled(
-          paths.map(async (path) => {
-            const loaded = await loadPreset(path);
-            return { presetPath: path, name: loaded.preset.meta.name, thumbnailUri: loaded.thumbnailUri };
-          }),
-        );
-        setLocalFrames(
-          settled
-            .filter((r) => r.status === 'fulfilled')
-            .map((r) => (r as PromiseFulfilledResult<LocalFrame>).value)
-            .reverse(), // newest first
-        );
-      });
-    }, []),
+      reloadLocalFrames();
+      listCapturedPhotos().then(setPhotos);
+      loadBookmarks().then(setBookmarks);
+    }, [reloadLocalFrames]),
   );
 
-  const mockTiles: { id: string; tone: Tone; isNew?: boolean }[] =
-    tab === 'photos'
-      ? photos.map((p) => ({ id: p.id, tone: p.tone, isNew: p.isNew }))
-      : saved.map((s) => ({ id: s.id, tone: s.tone }));
-
   return (
+    <>
     <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
       showsVerticalScrollIndicator={false}>
       <View style={styles.topBar}>
         <Text style={styles.title}>마이페이지</Text>
-        <Pressable style={styles.iconBtn}>
-          <Icon name="settings" size={18} color={ThemeA.ink} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+          <Pressable
+            style={styles.iconBtn}
+            onPress={handleImportPreset}
+            disabled={importing}
+            accessibilityLabel="프레임 가져오기">
+            <Icon name="download" size={18} color={importing ? ThemeA.muted : ThemeA.ink} />
+          </Pressable>
+          <Pressable style={styles.iconBtn}>
+            <Icon name="settings" size={18} color={ThemeA.ink} />
+          </Pressable>
+        </View>
       </View>
 
       {profile && (
@@ -102,9 +142,9 @@ export default function MyPage() {
                 @{profile.handle} · {profile.memberSince} 가입
               </Text>
               <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                <ProfileStat n={profile.counts.frames} label="프레임" />
-                <ProfileStat n={profile.counts.saved} label="저장" />
-                <ProfileStat n={profile.counts.shots} label="촬영" />
+                <ProfileStat n={localFrames.length} label="프레임" />
+                <ProfileStat n={bookmarks.length} label="책갈피" />
+                <ProfileStat n={photos.length} label="촬영" />
               </View>
             </View>
           </View>
@@ -114,9 +154,9 @@ export default function MyPage() {
       {/* stat cards */}
       {profile && (
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          <StatCard num={profile.counts.frames} label="만든 프레임" />
-          <StatCard num={profile.counts.saved} label="저장함" />
-          <StatCard num={profile.counts.shots} label="촬영 수" />
+          <StatCard num={localFrames.length} label="만든 프레임" />
+          <StatCard num={bookmarks.length} label="책갈피" />
+          <StatCard num={photos.length} label="촬영 수" />
         </View>
       )}
 
@@ -172,7 +212,7 @@ export default function MyPage() {
               <Pressable
                 key={frame.presetPath}
                 onPress={() => router.push({ pathname: '/frame-detail', params: { presetPath: frame.presetPath } })}
-                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
                 {frame.thumbnailUri ? (
                   <ExpoImage source={{ uri: frame.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
                 ) : (
@@ -186,21 +226,90 @@ export default function MyPage() {
               </Pressable>
             ))
           )
+        ) : tab === 'photos' ? (
+          photos.length === 0 ? (
+            <View style={{ flex: 1, alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+              <Icon name="camera" size={32} color={ThemeA.muted} />
+              <Text style={{ color: ThemeA.muted, fontSize: 13 }}>아직 촬영한 사진이 없어요</Text>
+            </View>
+          ) : (
+            photos.map((photo) => (
+              <Pressable
+                key={photo.id}
+                onPress={() => setPreviewPhoto(photo)}
+                style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                <ExpoImage source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                {photo.presetName && (
+                  <View style={styles.frameTileLabel}>
+                    <Text style={styles.frameTileName} numberOfLines={1}>{photo.presetName}</Text>
+                  </View>
+                )}
+              </Pressable>
+            ))
+          )
+        ) : bookmarks.length === 0 ? (
+          <View style={{ flex: 1, alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+            <Icon name="bookmark" size={32} color={ThemeA.muted} />
+            <Text style={{ color: ThemeA.muted, fontSize: 13 }}>아직 책갈피한 프레임이 없어요</Text>
+          </View>
         ) : (
-          mockTiles.map((tile) => (
-            <View key={tile.id} style={{ width: '31.7%', aspectRatio: 3 / 4, position: 'relative' }}>
-              <PhotoPlaceholder w="100%" h="100%" tone={tile.tone} radius={10} />
-              {tile.isNew && (
-                <View style={styles.newBadge}>
-                  <Text style={styles.newBadgeText}>NEW</Text>
+          bookmarks.map((bm) => (
+            <Pressable
+              key={bm.key}
+              onPress={() => router.push({ pathname: '/frame-detail', params: bm.openParams })}
+              style={{ width: '31%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+              {bm.thumbnailUri ? (
+                <ExpoImage source={{ uri: bm.thumbnailUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+              ) : (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="image" size={24} color={ThemeA.muted} />
                 </View>
               )}
-            </View>
+              <View style={styles.frameTileLabel}>
+                <Text style={styles.frameTileName} numberOfLines={1}>{bm.name}</Text>
+              </View>
+            </Pressable>
           ))
         )}
       </View>
     </ScrollView>
+    <PhotoPreviewModal
+      photo={previewPhoto}
+      onClose={() => setPreviewPhoto(null)}
+      onDelete={async (p) => {
+        await deleteCapturedPhoto(p.id);
+        setPreviewPhoto(null);
+        setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+      }}
+    />
+    </>
   );
+}
+
+async function loadBookmarks(): Promise<BookmarkedFrame[]> {
+  const records = await listBookmarks();
+  const settled = await Promise.allSettled(
+    records.map(async (record): Promise<BookmarkedFrame> => {
+      const path =
+        record.kind === 'bundled'
+          ? await resolveBundledPresetUri(record.presetId)
+          : record.presetPath;
+      const loaded = await loadPreset(path);
+      return {
+        key: bookmarkKey(record),
+        record,
+        name: loaded.preset.meta.name,
+        thumbnailUri: loaded.thumbnailUri,
+        openParams:
+          record.kind === 'bundled'
+            ? { presetId: record.presetId }
+            : { presetPath: record.presetPath },
+      };
+    }),
+  );
+  return settled
+    .filter((r) => r.status === 'fulfilled')
+    .map((r) => (r as PromiseFulfilledResult<BookmarkedFrame>).value);
 }
 
 function ProfileStat({ n, label }: { n: number; label: string }) {
@@ -276,16 +385,6 @@ const styles = StyleSheet.create({
   },
   marketTitle: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
   marketSub: { fontSize: 12, color: ThemeA.ink2, marginTop: 2 },
-  newBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  newBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
   frameTileLabel: {
     position: 'absolute',
     bottom: 0,
