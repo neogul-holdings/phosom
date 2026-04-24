@@ -1,4 +1,4 @@
-package com.phosom.domain.sticker.entity;
+package com.phosom.domain.asset.entity;
 
 import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.user.entity.User;
@@ -26,13 +26,13 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
-@Table(name = "stickers")
+@Table(name = "assets")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder
 @SQLRestriction("deleted_at IS NULL")
-public class Sticker {
+public class Asset {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -84,7 +84,7 @@ public class Sticker {
 
     private void validateIsPublic() {
         if (isPublic == PublicStatus.LINK_ONLY) {
-            throw new IllegalArgumentException("Sticker는 LINK_ONLY를 지원하지 않습니다.");
+            throw new IllegalArgumentException("Asset은 LINK_ONLY를 지원하지 않습니다.");
         }
     }
 

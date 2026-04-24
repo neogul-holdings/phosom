@@ -1,11 +1,11 @@
-package com.phosom.domain.sticker.dto;
+package com.phosom.domain.asset.dto;
 
 import com.phosom.global.type.PublicStatus;
 import jakarta.validation.constraints.NotBlank;
 
 import java.util.List;
 
-public record StickerCreateRequest(
+public record AssetCreateRequest(
         String title,
         String description,
         @NotBlank String imageUrl,
