@@ -19,7 +19,8 @@ import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
 import { BookmarkRecord, bookmarkKey, listBookmarks } from '@/lib/bookmarks';
 import { resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
-import { importPreset, loadPreset, listPresets } from '@/lib/preset';
+import { importPreset, loadPreset } from '@/lib/preset';
+import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
 type BookmarkedFrame = {
@@ -53,18 +54,13 @@ export default function MyPage() {
   }, []);
 
   const reloadLocalFrames = useCallback(async () => {
-    const paths = await listPresets();
-    const settled = await Promise.allSettled(
-      paths.map(async (path) => {
-        const loaded = await loadPreset(path);
-        return { presetPath: path, name: loaded.preset.meta.name, thumbnailUri: loaded.thumbnailUri };
-      }),
-    );
+    const entries = await reconcileIndex();
     setLocalFrames(
-      settled
-        .filter((r) => r.status === 'fulfilled')
-        .map((r) => (r as PromiseFulfilledResult<LocalFrame>).value)
-        .reverse(),
+      entries.map((e) => ({
+        presetPath: e.presetPath,
+        name: e.name,
+        thumbnailUri: e.thumbnailUri,
+      })),
     );
   }, []);
 
