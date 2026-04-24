@@ -29,9 +29,9 @@ public class FrameController {
 
     @GetMapping("/tags")
     public ApiResponse<Page<FrameResponse>> getFramesByTag(
-            @RequestParam String name,
+            @RequestParam(name = "tag") String tag,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return ApiResponse.success(frameService.getFramesByTag(name, pageable));
+        return ApiResponse.success(frameService.getFramesByTag(tag, pageable));
     }
 }
