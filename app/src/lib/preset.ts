@@ -19,6 +19,7 @@ import {
   ensureCanvas,
   SCHEMA_VERSION,
 } from './operations';
+import { indexPreset, removeIndexEntry } from './presetIndex';
 
 const PRESETS_DIR = FileSystem.documentDirectory + 'presets/';
 const EXTRACT_DIR = FileSystem.cacheDirectory + 'preset-extracts/';
@@ -111,6 +112,7 @@ export async function packPreset(input: PackInput): Promise<string> {
   await FileSystem.writeAsStringAsync(outPath, b64, {
     encoding: FileSystem.EncodingType.Base64,
   });
+  await indexPreset(outPath).catch(() => {});
   return outPath;
 }
 
@@ -190,6 +192,7 @@ export async function listPresets(): Promise<string[]> {
 
 export async function deletePreset(presetFileUri: string): Promise<void> {
   await FileSystem.deleteAsync(presetFileUri, { idempotent: true });
+  await removeIndexEntry(presetFileUri).catch(() => {});
 }
 
 /**
@@ -217,6 +220,7 @@ export async function importPreset(sourceUri: string): Promise<string> {
   await FileSystem.writeAsStringAsync(candidate, b64, {
     encoding: FileSystem.EncodingType.Base64,
   });
+  await indexPreset(candidate).catch(() => {});
   return candidate;
 }
 
