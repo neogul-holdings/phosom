@@ -100,9 +100,9 @@ export default function MyPage() {
                 @{profile.handle} · {profile.memberSince} 가입
               </Text>
               <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                <ProfileStat n={profile.counts.frames} label="프레임" />
+                <ProfileStat n={localFrames.length} label="프레임" />
                 <ProfileStat n={profile.counts.saved} label="저장" />
-                <ProfileStat n={profile.counts.shots} label="촬영" />
+                <ProfileStat n={photos.length} label="촬영" />
               </View>
             </View>
           </View>
@@ -112,9 +112,9 @@ export default function MyPage() {
       {/* stat cards */}
       {profile && (
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          <StatCard num={profile.counts.frames} label="만든 프레임" />
+          <StatCard num={localFrames.length} label="만든 프레임" />
           <StatCard num={profile.counts.saved} label="저장함" />
-          <StatCard num={profile.counts.shots} label="촬영 수" />
+          <StatCard num={photos.length} label="촬영 수" />
         </View>
       )}
 
