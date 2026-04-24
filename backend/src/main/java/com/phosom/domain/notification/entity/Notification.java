@@ -1,4 +1,4 @@
-package com.phosom.domain.notification;
+package com.phosom.domain.notification.entity;
 
 import com.phosom.domain.user.User;
 import jakarta.persistence.Column;

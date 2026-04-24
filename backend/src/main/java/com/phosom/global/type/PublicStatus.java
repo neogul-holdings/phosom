@@ -1,4 +1,4 @@
-package com.phosom.common.type;
+package com.phosom.global.type;
 
 public enum PublicStatus {
     PUBLIC,

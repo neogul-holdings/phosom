@@ -1,6 +1,6 @@
-package com.phosom.domain.photo;
+package com.phosom.domain.photo.entity;
 
-import com.phosom.domain.frame.Frame;
+import com.phosom.domain.frame.entity.Frame;
 import com.phosom.domain.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

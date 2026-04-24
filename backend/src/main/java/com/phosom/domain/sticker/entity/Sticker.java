@@ -1,4 +1,4 @@
-package com.phosom.domain.sticker;
+package com.phosom.domain.sticker.entity;
 
 import com.phosom.common.type.PublicStatus;
 import com.phosom.domain.user.User;
@@ -56,9 +56,10 @@ public class Sticker {
     @Column(name = "registered_at")
     private LocalDateTime registeredAt;
 
+    @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "is_public", nullable = false, length = 20)
-    private PublicStatus isPublic;
+    private PublicStatus isPublic = PublicStatus.PRIVATE;
 
     @Column(name = "file_uuid", unique = true, columnDefinition = "uuid")
     private UUID fileUuid;
