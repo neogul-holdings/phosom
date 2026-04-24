@@ -1,24 +1,17 @@
-// Preset packaging: .frame.preset = zip of { frame.json, thumbnail.png, assets/* }.
-//
-// Archive layout:
-//   frame.json          preset metadata + operations
-//   thumbnail.png       thumbnail rendering (optional)
-//   assets/*            images referenced by drawImage ops
-//
-// `source` paths in operations that are archive-relative are stored as
-// "assets/<name>". During load, archive-relative sources are rewritten to
-// file:// URIs in the extracted cache directory so <Image source> works.
+// Preset file IO — reads/writes .frame.preset archives under documentDirectory
+// and extracts them into the cache directory for <Image> consumption. The
+// pure zip/base64 encoding lives in presetCodec.ts.
 
-import JSZip from 'jszip';
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { DrawImageOp, Operation, Preset } from './operations';
 import {
-  Preset,
-  Operation,
-  DrawImageOp,
-  ensureCanvas,
-  SCHEMA_VERSION,
-} from './operations';
+  base64ToUint8,
+  bytesToBase64,
+  decodePresetMeta,
+  decodePresetZip,
+  encodePresetZip,
+} from './presetCodec';
 import { indexPreset, removeIndexEntry } from './presetIndex';
 
 const PRESETS_DIR = FileSystem.documentDirectory + 'presets/';
@@ -29,23 +22,18 @@ async function ensureDir(path: string) {
   if (!info.exists) await FileSystem.makeDirectoryAsync(path, { intermediates: true });
 }
 
-async function bytesToBase64(bytes: Uint8Array): Promise<string> {
-  // React Native btoa exists via the polyfill, but chunking avoids stack overflow.
-  let bin = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  // eslint-disable-next-line no-undef
-  return global.btoa ? global.btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
+async function readFileBytes(uri: string): Promise<Uint8Array> {
+  const b64 = await FileSystem.readAsStringAsync(uri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  return base64ToUint8(b64);
 }
 
-async function base64ToUint8(b64: string): Promise<Uint8Array> {
-  // eslint-disable-next-line no-undef
-  const bin = global.atob ? global.atob(b64) : Buffer.from(b64, 'base64').toString('binary');
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
+async function writeFileBytes(uri: string, bytes: Uint8Array): Promise<void> {
+  const b64 = await bytesToBase64(bytes);
+  await FileSystem.writeAsStringAsync(uri, b64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
 }
 
 export type PackInput = {
@@ -62,56 +50,34 @@ export type PackInput = {
 /** Write preset to documentDirectory/presets/<id>.frame.preset. Returns file URI. */
 export async function packPreset(input: PackInput): Promise<string> {
   await ensureDir(PRESETS_DIR);
-  const zip = new JSZip();
-  const preset = ensureCanvas(input.preset);
+  const preset = input.preset;
 
-  // Collect asset sources. Any op.source that isn't a remote/data uri and
-  // isn't already keyed in input.assetUris gets adopted as-is by filename.
-  const assets: Record<string, string> = { ...(input.assetUris ?? {}) };
+  // Gather asset URIs: caller-supplied entries + any drawImage source that
+  // points at a local file. Rewrites each op's source to its archive key.
+  const assetUris: Record<string, string> = { ...(input.assetUris ?? {}) };
   for (const op of preset.operations) {
     if (op.op !== 'drawImage') continue;
     const src = (op as DrawImageOp).source;
     if (!src) continue;
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
-    // file:// or absolute local — embed by filename
     const fname = src.split('/').pop() ?? `img-${Date.now()}.png`;
     const key = `assets/${fname}`;
-    assets[key] = src;
+    assetUris[key] = src;
     (op as DrawImageOp).source = key;
   }
 
-  // Embed assets
-  for (const [archivePath, uri] of Object.entries(assets)) {
-    const b64 = await FileSystem.readAsStringAsync(uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const bytes = await base64ToUint8(b64);
-    zip.file(archivePath, bytes);
+  const assets: Record<string, Uint8Array> = {};
+  for (const [key, uri] of Object.entries(assetUris)) {
+    assets[key] = await readFileBytes(uri);
   }
 
-  // Embed thumbnail
-  if (input.thumbnailUri) {
-    const b64 = await FileSystem.readAsStringAsync(input.thumbnailUri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-    const bytes = await base64ToUint8(b64);
-    zip.file('thumbnail.png', bytes);
-    preset.meta.thumbnail = 'thumbnail.png';
-  }
+  const thumbnailBytes = input.thumbnailUri ? await readFileBytes(input.thumbnailUri) : undefined;
 
-  // Frame JSON
-  preset.meta.schemaVersion = SCHEMA_VERSION;
-  preset.meta.updatedAt = Date.now();
-  zip.file('frame.json', JSON.stringify(preset, null, 2));
-
-  const bytes = await zip.generateAsync({ type: 'uint8array' });
-  const b64 = await bytesToBase64(bytes);
+  const zipBytes = await encodePresetZip({ preset, assets, thumbnailBytes });
 
   const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
-  await FileSystem.writeAsStringAsync(outPath, b64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  await writeFileBytes(outPath, zipBytes);
   await indexPreset(outPath).catch(() => {});
   return outPath;
 }
@@ -129,40 +95,22 @@ export type LoadedPreset = {
 /** Read a .frame.preset, extract to cache, and rewrite operation sources. */
 export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
   await ensureDir(EXTRACT_DIR);
-  const b64 = await FileSystem.readAsStringAsync(presetFileUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  const bytes = await base64ToUint8(b64);
-  const zip = await JSZip.loadAsync(bytes);
-
-  const frameRaw = await zip.file('frame.json')?.async('string');
-  if (!frameRaw) throw new Error('Missing frame.json in preset');
-  const preset: Preset = JSON.parse(frameRaw);
+  const zipBytes = await readFileBytes(presetFileUri);
+  const { preset, entries } = await decodePresetZip(zipBytes);
 
   const extractId = preset.meta.id || 'preset';
   const extractDir = `${EXTRACT_DIR}${extractId}/`;
   await ensureDir(extractDir);
   await ensureDir(extractDir + 'assets/');
 
-  // Write assets + thumbnail to cache
-  const fileWrites: Promise<void>[] = [];
-  zip.forEach((relPath, entry) => {
-    if (entry.dir) return;
-    if (relPath === 'frame.json') return;
-    fileWrites.push(
-      (async () => {
-        const data = await entry.async('uint8array');
-        const b = await bytesToBase64(data);
-        const dest = extractDir + relPath;
-        const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
-        await ensureDir(parent);
-        await FileSystem.writeAsStringAsync(dest, b, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-      })(),
-    );
-  });
-  await Promise.all(fileWrites);
+  await Promise.all(
+    Object.entries(entries).map(async ([relPath, data]) => {
+      const dest = extractDir + relPath;
+      const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
+      await ensureDir(parent);
+      await writeFileBytes(dest, data);
+    }),
+  );
 
   const thumbnailUri =
     preset.meta.thumbnail && (await FileSystem.getInfoAsync(extractDir + preset.meta.thumbnail)).exists
@@ -197,29 +145,21 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
 
 /**
  * Copy an external .frame.preset into the app's presets directory after
- * validating it loads. Returns the new path on success. If a preset with the
- * same id already exists, the imported copy is saved under a new filename so
- * the original isn't overwritten.
+ * validating it has a frame.json. Returns the new path on success. If a
+ * preset with the same id already exists, the imported copy is saved under
+ * a new filename so the original isn't overwritten.
  */
 export async function importPreset(sourceUri: string): Promise<string> {
   await ensureDir(PRESETS_DIR);
-  const b64 = await FileSystem.readAsStringAsync(sourceUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  const bytes = await base64ToUint8(b64);
-  const zip = await JSZip.loadAsync(bytes);
-  const frameRaw = await zip.file('frame.json')?.async('string');
-  if (!frameRaw) throw new Error('frame.json을 찾을 수 없어요');
-  const preset: Preset = JSON.parse(frameRaw);
+  const bytes = await readFileBytes(sourceUri);
+  const preset = await decodePresetMeta(bytes);
   const baseId = preset.meta.id || `imported-${Date.now()}`;
 
   let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
   if ((await FileSystem.getInfoAsync(candidate)).exists) {
     candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
   }
-  await FileSystem.writeAsStringAsync(candidate, b64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  await writeFileBytes(candidate, bytes);
   await indexPreset(candidate).catch(() => {});
   return candidate;
 }
