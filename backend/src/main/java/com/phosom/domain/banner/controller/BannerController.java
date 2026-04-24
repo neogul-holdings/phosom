@@ -1,6 +1,6 @@
 package com.phosom.domain.banner.controller;
 
-import com.phosom.common.response.ApiResponse;
+import com.phosom.global.common.response.ApiResponse;
 import com.phosom.domain.banner.dto.BannerResponse;
 import com.phosom.domain.banner.service.BannerService;
 import java.util.List;

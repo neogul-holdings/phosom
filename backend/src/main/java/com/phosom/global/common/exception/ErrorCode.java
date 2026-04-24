@@ -1,4 +1,4 @@
-package com.phosom.common.exception;
+package com.phosom.global.common.exception;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
