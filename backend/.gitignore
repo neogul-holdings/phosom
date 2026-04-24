@@ -53,6 +53,7 @@ src/main/resources/application-local.properties
 
 ### test ###
 **/jacoco/
+*.http
 
 ### etc ###
 *.hprof
