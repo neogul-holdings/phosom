@@ -1,6 +1,6 @@
 package com.phosom.domain.frame.service;
 
-import com.phosom.common.type.PublicStatus;
+import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.repository.FrameRepository;
 import lombok.RequiredArgsConstructor;
