@@ -11,14 +11,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  CapturedPhoto,
   FrameSummary,
   MockAPI,
   UserProfile,
 } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
-import { Radii, Spacing, ThemeA, Tone, TonePairs } from '@/constants/theme';
+import { Radii, Spacing, ThemeA, TonePairs } from '@/constants/theme';
+import { CapturedPhotoRecord, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { loadPreset, listPresets } from '@/lib/preset';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
@@ -36,16 +36,15 @@ export default function MyPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [tab, setTab] = useState<TabId>('frames');
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
-  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
+  const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [saved, setSaved] = useState<FrameSummary[]>([]);
 
   useEffect(() => {
     MockAPI.getProfile().then(setProfile);
-    MockAPI.getMyShots().then(setPhotos);
     MockAPI.getSaved().then(setSaved);
   }, []);
 
-  // Reload real local frames whenever this tab gains focus
+  // Reload local frames + captured photos whenever this tab gains focus
   useFocusEffect(
     useCallback(() => {
       listPresets().then(async (paths) => {
@@ -62,13 +61,9 @@ export default function MyPage() {
             .reverse(), // newest first
         );
       });
+      listCapturedPhotos().then(setPhotos);
     }, []),
   );
-
-  const mockTiles: { id: string; tone: Tone; isNew?: boolean }[] =
-    tab === 'photos'
-      ? photos.map((p) => ({ id: p.id, tone: p.tone, isNew: p.isNew }))
-      : saved.map((s) => ({ id: s.id, tone: s.tone }));
 
   return (
     <ScrollView
@@ -186,15 +181,30 @@ export default function MyPage() {
               </Pressable>
             ))
           )
+        ) : tab === 'photos' ? (
+          photos.length === 0 ? (
+            <View style={{ flex: 1, alignItems: 'center', paddingVertical: 40, gap: 8 }}>
+              <Icon name="camera" size={32} color={ThemeA.muted} />
+              <Text style={{ color: ThemeA.muted, fontSize: 13 }}>아직 촬영한 사진이 없어요</Text>
+            </View>
+          ) : (
+            photos.map((photo) => (
+              <View
+                key={photo.id}
+                style={{ width: '31.7%', aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', backgroundColor: ThemeA.bg2 }}>
+                <ExpoImage source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                {photo.presetName && (
+                  <View style={styles.frameTileLabel}>
+                    <Text style={styles.frameTileName} numberOfLines={1}>{photo.presetName}</Text>
+                  </View>
+                )}
+              </View>
+            ))
+          )
         ) : (
-          mockTiles.map((tile) => (
+          saved.map((tile) => (
             <View key={tile.id} style={{ width: '31.7%', aspectRatio: 3 / 4, position: 'relative' }}>
               <PhotoPlaceholder w="100%" h="100%" tone={tile.tone} radius={10} />
-              {tile.isNew && (
-                <View style={styles.newBadge}>
-                  <Text style={styles.newBadgeText}>NEW</Text>
-                </View>
-              )}
             </View>
           ))
         )}
@@ -276,16 +286,6 @@ const styles = StyleSheet.create({
   },
   marketTitle: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
   marketSub: { fontSize: 12, color: ThemeA.ink2, marginTop: 2 },
-  newBadge: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  newBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
   frameTileLabel: {
     position: 'absolute',
     bottom: 0,
