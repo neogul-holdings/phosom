@@ -26,8 +26,8 @@ public enum ErrorCode {
     FRAME_NOT_FOUND(HttpStatus.NOT_FOUND, "F001", "프레임을 찾을 수 없습니다."),
 
     // 에셋
-    ASSET_NOT_FOUND(HttpStatus.NOT_FOUND, "S001", "에셋을 찾을 수 없습니다."),
-    ASSET_TITLE_REQUIRED(HttpStatus.BAD_REQUEST, "S002", "공개 에셋은 이름이 필요합니다."),
+    ASSET_NOT_FOUND(HttpStatus.NOT_FOUND, "AS001", "에셋을 찾을 수 없습니다."),
+    ASSET_TITLE_REQUIRED(HttpStatus.BAD_REQUEST, "AS002", "공개 에셋은 이름이 필요합니다."),
 
     // 카테고리
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "CA001", "존재하지 않는 카테고리입니다."),
