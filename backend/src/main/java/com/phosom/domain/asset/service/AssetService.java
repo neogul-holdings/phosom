@@ -16,6 +16,8 @@ import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.type.PublicStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -103,5 +105,11 @@ public class AssetService {
         }
 
         return AssetResponse.from(asset);
+    }
+
+    public Page<AssetResponse> getPublicAssets(Pageable pageable) {
+        return assetRepository
+                .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
+                .map(AssetResponse::from);
     }
 }
