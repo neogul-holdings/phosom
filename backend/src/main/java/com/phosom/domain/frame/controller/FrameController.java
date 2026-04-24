@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -24,5 +25,13 @@ public class FrameController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
         return ApiResponse.success(frameService.getPublicFrames(pageable));
+    }
+
+    @GetMapping("/tags")
+    public ApiResponse<Page<FrameResponse>> getFramesByTag(
+            @RequestParam(name = "tag") String tag,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(frameService.getFramesByTag(tag, pageable));
     }
 }

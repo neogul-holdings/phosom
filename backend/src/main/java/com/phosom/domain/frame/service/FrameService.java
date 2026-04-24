@@ -21,4 +21,10 @@ public class FrameService {
                 .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
                 .map(FrameResponse::from);
     }
+
+    public Page<FrameResponse> getFramesByTag(String tag, Pageable pageable) {
+        return frameRepository
+                .findByTag(tag, PublicStatus.PUBLIC, pageable)
+                .map(FrameResponse::from);
+    }
 }
