@@ -1,7 +1,9 @@
 services:
   # ── Backend ──────────────────────────────────────────────────
   backend-blue:
-    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    build:
+      context: /home/ubuntu/S14P31F201/backend
+      dockerfile: Dockerfile
     container_name: phosom-backend-blue
     ports:
       - "8080:8080"
@@ -14,7 +16,9 @@ services:
     networks: [phosom-network]
 
   backend-green:
-    image: ${BACKEND_IMAGE}:${IMAGE_TAG}
+    build:
+      context: /home/ubuntu/S14P31F201/backend
+      dockerfile: Dockerfile
     container_name: phosom-backend-green
     ports:
       - "8081:8080"
@@ -28,7 +32,9 @@ services:
 
   # ── Frontend ─────────────────────────────────────────────────
   web-blue:
-    image: ${WEB_IMAGE}:${IMAGE_TAG}
+    build:
+      context: /home/ubuntu/S14P31F201/web
+      dockerfile: Dockerfile
     container_name: phosom-web-blue
     ports:
       - "3000:3000"
@@ -36,12 +42,26 @@ services:
     networks: [phosom-network]
 
   web-green:
-    image: ${WEB_IMAGE}:${IMAGE_TAG}
+    build:
+      context: /home/ubuntu/S14P31F201/web
+      dockerfile: Dockerfile
     container_name: phosom-web-green
     ports:
       - "3001:3000"
     env_file: /home/ubuntu/infra/.env.prod
     networks: [phosom-network]
+
+  # ── Notify Server ─────────────────────────────────────────────
+  notify-server:
+    build:
+      context: /home/ubuntu/S14P31F201/notify-server
+      dockerfile: Dockerfile
+    container_name: phosom-notify
+    ports:
+      - "127.0.0.1:5000:5000"
+    env_file: /home/ubuntu/infra/.env.prod
+    networks: [phosom-network]
+    restart: unless-stopped
 
   # ── PostgreSQL ────────────────────────────────────────────────
   postgres:
@@ -92,12 +112,14 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - ./nginx/service-url.inc:/etc/nginx/conf.d/service-url.inc
+      - /home/ubuntu/infra/nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - /home/ubuntu/infra/nginx/service-url.inc:/etc/nginx/conf.d/service-url.inc
+      - /home/ubuntu/infra/certbot/conf:/etc/letsencrypt:ro
+      - /home/ubuntu/infra/certbot/www:/var/www/certbot:ro
     depends_on:
-      - backend-blue
-      - web-blue
+      - notify-server
     networks: [phosom-network]
+    restart: unless-stopped
 
 networks:
   phosom-network:
