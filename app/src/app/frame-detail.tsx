@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { isBookmarked, toggleBookmark } from '@/lib/bookmarks';
 import { resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CreateCanvasOp } from '@/lib/operations';
 import { LoadedPreset, loadPreset } from '@/lib/preset';
@@ -26,6 +27,26 @@ export default function FrameDetail() {
   const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [bookmarked, setBookmarked] = useState(false);
+
+  useEffect(() => {
+    const target = presetId ? { presetId } : presetPath ? { presetPath } : null;
+    if (!target) return;
+    isBookmarked(target).then(setBookmarked);
+  }, [presetId, presetPath]);
+
+  const handleToggleBookmark = async () => {
+    const target = presetId
+      ? { presetId }
+      : presetPath
+        ? { presetPath }
+        : resolvedPath
+          ? { presetPath: resolvedPath }
+          : null;
+    if (!target) return;
+    const next = await toggleBookmark(target);
+    setBookmarked(next);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +117,16 @@ export default function FrameDetail() {
           <Icon name="chevron-left" size={18} color={ThemeA.ink} />
         </Pressable>
         <Text style={styles.topTitle} numberOfLines={1}>{preset.meta.name}</Text>
-        <View style={{ width: 38 }} />
+        <Pressable
+          style={styles.iconBtn}
+          onPress={handleToggleBookmark}
+          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}>
+          <Icon
+            name={bookmarked ? 'bookmark-fill' : 'bookmark'}
+            size={18}
+            color={bookmarked ? ThemeA.accent : ThemeA.ink}
+          />
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
