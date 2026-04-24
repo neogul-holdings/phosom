@@ -43,7 +43,7 @@ public class FrameController {
     @PostMapping("/{id}/likes")
     public ApiResponse<Void> likeFrame(
             @PathVariable("id") Long frameId,
-            @RequestParam Long userId) {
+            @RequestParam Long userId) { // @AuthenticationPrincipal 교체 예정
         frameService.like(userId, frameId);
         return ApiResponse.success();
     }
