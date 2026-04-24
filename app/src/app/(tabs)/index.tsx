@@ -1,7 +1,7 @@
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -15,6 +15,7 @@ import { FrameDetail, FrameSummary, MockAPI } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
 function openFrame(frame: { presetId?: string }) {
   if (!frame.presetId) return;
@@ -28,10 +29,31 @@ export default function HomeScreen() {
   const [featured, setFeatured] = useState<FrameDetail | null>(null);
   const [trending, setTrending] = useState<FrameSummary[]>([]);
   const [cat, setCat] = useState('전체');
+  const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     MockAPI.getFeatured().then(setFeatured);
     MockAPI.getTrending().then(setTrending);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      listBookmarks().then((records) => {
+        setBookmarkKeys(new Set(records.map(bookmarkKey)));
+      });
+    }, []),
+  );
+
+  const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
+    if (!frame.presetId) return;
+    const key = `id:${frame.presetId}`;
+    setBookmarkKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    await toggleBookmark({ presetId: frame.presetId });
   }, []);
 
   return (
@@ -150,15 +172,31 @@ export default function HomeScreen() {
 
       {/* feed cards */}
       <View style={{ paddingHorizontal: Spacing.five, gap: Spacing.four }}>
-        {trending.map((f) => (
-          <FeedCard key={f.id} frame={f} />
-        ))}
+        {trending.map((f) => {
+          const bookmarked = f.presetId ? bookmarkKeys.has(`id:${f.presetId}`) : false;
+          return (
+            <FeedCard
+              key={f.id}
+              frame={f}
+              bookmarked={bookmarked}
+              onToggleBookmark={() => handleToggleBookmark(f)}
+            />
+          );
+        })}
       </View>
     </ScrollView>
   );
 }
 
-function FeedCard({ frame }: { frame: FrameSummary }) {
+function FeedCard({
+  frame,
+  bookmarked,
+  onToggleBookmark,
+}: {
+  frame: FrameSummary;
+  bookmarked: boolean;
+  onToggleBookmark: () => void;
+}) {
   return (
     <Pressable style={styles.card} onPress={() => openFrame(frame)}>
       <View style={{ height: 260, position: 'relative' }}>
@@ -171,8 +209,19 @@ function FeedCard({ frame }: { frame: FrameSummary }) {
         ) : (
           <PhotoPlaceholder w="100%" h="100%" tone={frame.tone} radius={0} label={frame.layout} />
         )}
-        <Pressable style={styles.saveBtn}>
-          <Icon name="bookmark" size={18} color={ThemeA.ink} />
+        <Pressable
+          style={styles.saveBtn}
+          onPress={(e) => {
+            e.stopPropagation();
+            onToggleBookmark();
+          }}
+          hitSlop={8}
+          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}>
+          <Icon
+            name={bookmarked ? 'bookmark-fill' : 'bookmark'}
+            size={18}
+            color={bookmarked ? ThemeA.accent : ThemeA.ink}
+          />
         </Pressable>
       </View>
       <View style={{ padding: 14, gap: 6 }}>

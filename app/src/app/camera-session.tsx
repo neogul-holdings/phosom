@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
 import { Icon, IconName } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
+import { saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
@@ -107,6 +108,11 @@ export default function CameraSession() {
     try {
       const uri = await frameRef.current?.capture();
       if (!uri) return;
+      await saveCapturedPhoto({
+        sourceUri: uri,
+        presetId: preset?.meta.id,
+        presetName: preset?.meta.name,
+      });
       const perm = await MediaLibrary.requestPermissionsAsync();
       if (perm.granted) await MediaLibrary.saveToLibraryAsync(uri);
       router.replace('/(tabs)/mypage');
