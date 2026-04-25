@@ -3,13 +3,14 @@ import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
 import { Icon, IconName } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
-import { saveCapturedPhoto } from '@/lib/capturedPhotos';
+import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
@@ -34,6 +35,7 @@ export default function CameraSession() {
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
   const frameRef = useRef<CameraFrameHandle>(null);
   const cameraRef = useRef<CameraView | null>(null);
 
@@ -43,6 +45,11 @@ export default function CameraSession() {
       requestPermission();
     }
   }, [permission]);
+
+  // Load the most recent captured photo for the gallery-shortcut thumbnail.
+  useEffect(() => {
+    listCapturedPhotos().then((rows) => setLatestPhotoUri(rows[0]?.uri ?? null));
+  }, []);
 
   // Load preset: from a saved preset path, else build from type/layout.
   useEffect(() => {
@@ -249,8 +256,21 @@ export default function CameraSession() {
 
       {/* shutter row */}
       <View style={[styles.shutterRow, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
-        <Pressable style={styles.circBtn}>
-          <Icon name="image" size={22} color="#fff" />
+        <Pressable
+          style={styles.circBtn}
+          onPress={() =>
+            router.push({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } })
+          }
+          accessibilityLabel="촬영한 사진 보기">
+          {latestPhotoUri ? (
+            <ExpoImage
+              source={{ uri: latestPhotoUri }}
+              style={styles.circBtnThumb}
+              contentFit="cover"
+            />
+          ) : (
+            <Icon name="image" size={22} color="#fff" />
+          )}
         </Pressable>
         <Pressable
           onPress={state === 'done' ? handleSave : handleShutter}
@@ -358,7 +378,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  circBtnThumb: { width: '100%', height: '100%' },
   shutter: {
     width: 72,
     height: 72,
