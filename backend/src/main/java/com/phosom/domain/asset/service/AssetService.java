@@ -134,4 +134,13 @@ public class AssetService {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
     }
+
+    @Transactional
+    public void unlike(Long userId, Long assetId) {
+        LikedAssetId id = new LikedAssetId(userId, assetId);
+        if (!likedAssetRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
+        }
+        likedAssetRepository.deleteById(id);
+    }
 }

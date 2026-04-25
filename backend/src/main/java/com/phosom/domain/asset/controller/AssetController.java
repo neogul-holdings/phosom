@@ -66,4 +66,12 @@ public class AssetController {
         return ResponseEntity.ok(ApiResponse.success());
     }
 
+    @DeleteMapping("/{id}/likes")
+    public ResponseEntity<ApiResponse<Void>> unlikeAsset(
+                @PathVariable("id") Long assetId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        assetService.unlike(authUser.userId(), assetId);
+        return ResponseEntity.ok(ApiResponse.success());
+    }
+
 }
