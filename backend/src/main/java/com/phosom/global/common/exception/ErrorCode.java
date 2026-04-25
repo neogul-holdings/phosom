@@ -36,6 +36,7 @@ public enum ErrorCode {
     FORBIDDEN_NICKNAME(HttpStatus.BAD_REQUEST, "U004", "사용할 수 없는 닉네임입니다."),
     NICKNAME_RESERVED(HttpStatus.CONFLICT, "U005", "예약된 닉네임입니다. 30일 후 사용 가능합니다."),
     ALREADY_WITHDRAWN_USER(HttpStatus.BAD_REQUEST, "U006", "이미 탈퇴한 사용자입니다."),
+    NICKNAME_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "U007", "닉네임 자동 생성에 실패했습니다."),
 
     // 프레임
     FRAME_NOT_FOUND(HttpStatus.NOT_FOUND, "F001", "프레임을 찾을 수 없습니다."),
