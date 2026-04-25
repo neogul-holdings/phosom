@@ -273,22 +273,24 @@ export default function CameraSession() {
           )}
         </Pressable>
         <Pressable
-          onPress={state === 'done' ? handleSave : handleShutter}
+          onPress={handleShutter}
+          disabled={state !== 'live' || countdown !== null}
           style={[
             styles.shutter,
-            {
-              backgroundColor:
-                state === 'live' ? '#ff4e4e' : state === 'done' ? ThemeA.accent : '#fff',
-            },
-          ]}>
-          {state === 'live' ? (
-            <View style={styles.shutterInner} />
-          ) : state === 'done' ? (
-            <Icon name="check" size={32} color="#fff" stroke={2.4} />
-          ) : null}
+            { backgroundColor: state === 'live' ? '#ff4e4e' : 'rgba(255,255,255,0.3)' },
+          ]}
+          accessibilityLabel="셔터">
+          <View style={styles.shutterInner} />
         </Pressable>
-        <Pressable style={styles.circBtn} onPress={state === 'done' ? handleSave : undefined}>
-          <Icon name="check" size={22} color={state === 'done' ? ThemeA.accent : '#fff'} />
+        <Pressable
+          style={[
+            styles.circBtn,
+            state === 'done' && { backgroundColor: ThemeA.accent },
+          ]}
+          onPress={state === 'done' ? handleSave : undefined}
+          disabled={state !== 'done'}
+          accessibilityLabel="촬영 완료 및 저장">
+          <Icon name="check" size={22} color="#fff" />
         </Pressable>
       </View>
     </View>
