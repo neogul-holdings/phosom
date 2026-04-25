@@ -65,6 +65,14 @@ public class User {
                 .build();
     }
 
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void updateImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
     }
