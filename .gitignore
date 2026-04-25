@@ -585,3 +585,12 @@ logs/
 
 # Claude Code worktrees
 .claude/
+
+# Server (Spring Boot)
+/server/build/
+/server/.gradle/
+/server/.idea/
+/server/*.iml
+/server/out/
+/server/.env
+/server/logs/
