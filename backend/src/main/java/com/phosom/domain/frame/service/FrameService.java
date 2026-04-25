@@ -65,4 +65,13 @@ public class FrameService {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
     }
+
+    @Transactional
+    public void unlike(Long userId, Long frameId) {
+        LikedFrameId id = new LikedFrameId(userId, frameId);
+        if (!likedFrameRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
+        }
+        likedFrameRepository.deleteById(id);
+    }
 }
