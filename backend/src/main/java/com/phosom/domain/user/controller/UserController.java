@@ -1,5 +1,7 @@
 package com.phosom.domain.user.controller;
 
+import com.phosom.domain.asset.dto.AssetResponse;
+import com.phosom.domain.asset.service.AssetService;
 import com.phosom.domain.auth.service.AuthService;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.service.FrameService;
@@ -45,6 +47,7 @@ public class UserController {
     private final AuthService authService;
     private final CookieUtil cookieUtil;
     private final FrameService frameService;
+    private final AssetService assetService;
 
     @Operation(summary = "내 프로필 조회")
     @GetMapping("/me")
@@ -101,6 +104,15 @@ public class UserController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
         return ApiResponse.success(frameService.getMyFrames(authUser.userId(), pageable));
+    }
+
+    @Operation(summary = "내가 만든 에셋 목록 조회")
+    @GetMapping("/me/assets")
+    public ApiResponse<Page<AssetResponse>> getMyAssets(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(assetService.getMyAssets(authUser.userId(), pageable));
     }
 
     @Operation(summary = "내가 찜한 프레임 목록 조회")

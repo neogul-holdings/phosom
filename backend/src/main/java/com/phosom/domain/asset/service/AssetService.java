@@ -143,4 +143,10 @@ public class AssetService {
         }
         likedAssetRepository.deleteById(id);
     }
+
+    public Page<AssetResponse> getMyAssets(Long userId, Pageable pageable) {
+        return assetRepository
+                .findAllByCreatorId(userId, pageable)
+                .map(AssetResponse::from);
+    }
 }
