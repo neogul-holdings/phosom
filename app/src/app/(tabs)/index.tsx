@@ -62,7 +62,10 @@ export default function HomeScreen() {
           <Pressable style={styles.iconBtn}>
             <Icon name="search" size={20} color={ThemeA.ink} />
           </Pressable>
-          <Pressable style={styles.iconBtn}>
+          <Pressable
+            style={styles.iconBtn}
+            onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'bookmarks' } })}
+            accessibilityLabel="책갈피 보기">
             <Icon name="bookmark" size={20} color={ThemeA.ink} />
           </Pressable>
         </View>

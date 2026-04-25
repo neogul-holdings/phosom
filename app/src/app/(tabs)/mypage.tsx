@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -33,8 +33,17 @@ const TABS: { id: TabId; label: string }[] = [
 
 export default function MyPage() {
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ tab?: TabId }>();
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [tab, setTab] = useState<TabId>('frames');
+  const [tab, setTab] = useState<TabId>(
+    params.tab && ['frames', 'photos', 'bookmarks'].includes(params.tab) ? params.tab : 'frames',
+  );
+
+  useEffect(() => {
+    if (params.tab && ['frames', 'photos', 'bookmarks'].includes(params.tab)) {
+      setTab(params.tab);
+    }
+  }, [params.tab]);
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
