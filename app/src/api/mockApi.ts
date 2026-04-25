@@ -99,8 +99,8 @@ const CONTENT_FRAMES: FrameSummary[] = [
     thumbnail: require('@/assets/presets/content/comic-3cut.png'),
   },
   {
-    id: 'comics-2cut',
-    presetId: 'comics-2cut',
+    id: 'comic-2cut',
+    presetId: 'comic-2cut',
     title: '2컷 만화',
     author: '@phosom',
     layout: '2컷',
@@ -108,7 +108,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 1189,
     saves: 276,
     tags: ['만화', '2컷'],
-    thumbnail: require('@/assets/presets/content/comics-2cut.png'),
+    thumbnail: require('@/assets/presets/content/comic-2cut.png'),
   },
   {
     id: 'pepe-sweat',
@@ -123,8 +123,8 @@ const CONTENT_FRAMES: FrameSummary[] = [
     thumbnail: require('@/assets/presets/content/pepe-sweat.png'),
   },
   {
-    id: 'jp-driver-licence',
-    presetId: 'jp-driver-licence',
+    id: 'jp-drivers-license',
+    presetId: 'jp-drivers-license',
     title: '일본 주민등록증',
     author: '@phosom',
     layout: '카드형',
@@ -132,7 +132,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 892,
     saves: 201,
     tags: ['증명사진', '일본'],
-    thumbnail: require('@/assets/presets/content/jp-driver-licence.png'),
+    thumbnail: require('@/assets/presets/content/jp-drivers-license.png'),
   },
 ];
 

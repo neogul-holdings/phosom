@@ -30,16 +30,16 @@ const STARTER_SOURCES: Record<string, number> = {
 // pair — resolveBundledThumbnail() relies on the basename convention.
 const CONTENT_SOURCES: Record<string, number> = {
   'comic-3cut': require('@/assets/presets/content/comic-3cut.frame.preset'),
-  'comics-2cut': require('@/assets/presets/content/comics-2cut.frame.preset'),
-  'jp-driver-licence': require('@/assets/presets/content/jp-driver-licence.frame.preset'),
+  'comic-2cut': require('@/assets/presets/content/comic-2cut.frame.preset'),
+  'jp-drivers-license': require('@/assets/presets/content/jp-drivers-license.frame.preset'),
   'pepe-sweat': require('@/assets/presets/content/pepe-sweat.frame.preset'),
   'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.frame.preset'),
 };
 
 const CONTENT_THUMBNAILS: Record<string, number> = {
   'comic-3cut': require('@/assets/presets/content/comic-3cut.png'),
-  'comics-2cut': require('@/assets/presets/content/comics-2cut.png'),
-  'jp-driver-licence': require('@/assets/presets/content/jp-driver-licence.png'),
+  'comic-2cut': require('@/assets/presets/content/comic-2cut.png'),
+  'jp-drivers-license': require('@/assets/presets/content/jp-drivers-license.png'),
   'pepe-sweat': require('@/assets/presets/content/pepe-sweat.png'),
   'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.png'),
 };
