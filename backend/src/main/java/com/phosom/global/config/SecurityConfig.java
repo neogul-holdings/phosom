@@ -1,6 +1,6 @@
 package com.phosom.global.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.phosom.global.security.JwtAuthenticationEntryPoint;
 import com.phosom.global.security.JwtAuthenticationFilter;
 import com.phosom.global.security.JwtTokenProvider;
 import com.phosom.global.security.TokenBlacklistService;
@@ -25,13 +25,13 @@ public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
-    private final ObjectMapper objectMapper;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CorsProperties corsProperties;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(
-                jwtTokenProvider, tokenBlacklistService, objectMapper);
+                jwtTokenProvider, tokenBlacklistService);
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
+                .exceptionHandling(e -> e.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()

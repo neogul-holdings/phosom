@@ -1,8 +1,6 @@
 package com.phosom.global.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.phosom.global.common.exception.ErrorCode;
-import com.phosom.global.common.response.ApiResponse;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
@@ -11,9 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -26,7 +22,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenBlacklistService tokenBlacklistService;
-    private final ObjectMapper objectMapper;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -42,20 +37,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             claims = jwtTokenProvider.parse(token);
         } catch (ExpiredJwtException e) {
-            writeError(response, ErrorCode.EXPIRED_TOKEN);
+            failAuthentication(request, ErrorCode.EXPIRED_TOKEN);
+            filterChain.doFilter(request, response);
             return;
         } catch (JwtException e) {
-            writeError(response, ErrorCode.INVALID_TOKEN);
+            failAuthentication(request, ErrorCode.INVALID_TOKEN);
+            filterChain.doFilter(request, response);
             return;
         }
 
         if (!jwtTokenProvider.isAccessToken(claims)) {
-            writeError(response, ErrorCode.INVALID_TOKEN);
+            failAuthentication(request, ErrorCode.INVALID_TOKEN);
+            filterChain.doFilter(request, response);
             return;
         }
 
         if (tokenBlacklistService.isBlacklisted(jwtTokenProvider.getJti(claims))) {
-            writeError(response, ErrorCode.LOGGED_OUT_TOKEN);
+            failAuthentication(request, ErrorCode.LOGGED_OUT_TOKEN);
+            filterChain.doFilter(request, response);
             return;
         }
 
@@ -75,10 +74,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return header.substring(BEARER_PREFIX.length());
     }
 
-    private void writeError(HttpServletResponse response, ErrorCode errorCode) throws IOException {
-        response.setStatus(errorCode.getStatus().value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getWriter(), ApiResponse.error(errorCode));
+    private void failAuthentication(HttpServletRequest request, ErrorCode errorCode) {
+        SecurityContextHolder.clearContext();
+        request.setAttribute(JwtAuthenticationEntryPoint.AUTH_EXCEPTION_ATTRIBUTE, errorCode);
     }
 }
