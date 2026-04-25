@@ -1,0 +1,59 @@
+package com.phosom.domain.user.controller;
+
+import com.phosom.domain.user.dto.NicknameAvailabilityResponse;
+import com.phosom.domain.user.dto.UpdateProfileRequest;
+import com.phosom.domain.user.dto.UserProfileResponse;
+import com.phosom.domain.user.service.NicknameService;
+import com.phosom.domain.user.service.UserService;
+import com.phosom.global.common.response.ApiResponse;
+import com.phosom.global.security.AuthUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "User", description = "유저 프로필 관리 API")
+@RestController
+@RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
+public class UserController {
+
+    private final UserService userService;
+    private final NicknameService nicknameService;
+
+    @Operation(summary = "내 프로필 조회")
+    @GetMapping("/me")
+    public ApiResponse<UserProfileResponse> getMyProfile(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        return ApiResponse.success(userService.getProfile(authUser.userId()));
+    }
+
+    @Operation(
+            summary = "내 프로필 수정",
+            description = "본문에 포함되지 않거나 null인 필드는 변경 없음으로 처리"
+    )
+    @PatchMapping("/me")
+    public ApiResponse<UserProfileResponse> updateMyProfile(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return ApiResponse.success(userService.updateProfile(authUser.userId(), request));
+    }
+
+    @Operation(
+            summary = "닉네임 가용성 체크",
+            description = "사용 불가한 경우에도 200으로 응답하고 reason 필드에 사유 포함"
+    )
+    @GetMapping("/check-nickname")
+    public ApiResponse<NicknameAvailabilityResponse> checkNickname(
+            @RequestParam String nickname) {
+        return ApiResponse.success(nicknameService.checkAvailability(nickname));
+    }
+}
