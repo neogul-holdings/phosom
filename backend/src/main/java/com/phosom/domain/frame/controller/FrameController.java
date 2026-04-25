@@ -49,4 +49,12 @@ public class FrameController {
         frameService.like(authUser.userId(), frameId);
         return ApiResponse.success();
     }
+
+    @DeleteMapping("/{id}/likes")
+    public ApiResponse<Void> unlikeFrame(
+            @PathVariable("id") Long frameId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        frameService.unlike(authUser.userId(), frameId);
+        return ApiResponse.success();
+    }
 }
