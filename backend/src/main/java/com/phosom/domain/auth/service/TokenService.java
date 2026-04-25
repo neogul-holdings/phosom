@@ -31,14 +31,22 @@ public class TokenService {
     }
 
     public void rotate(Long userId, String submittedJti, String newRefreshToken) {
-        String storedJti = redisTemplate.opsForValue().get(REFRESH_PREFIX + userId);
-        if (storedJti == null || !storedJti.equals(submittedJti)) {
-            log.warn("Refresh 토큰 재사용 의심 (userId={}, stored={}, submitted={})",
-                    userId, storedJti, submittedJti);
-            redisTemplate.delete(REFRESH_PREFIX + userId);
+        String key = REFRESH_PREFIX + userId;
+        Claims newClaims = jwtTokenProvider.parse(newRefreshToken);
+        String newJti = jwtTokenProvider.getJti(newClaims);
+        long ttlMillis = newClaims.getExpiration().getTime() - System.currentTimeMillis();
+
+        String previousJti = redisTemplate.opsForValue().getAndSet(key, newJti);
+        if (ttlMillis > 0) {
+            redisTemplate.expire(key, Duration.ofMillis(ttlMillis));
+        }
+
+        if (previousJti == null || !previousJti.equals(submittedJti)) {
+            redisTemplate.delete(key);
+            log.warn("Refresh Token reuse 탐지 또는 미존재 (userId={}, submittedJti={})",
+                    userId, submittedJti);
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
-        saveRefreshToken(userId, newRefreshToken);
     }
 
     public void deleteRefreshToken(Long userId) {

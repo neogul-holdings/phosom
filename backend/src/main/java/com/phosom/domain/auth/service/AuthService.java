@@ -15,9 +15,11 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -88,7 +90,8 @@ public class AuthService {
             if (ttlMillis > 0) {
                 tokenBlacklistService.blacklist(jti, Duration.ofMillis(ttlMillis));
             }
-        } catch (JwtException ignored) {
+        } catch (JwtException e) {
+            log.warn("Logout 중 access token 파싱 실패 (best-effort 진행): {}", e.getMessage());
         }
     }
 
@@ -100,7 +103,8 @@ public class AuthService {
             Claims claims = jwtTokenProvider.parseAllowExpired(refreshToken);
             Long userId = jwtTokenProvider.getUserId(claims);
             tokenService.deleteRefreshToken(userId);
-        } catch (JwtException ignored) {
+        } catch (JwtException e) {
+            log.warn("Logout 중 refresh token 파싱 실패 (best-effort 진행): {}", e.getMessage());
         }
     }
 
