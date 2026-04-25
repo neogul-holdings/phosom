@@ -6,9 +6,15 @@ import com.phosom.domain.auth.oauth.OAuthUserInfo;
 import com.phosom.domain.user.entity.User;
 import com.phosom.domain.user.service.UserRegistrationService;
 import com.phosom.domain.user.service.UserRegistrationService.UserRegistrationResult;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.security.JwtTokenProvider;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +40,38 @@ public class AuthService {
         return new LoginResult(user, accessToken, refreshToken, registration.isNewUser());
     }
 
+    public ReissueResult reissue(String refreshTokenFromCookie) {
+        if (!StringUtils.hasText(refreshTokenFromCookie)) {
+            throw new BusinessException(ErrorCode.REFRESH_TOKEN_NOT_FOUND);
+        }
+
+        Claims claims;
+        try {
+            claims = jwtTokenProvider.parse(refreshTokenFromCookie);
+        } catch (ExpiredJwtException e) {
+            throw new BusinessException(ErrorCode.EXPIRED_TOKEN);
+        } catch (JwtException e) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        if (!jwtTokenProvider.isRefreshToken(claims)) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        Long userId = jwtTokenProvider.getUserId(claims);
+        String submittedJti = jwtTokenProvider.getJti(claims);
+
+        String newAccessToken = jwtTokenProvider.createAccessToken(userId);
+        String newRefreshToken = jwtTokenProvider.createRefreshToken(userId);
+
+        tokenService.rotate(userId, submittedJti, newRefreshToken);
+
+        return new ReissueResult(newAccessToken, newRefreshToken);
+    }
+
     public record LoginResult(User user, String accessToken, String refreshToken, boolean isNewUser) {
+    }
+
+    public record ReissueResult(String accessToken, String refreshToken) {
     }
 }
