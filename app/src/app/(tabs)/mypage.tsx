@@ -162,16 +162,6 @@ export default function MyPage() {
           </View>
         )}
 
-        <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-          <Pressable style={styles.marketLink} onPress={() => router.push('/market')}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.marketTitle}>프레임 마켓</Text>
-              <Text style={styles.marketSub}>에디터 픽 프레임을 구매하세요</Text>
-            </View>
-            <Icon name="store" size={22} color={ThemeA.ink} />
-          </Pressable>
-        </View>
-
         <View style={styles.tabs}>
           {TABS.map((t) => {
             const active = tab === t.id;
@@ -318,18 +308,6 @@ const styles = StyleSheet.create({
   },
   statNum: { fontSize: 20, fontWeight: '700', color: ThemeA.ink },
   statLabel: { fontSize: 10, color: ThemeA.ink2, marginTop: 2 },
-  marketLink: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.lg,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  marketTitle: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
-  marketSub: { fontSize: 12, color: ThemeA.ink2, marginTop: 2 },
   tabs: {
     paddingHorizontal: Spacing.five,
     flexDirection: 'row',
