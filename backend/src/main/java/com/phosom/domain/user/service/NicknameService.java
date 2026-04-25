@@ -8,6 +8,7 @@ import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.config.NicknameProperties;
 import jakarta.annotation.PostConstruct;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,43 +22,52 @@ public class NicknameService {
     private final ReservedNicknameRepository reservedNicknameRepository;
 
     private Pattern formatPattern;
+    private List<String> forbiddenWordsLowerCase;
 
     @PostConstruct
     void init() {
         this.formatPattern = Pattern.compile(nicknameProperties.pattern());
+        this.forbiddenWordsLowerCase = nicknameProperties.forbiddenWords() == null
+                ? List.of()
+                : nicknameProperties.forbiddenWords().stream()
+                        .map(String::toLowerCase)
+                        .toList();
     }
 
     public void validate(String nickname) {
-        if (!isValidFormat(nickname)) {
-            throw new BusinessException(ErrorCode.INVALID_NICKNAME_FORMAT);
-        }
-        if (containsForbiddenWord(nickname)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN_NICKNAME);
-        }
-        if (userRepository.existsByNickname(nickname)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
-        }
-        if (reservedNicknameRepository.existsByNicknameAndReleaseAtAfter(nickname, LocalDateTime.now())) {
-            throw new BusinessException(ErrorCode.NICKNAME_RESERVED);
+        NicknameValidationResult result = check(nickname);
+        switch (result) {
+            case OK -> {
+            }
+            case INVALID_FORMAT -> throw new BusinessException(ErrorCode.INVALID_NICKNAME_FORMAT);
+            case FORBIDDEN -> throw new BusinessException(ErrorCode.FORBIDDEN_NICKNAME);
+            case DUPLICATED -> throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+            case RESERVED -> throw new BusinessException(ErrorCode.NICKNAME_RESERVED);
         }
     }
 
     public NicknameAvailabilityResponse checkAvailability(String nickname) {
+        NicknameValidationResult result = check(nickname);
+        if (result.isAvailable()) {
+            return NicknameAvailabilityResponse.ok();
+        }
+        return NicknameAvailabilityResponse.unavailable(result.getMessage());
+    }
+
+    private NicknameValidationResult check(String nickname) {
         if (!isValidFormat(nickname)) {
-            return NicknameAvailabilityResponse.unavailable(
-                    String.format("형식이 올바르지 않습니다 (%d-%d자, 한글/영문/숫자/언더스코어)",
-                            nicknameProperties.minLength(), nicknameProperties.maxLength()));
+            return NicknameValidationResult.INVALID_FORMAT;
         }
         if (containsForbiddenWord(nickname)) {
-            return NicknameAvailabilityResponse.unavailable("사용할 수 없는 닉네임입니다");
+            return NicknameValidationResult.FORBIDDEN;
         }
         if (userRepository.existsByNickname(nickname)) {
-            return NicknameAvailabilityResponse.unavailable("이미 사용 중인 닉네임입니다");
+            return NicknameValidationResult.DUPLICATED;
         }
         if (reservedNicknameRepository.existsByNicknameAndReleaseAtAfter(nickname, LocalDateTime.now())) {
-            return NicknameAvailabilityResponse.unavailable("잠시 후 사용 가능한 닉네임입니다");
+            return NicknameValidationResult.RESERVED;
         }
-        return NicknameAvailabilityResponse.ok();
+        return NicknameValidationResult.OK;
     }
 
     private boolean isValidFormat(String nickname) {
@@ -72,12 +82,10 @@ public class NicknameService {
     }
 
     private boolean containsForbiddenWord(String nickname) {
-        if (nicknameProperties.forbiddenWords() == null) {
+        if (nickname == null || forbiddenWordsLowerCase.isEmpty()) {
             return false;
         }
         String lower = nickname.toLowerCase();
-        return nicknameProperties.forbiddenWords().stream()
-                .map(String::toLowerCase)
-                .anyMatch(lower::contains);
+        return forbiddenWordsLowerCase.stream().anyMatch(lower::contains);
     }
 }
