@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -83,7 +84,17 @@ export default function CameraSession() {
         if (!active) return;
         const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
         if (photo?.uri) {
-          setCaptured((m) => ({ ...m, [active.id]: photo.uri }));
+          // Front camera: mirror captured photo to match the natural
+          // selfie preview (which CameraView shows mirrored by default).
+          let finalUri = photo.uri;
+          if (facing === 'front') {
+            const flipped = await ImageManipulator.manipulate(photo.uri)
+              .flip(FlipType.Horizontal)
+              .renderAsync()
+              .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
+            finalUri = flipped.uri;
+          }
+          setCaptured((m) => ({ ...m, [active.id]: finalUri }));
         }
         const nextSlot = slots
           .map((s) => s.slot)
