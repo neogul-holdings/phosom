@@ -45,7 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/reissue", "/api/v1/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/check-nickname").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/banners/**", "/api/v1/frames/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/banners/**", "/api/v1/frames/**", "/api/v1/assets").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
