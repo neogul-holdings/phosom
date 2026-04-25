@@ -13,12 +13,16 @@ import { Asset } from 'expo-asset';
 import { Operation, Preset } from './operations';
 import { loadPreset } from './preset';
 
+// Keys are `<type>/<layout>` where <layout> is the short id used by the
+// create flow (see create-layout.tsx). Files live under templates/ with
+// full-word layout names for readability — the key ↔ filename mapping is
+// intentional and documented here.
 const STARTER_SOURCES: Record<string, number> = {
-  'polaroid/pv': require('@/assets/presets/polaroid-pv.frame.preset'),
-  'polaroid/ph': require('@/assets/presets/polaroid-ph.frame.preset'),
-  'multi/mv': require('@/assets/presets/multi-mv.frame.preset'),
-  'multi/msq': require('@/assets/presets/multi-msq.frame.preset'),
-  'multi/mh': require('@/assets/presets/multi-mh.frame.preset'),
+  'polaroid/pv': require('@/assets/presets/templates/polaroid-vertical.frame.preset'),
+  'polaroid/ph': require('@/assets/presets/templates/polaroid-horizontal.frame.preset'),
+  'multi/mv': require('@/assets/presets/templates/multi-vertical.frame.preset'),
+  'multi/msq': require('@/assets/presets/templates/multi-square.frame.preset'),
+  'multi/mh': require('@/assets/presets/templates/multi-horizontal.frame.preset'),
 };
 
 const CONTENT_SOURCES: Record<string, number> = {
