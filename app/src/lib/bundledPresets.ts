@@ -25,12 +25,23 @@ const STARTER_SOURCES: Record<string, number> = {
   'multi/mh': require('@/assets/presets/templates/multi-horizontal.frame.preset'),
 };
 
+// Content presets live in assets/presets/content/<id>.frame.preset with
+// their thumbnail co-located as <id>.png. Keep the id stable across the
+// pair — resolveBundledThumbnail() relies on the basename convention.
 const CONTENT_SOURCES: Record<string, number> = {
-  'comic-3cut': require('@/assets/presets/comic-3cut.frame.preset'),
-  'comics-2cut': require('@/assets/presets/comics-2cut.frame.preset'),
-  'jp-driver-licence': require('@/assets/presets/jp-driver-licence.frame.preset'),
-  'pepe-sweat': require('@/assets/presets/pepe-sweat.frame.preset'),
-  'polaroid-portrait': require('@/assets/presets/polaroid-portrait.frame.preset'),
+  'comic-3cut': require('@/assets/presets/content/comic-3cut.frame.preset'),
+  'comics-2cut': require('@/assets/presets/content/comics-2cut.frame.preset'),
+  'jp-driver-licence': require('@/assets/presets/content/jp-driver-licence.frame.preset'),
+  'pepe-sweat': require('@/assets/presets/content/pepe-sweat.frame.preset'),
+  'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.frame.preset'),
+};
+
+const CONTENT_THUMBNAILS: Record<string, number> = {
+  'comic-3cut': require('@/assets/presets/content/comic-3cut.png'),
+  'comics-2cut': require('@/assets/presets/content/comics-2cut.png'),
+  'jp-driver-licence': require('@/assets/presets/content/jp-driver-licence.png'),
+  'pepe-sweat': require('@/assets/presets/content/pepe-sweat.png'),
+  'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.png'),
 };
 
 export function hasBundledPreset(type: string, layout: string): boolean {
@@ -56,6 +67,11 @@ export async function loadBundledPreset(
 
 export function hasBundledPresetById(id: string): boolean {
   return id in CONTENT_SOURCES;
+}
+
+/** Module id for the bundled thumbnail, if any. */
+export function getBundledThumbnailSource(id: string): number | undefined {
+  return CONTENT_THUMBNAILS[id];
 }
 
 /**

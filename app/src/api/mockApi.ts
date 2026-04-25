@@ -84,7 +84,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     saves: 612,
     tags: ['폴라로이드', '세로'],
     tall: true,
-    thumbnail: require('@/assets/presets/thumbnails/polaroid-portrait.png'),
+    thumbnail: require('@/assets/presets/content/polaroid-portrait.png'),
   },
   {
     id: 'comic-3cut',
@@ -96,7 +96,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 1542,
     saves: 388,
     tags: ['만화', '3컷'],
-    thumbnail: require('@/assets/presets/thumbnails/comic-3cut.png'),
+    thumbnail: require('@/assets/presets/content/comic-3cut.png'),
   },
   {
     id: 'comics-2cut',
@@ -108,7 +108,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 1189,
     saves: 276,
     tags: ['만화', '2컷'],
-    thumbnail: require('@/assets/presets/thumbnails/comics-2cut.png'),
+    thumbnail: require('@/assets/presets/content/comics-2cut.png'),
   },
   {
     id: 'pepe-sweat',
@@ -120,7 +120,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 3021,
     saves: 845,
     tags: ['밈', '페페'],
-    thumbnail: require('@/assets/presets/thumbnails/pepe-sweat.png'),
+    thumbnail: require('@/assets/presets/content/pepe-sweat.png'),
   },
   {
     id: 'jp-driver-licence',
@@ -132,7 +132,7 @@ const CONTENT_FRAMES: FrameSummary[] = [
     likes: 892,
     saves: 201,
     tags: ['증명사진', '일본'],
-    thumbnail: require('@/assets/presets/thumbnails/jp-driver-licence.png'),
+    thumbnail: require('@/assets/presets/content/jp-driver-licence.png'),
   },
 ];
 
