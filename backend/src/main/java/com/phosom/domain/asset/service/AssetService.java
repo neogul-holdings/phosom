@@ -149,4 +149,10 @@ public class AssetService {
                 .findAllByCreatorId(userId, pageable)
                 .map(AssetResponse::from);
     }
+
+    public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {
+        return likedAssetRepository
+                .findByUserIdAndAssetIsPublic(userId, PublicStatus.PUBLIC, pageable)
+                .map(la -> AssetResponse.from(la.getAsset()));
+    }
 }
