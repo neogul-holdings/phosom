@@ -31,6 +31,9 @@ export default function CameraSession() {
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [captured, setCaptured] = useState<Record<string, string>>({});
   const [activeSlot, setActiveSlot] = useState(0);
+  const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
+  const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const frameRef = useRef<CameraFrameHandle>(null);
   const cameraRef = useRef<CameraView | null>(null);
 
@@ -76,43 +79,59 @@ export default function CameraSession() {
   const shotCount = Object.keys(captured).length;
   const title = p.title ?? preset?.meta.name ?? 'Phosom';
 
-  const handleShutter = async () => {
+  const captureActive = async () => {
     if (!preset) return;
-    if (state === 'live') {
-      try {
-        const active = slots.find((s) => s.slot === activeSlot);
-        if (!active) return;
-        const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
-        if (photo?.uri) {
-          // Front camera: mirror captured photo to match the natural
-          // selfie preview (which CameraView shows mirrored by default).
-          let finalUri = photo.uri;
-          if (facing === 'front') {
-            const flipped = await ImageManipulator.manipulate(photo.uri)
-              .flip(FlipType.Horizontal)
-              .renderAsync()
-              .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
-            finalUri = flipped.uri;
-          }
-          setCaptured((m) => ({ ...m, [active.id]: finalUri }));
+    try {
+      const active = slots.find((s) => s.slot === activeSlot);
+      if (!active) return;
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      if (photo?.uri) {
+        // Front camera: mirror captured photo to match the natural
+        // selfie preview (which CameraView shows mirrored by default).
+        let finalUri = photo.uri;
+        if (facing === 'front') {
+          const flipped = await ImageManipulator.manipulate(photo.uri)
+            .flip(FlipType.Horizontal)
+            .renderAsync()
+            .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
+          finalUri = flipped.uri;
         }
-        const nextSlot = slots
-          .map((s) => s.slot)
-          .sort((a, b) => a - b)
-          .find((s) => s > activeSlot);
-        if (nextSlot !== undefined) {
-          setActiveSlot(nextSlot);
-          setState('live');
-        } else {
-          setState('done');
-        }
-      } catch (e) {
-        console.warn('shutter failed', e);
+        setCaptured((m) => ({ ...m, [active.id]: finalUri }));
       }
+      const nextSlot = slots
+        .map((s) => s.slot)
+        .sort((a, b) => a - b)
+        .find((s) => s > activeSlot);
+      if (nextSlot !== undefined) {
+        setActiveSlot(nextSlot);
+        setState('live');
+      } else {
+        setState('done');
+      }
+    } catch (e) {
+      console.warn('shutter failed', e);
+    }
+  };
+
+  const handleShutter = async () => {
+    if (!preset || state !== 'live' || countdown !== null) return;
+    if (timer === 0) {
+      await captureActive();
       return;
     }
-    // done → re-enter live on the last slot
-    setState('live');
+    // Countdown then capture. setInterval drives the visible number.
+    setCountdown(timer);
+    let remaining = timer;
+    const iv = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(iv);
+        setCountdown(null);
+        captureActive();
+      } else {
+        setCountdown(remaining);
+      }
+    }, 1000);
   };
 
   const handleSave = async () => {
@@ -176,9 +195,22 @@ export default function CameraSession() {
       </View>
 
       <View style={styles.settingsRow}>
-        <CamSetting icon="timer" label="3s" active />
-        <CamSetting icon="flash" label="Auto" />
-        <CamSetting icon="sparkle" label="필터" />
+        <CamSetting
+          icon="timer"
+          label={timer === 0 ? 'Off' : `${timer}s`}
+          active={timer !== 0}
+          onPress={() =>
+            setTimer((t) => (t === 0 ? 3 : t === 3 ? 5 : t === 5 ? 10 : 0))
+          }
+        />
+        <CamSetting
+          icon="flash"
+          label={flash === 'off' ? 'Off' : flash === 'auto' ? 'Auto' : 'On'}
+          active={flash !== 'off'}
+          onPress={() =>
+            setFlash((f) => (f === 'off' ? 'auto' : f === 'auto' ? 'on' : 'off'))
+          }
+        />
       </View>
 
       {/* frame */}
@@ -192,6 +224,7 @@ export default function CameraSession() {
                 activeSlot={activeSlot}
                 captured={captured}
                 facing={facing}
+                flash={flash}
                 maxWidth={w}
                 maxHeight={h}
                 cameraRef={cameraRef}
@@ -199,6 +232,11 @@ export default function CameraSession() {
             ) : null
           }
         />
+        {countdown !== null && (
+          <View pointerEvents="none" style={styles.countdownOverlay}>
+            <Text style={styles.countdownText}>{countdown}</Text>
+          </View>
+        )}
       </View>
 
       {/* hint */}
@@ -248,12 +286,25 @@ function FrameFitter({ render }: { render: (w: number, h: number) => React.React
   );
 }
 
-function CamSetting({ icon, label, active }: { icon: IconName; label: string; active?: boolean }) {
+function CamSetting({
+  icon,
+  label,
+  active,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+}) {
   return (
-    <View style={{ alignItems: 'center', gap: 4, opacity: active ? 1 : 0.55 }}>
+    <Pressable
+      onPress={onPress}
+      style={{ alignItems: 'center', gap: 4, opacity: active ? 1 : 0.55, paddingHorizontal: 4 }}
+      hitSlop={8}>
       <Icon name={icon} size={18} color="#fff" />
       <Text style={{ fontSize: 10, color: '#fff', fontWeight: '700' }}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -318,4 +369,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 28, height: 28, borderRadius: 6, backgroundColor: '#fff' },
+  countdownOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  countdownText: {
+    fontSize: 96,
+    fontWeight: '700',
+    color: '#fff',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 8,
+  },
 });
