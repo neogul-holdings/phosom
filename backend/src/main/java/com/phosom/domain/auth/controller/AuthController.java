@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final AuthService authService;
     private final CookieUtil cookieUtil;
 
@@ -54,5 +56,30 @@ public class AuthController {
         response.addHeader(HttpHeaders.SET_COOKIE,
                 cookieUtil.buildRefreshTokenCookie(result.refreshToken()).toString());
         return ApiResponse.success(ReissueResponse.of(result.accessToken()));
+    }
+
+    @Operation(
+            summary = "로그아웃",
+            description = "best-effort cleanup. access/refresh가 누락/만료/무효여도 200으로 응답하고 refresh 쿠키는 항상 만료 헤더로 정리한다."
+    )
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(HttpServletRequest request,
+                                    HttpServletResponse response) {
+        String accessToken = extractBearerToken(request);
+        String refreshToken = cookieUtil.extractRefreshToken(request).orElse(null);
+
+        authService.logout(accessToken, refreshToken);
+
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                cookieUtil.buildExpiredRefreshTokenCookie().toString());
+        return ApiResponse.success();
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
+            return null;
+        }
+        return header.substring(BEARER_PREFIX.length());
     }
 }

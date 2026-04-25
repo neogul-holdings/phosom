@@ -9,9 +9,11 @@ import com.phosom.domain.user.service.UserRegistrationService.UserRegistrationRe
 import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.security.JwtTokenProvider;
+import com.phosom.global.security.TokenBlacklistService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -24,6 +26,7 @@ public class AuthService {
     private final UserRegistrationService userRegistrationService;
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenService tokenService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     public LoginResult login(LoginRequest request) {
         OAuthProvider provider = request.providerEnum();
@@ -67,6 +70,38 @@ public class AuthService {
         tokenService.rotate(userId, submittedJti, newRefreshToken);
 
         return new ReissueResult(newAccessToken, newRefreshToken);
+    }
+
+    public void logout(String accessToken, String refreshToken) {
+        blacklistAccessToken(accessToken);
+        invalidateRefreshToken(refreshToken);
+    }
+
+    private void blacklistAccessToken(String accessToken) {
+        if (!StringUtils.hasText(accessToken)) {
+            return;
+        }
+        try {
+            Claims claims = jwtTokenProvider.parseAllowExpired(accessToken);
+            String jti = jwtTokenProvider.getJti(claims);
+            long ttlMillis = Math.max(0, claims.getExpiration().getTime() - System.currentTimeMillis());
+            if (ttlMillis > 0) {
+                tokenBlacklistService.blacklist(jti, Duration.ofMillis(ttlMillis));
+            }
+        } catch (JwtException ignored) {
+        }
+    }
+
+    private void invalidateRefreshToken(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            return;
+        }
+        try {
+            Claims claims = jwtTokenProvider.parseAllowExpired(refreshToken);
+            Long userId = jwtTokenProvider.getUserId(claims);
+            tokenService.deleteRefreshToken(userId);
+        } catch (JwtException ignored) {
+        }
     }
 
     public record LoginResult(User user, String accessToken, String refreshToken, boolean isNewUser) {
