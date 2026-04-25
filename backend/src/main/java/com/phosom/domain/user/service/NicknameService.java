@@ -1,6 +1,7 @@
 package com.phosom.domain.user.service;
 
 import com.phosom.domain.user.dto.NicknameAvailabilityResponse;
+import com.phosom.domain.user.entity.ReservedNickname;
 import com.phosom.domain.user.repository.ReservedNicknameRepository;
 import com.phosom.domain.user.repository.UserRepository;
 import com.phosom.global.common.exception.BusinessException;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +46,14 @@ public class NicknameService {
             case DUPLICATED -> throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
             case RESERVED -> throw new BusinessException(ErrorCode.NICKNAME_RESERVED);
         }
+    }
+
+    public void reserve(String nickname) {
+        if (!StringUtils.hasText(nickname)) {
+            return;
+        }
+        LocalDateTime releaseAt = LocalDateTime.now().plusDays(nicknameProperties.reservationDays());
+        reservedNicknameRepository.save(ReservedNickname.of(nickname, releaseAt));
     }
 
     public NicknameAvailabilityResponse checkAvailability(String nickname) {

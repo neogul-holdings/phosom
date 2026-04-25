@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final NicknameService nicknameService;
     private final ProfileUpdater profileUpdater;
 
     @Transactional(readOnly = true)
@@ -34,5 +35,13 @@ public class UserService {
             log.warn("프로필 업데이트 동시성 충돌 (userId={}): {}", userId, e.getMessage());
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
         }
+    }
+
+    @Transactional
+    public void withdraw(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        String nicknameSnapshot = user.withdraw();
+        nicknameService.reserve(nicknameSnapshot);
     }
 }

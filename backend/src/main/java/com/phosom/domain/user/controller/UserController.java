@@ -1,5 +1,6 @@
 package com.phosom.domain.user.controller;
 
+import com.phosom.domain.auth.service.AuthService;
 import com.phosom.domain.user.dto.NicknameAvailabilityResponse;
 import com.phosom.domain.user.dto.UpdateProfileRequest;
 import com.phosom.domain.user.dto.UserProfileResponse;
@@ -7,12 +8,17 @@ import com.phosom.domain.user.service.NicknameService;
 import com.phosom.domain.user.service.UserService;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
+import com.phosom.global.security.CookieUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,8 +32,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UserController {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final UserService userService;
     private final NicknameService nicknameService;
+    private final AuthService authService;
+    private final CookieUtil cookieUtil;
 
     @Operation(summary = "내 프로필 조회")
     @GetMapping("/me")
@@ -55,5 +65,33 @@ public class UserController {
     public ApiResponse<NicknameAvailabilityResponse> checkNickname(
             @RequestParam String nickname) {
         return ApiResponse.success(nicknameService.checkAvailability(nickname));
+    }
+
+    @Operation(
+            summary = "회원 탈퇴",
+            description = "PII 파기 + 닉네임 30일 재사용 락 + 세션 정리. refresh 쿠키는 항상 만료된다."
+    )
+    @DeleteMapping("/me")
+    public ApiResponse<Void> withdraw(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        userService.withdraw(authUser.userId());
+
+        String accessToken = extractBearerToken(request);
+        String refreshToken = cookieUtil.extractRefreshToken(request).orElse(null);
+        authService.logout(accessToken, refreshToken);
+
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                cookieUtil.buildExpiredRefreshTokenCookie().toString());
+        return ApiResponse.success();
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
+            return null;
+        }
+        return header.substring(BEARER_PREFIX.length());
     }
 }

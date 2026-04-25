@@ -77,6 +77,18 @@ public class User {
         this.deletedAt = LocalDateTime.now();
     }
 
+    public String withdraw() {
+        String nicknameSnapshot = this.nickname;
+        this.email = null;
+        this.nickname = null;
+        this.provider = null;
+        this.providerId = null;
+        this.imageUrl = null;
+        this.isActive = false;
+        this.deletedAt = LocalDateTime.now();
+        return nicknameSnapshot;
+    }
+
     public void addPoint(long amount) {
         this.point += amount;
     }
