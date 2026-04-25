@@ -594,3 +594,4 @@ logs/
 /server/out/
 /server/.env
 /server/logs/
+/server/postgres_data/
