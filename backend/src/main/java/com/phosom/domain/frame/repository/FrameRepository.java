@@ -36,4 +36,7 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
 
     @EntityGraph(attributePaths = "creator")
     Optional<Frame> findByShareId(UUID shareId);
+
+    @EntityGraph(attributePaths = "creator")
+    Page<Frame> findAllByCreatorId(Long creatorId, Pageable pageable);
 }

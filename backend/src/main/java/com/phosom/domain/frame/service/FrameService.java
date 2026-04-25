@@ -74,4 +74,10 @@ public class FrameService {
         }
         likedFrameRepository.deleteById(id);
     }
+
+    public Page<FrameResponse> getMyFrames(Long userId, Pageable pageable) {
+        return frameRepository
+                .findAllByCreatorId(userId, pageable)
+                .map(FrameResponse::from);
+    }
 }
