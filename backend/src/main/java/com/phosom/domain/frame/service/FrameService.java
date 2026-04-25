@@ -80,4 +80,10 @@ public class FrameService {
                 .findAllByCreatorId(userId, pageable)
                 .map(FrameResponse::from);
     }
+
+    public Page<FrameResponse> getLikedFrames(Long userId, Pageable pageable) {
+        return likedFrameRepository
+                .findByUserIdAndFrameIsPublic(userId, PublicStatus.PUBLIC, pageable)
+                .map(lf -> FrameResponse.from(lf.getFrame()));
+    }
 }
