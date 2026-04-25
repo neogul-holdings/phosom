@@ -5,6 +5,7 @@ import com.phosom.domain.asset.dto.AssetResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.service.AssetService;
 import com.phosom.global.common.response.ApiResponse;
+import com.phosom.global.security.AuthUser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -54,6 +56,14 @@ public class AssetController {
             @RequestBody AssetUpdateRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(assetService.updateAsset(userId, id, request)));
+    }
+
+    @PostMapping("/{id}/likes")
+    public ResponseEntity<ApiResponse<Void>> likeAsset(
+            @PathVariable("id") Long assetId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        assetService.like(authUser.userId(), assetId);
+        return ResponseEntity.ok(ApiResponse.success());
     }
 
 }

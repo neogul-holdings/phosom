@@ -1,6 +1,9 @@
 package com.phosom.domain.asset.service;
 
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
+import com.phosom.domain.asset.entity.LikedAsset;
+import com.phosom.domain.asset.entity.LikedAssetId;
+import com.phosom.domain.asset.repository.LikedAssetRepository;
 import com.phosom.domain.category.entity.Category;
 import com.phosom.domain.category.entity.AssetCategory;
 import com.phosom.domain.category.entity.AssetCategoryId;
@@ -16,6 +19,7 @@ import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.type.PublicStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +34,7 @@ public class AssetService {
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final AssetCategoryRepository assetCategoryRepository;
+    private final LikedAssetRepository likedAssetRepository;
 
     @Transactional
     public AssetResponse createAsset(Long userId, AssetCreateRequest request) {
@@ -111,5 +116,22 @@ public class AssetService {
         return assetRepository
                 .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
                 .map(AssetResponse::from);
+    }
+
+    @Transactional
+    public void like(Long userId, Long assetId) {
+        if (!assetRepository.existsById(assetId)) {
+            throw new BusinessException(ErrorCode.ASSET_NOT_FOUND);
+        }
+        try {
+            LikedAsset liked = LikedAsset.builder()
+                    .id(new LikedAssetId(userId, assetId))
+                    .user(userRepository.getReferenceById(userId))
+                    .asset(assetRepository.getReferenceById(assetId))
+                    .build();
+            likedAssetRepository.save(liked);
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.ALREADY_LIKED);
+        }
     }
 }
