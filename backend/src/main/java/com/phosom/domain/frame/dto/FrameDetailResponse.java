@@ -1,6 +1,7 @@
 package com.phosom.domain.frame.dto;
 
 import com.phosom.domain.frame.entity.Frame;
+import com.phosom.domain.user.entity.User;
 import com.phosom.global.type.PublicStatus;
 
 import java.time.LocalDateTime;
@@ -16,9 +17,22 @@ public record FrameDetailResponse(
         Integer price,
         PublicStatus isPublic,
         LocalDateTime createdAt,
-        Long creatorId,
-        String creatorNickname
+        CreatorInfo creator
 ) {
+    public record CreatorInfo(
+            Long id,
+            String nickname,
+            String profileImageUrl
+    ) {
+        public static CreatorInfo from(User user) {
+            return new CreatorInfo(
+                    user.getId(),
+                    user.getNickname(),
+                    user.getImageUrl()
+            );
+        }
+    }
+
     public static FrameDetailResponse from(Frame frame) {
         return new FrameDetailResponse(
                 frame.getId(),
@@ -30,8 +44,7 @@ public record FrameDetailResponse(
                 frame.getPrice(),
                 frame.getIsPublic(),
                 frame.getCreatedAt(),
-                frame.getCreator().getId(),
-                frame.getCreator().getNickname()
+                CreatorInfo.from(frame.getCreator())
         );
     }
 }

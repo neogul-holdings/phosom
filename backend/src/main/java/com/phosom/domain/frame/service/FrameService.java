@@ -122,7 +122,7 @@ public class FrameService {
     }
 
     public FrameDetailResponse getFrame(Long frameId, Long userId) {
-        Frame frame = frameRepository.findById(frameId)
+        Frame frame = frameRepository.findWithCreatorById(frameId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
 
         if (frame.getIsPublic() == PublicStatus.PRIVATE) {
