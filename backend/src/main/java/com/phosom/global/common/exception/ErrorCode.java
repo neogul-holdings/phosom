@@ -51,7 +51,10 @@ public enum ErrorCode {
 
     // 찜
     ALREADY_LIKED(HttpStatus.CONFLICT, "L001", "이미 찜한 대상입니다."),
-    LIKE_NOT_FOUND(HttpStatus.NOT_FOUND, "L002", "찜 내역을 찾을 수 없습니다.");
+    LIKE_NOT_FOUND(HttpStatus.NOT_FOUND, "L002", "찜 내역을 찾을 수 없습니다."),
+
+    // 사진
+    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "사진을 찾을 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;
