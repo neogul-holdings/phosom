@@ -100,23 +100,7 @@ public class FrameService {
                 .build();
 
         frameRepository.save(frame);
-
-        if (!request.categoryIds().isEmpty()) {
-            List<Category> categories = categoryRepository.findAllById(request.categoryIds());
-
-            if (categories.size() != request.categoryIds().size()) {
-                throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
-            }
-
-            List<FrameCategory> frameCategories = categories.stream()
-                    .map(category -> FrameCategory.builder()
-                            .id(new FrameCategoryId(frame.getId(), category.getId()))
-                            .frame(frame)
-                            .category(category)
-                            .build())
-                    .toList();
-            frameCategoryRepository.saveAll(frameCategories);
-        }
+        saveFrameCategories(frame, request.categoryIds());
 
         return FrameCreateResponse.from(frame);
     }
@@ -132,5 +116,41 @@ public class FrameService {
         }
 
         return FrameDetailResponse.from(frame);
+    }
+
+    @Transactional
+    public void updateFrame(Long frameId, Long userId, FrameUpdateRequest request) {
+
+        Frame frame = frameRepository.findWithCreatorById(frameId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
+
+        if (!frame.getCreator().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        frame.update(request);
+
+        if (request.categoryIds() != null) {
+            frameCategoryRepository.deleteAllByFrameId(frameId);
+            saveFrameCategories(frame, request.categoryIds());
+        }
+    }
+
+    private void saveFrameCategories(Frame frame, List<Long> categoryIds) {
+        if (categoryIds == null || categoryIds.isEmpty()) return;
+
+        List<Category> categories = categoryRepository.findAllById(categoryIds);
+        if (categories.size() != categoryIds.size()) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+
+        List<FrameCategory> frameCategories = categories.stream()
+                .map(category -> FrameCategory.builder()
+                        .id(new FrameCategoryId(frame.getId(), category.getId()))
+                        .frame(frame)
+                        .category(category)
+                        .build())
+                .toList();
+        frameCategoryRepository.saveAll(frameCategories);
     }
 }

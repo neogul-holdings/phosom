@@ -1,5 +1,6 @@
 package com.phosom.domain.frame.entity;
 
+import com.phosom.domain.frame.dto.FrameUpdateRequest;
 import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
@@ -82,5 +83,13 @@ public class Frame {
 
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
+    }
+
+    public void update(FrameUpdateRequest request) {
+        if (request.title() != null) this.title = request.title();
+        if (request.description() != null) this.description = request.description();
+        if (request.imageUrl() != null) this.imageUrl = request.imageUrl();
+        if (request.recipeJson() != null) this.recipeJson = request.recipeJson();
+        if (request.isPublic() != null) this.isPublic = request.isPublic();
     }
 }

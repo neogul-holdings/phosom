@@ -76,4 +76,13 @@ public class FrameController {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(frameService.getFrame(id, userId));
     }
+
+    @PatchMapping("/{id}")
+    public ApiResponse<Void> updateFrame(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthUser authUser,
+            @RequestBody @Valid FrameUpdateRequest request) {
+        frameService.updateFrame(id, authUser.userId(), request);
+        return ApiResponse.success();
+    }
 }
