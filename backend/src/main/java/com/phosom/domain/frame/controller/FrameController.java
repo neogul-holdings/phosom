@@ -85,4 +85,12 @@ public class FrameController {
         frameService.updateFrame(id, authUser.userId(), request);
         return ApiResponse.success();
     }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteFrame(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthUser authUser) {
+        frameService.deleteFrame(id, authUser.userId());
+        return ApiResponse.success();
+    }
 }

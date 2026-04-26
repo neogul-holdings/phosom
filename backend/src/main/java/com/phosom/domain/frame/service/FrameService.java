@@ -136,6 +136,18 @@ public class FrameService {
         }
     }
 
+    @Transactional
+    public void deleteFrame(Long frameId, Long userId) {
+        Frame frame = frameRepository.findWithCreatorById(frameId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
+
+        if (!frame.getCreator().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        frame.softDelete();
+    }
+
     private void saveFrameCategories(Frame frame, List<Long> categoryIds) {
         if (categoryIds == null || categoryIds.isEmpty()) return;
 
