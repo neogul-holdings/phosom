@@ -131,7 +131,7 @@ public class FrameService {
         frame.update(request);
 
         if (request.categoryIds() != null) {
-            frameCategoryRepository.deleteAllByFrameId(frameId);
+            frameCategoryRepository.bulkDeleteByFrameId(frameId);
             saveFrameCategories(frame, request.categoryIds());
         }
     }
