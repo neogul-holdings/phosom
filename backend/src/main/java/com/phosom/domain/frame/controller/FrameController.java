@@ -1,15 +1,20 @@
 package com.phosom.domain.frame.controller;
 
+import com.phosom.domain.frame.dto.FrameCreateRequest;
+import com.phosom.domain.frame.dto.FrameCreateResponse;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.dto.FrameShareResponse;
 import com.phosom.domain.frame.service.FrameService;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -56,5 +61,14 @@ public class FrameController {
             @AuthenticationPrincipal AuthUser authUser) {
         frameService.unlike(authUser.userId(), frameId);
         return ApiResponse.success();
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<FrameCreateResponse>> createFrame(
+            @AuthenticationPrincipal AuthUser authUser,
+            @RequestBody @Valid FrameCreateRequest request) {
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(frameService.createFrame(authUser.userId(), request)));
     }
 }
