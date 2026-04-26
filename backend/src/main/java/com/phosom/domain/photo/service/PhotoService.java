@@ -37,4 +37,16 @@ public class PhotoService {
 
         return PhotoSaveResponse.from(photoRepository.save(photo));
     }
+
+    @Transactional
+    public void deletePhoto(Long photoId, Long userId) {
+        Photo photo = photoRepository.findById(photoId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PHOTO_NOT_FOUND));
+
+        if (!photo.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+
+        photoRepository.delete(photo);
+    }
 }
