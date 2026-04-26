@@ -124,6 +124,15 @@ public class UserController {
         return ApiResponse.success(frameService.getLikedFrames(authUser.userId(), pageable));
     }
 
+    @Operation(summary = "내가 찜한 에셋 목록 조회")
+    @GetMapping("/me/likes/assets")
+    public ApiResponse<Page<AssetResponse>> getMyLikedAssets(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(assetService.getLikedAssets(authUser.userId(), pageable));
+    }
+
     private String extractBearerToken(HttpServletRequest request) {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header == null || !header.startsWith(BEARER_PREFIX)) {
