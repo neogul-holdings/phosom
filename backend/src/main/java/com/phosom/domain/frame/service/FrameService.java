@@ -5,16 +5,13 @@ import com.phosom.domain.category.entity.FrameCategory;
 import com.phosom.domain.category.entity.FrameCategoryId;
 import com.phosom.domain.category.repository.CategoryRepository;
 import com.phosom.domain.category.repository.FrameCategoryRepository;
-import com.phosom.domain.frame.dto.FrameCreateRequest;
-import com.phosom.domain.frame.dto.FrameCreateResponse;
+import com.phosom.domain.frame.dto.*;
 import com.phosom.domain.frame.entity.LikedFrame;
 import com.phosom.domain.frame.entity.LikedFrameId;
 import com.phosom.domain.frame.repository.LikedFrameRepository;
 import com.phosom.domain.user.entity.User;
 import com.phosom.domain.user.repository.UserRepository;
 import com.phosom.global.type.PublicStatus;
-import com.phosom.domain.frame.dto.FrameResponse;
-import com.phosom.domain.frame.dto.FrameShareResponse;
 import com.phosom.domain.frame.entity.Frame;
 import com.phosom.domain.frame.repository.FrameRepository;
 import com.phosom.global.common.exception.BusinessException;
@@ -122,5 +119,18 @@ public class FrameService {
         }
 
         return FrameCreateResponse.from(frame);
+    }
+
+    public FrameDetailResponse getFrame(Long frameId, Long userId) {
+        Frame frame = frameRepository.findWithCreatorById(frameId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
+
+        if (frame.getIsPublic() == PublicStatus.PRIVATE) {
+            if (!frame.getCreator().getId().equals(userId)) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
+        }
+
+        return FrameDetailResponse.from(frame);
     }
 }
