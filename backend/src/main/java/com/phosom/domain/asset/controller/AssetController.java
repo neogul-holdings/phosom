@@ -33,29 +33,29 @@ public class AssetController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<AssetResponse>> createAsset(
-            @RequestParam Long userId,
+            @AuthenticationPrincipal AuthUser authUser,
             @RequestBody @Valid AssetCreateRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(assetService.createAsset(userId, request)));
+                .body(ApiResponse.success(assetService.createAsset(authUser.userId(), request)));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteAsset(
-            @RequestParam Long userId,
+            @AuthenticationPrincipal AuthUser authUser,
             @PathVariable Long id
     ) {
-        assetService.deleteAsset(userId, id);
+        assetService.deleteAsset(authUser.userId(), id);
         return ResponseEntity.ok(ApiResponse.success());
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<ApiResponse<AssetResponse>> updateAsset(
-            @RequestParam Long userId,
+            @AuthenticationPrincipal AuthUser authUser,
             @PathVariable Long id,
             @RequestBody AssetUpdateRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(assetService.updateAsset(userId, id, request)));
+        return ResponseEntity.ok(ApiResponse.success(assetService.updateAsset(authUser.userId(), id, request)));
     }
 
     @PostMapping("/{id}/likes")
