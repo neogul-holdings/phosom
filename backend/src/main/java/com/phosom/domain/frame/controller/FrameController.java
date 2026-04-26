@@ -1,9 +1,6 @@
 package com.phosom.domain.frame.controller;
 
-import com.phosom.domain.frame.dto.FrameCreateRequest;
-import com.phosom.domain.frame.dto.FrameCreateResponse;
-import com.phosom.domain.frame.dto.FrameResponse;
-import com.phosom.domain.frame.dto.FrameShareResponse;
+import com.phosom.domain.frame.dto.*;
 import com.phosom.domain.frame.service.FrameService;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
@@ -70,5 +67,13 @@ public class FrameController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success(frameService.createFrame(authUser.userId(), request)));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<FrameDetailResponse> getFrame(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.getFrame(id, userId));
     }
 }
