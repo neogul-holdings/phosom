@@ -6,8 +6,8 @@ import lombok.Getter;
 public enum ImagePrefix {
     PROFILES("profiles"),
     FRAMES("frames"),
-    STICKERS("stickers"),
-    PHOTOS("photos"); // API 명세 기준 촬영 완료 사진
+    ASSETS("assets"),
+    PHOTOS("photos");
 
     private final String path;
 

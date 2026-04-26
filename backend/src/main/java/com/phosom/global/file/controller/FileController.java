@@ -20,9 +20,11 @@ public class FileController {
 
     @GetMapping("/presigned-url")
     public ResponseEntity<ApiResponse<PresignedUrlResponse>> getPresignedUrl(
-            @RequestParam ImagePrefix prefix
+            @RequestParam ImagePrefix prefix,
+            @RequestParam String contentType,
+            @RequestParam Long userId  // TODO: JWT 붙으면 @AuthenticationPrincipal로 교체
     ) {
-        PresignedUrlResponse response = fileService.generatePresignedUrl(prefix);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(ApiResponse.success(
+                fileService.generatePresignedUrl(prefix, contentType, userId)));
     }
 }
