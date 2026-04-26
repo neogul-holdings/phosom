@@ -1,5 +1,6 @@
 package com.phosom.domain.frame.entity;
 
+import com.phosom.domain.frame.dto.FrameUpdateRequest;
 import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.user.entity.User;
 import jakarta.persistence.Column;
@@ -21,6 +22,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
@@ -50,16 +52,20 @@ public class Frame {
     private String imageUrl;
 
     @Column(name = "recipe_json", columnDefinition = "jsonb")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     private String recipeJson;
 
+    @Builder.Default
     @Column(nullable = false)
-    private Integer price;
+    private Integer price = 0;
 
+    @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(name = "is_public", nullable = false, length = 20)
-    private PublicStatus isPublic;
+    private PublicStatus isPublic = PublicStatus.PRIVATE;
 
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @Column(name = "share_id", unique = true, columnDefinition = "uuid")
@@ -77,5 +83,13 @@ public class Frame {
 
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
+    }
+
+    public void update(FrameUpdateRequest request) {
+        if (request.title() != null) this.title = request.title();
+        if (request.description() != null) this.description = request.description();
+        if (request.imageUrl() != null) this.imageUrl = request.imageUrl();
+        if (request.recipeJson() != null) this.recipeJson = request.recipeJson();
+        if (request.isPublic() != null) this.isPublic = request.isPublic();
     }
 }
