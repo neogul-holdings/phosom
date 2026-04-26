@@ -25,7 +25,9 @@ public class PhotoService {
 
     @Transactional
     public PhotoSaveResponse savePhoto(Long userId, PhotoSaveRequest request) {
-        User user = userRepository.getReferenceById(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
         Frame frame = frameRepository.findById(request.frameId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
 
