@@ -581,9 +581,6 @@ prod-redis-data/
 
 logs/
 
-**/application-local.yml
-**/application-local.properties
-
 **/jacoco/
 
 # Claude Code worktrees

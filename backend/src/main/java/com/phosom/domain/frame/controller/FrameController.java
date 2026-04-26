@@ -4,11 +4,13 @@ import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.dto.FrameShareResponse;
 import com.phosom.domain.frame.service.FrameService;
 import com.phosom.global.common.response.ApiResponse;
+import com.phosom.global.security.AuthUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -43,8 +45,16 @@ public class FrameController {
     @PostMapping("/{id}/likes")
     public ApiResponse<Void> likeFrame(
             @PathVariable("id") Long frameId,
-            @RequestParam Long userId) { // @AuthenticationPrincipal 교체 예정
-        frameService.like(userId, frameId);
+            @AuthenticationPrincipal AuthUser authUser) {
+        frameService.like(authUser.userId(), frameId);
+        return ApiResponse.success();
+    }
+
+    @DeleteMapping("/{id}/likes")
+    public ApiResponse<Void> unlikeFrame(
+            @PathVariable("id") Long frameId,
+            @AuthenticationPrincipal AuthUser authUser) {
+        frameService.unlike(authUser.userId(), frameId);
         return ApiResponse.success();
     }
 }

@@ -49,8 +49,44 @@ public class User {
     @Column(nullable = false)
     private Long point;
 
+    public static User createFromOAuth(String provider,
+                                       String providerId,
+                                       String email,
+                                       String nickname,
+                                       String imageUrl) {
+        return User.builder()
+                .email(email)
+                .nickname(nickname)
+                .provider(provider)
+                .providerId(providerId)
+                .imageUrl(imageUrl)
+                .isActive(true)
+                .point(0L)
+                .build();
+    }
+
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void updateImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
+    }
+
+    public String withdraw() {
+        String nicknameSnapshot = this.nickname;
+        this.email = null;
+        this.nickname = null;
+        this.provider = null;
+        this.providerId = null;
+        this.imageUrl = null;
+        this.isActive = false;
+        this.deletedAt = LocalDateTime.now();
+        return nicknameSnapshot;
     }
 
     public void addPoint(long amount) {
