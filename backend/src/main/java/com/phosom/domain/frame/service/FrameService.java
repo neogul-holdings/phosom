@@ -1,17 +1,12 @@
 package com.phosom.domain.frame.service;
 
-import com.phosom.domain.category.entity.Category;
-import com.phosom.domain.category.entity.FrameCategory;
-import com.phosom.domain.category.entity.FrameCategoryId;
-import com.phosom.domain.category.repository.CategoryRepository;
-import com.phosom.domain.category.repository.FrameCategoryRepository;
-import com.phosom.domain.frame.dto.*;
 import com.phosom.domain.frame.entity.LikedFrame;
 import com.phosom.domain.frame.entity.LikedFrameId;
 import com.phosom.domain.frame.repository.LikedFrameRepository;
-import com.phosom.domain.user.entity.User;
 import com.phosom.domain.user.repository.UserRepository;
 import com.phosom.global.type.PublicStatus;
+import com.phosom.domain.frame.dto.FrameResponse;
+import com.phosom.domain.frame.dto.FrameShareResponse;
 import com.phosom.domain.frame.entity.Frame;
 import com.phosom.domain.frame.repository.FrameRepository;
 import com.phosom.global.common.exception.BusinessException;
@@ -23,7 +18,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -34,8 +28,6 @@ public class FrameService {
     private final FrameRepository frameRepository;
     private final LikedFrameRepository likedFrameRepository;
     private final UserRepository userRepository;
-    private final FrameCategoryRepository frameCategoryRepository;
-    private final CategoryRepository categoryRepository;
 
     public Page<FrameResponse> getPublicFrames(Pageable pageable) {
         return frameRepository
@@ -83,86 +75,15 @@ public class FrameService {
         likedFrameRepository.deleteById(id);
     }
 
-    @Transactional
-    public FrameCreateResponse createFrame(Long userId, FrameCreateRequest request) {
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-
-        Frame frame = Frame.builder()
-                .creator(user)
-                .title(request.title())
-                .description(request.description())
-                .imageUrl(request.imageUrl())
-                .recipeJson(request.recipeJson())
-                .price(request.price())
-                .isPublic(request.isPublic())
-                .build();
-
-        frameRepository.save(frame);
-        saveFrameCategories(frame, request.categoryIds());
-
-        return FrameCreateResponse.from(frame);
+    public Page<FrameResponse> getMyFrames(Long userId, Pageable pageable) {
+        return frameRepository
+                .findAllByCreatorId(userId, pageable)
+                .map(FrameResponse::from);
     }
 
-    public FrameDetailResponse getFrame(Long frameId, Long userId) {
-        Frame frame = frameRepository.findWithCreatorById(frameId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
-
-        if (frame.getIsPublic() == PublicStatus.PRIVATE) {
-            if (!frame.getCreator().getId().equals(userId)) {
-                throw new BusinessException(ErrorCode.FORBIDDEN);
-            }
-        }
-
-        return FrameDetailResponse.from(frame);
-    }
-
-    @Transactional
-    public void updateFrame(Long frameId, Long userId, FrameUpdateRequest request) {
-
-        Frame frame = frameRepository.findWithCreatorById(frameId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
-
-        if (!frame.getCreator().getId().equals(userId)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
-        }
-
-        frame.update(request);
-
-        if (request.categoryIds() != null) {
-            frameCategoryRepository.bulkDeleteByFrameId(frameId);
-            saveFrameCategories(frame, request.categoryIds());
-        }
-    }
-
-    @Transactional
-    public void deleteFrame(Long frameId, Long userId) {
-        Frame frame = frameRepository.findWithCreatorById(frameId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
-
-        if (!frame.getCreator().getId().equals(userId)) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
-        }
-
-        frame.softDelete();
-    }
-
-    private void saveFrameCategories(Frame frame, List<Long> categoryIds) {
-        if (categoryIds == null || categoryIds.isEmpty()) return;
-
-        List<Category> categories = categoryRepository.findAllById(categoryIds);
-        if (categories.size() != categoryIds.size()) {
-            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
-        }
-
-        List<FrameCategory> frameCategories = categories.stream()
-                .map(category -> FrameCategory.builder()
-                        .id(new FrameCategoryId(frame.getId(), category.getId()))
-                        .frame(frame)
-                        .category(category)
-                        .build())
-                .toList();
-        frameCategoryRepository.saveAll(frameCategories);
+    public Page<FrameResponse> getLikedFrames(Long userId, Pageable pageable) {
+        return likedFrameRepository
+                .findByUserIdAndFrameIsPublic(userId, PublicStatus.PUBLIC, pageable)
+                .map(lf -> FrameResponse.from(lf.getFrame()));
     }
 }

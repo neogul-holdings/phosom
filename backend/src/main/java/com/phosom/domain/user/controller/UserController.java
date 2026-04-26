@@ -1,6 +1,8 @@
 package com.phosom.domain.user.controller;
 
 import com.phosom.domain.auth.service.AuthService;
+import com.phosom.domain.frame.dto.FrameResponse;
+import com.phosom.domain.frame.service.FrameService;
 import com.phosom.domain.user.dto.NicknameAvailabilityResponse;
 import com.phosom.domain.user.dto.UpdateProfileRequest;
 import com.phosom.domain.user.dto.UserProfileResponse;
@@ -16,6 +18,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -38,6 +44,7 @@ public class UserController {
     private final NicknameService nicknameService;
     private final AuthService authService;
     private final CookieUtil cookieUtil;
+    private final FrameService frameService;
 
     @Operation(summary = "내 프로필 조회")
     @GetMapping("/me")
@@ -85,6 +92,24 @@ public class UserController {
         response.addHeader(HttpHeaders.SET_COOKIE,
                 cookieUtil.buildExpiredRefreshTokenCookie().toString());
         return ApiResponse.success();
+    }
+
+    @Operation(summary = "내가 만든 프레임 목록 조회")
+    @GetMapping("/me/frames")
+    public ApiResponse<Page<FrameResponse>> getMyFrames(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(frameService.getMyFrames(authUser.userId(), pageable));
+    }
+
+    @Operation(summary = "내가 찜한 프레임 목록 조회")
+    @GetMapping("/me/likes/frames")
+    public ApiResponse<Page<FrameResponse>> getMyLikedFrames(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(frameService.getLikedFrames(authUser.userId(), pageable));
     }
 
     private String extractBearerToken(HttpServletRequest request) {
