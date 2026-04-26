@@ -1,5 +1,4 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-native';
@@ -19,6 +18,8 @@ import {
 } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
+import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
+import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
@@ -26,10 +27,10 @@ import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { EditorSession } from '@/lib/editorSession';
 import {
+  CreateCanvasOp,
   DrawImageOp,
   Operation,
   Preset,
-  TakeCameraOp,
   uid,
 } from '@/lib/operations';
 import { loadPreset, packPreset } from '@/lib/preset';
@@ -60,7 +61,6 @@ export default function EditorScreen() {
     let cancelled = false;
     async function load() {
       try {
-        // Load from saved preset file (editing an existing frame)
         if (params.presetPath) {
           const { preset, resolvedOperations } = await loadPreset(params.presetPath);
           if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
@@ -108,8 +108,7 @@ export default function EditorScreen() {
 
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
-  const { preset, setPreset, undo, redo, canUndo, canRedo } =
-    usePresetHistory(initial);
+  const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
@@ -126,53 +125,24 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const drawRef = useRef<DrawingBoardHandle>(null);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
-  const canvasOp = preset.operations[0] as any;
+  const canvasOp = preset.operations[0] as CreateCanvasOp;
 
-  const updateOp = (id: string, patch: Partial<Operation>) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.map((o) =>
-        o.id === id ? ({ ...o, ...patch } as Operation) : o,
-      ),
-    }));
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+  const addOpAndSelect = (op: Operation) => {
+    addOp(op);
+    setSelectedId(op.id);
   };
-
-  const deleteOp = (id: string) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.filter((o) => o.id !== id),
-    }));
+  const deleteOpAndClear = (id: string) => {
+    deleteOp(id);
     setSelectedId(null);
   };
 
-  const addOp = (op: Operation) => {
-    setPreset((prev) => ({ ...prev, operations: [...prev.operations, op] }));
-    setSelectedId(op.id);
-  };
+  const { addPhotoSlot, takePhoto, pickImage, addSticker } = useMediaActions({
+    canvasOp,
+    currentOps: preset.operations,
+    addOp: addOpAndSelect,
+  });
 
-  const reorderOp = (id: string, dir: 'up' | 'down') => {
-    setPreset((prev) => {
-      const ops = [...prev.operations];
-      const idx = ops.findIndex((o) => o.id === id);
-      if (idx < 0) return prev;
-      const swapIdx = dir === 'up' ? idx + 1 : idx - 1;
-      if (swapIdx < 1 || swapIdx >= ops.length) return prev;
-      [ops[idx], ops[swapIdx]] = [ops[swapIdx], ops[idx]];
-      return { ...prev, operations: ops };
-    });
-  };
-
-  const setBg = (color: string) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.map((o) =>
-        o.op === 'createCanvas' ? { ...o, background: color } : o,
-      ),
-    }));
-  };
-
-  // Crop is only meaningful for drawImage ops. Inspector + photo tool both
-  // call this to open the crop modal for the current drawImage selection.
   const openCropForSelection = () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
     setCropTargetId(selectedOp.id);
@@ -190,76 +160,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         ?.source) ||
     undefined;
 
-  const addPhotoSlot = () => {
-    const slots = preset.operations.filter((o) => o.op === 'takeCamera') as TakeCameraOp[];
-    addOp({
-      op: 'takeCamera',
-      id: uid('slot'),
-      slot: slots.length,
-      x: canvasOp.width * 0.2,
-      y: canvasOp.height * 0.2,
-      width: canvasOp.width * 0.6,
-      height: canvasOp.height * 0.4,
-      rotation: 0,
-    });
-  };
-
-  const takePhoto = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchCameraAsync({
-      quality: 0.9,
-      allowsEditing: false,
-    });
-    if (res.canceled || !res.assets?.length) return;
-    const asset = res.assets[0];
-    const w = canvasOp.width * 0.5;
-    const h = (w * (asset.height || 1)) / (asset.width || 1);
-    addOp({
-      op: 'drawImage',
-      id: uid('img'),
-      source: asset.uri,
-      kind: 'image',
-      x: canvasOp.width * 0.25,
-      y: canvasOp.height * 0.25,
-      width: w,
-      height: h,
-      rotation: 0,
-    });
-  };
-
-  const pickImage = async (kind: DrawImageOp['kind'] = 'image') => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: false,
-    });
-    if (res.canceled || !res.assets?.length) return;
-    const asset = res.assets[0];
-    const w = canvasOp.width * 0.5;
-    const h = (w * (asset.height || 1)) / (asset.width || 1);
-    addOp({
-      op: 'drawImage',
-      id: uid('img'),
-      source: asset.uri,
-      kind,
-      x: canvasOp.width * 0.25,
-      y: canvasOp.height * 0.25,
-      width: w,
-      height: h,
-      rotation: 0,
-    });
-  };
-
   const commitText = () => {
     if (!textDraft.trim()) {
       setTextModalOpen(false);
       return;
     }
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
-    addOp({
+    addOpAndSelect({
       op: 'drawText',
       id: uid('text'),
       text: textDraft,
@@ -278,21 +185,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     setTextModalOpen(false);
   };
 
-  const addSticker = (uri: string) => {
-    const size = canvasOp.width * 0.25;
-    addOp({
-      op: 'drawImage',
-      id: uid('sticker'),
-      source: uri,
-      kind: 'sticker',
-      x: canvasOp.width * 0.375,
-      y: canvasOp.height * 0.375,
-      width: size,
-      height: size,
-      rotation: 0,
-    });
-  };
-
   const commitDrawing = async () => {
     if (!drawRef.current?.hasStrokes()) return;
     const bbox = drawRef.current.getBoundingBox();
@@ -301,7 +193,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     const fullUri = await drawRef.current.captureAsPng();
     drawRef.current.clear();
 
-    // captureRef captures at device pixel resolution
     const pr = PixelRatio.get();
     const cropped = await ImageManipulator.manipulate(fullUri)
       .crop({
@@ -313,9 +204,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       .renderAsync()
       .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
 
-    // Convert display coords → canvas-native coords
     const scale = canvasRef.current?.getScale() ?? 1;
-    addOp({
+    addOpAndSelect({
       op: 'drawImage',
       id: uid('draw'),
       source: cropped.uri,
@@ -334,11 +224,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       const updatedPreset = { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } };
 
       if (presetPath) {
-        // Editing an existing frame — overwrite and go back to detail
         const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
         router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
       } else {
-        // New frame — go to registration screen
         EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
         router.push('/frame-register');
       }
@@ -358,9 +246,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onSave={save}
       />
 
-      {/* Tap-to-deselect for empty space, without claiming every touch —
-          Pressable only fires on a true tap (no movement), so element
-          pinch/pan gestures aren't starved of touch events. */}
       <Pressable
         style={{ flex: 1, padding: 16 }}
         onPress={() => setSelectedId(null)}>
@@ -379,7 +264,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                 onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
                 onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
                 onCropSelected={openCropForSelection}
-                onDeleteSelected={() => selectedId && deleteOp(selectedId)}
+                onDeleteSelected={() => selectedId && deleteOpAndClear(selectedId)}
                 drawingOverlay={
                   tool === 'draw' ? (
                     <DrawingBoard
@@ -396,41 +281,34 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         />
       </Pressable>
 
-      {/* Bottom cluster: ToolPanel + ToolRail stay in flow. The panel is
-          wrapped in a fixed-height slot anchored to the bottom so the
-          canvas area above stays the same size regardless of which tool
-          tab is active. Short panels leave transparent space above them
-          instead of stretching the canvas. Per-selection actions are
-          rendered inside the canvas as a floating popover anchored to
-          the selected element. */}
       <View>
         <View style={{ height: 150, justifyContent: 'flex-end' }}>
-        <ToolPanel
-          tool={tool}
-          onAddPhoto={addPhotoSlot}
-          onGallery={() => pickImage('image')}
-          onCamera={takePhoto}
-          onAddText={() => {
-            setTextDraft('');
-            setTextModalOpen(true);
-          }}
-          onAddSticker={addSticker}
-          onCommitDraw={commitDrawing}
-          onClearDraw={() => drawRef.current?.clear()}
-          onBg={setBg}
-          drawColor={drawColor}
-          drawSize={drawSize}
-          setDrawColor={setDrawColor}
-          setDrawSize={setDrawSize}
-          textColor={textColor}
-          textFontId={textFontId}
-          textSizeMultiplier={textSizeMultiplier}
-          textStrokeColor={textStrokeColor}
-          setTextColor={setTextColor}
-          setTextFontId={setTextFontId}
-          setTextSizeMultiplier={setTextSizeMultiplier}
-          setTextStrokeColor={setTextStrokeColor}
-        />
+          <ToolPanel
+            tool={tool}
+            onAddPhoto={addPhotoSlot}
+            onGallery={() => pickImage('image')}
+            onCamera={takePhoto}
+            onAddText={() => {
+              setTextDraft('');
+              setTextModalOpen(true);
+            }}
+            onAddSticker={addSticker}
+            onCommitDraw={commitDrawing}
+            onClearDraw={() => drawRef.current?.clear()}
+            onBg={setBg}
+            drawColor={drawColor}
+            drawSize={drawSize}
+            setDrawColor={setDrawColor}
+            setDrawSize={setDrawSize}
+            textColor={textColor}
+            textFontId={textFontId}
+            textSizeMultiplier={textSizeMultiplier}
+            textStrokeColor={textStrokeColor}
+            setTextColor={setTextColor}
+            setTextFontId={setTextFontId}
+            setTextSizeMultiplier={setTextSizeMultiplier}
+            setTextStrokeColor={setTextStrokeColor}
+          />
         </View>
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />

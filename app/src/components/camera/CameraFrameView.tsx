@@ -33,6 +33,8 @@ type Props = {
   captured: Record<string, string>;
   /** expo-camera facing. */
   facing: 'front' | 'back';
+  /** expo-camera flash mode. */
+  flash?: 'off' | 'auto' | 'on';
   maxWidth: number;
   maxHeight: number;
   /** Pass the ref to allow the parent to drive shutter via capture(). */
@@ -40,7 +42,7 @@ type Props = {
 };
 
 export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function CameraFrameView(
-  { preset, activeSlot, captured, facing, maxWidth, maxHeight, cameraRef },
+  { preset, activeSlot, captured, facing, flash, maxWidth, maxHeight, cameraRef },
   ref,
 ) {
   const frameRef = useRef<View>(null);
@@ -115,6 +117,7 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
                   }}
                   style={StyleSheet.absoluteFill}
                   facing={facing}
+                  flash={flash}
                 />
                 <View style={styles.liveBadge}>
                   <View style={styles.liveDot} />

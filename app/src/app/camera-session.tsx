@@ -1,14 +1,16 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Image as ExpoImage } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
 import { Icon, IconName } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
-import { saveCapturedPhoto } from '@/lib/capturedPhotos';
+import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
@@ -30,6 +32,10 @@ export default function CameraSession() {
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [captured, setCaptured] = useState<Record<string, string>>({});
   const [activeSlot, setActiveSlot] = useState(0);
+  const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
+  const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
   const frameRef = useRef<CameraFrameHandle>(null);
   const cameraRef = useRef<CameraView | null>(null);
 
@@ -39,6 +45,11 @@ export default function CameraSession() {
       requestPermission();
     }
   }, [permission]);
+
+  // Load the most recent captured photo for the gallery-shortcut thumbnail.
+  useEffect(() => {
+    listCapturedPhotos().then((rows) => setLatestPhotoUri(rows[0]?.uri ?? null));
+  }, []);
 
   // Load preset: from a saved preset path, else build from type/layout.
   useEffect(() => {
@@ -75,33 +86,59 @@ export default function CameraSession() {
   const shotCount = Object.keys(captured).length;
   const title = p.title ?? preset?.meta.name ?? 'Phosom';
 
-  const handleShutter = async () => {
+  const captureActive = async () => {
     if (!preset) return;
-    if (state === 'live') {
-      try {
-        const active = slots.find((s) => s.slot === activeSlot);
-        if (!active) return;
-        const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
-        if (photo?.uri) {
-          setCaptured((m) => ({ ...m, [active.id]: photo.uri }));
+    try {
+      const active = slots.find((s) => s.slot === activeSlot);
+      if (!active) return;
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      if (photo?.uri) {
+        // Front camera: mirror captured photo to match the natural
+        // selfie preview (which CameraView shows mirrored by default).
+        let finalUri = photo.uri;
+        if (facing === 'front') {
+          const flipped = await ImageManipulator.manipulate(photo.uri)
+            .flip(FlipType.Horizontal)
+            .renderAsync()
+            .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
+          finalUri = flipped.uri;
         }
-        const nextSlot = slots
-          .map((s) => s.slot)
-          .sort((a, b) => a - b)
-          .find((s) => s > activeSlot);
-        if (nextSlot !== undefined) {
-          setActiveSlot(nextSlot);
-          setState('live');
-        } else {
-          setState('done');
-        }
-      } catch (e) {
-        console.warn('shutter failed', e);
+        setCaptured((m) => ({ ...m, [active.id]: finalUri }));
       }
+      const nextSlot = slots
+        .map((s) => s.slot)
+        .sort((a, b) => a - b)
+        .find((s) => s > activeSlot);
+      if (nextSlot !== undefined) {
+        setActiveSlot(nextSlot);
+        setState('live');
+      } else {
+        setState('done');
+      }
+    } catch (e) {
+      console.warn('shutter failed', e);
+    }
+  };
+
+  const handleShutter = async () => {
+    if (!preset || state !== 'live' || countdown !== null) return;
+    if (timer === 0) {
+      await captureActive();
       return;
     }
-    // done → re-enter live on the last slot
-    setState('live');
+    // Countdown then capture. setInterval drives the visible number.
+    setCountdown(timer);
+    let remaining = timer;
+    const iv = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(iv);
+        setCountdown(null);
+        captureActive();
+      } else {
+        setCountdown(remaining);
+      }
+    }, 1000);
   };
 
   const handleSave = async () => {
@@ -165,9 +202,22 @@ export default function CameraSession() {
       </View>
 
       <View style={styles.settingsRow}>
-        <CamSetting icon="timer" label="3s" active />
-        <CamSetting icon="flash" label="Auto" />
-        <CamSetting icon="sparkle" label="필터" />
+        <CamSetting
+          icon="timer"
+          label={timer === 0 ? 'Off' : `${timer}s`}
+          active={timer !== 0}
+          onPress={() =>
+            setTimer((t) => (t === 0 ? 3 : t === 3 ? 5 : t === 5 ? 10 : 0))
+          }
+        />
+        <CamSetting
+          icon="flash"
+          label={flash === 'off' ? 'Off' : flash === 'auto' ? 'Auto' : 'On'}
+          active={flash !== 'off'}
+          onPress={() =>
+            setFlash((f) => (f === 'off' ? 'auto' : f === 'auto' ? 'on' : 'off'))
+          }
+        />
       </View>
 
       {/* frame */}
@@ -181,6 +231,7 @@ export default function CameraSession() {
                 activeSlot={activeSlot}
                 captured={captured}
                 facing={facing}
+                flash={flash}
                 maxWidth={w}
                 maxHeight={h}
                 cameraRef={cameraRef}
@@ -188,6 +239,11 @@ export default function CameraSession() {
             ) : null
           }
         />
+        {countdown !== null && (
+          <View pointerEvents="none" style={styles.countdownOverlay}>
+            <Text style={styles.countdownText}>{countdown}</Text>
+          </View>
+        )}
       </View>
 
       {/* hint */}
@@ -200,26 +256,41 @@ export default function CameraSession() {
 
       {/* shutter row */}
       <View style={[styles.shutterRow, { paddingBottom: Math.max(insets.bottom + 12, 20) }]}>
-        <Pressable style={styles.circBtn}>
-          <Icon name="image" size={22} color="#fff" />
+        <Pressable
+          style={styles.circBtn}
+          onPress={() =>
+            router.push({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } })
+          }
+          accessibilityLabel="촬영한 사진 보기">
+          {latestPhotoUri ? (
+            <ExpoImage
+              source={{ uri: latestPhotoUri }}
+              style={styles.circBtnThumb}
+              contentFit="cover"
+            />
+          ) : (
+            <Icon name="image" size={22} color="#fff" />
+          )}
         </Pressable>
         <Pressable
-          onPress={state === 'done' ? handleSave : handleShutter}
+          onPress={handleShutter}
+          disabled={state !== 'live' || countdown !== null}
           style={[
             styles.shutter,
-            {
-              backgroundColor:
-                state === 'live' ? '#ff4e4e' : state === 'done' ? ThemeA.accent : '#fff',
-            },
-          ]}>
-          {state === 'live' ? (
-            <View style={styles.shutterInner} />
-          ) : state === 'done' ? (
-            <Icon name="check" size={32} color="#fff" stroke={2.4} />
-          ) : null}
+            { backgroundColor: state === 'live' ? '#ff4e4e' : 'rgba(255,255,255,0.3)' },
+          ]}
+          accessibilityLabel="셔터">
+          <View style={styles.shutterInner} />
         </Pressable>
-        <Pressable style={styles.circBtn} onPress={state === 'done' ? handleSave : undefined}>
-          <Icon name="check" size={22} color={state === 'done' ? ThemeA.accent : '#fff'} />
+        <Pressable
+          style={[
+            styles.circBtn,
+            state === 'done' && { backgroundColor: ThemeA.accent },
+          ]}
+          onPress={state === 'done' ? handleSave : undefined}
+          disabled={state !== 'done'}
+          accessibilityLabel="촬영 완료 및 저장">
+          <Icon name="check" size={22} color="#fff" />
         </Pressable>
       </View>
     </View>
@@ -237,12 +308,25 @@ function FrameFitter({ render }: { render: (w: number, h: number) => React.React
   );
 }
 
-function CamSetting({ icon, label, active }: { icon: IconName; label: string; active?: boolean }) {
+function CamSetting({
+  icon,
+  label,
+  active,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  onPress?: () => void;
+}) {
   return (
-    <View style={{ alignItems: 'center', gap: 4, opacity: active ? 1 : 0.55 }}>
+    <Pressable
+      onPress={onPress}
+      style={{ alignItems: 'center', gap: 4, opacity: active ? 1 : 0.55, paddingHorizontal: 4 }}
+      hitSlop={8}>
       <Icon name={icon} size={18} color="#fff" />
       <Text style={{ fontSize: 10, color: '#fff', fontWeight: '700' }}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -296,7 +380,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  circBtnThumb: { width: '100%', height: '100%' },
   shutter: {
     width: 72,
     height: 72,
@@ -307,4 +393,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   shutterInner: { width: 28, height: 28, borderRadius: 6, backgroundColor: '#fff' },
+  countdownOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  countdownText: {
+    fontSize: 96,
+    fontWeight: '700',
+    color: '#fff',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowRadius: 8,
+  },
 });

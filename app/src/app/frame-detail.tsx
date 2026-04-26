@@ -1,8 +1,11 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -104,6 +107,26 @@ export default function FrameDetail() {
     });
   };
 
+  const exportFrame = async () => {
+    if (!resolvedPath) return;
+    try {
+      const safeName = preset.meta.name.replace(/[^\p{L}\p{N} _-]+/gu, '_').trim() || 'frame';
+      const dest = `${FileSystem.cacheDirectory}${safeName}.frame.preset`;
+      await FileSystem.copyAsync({ from: resolvedPath, to: dest });
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('공유 불가', '이 기기에서는 파일 공유를 지원하지 않아요.');
+        return;
+      }
+      await Sharing.shareAsync(dest, {
+        mimeType: 'application/octet-stream',
+        dialogTitle: '프레임 내보내기',
+        UTI: 'public.data',
+      });
+    } catch (e: any) {
+      Alert.alert('내보내기 실패', e?.message ?? '알 수 없는 오류');
+    }
+  };
+
   const updatedDate = new Date(preset.meta.updatedAt).toLocaleDateString('ko-KR', {
     year: 'numeric',
     month: 'long',
@@ -168,6 +191,10 @@ export default function FrameDetail() {
           <Pressable style={styles.editBtn} onPress={editFrame}>
             <Icon name="pen" size={18} color={ThemeA.ink} />
             <Text style={styles.editBtnText}>수정하기</Text>
+          </Pressable>
+          <Pressable style={styles.editBtn} onPress={exportFrame}>
+            <Icon name="share" size={18} color={ThemeA.ink} />
+            <Text style={styles.editBtnText}>파일로 내보내기</Text>
           </Pressable>
         </View>
       </ScrollView>
