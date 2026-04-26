@@ -15,4 +15,7 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
 
     @EntityGraph(attributePaths = "creator")
     Page<Asset> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    Page<Asset> findAllByCreatorId(Long creatorId, Pageable pageable);
 }
