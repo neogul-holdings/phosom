@@ -6,7 +6,7 @@ app.use(express.json());
 
 const MM_WEBHOOK_URL = process.env.MM_WEBHOOK_URL;
 const GITLAB_SECRET = process.env.GITLAB_SECRET;
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.NOTIFY_SERVER_PORT || 5000;
 
 // ── Mattermost 전송 ───────────────────────────────────────────
 async function sendToMattermost(message, color = '#3498db') {
