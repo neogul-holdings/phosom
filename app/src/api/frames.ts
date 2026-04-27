@@ -116,27 +116,6 @@ export function recordDownload(id: string): Promise<DownloadResponse> {
   return request<DownloadResponse>(`/api/frames/${id}/download`, { method: 'POST' });
 }
 
-/**
- * Upload the two required blobs to their presigned PUT URLs. The server
- * will verify both exist when we finalize with createFrame().
- */
-export async function uploadFrameAssets(
-  urls: UploadUrls,
-  preset: Blob,
-  thumbnail: Blob,
-): Promise<void> {
-  const [presetRes, thumbRes] = await Promise.all([
-    fetch(urls.presetPutUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: preset,
-    }),
-    fetch(urls.thumbnailPutUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'image/png' },
-      body: thumbnail,
-    }),
-  ]);
-  if (!presetRes.ok) throw new Error(`Preset upload failed: ${presetRes.status}`);
-  if (!thumbRes.ok) throw new Error(`Thumbnail upload failed: ${thumbRes.status}`);
-}
+// PUTs to the presigned URLs happen in src/api/uploadFrame.ts via
+// expo-file-system's uploadAsync — RN's fetch() rejects file:// URIs
+// in release builds, so Blob-based uploads don't work on-device.

@@ -2,8 +2,10 @@
 // router params). Lives outside bookmarks.ts so the storage module stays
 // free of preset/filesystem concerns.
 
+import { getFrame } from '@/api/frames';
+
 import { BookmarkRecord, bookmarkKey, listBookmarks } from './bookmarks';
-import { resolveBundledPresetUri } from './bundledPresets';
+import { hasBundledPresetById, resolveBundledPresetUri } from './bundledPresets';
 import { loadPreset } from './preset';
 
 export type BookmarkedFrame = {
@@ -19,6 +21,19 @@ export async function listBookmarkedFrames(): Promise<BookmarkedFrame[]> {
   const records = await listBookmarks();
   const settled = await Promise.allSettled(
     records.map(async (record): Promise<BookmarkedFrame> => {
+      if (record.kind === 'bundled' && !hasBundledPresetById(record.presetId)) {
+        // Server-hosted frame. Read name/thumbnail from the API instead of
+        // downloading and unpacking the preset — we only need display data
+        // here; the full preset is fetched when the user opens the detail.
+        const frame = await getFrame(record.presetId);
+        return {
+          key: bookmarkKey(record),
+          record,
+          name: frame.name,
+          thumbnailUri: frame.thumbnailUrl,
+          openParams: { presetId: record.presetId },
+        };
+      }
       const path =
         record.kind === 'bundled'
           ? await resolveBundledPresetUri(record.presetId)
