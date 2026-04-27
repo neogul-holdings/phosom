@@ -4,14 +4,26 @@
 // (requestUploadUrls), PUT the bytes to R2, then finalize with
 // createFrame(). Each step is idempotent enough to retry on its own —
 // a dangling pending upload is cleaned up by the server eventually.
+//
+// We use expo-file-system's uploadAsync for the PUTs. React Native's
+// okhttp-backed fetch() rejects file:// URIs in release builds
+// ("Expected URL scheme 'http' or 'https'"), so we can't just turn
+// the local file into a Blob. uploadAsync streams the file from disk
+// via the platform networking layer instead.
 
-import { createFrame, requestUploadUrls, uploadFrameAssets, type Frame } from './frames';
+import * as FileSystem from 'expo-file-system/legacy';
 
-async function fileUriToBlob(uri: string): Promise<Blob> {
-  // fetch() on a file:// URI resolves via RN's networking layer and
-  // returns the bytes as a Blob — no expo-file-system reads needed.
-  const res = await fetch(uri);
-  return res.blob();
+import { createFrame, requestUploadUrls, type Frame } from './frames';
+
+async function putFile(url: string, fileUri: string, contentType: string): Promise<void> {
+  const res = await FileSystem.uploadAsync(url, fileUri, {
+    httpMethod: 'PUT',
+    headers: { 'Content-Type': contentType },
+    uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+  });
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error(`Upload to ${url.split('?')[0]} failed: HTTP ${res.status}`);
+  }
 }
 
 export type UploadFrameInput = {
@@ -25,11 +37,10 @@ export type UploadFrameInput = {
 
 export async function uploadFrame(input: UploadFrameInput): Promise<Frame> {
   const urls = await requestUploadUrls();
-  const [presetBlob, thumbBlob] = await Promise.all([
-    fileUriToBlob(input.presetUri),
-    fileUriToBlob(input.thumbnailUri),
+  await Promise.all([
+    putFile(urls.presetPutUrl, input.presetUri, 'application/octet-stream'),
+    putFile(urls.thumbnailPutUrl, input.thumbnailUri, 'image/png'),
   ]);
-  await uploadFrameAssets(urls, presetBlob, thumbBlob);
   return createFrame({
     pendingId: urls.pendingId,
     name: input.name,
