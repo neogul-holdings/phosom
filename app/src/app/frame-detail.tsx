@@ -257,10 +257,12 @@ export default function FrameDetail() {
 
         <View style={{ paddingHorizontal: Spacing.five, gap: 6 }}>
           <Text style={styles.frameName}>{preset.meta.name}</Text>
-          {preset.meta.author ? (
+          {(serverFrame?.owner.name || preset.meta.author) ? (
             <View style={styles.authorRow}>
               <Icon name="user" size={13} color={ThemeA.ink2} />
-              <Text style={styles.frameAuthor}>{preset.meta.author}</Text>
+              <Text style={styles.frameAuthor}>
+                {serverFrame?.owner.name ?? preset.meta.author}
+              </Text>
             </View>
           ) : null}
           {preset.meta.description ? (
