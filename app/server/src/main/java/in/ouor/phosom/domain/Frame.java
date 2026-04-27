@@ -23,8 +23,12 @@ import java.util.UUID;
 @Builder
 public class Frame {
 
+    // The id is always assigned by the application (pendingId from the
+    // upload flow, or a deterministic UUID from the seeder). We don't
+    // use @GeneratedValue because it flips Hibernate's "isNew" check,
+    // which makes save() route to merge and persist() reject the
+    // entity as detached.
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

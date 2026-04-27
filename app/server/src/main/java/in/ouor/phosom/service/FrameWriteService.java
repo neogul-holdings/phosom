@@ -8,6 +8,7 @@ import in.ouor.phosom.domain.User;
 import in.ouor.phosom.repository.FrameRepository;
 import in.ouor.phosom.repository.UserRepository;
 import in.ouor.phosom.storage.R2Storage;
+import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +26,13 @@ public class FrameWriteService {
     private final FrameRepository frames;
     private final UserRepository users;
     private final R2Storage storage;
+    private final EntityManager em;
 
-    public FrameWriteService(FrameRepository frames, UserRepository users, R2Storage storage) {
+    public FrameWriteService(FrameRepository frames, UserRepository users, R2Storage storage, EntityManager em) {
         this.frames = frames;
         this.users = users;
         this.storage = storage;
+        this.em = em;
     }
 
     /**
@@ -73,7 +76,13 @@ public class FrameWriteService {
                 .width(req.width())
                 .height(req.height())
                 .build();
-        return frames.save(frame);
+        // persist() rather than save(): the id is pre-assigned (it's
+        // the pendingId the client used to upload to R2), which makes
+        // SimpleJpaRepository.save() route to merge — that fires an
+        // UPDATE against a non-existent row and fails with
+        // StaleObjectStateException.
+        em.persist(frame);
+        return frame;
     }
 
     @Transactional

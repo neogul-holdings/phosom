@@ -8,6 +8,7 @@ import in.ouor.phosom.repository.FrameRepository;
 import in.ouor.phosom.repository.UserRepository;
 import in.ouor.phosom.service.FrameStorageKeys;
 import in.ouor.phosom.storage.R2Storage;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -66,12 +67,14 @@ public class BundledFrameSeeder implements ApplicationRunner {
     private final UserRepository users;
     private final FrameRepository frames;
     private final R2Storage storage;
+    private final EntityManager em;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public BundledFrameSeeder(UserRepository users, FrameRepository frames, R2Storage storage) {
+    public BundledFrameSeeder(UserRepository users, FrameRepository frames, R2Storage storage, EntityManager em) {
         this.users = users;
         this.frames = frames;
         this.storage = storage;
+        this.em = em;
     }
 
     @Override
@@ -124,7 +127,11 @@ public class BundledFrameSeeder implements ApplicationRunner {
 
         if (!rowExists) {
             log.info("Seeding frame '{}' ({}x{}) as {}", seed.slug, dims.width, dims.height, id);
-            frames.save(Frame.builder()
+            // persist() instead of save() because save() on a
+            // @GeneratedValue entity with a pre-assigned id is
+            // interpreted as merge — which tries an UPDATE and fails
+            // with StaleObjectStateException when no row exists yet.
+            em.persist(Frame.builder()
                     .id(id)
                     .owner(bot)
                     .name(seed.displayName)
