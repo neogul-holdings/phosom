@@ -9,12 +9,13 @@ type Props = {
   name: string;
   thumbnailUri?: string;
   onPress: () => void;
+  onLongPress?: () => void;
   showLabel?: boolean;
 };
 
-export function GridTile({ name, thumbnailUri, onPress, showLabel = true }: Props) {
+export function GridTile({ name, thumbnailUri, onPress, onLongPress, showLabel = true }: Props) {
   return (
-    <Pressable onPress={onPress} style={styles.tile}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} style={styles.tile}>
       {thumbnailUri ? (
         <ExpoImage source={{ uri: thumbnailUri }} style={styles.image} contentFit="cover" />
       ) : (

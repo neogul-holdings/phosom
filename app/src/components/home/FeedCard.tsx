@@ -44,7 +44,12 @@ export function FeedCard({ frame, bookmarked, onPress, onToggleBookmark }: Props
       </View>
       <View style={{ padding: 14, gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={styles.title}>{frame.title}</Text>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.title} numberOfLines={1}>{frame.title}</Text>
+            {frame.author ? (
+              <Text style={styles.author} numberOfLines={1}>{frame.author}</Text>
+            ) : null}
+          </View>
           <Text style={styles.meta}>♡ {frame.likes.toLocaleString()}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
@@ -82,6 +87,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
+  author: { fontSize: 12, color: ThemeA.ink2, marginTop: 2 },
   meta: { fontSize: 12, color: ThemeA.ink2 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ThemeA.bg2 },
   tagText: { fontSize: 11, color: ThemeA.ink2 },

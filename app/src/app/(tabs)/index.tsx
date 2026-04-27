@@ -28,31 +28,26 @@ export default function HomeScreen() {
   const [cat, setCat] = useState<string>('전체');
   const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const [feature, page] = await Promise.all([
-        getFeaturedFrame(),
-        listFrames({ size: 20, sort: 'popular' }),
-      ]);
-      if (cancelled) return;
-      setFeatured(feature ? toFrameDetail(feature) : null);
-      setTrending(page.items.map(toFrameSummary));
-    })().catch((err) => {
-      // Don't take the screen down on a transient network blip — the user
-      // sees an empty feed and the next focus will retry.
-      console.warn('home: failed to load feed', err);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   useFocusEffect(
     useCallback(() => {
+      // Refetch on every focus so deletions / new uploads elsewhere in the
+      // app surface when the user comes back to the home tab.
+      let cancelled = false;
+      Promise.all([getFeaturedFrame(), listFrames({ size: 20, sort: 'popular' })])
+        .then(([feature, page]) => {
+          if (cancelled) return;
+          setFeatured(feature ? toFrameDetail(feature) : null);
+          setTrending(page.items.map(toFrameSummary));
+        })
+        .catch((err) => {
+          console.warn('home: failed to load feed', err);
+        });
       listBookmarks().then((records) => {
-        setBookmarkKeys(new Set(records.map(bookmarkKey)));
+        if (!cancelled) setBookmarkKeys(new Set(records.map(bookmarkKey)));
       });
+      return () => {
+        cancelled = true;
+      };
     }, []),
   );
 

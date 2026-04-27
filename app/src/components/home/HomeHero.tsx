@@ -29,7 +29,9 @@ export function HomeHero({ featured, onPress }: { featured: FrameDetail; onPress
               <Text style={styles.badgeText}>✿ TODAY</Text>
             </View>
             <Text style={styles.title}>{featured.title}</Text>
-            <Text style={styles.sub}>{featured.layout} · 봄 · 따뜻한</Text>
+            <Text style={styles.sub}>
+              {featured.author ? `${featured.author} · ` : ''}{featured.layout}
+            </Text>
           </View>
           <View style={styles.dots}>
             {[0, 1, 2].map((i) => (
