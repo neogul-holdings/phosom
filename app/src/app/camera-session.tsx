@@ -1,5 +1,4 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,12 +9,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
 import { Icon, IconName } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
+import { useCameraShutter } from '@/hooks/useCameraShutter';
 import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
-
-type CamState = 'live' | 'done';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -28,13 +26,9 @@ export default function CameraSession() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const [preset, setPreset] = useState<Preset | null>(null);
-  const [state, setState] = useState<CamState>('live');
   const [facing, setFacing] = useState<'front' | 'back'>('back');
-  const [captured, setCaptured] = useState<Record<string, string>>({});
-  const [activeSlot, setActiveSlot] = useState(0);
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
-  const [countdown, setCountdown] = useState<number | null>(null);
   const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
   const frameRef = useRef<CameraFrameHandle>(null);
   const cameraRef = useRef<CameraView | null>(null);
@@ -83,63 +77,15 @@ export default function CameraSession() {
     [preset],
   );
 
+  const { captured, activeSlot, state, countdown, handleShutter } = useCameraShutter({
+    cameraRef,
+    slots,
+    facing,
+    timer,
+  });
+
   const shotCount = Object.keys(captured).length;
   const title = p.title ?? preset?.meta.name ?? 'Phosom';
-
-  const captureActive = async () => {
-    if (!preset) return;
-    try {
-      const active = slots.find((s) => s.slot === activeSlot);
-      if (!active) return;
-      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
-      if (photo?.uri) {
-        // Front camera: mirror captured photo to match the natural
-        // selfie preview (which CameraView shows mirrored by default).
-        let finalUri = photo.uri;
-        if (facing === 'front') {
-          const flipped = await ImageManipulator.manipulate(photo.uri)
-            .flip(FlipType.Horizontal)
-            .renderAsync()
-            .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
-          finalUri = flipped.uri;
-        }
-        setCaptured((m) => ({ ...m, [active.id]: finalUri }));
-      }
-      const nextSlot = slots
-        .map((s) => s.slot)
-        .sort((a, b) => a - b)
-        .find((s) => s > activeSlot);
-      if (nextSlot !== undefined) {
-        setActiveSlot(nextSlot);
-        setState('live');
-      } else {
-        setState('done');
-      }
-    } catch (e) {
-      console.warn('shutter failed', e);
-    }
-  };
-
-  const handleShutter = async () => {
-    if (!preset || state !== 'live' || countdown !== null) return;
-    if (timer === 0) {
-      await captureActive();
-      return;
-    }
-    // Countdown then capture. setInterval drives the visible number.
-    setCountdown(timer);
-    let remaining = timer;
-    const iv = setInterval(() => {
-      remaining -= 1;
-      if (remaining <= 0) {
-        clearInterval(iv);
-        setCountdown(null);
-        captureActive();
-      } else {
-        setCountdown(remaining);
-      }
-    }, 1000);
-  };
 
   const handleSave = async () => {
     try {
