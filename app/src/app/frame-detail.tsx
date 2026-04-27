@@ -59,7 +59,10 @@ export default function FrameDetail() {
   const handleToggleLike = async () => {
     if (!serverFrame) return;
     if (!(await isSignedIn())) {
-      Alert.alert('로그인이 필요해요', '좋아요를 누르려면 먼저 로그인해 주세요.');
+      Alert.alert('로그인이 필요해요', '좋아요를 누르려면 먼저 로그인해 주세요.', [
+        { text: '취소', style: 'cancel' },
+        { text: '로그인', onPress: () => router.push('/login') },
+      ]);
       return;
     }
     // Optimistic flip — reconcile with the server's authoritative count.
