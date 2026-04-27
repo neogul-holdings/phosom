@@ -3,7 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FrameDetail, FrameSummary, MockAPI } from '@/api/mockApi';
+import { toFrameDetail, toFrameSummary } from '@/api/adapters';
+import { getFeaturedFrame, listFrames } from '@/api/frames';
+import { FrameDetail, FrameSummary } from '@/api/mockApi';
 import { Icon } from '@/components/Icon';
 import { CategoryChips } from '@/components/home/CategoryChips';
 import { FeedCard } from '@/components/home/FeedCard';
@@ -27,8 +29,23 @@ export default function HomeScreen() {
   const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    MockAPI.getFeatured().then(setFeatured);
-    MockAPI.getTrending().then(setTrending);
+    let cancelled = false;
+    (async () => {
+      const [feature, page] = await Promise.all([
+        getFeaturedFrame(),
+        listFrames({ size: 20, sort: 'popular' }),
+      ]);
+      if (cancelled) return;
+      setFeatured(feature ? toFrameDetail(feature) : null);
+      setTrending(page.items.map(toFrameSummary));
+    })().catch((err) => {
+      // Don't take the screen down on a transient network blip — the user
+      // sees an empty feed and the next focus will retry.
+      console.warn('home: failed to load feed', err);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useFocusEffect(
