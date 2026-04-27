@@ -1,101 +1,376 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import HomeView from '@/components/home/HomeView';
+import EditorView from '@/components/editor/EditorView';
+import CameraView from '@/components/camera/CameraView';
+import MyPageView from '@/components/mypage/MyPageView';
+import ExploreView from '@/components/explore/ExploreView';
+import LandingView from '@/components/landing/LandingView';
+import ManageFramesView from '@/components/mypage/ManageFramesView';
+import { cn } from '@/lib/utils';
+import { HomeIcon, EditorIcon, CameraIcon, UserIcon, SearchIcon } from '@/components/icons/CustomIcons';
+
+type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
+
+export default function App() {
+  const [currentView, setCurrentView] = useState<View>('landing');
+  const [savedFrame, setSavedFrame] = useState<{ url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [pendingView, setPendingView] = useState<View | null>(null);
+  const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
+  const [exploreCategory, setExploreCategory] = useState<string | null>(null);
+  const [likedFrames, setLikedFrames] = useState<number[]>([]);
+  const [savedStickerIds, setSavedStickerIds] = useState<string[]>([]);
+  const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+
+  const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
+    if ((view === 'editor' || view === 'mypage') && !isLoggedIn) {
+      setPendingView(view);
+      setPendingAction(initialAction);
+      setShowLoginModal(true);
+      return;
+    }
+    setEditorInitialAction(initialAction);
+    setCurrentView(view);
+  };
+
+  const handleToggleSaveSticker = (id: string) => {
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
+    setSavedStickerIds(prev => 
+      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
+    );
+  };
+
+  const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
+
+  const handleLogin = () => {
+    setIsLoggedIn(true);
+    setShowLoginModal(false);
+    setLoginModalView('prompt'); // Reset for next time
+    if (pendingView) {
+      setEditorInitialAction(pendingAction);
+      setCurrentView(pendingView);
+      setPendingView(null);
+      setPendingAction(null);
+    }
+  };
+
+  const socialLogin = (method: 'google' | 'kakao') => {
+    console.log(`Logging in with ${method}`);
+    // Actual implementation will come after Firebase setup and/or Kakao API setup
+    handleLogin();
+  };
+
+  const toggleLike = (id: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!isLoggedIn) {
+      setShowLoginModal(true);
+      return;
+    }
+    setLikedFrames(prev => 
+      prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
+    );
+  };
+
+  const [lastShots, setLastShots] = useState<string[]>([]);
+
+  const renderView = () => {
+    switch (currentView) {
+      case 'landing': return (
+        <LandingView 
+          onStart={() => setCurrentView('home')} 
         />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+      );
+      case 'home': return (
+        <HomeView 
+          onStartEditor={() => handleViewChange('editor')} 
+          onUseFrame={(frame) => {
+            setSavedFrame({ 
+              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              backgroundColor: '#FFFFFF',
+              type: { 
+                id: 'polaroid-standard', 
+                name: frame.name, 
+                ratio: 1.2, 
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              } 
+            });
+            setCurrentView('camera');
+          }}
+          onExplore={(category) => {
+            setExploreCategory(category);
+            setCurrentView('explore');
+          }}
+          onLogoClick={() => setCurrentView('landing')}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+        />
+      );
+      case 'explore': return (
+        <ExploreView
+          initialCategory={exploreCategory}
+          savedStickerIds={savedStickerIds}
+          onToggleSaveSticker={handleToggleSaveSticker}
+          onStartEditor={(action) => handleViewChange('editor', action)}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+          onUseFrame={(frame) => {
+            setSavedFrame({ 
+              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              backgroundColor: '#FFFFFF',
+              type: { 
+                id: 'polaroid-standard', 
+                name: frame.name, 
+                ratio: 1.2, 
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              } 
+            });
+            setCurrentView('camera');
+          }}
+        />
+      );
+      case 'editor': return (
+        <EditorView 
+          shots={lastShots}
+          onBack={() => {
+            const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
+            setEditorInitialAction(null);
+            setCurrentView(returnView);
+          }} 
+          onSaveFrame={(frameData) => {
+            setSavedFrame(frameData);
+            setEditorInitialAction(null);
+            setCurrentView('camera');
+          }} 
+          initialAction={editorInitialAction}
+        />
+      );
+      case 'camera': return (
+        <CameraView 
+          frameData={savedFrame} 
+          onComplete={(shots) => {
+            setLastShots(shots);
+            // Optionally could go to editor or home, usually home with success
+            setCurrentView('home');
+          }}
+          onBack={() => setCurrentView('home')} 
+        />
+      );
+      case 'mypage': return (
+        <MyPageView 
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+          onUseFrame={(frame) => {
+            setSavedFrame({ 
+              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              backgroundColor: '#FFFFFF',
+              type: { 
+                id: 'polaroid-standard', 
+                name: frame.name, 
+                ratio: 1.2, 
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              } 
+            });
+            setCurrentView('camera');
+          }}
+          onManageFrames={() => setCurrentView('manage-frames')}
+          onLogout={() => {
+            setIsLoggedIn(false);
+            setCurrentView('landing');
+          }}
+        />
+      );
+      case 'manage-frames': return (
+        <ManageFramesView onBack={() => setCurrentView('mypage')} />
+      );
+      default: return (
+        <HomeView 
+          onStartEditor={() => handleViewChange('editor')} 
+          onUseFrame={() => {}} 
+          onExplore={(category) => {
+            setExploreCategory(category);
+            setCurrentView('explore');
+          }}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+        />
+      );
+    }
+  };
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  return (
+    <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+      <div className="flex-1 relative bg-bg-main overflow-hidden">
+        <AnimatePresence>
+          <motion.div
+            key={currentView}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="absolute inset-0"
           >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+            {renderView()}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
+        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 py-4 flex justify-around items-center z-50 safe-area-bottom shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
+          <NavButton 
+            active={currentView === 'home'} 
+            onClick={() => handleViewChange('home')}
+            icon={<HomeIcon active={currentView === 'home'} />}
+            label="홈"
+          />
+          <NavButton 
+            active={currentView === 'explore'} 
+            onClick={() => handleViewChange('explore')}
+            icon={<SearchIcon active={currentView === 'explore'} />}
+            label="탐색"
+          />
+          <NavButton 
+            active={(currentView as string) === 'editor'} 
+            onClick={() => handleViewChange('editor')}
+            icon={<EditorIcon active={(currentView as string) === 'editor'} />}
+            label="제작"
+          />
+          <NavButton 
+            active={currentView === 'mypage'} 
+            onClick={() => handleViewChange('mypage')}
+            icon={<UserIcon active={currentView === 'mypage'} />}
+            label="마이"
+          />
+        </nav>
+      )}
+
+      <AnimatePresence>
+        {showLoginModal && (
+          <div className="absolute inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowLoginModal(false)}
+              className="absolute inset-0 bg-black/20 backdrop-blur-sm"
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="bg-white/70 backdrop-blur-2xl rounded-3xl p-10 w-full max-w-xs border border-white/50 shadow-2xl relative flex flex-col items-center text-center"
+            >
+              {loginModalView === 'prompt' ? (
+                <>
+                  <div className="w-20 h-20 cotton-gradient rounded-2xl flex items-center justify-center mb-6 shadow-xl bg-white">
+                    <img src="/logo.png" alt="logo" className="w-16 h-16 object-contain" />
+                  </div>
+                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>
+                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
+                    제작하기와 마이페이지 기능은<br/>로그인 후 이용하실 수 있습니다.
+                  </p>
+                  <div className="flex flex-col gap-3 w-full">
+                    <button 
+                      onClick={() => setLoginModalView('methods')}
+                      className="w-full py-4 cotton-gradient text-white rounded-xl font-bold shadow-xl transition-transform active:scale-95"
+                    >
+                      로그인하기
+                    </button>
+                    <button 
+                      onClick={() => setShowLoginModal(false)}
+                      className="w-full py-4 bg-white/50 text-gray-400 rounded-xl font-bold transition-colors hover:bg-white/80"
+                    >
+                      나중에 하기
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="w-full flex justify-start mb-4">
+                    <button 
+                      onClick={() => setLoginModalView('prompt')}
+                      className="p-2 text-gray-400 hover:text-raccoon-dark transition-colors"
+                    >
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">반가워요!</h3>
+                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
+                    소셜 계정으로 간편하게 시작하세요.
+                  </p>
+                  <div className="flex flex-col gap-4 w-full">
+                    <button 
+                      onClick={() => socialLogin('google')}
+                      className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-gray-50 active:scale-95"
+                    >
+                      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
+                      <span className="text-raccoon-dark text-sm">구글로 시작하기</span>
+                    </button>
+                    <button 
+                      onClick={() => socialLogin('kakao')}
+                      className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E"/>
+                      </svg>
+                      <span className="text-[#3C1E1E] text-sm">카카오로 시작하기</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
+
+function NavButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
+  return (
+    <button 
+      onClick={onClick}
+      className={cn(
+        "flex flex-col items-center gap-1.5 transition-all duration-300",
+        active ? "scale-110" : "text-gray-300"
+      )}
+    >
+      <div className={cn(
+        "p-1 rounded-xl transition-all duration-300",
+        active ? "cotton-icon-glow" : "bg-transparent"
+      )}>
+        {icon}
+      </div>
+      <span className={cn(
+        "text-[10px] font-bold tracking-tight transition-all",
+        active ? "text-cotton-pink opacity-100" : "text-gray-400 opacity-60"
+      )}>{label}</span>
+    </button>
+  );
+}
+
