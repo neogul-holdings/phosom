@@ -14,10 +14,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isSignedIn } from '@/api/auth';
+import { getFrame, toggleLike, type Frame } from '@/api/frames';
+import { resolveServerPresetUri } from '@/api/presetDownload';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { isBookmarked, toggleBookmark } from '@/lib/bookmarks';
-import { resolveBundledPresetUri } from '@/lib/bundledPresets';
+import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CreateCanvasOp } from '@/lib/operations';
 import { LoadedPreset, loadPreset } from '@/lib/preset';
 
@@ -31,6 +34,55 @@ export default function FrameDetail() {
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
+  const [serverFrame, setServerFrame] = useState<Frame | null>(null);
+
+  const isServerFrame = !!presetId && !hasBundledPresetById(presetId);
+
+  useEffect(() => {
+    // Only server-hosted frames carry like/download counters. Bundled
+    // presets render without the stats strip.
+    if (!presetId || !isServerFrame) {
+      setServerFrame(null);
+      return;
+    }
+    let cancelled = false;
+    getFrame(presetId)
+      .then((f) => {
+        if (!cancelled) setServerFrame(f);
+      })
+      .catch((err) => console.warn('frame-detail: metadata fetch failed', err));
+    return () => {
+      cancelled = true;
+    };
+  }, [presetId, isServerFrame]);
+
+  const handleToggleLike = async () => {
+    if (!serverFrame) return;
+    if (!(await isSignedIn())) {
+      Alert.alert('로그인이 필요해요', '좋아요를 누르려면 먼저 로그인해 주세요.', [
+        { text: '취소', style: 'cancel' },
+        { text: '로그인', onPress: () => router.push('/login') },
+      ]);
+      return;
+    }
+    // Optimistic flip — reconcile with the server's authoritative count.
+    const prev = serverFrame;
+    const optimisticLiked = !(prev.likedByMe ?? false);
+    setServerFrame({
+      ...prev,
+      likedByMe: optimisticLiked,
+      likeCount: prev.likeCount + (optimisticLiked ? 1 : -1),
+    });
+    try {
+      const res = await toggleLike(prev.id);
+      setServerFrame((curr) =>
+        curr ? { ...curr, likedByMe: res.liked, likeCount: res.likeCount } : curr,
+      );
+    } catch (e: any) {
+      setServerFrame(prev);
+      Alert.alert('좋아요 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    }
+  };
 
   useEffect(() => {
     const target = presetId ? { presetId } : presetPath ? { presetPath } : null;
@@ -55,7 +107,13 @@ export default function FrameDetail() {
     let cancelled = false;
     async function load() {
       try {
-        const path = presetPath ?? (presetId ? await resolveBundledPresetUri(presetId) : null);
+        const path =
+          presetPath ??
+          (presetId
+            ? hasBundledPresetById(presetId)
+              ? await resolveBundledPresetUri(presetId)
+              : await resolveServerPresetUri(presetId)
+            : null);
         if (!path) return;
         const result = await loadPreset(path);
         if (cancelled) return;
@@ -181,6 +239,25 @@ export default function FrameDetail() {
             <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
           )}
           <Text style={styles.frameDate}>{updatedDate} 수정</Text>
+          {serverFrame && (
+            <View style={styles.statsRow}>
+              <Pressable
+                style={styles.statChip}
+                onPress={handleToggleLike}
+                accessibilityLabel={serverFrame.likedByMe ? '좋아요 해제' : '좋아요'}>
+                <Icon
+                  name={serverFrame.likedByMe ? 'heart-fill' : 'heart'}
+                  size={14}
+                  color={serverFrame.likedByMe ? ThemeA.accent : ThemeA.ink2}
+                />
+                <Text style={styles.statText}>{serverFrame.likeCount}</Text>
+              </Pressable>
+              <View style={styles.statChip}>
+                <Icon name="download" size={14} color={ThemeA.ink2} />
+                <Text style={styles.statText}>{serverFrame.downloadCount}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.six, gap: 12 }}>
@@ -228,6 +305,19 @@ const styles = StyleSheet.create({
   frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },
   frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20, marginTop: 4 },
   frameDate: { fontSize: 11, color: ThemeA.muted, marginTop: 4 },
+  statsRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  statChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: ThemeA.card,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+  },
+  statText: { fontSize: 12, color: ThemeA.ink, fontWeight: '600' },
   shootBtn: {
     backgroundColor: ThemeA.accent,
     borderRadius: Radii.pill,

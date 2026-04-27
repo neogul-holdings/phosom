@@ -1,0 +1,88 @@
+// High-level session glue: exchange a Google ID token for Phosom tokens,
+// fetch the signed-in user, and surface both through a hook.
+//
+// Tokens persist in expo-secure-store via ./auth.ts. This module adds:
+//  - `loginWithGoogle(idToken)` — the /api/auth/google round-trip
+//  - `signOut()` — wipes tokens and user cache
+//  - `useCurrentUser()` — subscribes screens to the signed-in user
+//
+// The current user is cached in memory; we broadcast to subscribers via
+// a tiny listener list so tabs that mount after login see the user
+// without a re-render flicker.
+
+import { useEffect, useState } from 'react';
+
+import { request } from './client';
+import { clearTokens, getAccessToken, saveTokens } from './auth';
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
+type LoginResponse = {
+  accessToken: string;
+  refreshToken: string;
+  user: SessionUser;
+};
+
+let currentUser: SessionUser | null = null;
+const listeners = new Set<(u: SessionUser | null) => void>();
+
+function broadcast(user: SessionUser | null) {
+  currentUser = user;
+  for (const fn of listeners) fn(user);
+}
+
+/** Exchange a Google ID token for a server session. */
+export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
+  const res = await request<LoginResponse>('/api/auth/google', {
+    method: 'POST',
+    body: { idToken },
+  });
+  await saveTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+  broadcast(res.user);
+  return res.user;
+}
+
+export async function signOut(): Promise<void> {
+  await clearTokens();
+  broadcast(null);
+}
+
+/**
+ * Fetch /api/me if we have a token. Returns null if unauthenticated or
+ * the request fails — screens treat that as "signed out".
+ */
+export async function fetchCurrentUser(): Promise<SessionUser | null> {
+  if (!(await getAccessToken())) {
+    broadcast(null);
+    return null;
+  }
+  try {
+    const user = await request<SessionUser>('/api/me', { requireAuth: true });
+    broadcast(user);
+    return user;
+  } catch {
+    broadcast(null);
+    return null;
+  }
+}
+
+/**
+ * Subscribe to the current user. On mount we kick a refresh so the
+ * caller gets real state; returns the cached user in the meantime.
+ */
+export function useCurrentUser(): SessionUser | null {
+  const [user, setUser] = useState<SessionUser | null>(currentUser);
+  useEffect(() => {
+    listeners.add(setUser);
+    fetchCurrentUser();
+    return () => {
+      listeners.delete(setUser);
+    };
+  }, []);
+  return user;
+}

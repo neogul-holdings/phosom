@@ -24,6 +24,7 @@ export default function RootLayout() {
           <Stack.Screen name="market" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="frame-register" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="frame-detail" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="login" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>

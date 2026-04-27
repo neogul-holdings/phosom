@@ -32,7 +32,8 @@ import java.util.List;
  *
  * <ul>
  *   <li>Stateless — no sessions, no CSRF (API is bearer-token only).
- *   <li>Public: {@code GET /api/frames/**}, {@code POST /api/frames/{id}/download}, and {@code /api/auth/**}.
+ *   <li>Public: {@code GET /api/frames/**} (except {@code /api/frames/mine}),
+ *       {@code POST /api/frames/{id}/download}, and {@code /api/auth/**}.
  *   <li>Everything else requires a valid self-issued JWT access token.
  *   <li>HMAC (HS256) signing. The secret is base64-encoded in config;
  *       decoded bytes must be >= 32 for HS256 security.
@@ -50,6 +51,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // /mine is scoped to the caller — must come before the
+                        // broad /api/frames/** permitAll so it stays protected.
+                        .requestMatchers(HttpMethod.GET, "/api/frames/mine").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/frames/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/frames/*/download").permitAll()
                         .anyRequest().authenticated()
