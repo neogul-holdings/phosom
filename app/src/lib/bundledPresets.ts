@@ -13,20 +13,35 @@ import { Asset } from 'expo-asset';
 import { Operation, Preset } from './operations';
 import { loadPreset } from './preset';
 
+// Keys are `<type>/<layout>` where <layout> is the short id used by the
+// create flow (see create-layout.tsx). Files live under templates/ with
+// full-word layout names for readability — the key ↔ filename mapping is
+// intentional and documented here.
 const STARTER_SOURCES: Record<string, number> = {
-  'polaroid/pv': require('@/assets/presets/polaroid-pv.frame.preset'),
-  'polaroid/ph': require('@/assets/presets/polaroid-ph.frame.preset'),
-  'multi/mv': require('@/assets/presets/multi-mv.frame.preset'),
-  'multi/msq': require('@/assets/presets/multi-msq.frame.preset'),
-  'multi/mh': require('@/assets/presets/multi-mh.frame.preset'),
+  'polaroid/pv': require('@/assets/presets/templates/polaroid-vertical.frame.preset'),
+  'polaroid/ph': require('@/assets/presets/templates/polaroid-horizontal.frame.preset'),
+  'multi/mv': require('@/assets/presets/templates/multi-vertical.frame.preset'),
+  'multi/msq': require('@/assets/presets/templates/multi-square.frame.preset'),
+  'multi/mh': require('@/assets/presets/templates/multi-horizontal.frame.preset'),
 };
 
+// Content presets live in assets/presets/content/<id>.frame.preset with
+// their thumbnail co-located as <id>.png. Keep the id stable across the
+// pair — resolveBundledThumbnail() relies on the basename convention.
 const CONTENT_SOURCES: Record<string, number> = {
-  'comic-3cut': require('@/assets/presets/comic-3cut.frame.preset'),
-  'comics-2cut': require('@/assets/presets/comics-2cut.frame.preset'),
-  'jp-driver-licence': require('@/assets/presets/jp-driver-licence.frame.preset'),
-  'pepe-sweat': require('@/assets/presets/pepe-sweat.frame.preset'),
-  'polaroid-portrait': require('@/assets/presets/polaroid-portrait.frame.preset'),
+  'comic-3cut': require('@/assets/presets/content/comic-3cut.frame.preset'),
+  'comic-2cut': require('@/assets/presets/content/comic-2cut.frame.preset'),
+  'jp-drivers-license': require('@/assets/presets/content/jp-drivers-license.frame.preset'),
+  'pepe-sweat': require('@/assets/presets/content/pepe-sweat.frame.preset'),
+  'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.frame.preset'),
+};
+
+const CONTENT_THUMBNAILS: Record<string, number> = {
+  'comic-3cut': require('@/assets/presets/content/comic-3cut.png'),
+  'comic-2cut': require('@/assets/presets/content/comic-2cut.png'),
+  'jp-drivers-license': require('@/assets/presets/content/jp-drivers-license.png'),
+  'pepe-sweat': require('@/assets/presets/content/pepe-sweat.png'),
+  'polaroid-portrait': require('@/assets/presets/content/polaroid-portrait.png'),
 };
 
 export function hasBundledPreset(type: string, layout: string): boolean {
@@ -52,6 +67,11 @@ export async function loadBundledPreset(
 
 export function hasBundledPresetById(id: string): boolean {
   return id in CONTENT_SOURCES;
+}
+
+/** Module id for the bundled thumbnail, if any. */
+export function getBundledThumbnailSource(id: string): number | undefined {
+  return CONTENT_THUMBNAILS[id];
 }
 
 /**

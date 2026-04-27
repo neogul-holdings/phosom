@@ -91,7 +91,7 @@ export default function CameraSession() {
     try {
       const active = slots.find((s) => s.slot === activeSlot);
       if (!active) return;
-      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9 });
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
       if (photo?.uri) {
         // Front camera: mirror captured photo to match the natural
         // selfie preview (which CameraView shows mirrored by default).
