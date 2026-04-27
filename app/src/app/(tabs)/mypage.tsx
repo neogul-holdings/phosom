@@ -17,7 +17,9 @@ import { Icon } from '@/components/Icon';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { EmptyState } from '@/components/mypage/EmptyState';
 import { GridTile } from '@/components/mypage/GridTile';
-import { Radii, Spacing, ThemeA, Tone, TonePairs } from '@/constants/theme';
+import { ProfileCard } from '@/components/mypage/ProfileCard';
+import { StatsRow } from '@/components/mypage/StatsRow';
+import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { importPreset, loadPreset } from '@/lib/preset';
@@ -31,18 +33,6 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'photos', label: '촬영한 사진' },
   { id: 'bookmarks', label: '책갈피' },
 ];
-
-const AVATAR_TONES: Tone[] = ['peach', 'sage', 'blush', 'cream', 'lilac', 'sky', 'mono', 'rose'];
-
-function toneForId(id: string): Tone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
-}
-
-function initialFor(name: string): string {
-  return name.trim().charAt(0) || '·';
-}
 
 export default function MyPage() {
   const insets = useSafeAreaInsets();
@@ -186,48 +176,20 @@ export default function MyPage() {
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-          {user ? (
-            <View style={styles.profileCard}>
-              <View
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 32,
-                  backgroundColor: TonePairs[toneForId(user.id)][0],
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                }}>
-                <Text style={{ fontSize: 26, color: ThemeA.ink, fontWeight: '500' }}>
-                  {initialFor(user.name)}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{user.name}</Text>
-                <Text style={styles.handle}>{user.email}</Text>
-                <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                  <ProfileStat n={myFrames?.length ?? 0} label="프레임" />
-                  <ProfileStat n={bookmarks.length} label="책갈피" />
-                  <ProfileStat n={photos.length} label="촬영" />
-                </View>
-              </View>
-            </View>
-          ) : (
-            <Pressable style={styles.signInCard} onPress={() => router.push('/login')}>
-              <Icon name="user" size={22} color={ThemeA.ink} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>로그인이 필요해요</Text>
-                <Text style={styles.handle}>프레임 업로드와 좋아요는 로그인 후 이용할 수 있어요.</Text>
-              </View>
-              <Icon name="chevron-right" size={16} color={ThemeA.ink2} />
-            </Pressable>
-          )}
+          <ProfileCard
+            user={user}
+            frameCount={myFrames?.length ?? 0}
+            bookmarkCount={bookmarks.length}
+            photoCount={photos.length}
+          />
         </View>
 
-        <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          <StatCard num={myFrames?.length ?? localFrames.length} label="만든 프레임" />
-          <StatCard num={bookmarks.length} label="책갈피" />
-          <StatCard num={photos.length} label="촬영 수" />
+        <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
+          <StatsRow
+            frameCount={myFrames?.length ?? localFrames.length}
+            bookmarkCount={bookmarks.length}
+            photoCount={photos.length}
+          />
         </View>
 
         <View style={styles.tabs}>
@@ -328,23 +290,6 @@ export default function MyPage() {
   );
 }
 
-function ProfileStat({ n, label }: { n: number; label: string }) {
-  return (
-    <Text style={styles.profileStat}>
-      <Text style={{ color: ThemeA.ink, fontWeight: '700' }}>{n}</Text> {label}
-    </Text>
-  );
-}
-
-function StatCard({ num, label }: { num: number; label: string }) {
-  return (
-    <View style={styles.statCard}>
-      <Text style={styles.statNum}>{num}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   topBar: {
     paddingHorizontal: Spacing.five,
@@ -365,40 +310,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  profileCard: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.xxl,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  signInCard: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.xxl,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  name: { fontSize: 16, fontWeight: '700', color: ThemeA.ink, marginBottom: 2 },
-  handle: { fontSize: 12, color: ThemeA.ink2 },
-  profileStat: { fontSize: 12, color: ThemeA.ink2 },
-  statCard: {
-    flex: 1,
-    backgroundColor: ThemeA.card,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-  },
-  statNum: { fontSize: 20, fontWeight: '700', color: ThemeA.ink },
-  statLabel: { fontSize: 10, color: ThemeA.ink2, marginTop: 2 },
   tabs: {
     paddingHorizontal: Spacing.five,
     flexDirection: 'row',
