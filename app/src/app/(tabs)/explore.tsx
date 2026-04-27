@@ -169,6 +169,9 @@ function GridCard({ frame }: { frame: FrameSummary }) {
       )}
       <View style={{ padding: 10 }}>
         <Text style={styles.cardTitle}>{frame.title}</Text>
+        {frame.author ? (
+          <Text style={styles.cardAuthor} numberOfLines={1}>{frame.author}</Text>
+        ) : null}
         <Text style={styles.cardMeta}>♡ {frame.likes}</Text>
       </View>
     </Pressable>
@@ -213,5 +216,6 @@ const styles = StyleSheet.create({
     borderColor: ThemeA.line,
   },
   cardTitle: { fontSize: 12, fontWeight: '700', color: ThemeA.ink },
+  cardAuthor: { fontSize: 11, color: ThemeA.ink2, marginTop: 2 },
   cardMeta: { fontSize: 10, color: ThemeA.ink2, marginTop: 2 },
 });
