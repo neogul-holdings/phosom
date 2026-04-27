@@ -2,6 +2,7 @@ import { Image as ExpoImage } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,9 +14,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isSignedIn } from '@/api/auth';
+import { uploadFrame } from '@/api/uploadFrame';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
+import { CreateCanvasOp } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
@@ -33,24 +37,58 @@ export default function FrameRegister() {
 
   const register = async () => {
     if (!name.trim() || busy) return;
+
+    if (!session.thumbnailUri) {
+      Alert.alert('썸네일이 없어요', '에디터에서 썸네일을 먼저 만들어 주세요.');
+      return;
+    }
+    if (!(await isSignedIn())) {
+      Alert.alert('로그인이 필요해요', '프레임을 등록하려면 먼저 로그인해 주세요.', [
+        { text: '취소', style: 'cancel' },
+        { text: '로그인', onPress: () => router.push('/login') },
+      ]);
+      return;
+    }
+
+    const canvas = session.preset.operations.find((o) => o.op === 'createCanvas') as
+      | CreateCanvasOp
+      | undefined;
+    if (!canvas) {
+      Alert.alert('등록 실패', '프레임 크기를 확인할 수 없어요.');
+      return;
+    }
+
     setBusy(true);
     try {
+      const trimmedName = name.trim();
+      const trimmedDesc = desc.trim();
       const preset = {
         ...session.preset,
         meta: {
           ...session.preset.meta,
-          name: name.trim(),
-          description: desc.trim() || undefined,
+          name: trimmedName,
+          description: trimmedDesc || undefined,
         },
       };
+      // Pack locally first so the "내 프레임" grid still has a copy, and
+      // so the upload just PUTs the same archive the user sees on disk.
       const path = await packPreset({
         preset,
-        thumbnailUri: session.thumbnailUri || undefined,
+        thumbnailUri: session.thumbnailUri,
+      });
+      const frame = await uploadFrame({
+        presetUri: path,
+        thumbnailUri: session.thumbnailUri,
+        name: trimmedName,
+        description: trimmedDesc || undefined,
+        width: canvas.width,
+        height: canvas.height,
       });
       EditorSession.clear();
-      router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
-    } catch (e) {
+      router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
+    } catch (e: any) {
       console.warn('register failed', e);
+      Alert.alert('등록 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
     } finally {
       setBusy(false);
     }
