@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isSignedIn } from '@/api/auth';
 import { deleteFrame, toggleLike } from '@/api/frames';
 import { useCurrentUser } from '@/api/session';
+import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
+import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { useFrameDetail } from '@/hooks/useFrameDetail';
@@ -222,56 +224,17 @@ export default function FrameDetail() {
             <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
           )}
           <Text style={styles.frameDate}>{updatedDate} 수정</Text>
-          {serverFrame && (
-            <View style={styles.statsRow}>
-              <Pressable
-                style={styles.statChip}
-                onPress={handleToggleLike}
-                accessibilityLabel={serverFrame.likedByMe ? '좋아요 해제' : '좋아요'}>
-                <Icon
-                  name={serverFrame.likedByMe ? 'heart-fill' : 'heart'}
-                  size={14}
-                  color={serverFrame.likedByMe ? ThemeA.accent : ThemeA.ink2}
-                />
-                <Text style={styles.statText}>{serverFrame.likeCount}</Text>
-              </Pressable>
-              <View style={styles.statChip}>
-                <Icon name="download" size={14} color={ThemeA.ink2} />
-                <Text style={styles.statText}>{serverFrame.downloadCount}</Text>
-              </View>
-            </View>
-          )}
+          {serverFrame && <FrameStatsRow frame={serverFrame} onToggleLike={handleToggleLike} />}
         </View>
 
-        <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.six, gap: 12 }}>
-          <Pressable style={styles.shootBtn} onPress={shootFrame}>
-            <Icon name="camera" size={18} color="#fff" />
-            <Text style={styles.shootBtnText}>촬영하기</Text>
-          </Pressable>
-          <Pressable style={styles.editBtn} onPress={editFrame}>
-            <Icon name="pen" size={18} color={ThemeA.ink} />
-            <Text style={styles.editBtnText}>수정하기</Text>
-          </Pressable>
-          <Pressable style={styles.editBtn} onPress={exportFrame}>
-            <Icon name="share" size={18} color={ThemeA.ink} />
-            <Text style={styles.editBtnText}>파일로 내보내기</Text>
-          </Pressable>
-          {canDelete && (
-            <Pressable
-              style={[styles.deleteBtn, deleting && { opacity: 0.5 }]}
-              onPress={handleDelete}
-              disabled={deleting}>
-              {deleting ? (
-                <ActivityIndicator color={ThemeA.danger} />
-              ) : (
-                <>
-                  <Icon name="trash" size={18} color={ThemeA.danger} />
-                  <Text style={styles.deleteBtnText}>삭제하기</Text>
-                </>
-              )}
-            </Pressable>
-          )}
-        </View>
+        <FrameDetailActions
+          onShoot={shootFrame}
+          onEdit={editFrame}
+          onExport={exportFrame}
+          onDelete={handleDelete}
+          canDelete={canDelete}
+          deleting={deleting}
+        />
       </ScrollView>
     </View>
   );
@@ -303,51 +266,4 @@ const styles = StyleSheet.create({
   frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },
   frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20, marginTop: 4 },
   frameDate: { fontSize: 11, color: ThemeA.muted, marginTop: 4 },
-  statsRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  statChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-  },
-  statText: { fontSize: 12, color: ThemeA.ink, fontWeight: '600' },
-  shootBtn: {
-    backgroundColor: ThemeA.accent,
-    borderRadius: Radii.pill,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  shootBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  editBtn: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.pill,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-  },
-  editBtnText: { color: ThemeA.ink, fontWeight: '700', fontSize: 15 },
-  deleteBtn: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.pill,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: ThemeA.danger,
-  },
-  deleteBtnText: { color: ThemeA.danger, fontWeight: '700', fontSize: 15 },
 });
