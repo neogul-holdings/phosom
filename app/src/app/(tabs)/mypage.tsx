@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { listMyFrames, type Frame } from '@/api/frames';
 import { signOut, useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
@@ -57,6 +58,7 @@ export default function MyPage() {
     }
   }, [params.tab]);
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
+  const [myFrames, setMyFrames] = useState<Frame[] | null>(null);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
@@ -105,7 +107,19 @@ export default function MyPage() {
       reloadLocalFrames();
       listCapturedPhotos().then(setPhotos);
       listBookmarkedFrames().then(setBookmarks);
-    }, [reloadLocalFrames]),
+      if (user) {
+        // Server frames owned by the caller. A failure (token expired,
+        // offline) falls back to the local list rather than blanking the tab.
+        listMyFrames({ size: 50 })
+          .then((p) => setMyFrames(p.items))
+          .catch((err) => {
+            console.warn('mypage: mine fetch failed', err);
+            setMyFrames(null);
+          });
+      } else {
+        setMyFrames(null);
+      }
+    }, [reloadLocalFrames, user]),
   );
 
   const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
@@ -166,7 +180,7 @@ export default function MyPage() {
                 <Text style={styles.name}>{user.name}</Text>
                 <Text style={styles.handle}>{user.email}</Text>
                 <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
-                  <ProfileStat n={localFrames.length} label="프레임" />
+                  <ProfileStat n={myFrames?.length ?? 0} label="프레임" />
                   <ProfileStat n={bookmarks.length} label="책갈피" />
                   <ProfileStat n={photos.length} label="촬영" />
                 </View>
@@ -185,7 +199,7 @@ export default function MyPage() {
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          <StatCard num={localFrames.length} label="만든 프레임" />
+          <StatCard num={myFrames?.length ?? localFrames.length} label="만든 프레임" />
           <StatCard num={bookmarks.length} label="책갈피" />
           <StatCard num={photos.length} label="촬영 수" />
         </View>
@@ -218,19 +232,31 @@ export default function MyPage() {
         </View>
 
         <View style={styles.grid}>
-          {tab === 'frames' &&
-            (localFrames.length === 0 ? (
-              <EmptyState icon="layers" label="아직 만든 프레임이 없어요" />
-            ) : (
-              localFrames.map((frame) => (
+          {tab === 'frames' && (() => {
+            // Signed-in users see their server-hosted uploads; anonymous
+            // (or offline) users fall back to the local preset index.
+            if (myFrames && myFrames.length > 0) {
+              return myFrames.map((frame) => (
+                <GridTile
+                  key={frame.id}
+                  name={frame.name}
+                  thumbnailUri={frame.thumbnailUrl}
+                  onPress={() => openFrameDetail({ presetId: frame.id })}
+                />
+              ));
+            }
+            if (!user && localFrames.length > 0) {
+              return localFrames.map((frame) => (
                 <GridTile
                   key={frame.presetPath}
                   name={frame.name}
                   thumbnailUri={frame.thumbnailUri}
                   onPress={() => openFrameDetail({ presetPath: frame.presetPath })}
                 />
-              ))
-            ))}
+              ));
+            }
+            return <EmptyState icon="layers" label="아직 만든 프레임이 없어요" />;
+          })()}
 
           {tab === 'photos' &&
             (photos.length === 0 ? (
