@@ -5,6 +5,8 @@ import com.phosom.domain.asset.service.AssetService;
 import com.phosom.domain.auth.service.AuthService;
 import com.phosom.domain.frame.dto.FrameResponse;
 import com.phosom.domain.frame.service.FrameService;
+import com.phosom.domain.photo.dto.PhotoResponse;
+import com.phosom.domain.photo.service.PhotoService;
 import com.phosom.domain.user.dto.NicknameAvailabilityResponse;
 import com.phosom.domain.user.dto.UpdateProfileRequest;
 import com.phosom.domain.user.dto.UserProfileResponse;
@@ -48,6 +50,7 @@ public class UserController {
     private final CookieUtil cookieUtil;
     private final FrameService frameService;
     private final AssetService assetService;
+    private final PhotoService photoService;
 
     @Operation(summary = "내 프로필 조회")
     @GetMapping("/me")
@@ -131,6 +134,15 @@ public class UserController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
         return ApiResponse.success(assetService.getLikedAssets(authUser.userId(), pageable));
+    }
+
+    @Operation(summary = "내 사진 목록 조회")
+    @GetMapping("/me/photos")
+    public ApiResponse<Page<PhotoResponse>> getMyPhotos(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(photoService.getMyPhotos(authUser.userId(), pageable));
     }
 
     private String extractBearerToken(HttpServletRequest request) {
