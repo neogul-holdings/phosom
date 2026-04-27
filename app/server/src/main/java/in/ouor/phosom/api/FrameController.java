@@ -53,6 +53,21 @@ public class FrameController {
         return ResponseEntity.ok(top.getContent().get(0));
     }
 
+    /** Frames owned by the authenticated caller, newest first. */
+    @GetMapping("/mine")
+    public FrameListResponse mine(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        UUID me = viewerId(jwt);
+        int clamped = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        // listByOwner already sorts by createdAt DESC via repository default.
+        var pageable = PageRequest.of(Math.max(page, 0), clamped);
+        var result = query.listByOwner(me, pageable, me);
+        return new FrameListResponse(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<FrameResponse> detail(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return query.findActiveById(id, viewerId(jwt))
