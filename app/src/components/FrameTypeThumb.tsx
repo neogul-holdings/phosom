@@ -6,7 +6,7 @@ import { ThemeA, Tone } from '@/constants/theme';
 
 type Props = { type: 'empty' | 'polaroid' | 'multi'; tone?: Tone };
 
-export function MiniFramePreview({ type, tone = 'peach' }: Props) {
+export function FrameTypeThumb({ type, tone = 'peach' }: Props) {
   if (type === 'empty') {
     return (
       <View
