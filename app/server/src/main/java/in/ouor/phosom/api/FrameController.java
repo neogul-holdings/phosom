@@ -1,8 +1,10 @@
 package in.ouor.phosom.api;
 
-import in.ouor.phosom.api.dto.FrameDtos.FrameListResponse;
-import in.ouor.phosom.api.dto.FrameDtos.FrameResponse;
+import in.ouor.phosom.api.dto.FrameDtos.*;
+import in.ouor.phosom.service.FrameInteractionService;
 import in.ouor.phosom.service.FrameQueryService;
+import in.ouor.phosom.service.FrameWriteService;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -19,9 +21,13 @@ public class FrameController {
     private static final int MAX_PAGE_SIZE = 50;
 
     private final FrameQueryService query;
+    private final FrameWriteService write;
+    private final FrameInteractionService interact;
 
-    public FrameController(FrameQueryService query) {
+    public FrameController(FrameQueryService query, FrameWriteService write, FrameInteractionService interact) {
         this.query = query;
+        this.write = write;
+        this.interact = interact;
     }
 
     /** Feed / explore — active frames, newest first. */
@@ -52,6 +58,54 @@ public class FrameController {
         return query.findActiveById(id, viewerId(jwt))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Request a pair of presigned PUT URLs for the preset + thumbnail. */
+    @PostMapping("/upload-urls")
+    public UploadUrlsResponse uploadUrls() {
+        return write.issueUploadUrls();
+    }
+
+    /** Finalize an upload — client must have already PUT to both presigned URLs. */
+    @PostMapping
+    public FrameResponse create(@Valid @RequestBody CreateFrameRequest req, @AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = viewerId(jwt);
+        var frame = write.create(ownerId, req);
+        return query.findActiveById(frame.getId(), ownerId)
+                .orElseThrow(() -> new IllegalStateException("Frame just created but not found"));
+    }
+
+    /** Owner-only: edit name/description. Returns the fresh detail view. */
+    @PatchMapping("/{id}")
+    public FrameResponse update(@PathVariable UUID id,
+                                @Valid @RequestBody UpdateFrameRequest req,
+                                @AuthenticationPrincipal Jwt jwt) {
+        UUID callerId = viewerId(jwt);
+        write.update(callerId, id, req);
+        return query.findActiveById(id, callerId)
+                .orElseThrow(() -> new IllegalStateException("Frame just updated but not found"));
+    }
+
+    /** Owner-only: soft delete (hides from every listing, keeps R2 objects). */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        write.softDelete(viewerId(jwt), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Toggle like for the authenticated user. Idempotent in effect: calling twice lands you back where you started. */
+    @PostMapping("/{id}/like")
+    public LikeResponse toggleLike(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return interact.toggleLike(viewerId(jwt), id);
+    }
+
+    /**
+     * Record a download and hand back a presigned GET URL for the preset file.
+     * Public: {@code jwt} is null for anonymous downloads, which are still counted.
+     */
+    @PostMapping("/{id}/download")
+    public DownloadResponse download(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return interact.recordDownload(id, viewerId(jwt));
     }
 
     private static Sort sortFor(String key) {
