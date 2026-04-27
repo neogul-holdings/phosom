@@ -1,6 +1,7 @@
 package in.ouor.phosom.api;
 
 import in.ouor.phosom.api.dto.FrameDtos.*;
+import in.ouor.phosom.service.FrameInteractionService;
 import in.ouor.phosom.service.FrameQueryService;
 import in.ouor.phosom.service.FrameWriteService;
 import jakarta.validation.Valid;
@@ -21,10 +22,12 @@ public class FrameController {
 
     private final FrameQueryService query;
     private final FrameWriteService write;
+    private final FrameInteractionService interact;
 
-    public FrameController(FrameQueryService query, FrameWriteService write) {
+    public FrameController(FrameQueryService query, FrameWriteService write, FrameInteractionService interact) {
         this.query = query;
         this.write = write;
+        this.interact = interact;
     }
 
     /** Feed / explore — active frames, newest first. */
@@ -88,6 +91,21 @@ public class FrameController {
     public ResponseEntity<Void> delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         write.softDelete(viewerId(jwt), id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Toggle like for the authenticated user. Idempotent in effect: calling twice lands you back where you started. */
+    @PostMapping("/{id}/like")
+    public LikeResponse toggleLike(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return interact.toggleLike(viewerId(jwt), id);
+    }
+
+    /**
+     * Record a download and hand back a presigned GET URL for the preset file.
+     * Public: {@code jwt} is null for anonymous downloads, which are still counted.
+     */
+    @PostMapping("/{id}/download")
+    public DownloadResponse download(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return interact.recordDownload(id, viewerId(jwt));
     }
 
     private static Sort sortFor(String key) {

@@ -67,4 +67,8 @@ public final class FrameDtos {
     }
 
     public record FrameListResponse(List<FrameResponse> items, long totalElements, int page, int size) {}
+
+    public record LikeResponse(boolean liked, int likeCount) {}
+
+    public record DownloadResponse(String presetUrl, long expiresInSeconds, int downloadCount) {}
 }
