@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { listMyFrames, type Frame } from '@/api/frames';
+import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
 import { signOut, useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
@@ -124,6 +124,32 @@ export default function MyPage() {
 
   const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
     router.push({ pathname: '/frame-detail', params });
+
+  const confirmDeleteMyFrame = (frame: Frame) => {
+    Alert.alert(
+      '프레임 삭제',
+      `"${frame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            // Optimistic drop — if the server rejects we refetch to restore.
+            setMyFrames((prev) => (prev ? prev.filter((f) => f.id !== frame.id) : prev));
+            try {
+              await deleteFrame(frame.id);
+            } catch (e: any) {
+              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+              listMyFrames({ size: 50 })
+                .then((p) => setMyFrames(p.items))
+                .catch(() => {});
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <>
@@ -242,6 +268,7 @@ export default function MyPage() {
                   name={frame.name}
                   thumbnailUri={frame.thumbnailUrl}
                   onPress={() => openFrameDetail({ presetId: frame.id })}
+                  onLongPress={() => confirmDeleteMyFrame(frame)}
                 />
               ));
             }

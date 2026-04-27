@@ -15,8 +15,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isSignedIn } from '@/api/auth';
-import { getFrame, toggleLike, type Frame } from '@/api/frames';
+import { deleteFrame, getFrame, toggleLike, type Frame } from '@/api/frames';
 import { resolveServerPresetUri } from '@/api/presetDownload';
+import { useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { isBookmarked, toggleBookmark } from '@/lib/bookmarks';
@@ -35,8 +36,11 @@ export default function FrameDetail() {
   const [error, setError] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrame] = useState<Frame | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const user = useCurrentUser();
 
   const isServerFrame = !!presetId && !hasBundledPresetById(presetId);
+  const canDelete = !!serverFrame && !!user && serverFrame.owner.id === user.id;
 
   useEffect(() => {
     // Only server-hosted frames carry like/download counters. Bundled
@@ -165,6 +169,32 @@ export default function FrameDetail() {
     });
   };
 
+  const handleDelete = () => {
+    if (!serverFrame || deleting) return;
+    Alert.alert(
+      '프레임 삭제',
+      `"${serverFrame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteFrame(serverFrame.id);
+              router.back();
+            } catch (e: any) {
+              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+            } finally {
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const exportFrame = async () => {
     if (!resolvedPath) return;
     try {
@@ -273,6 +303,21 @@ export default function FrameDetail() {
             <Icon name="share" size={18} color={ThemeA.ink} />
             <Text style={styles.editBtnText}>파일로 내보내기</Text>
           </Pressable>
+          {canDelete && (
+            <Pressable
+              style={[styles.deleteBtn, deleting && { opacity: 0.5 }]}
+              onPress={handleDelete}
+              disabled={deleting}>
+              {deleting ? (
+                <ActivityIndicator color={ThemeA.danger} />
+              ) : (
+                <>
+                  <Icon name="trash" size={18} color={ThemeA.danger} />
+                  <Text style={styles.deleteBtnText}>삭제하기</Text>
+                </>
+              )}
+            </Pressable>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -340,4 +385,16 @@ const styles = StyleSheet.create({
     borderColor: ThemeA.line,
   },
   editBtnText: { color: ThemeA.ink, fontWeight: '700', fontSize: 15 },
+  deleteBtn: {
+    backgroundColor: ThemeA.card,
+    borderRadius: Radii.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: ThemeA.danger,
+  },
+  deleteBtnText: { color: ThemeA.danger, fontWeight: '700', fontSize: 15 },
 });
