@@ -44,6 +44,17 @@ export function listFrames(params: { page?: number; size?: number; sort?: FrameS
   return request<FramePage>(`/api/frames${suffix ? `?${suffix}` : ''}`);
 }
 
+/** Frames uploaded by the signed-in user. 401 if anonymous. */
+export function listMyFrames(params: { page?: number; size?: number } = {}): Promise<FramePage> {
+  const qs = new URLSearchParams();
+  if (params.page !== undefined) qs.set('page', String(params.page));
+  if (params.size !== undefined) qs.set('size', String(params.size));
+  const suffix = qs.toString();
+  return request<FramePage>(`/api/frames/mine${suffix ? `?${suffix}` : ''}`, {
+    requireAuth: true,
+  });
+}
+
 export function getFeaturedFrame(): Promise<Frame | null> {
   // 204 comes back as undefined from request<T>. Normalize to null for callers.
   return request<Frame | undefined>('/api/frames/featured').then((f) => f ?? null);
