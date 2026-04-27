@@ -7,7 +7,7 @@
 // Android emulator talking to a local server. The trailing slash is
 // stripped so callers can build paths with a leading "/api/...".
 
-import { getAccessToken } from './auth';
+import { getAccessToken, refreshAccessToken } from './auth';
 
 const RAW_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, '');
@@ -43,24 +43,44 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   if (!API_BASE_URL) {
     throw new Error('EXPO_PUBLIC_API_BASE_URL is not configured — set it in app.json > expo.extra or your env.');
   }
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const attachAuth = opts.auth !== false;
+  const url = `${API_BASE_URL}${path}`;
 
-  if (opts.auth !== false) {
-    const token = await getAccessToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    } else if (opts.requireAuth) {
-      throw new ApiError(401, null, 'Not signed in');
-    }
+  const send = async (token: string | null) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(url, {
+      method: opts.method ?? 'GET',
+      headers,
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      signal: opts.signal,
+    });
+  };
+
+  let token: string | null = null;
+  if (attachAuth) {
+    token = await getAccessToken();
+    if (!token && opts.requireAuth) throw new ApiError(401, null, 'Not signed in');
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    method: opts.method ?? 'GET',
-    headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    signal: opts.signal,
-  });
+  let res = await send(token);
+
+  // On 401 with an attached access token, try refresh once and retry.
+  // Public endpoints also return 401 when a stale token is attached, so
+  // retrying without a token would mask the fact that we've silently
+  // been signed out — refresh is the right recovery for both cases.
+  if (res.status === 401 && attachAuth && token) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      res = await send(refreshed);
+    } else if (opts.requireAuth) {
+      throw new ApiError(401, null, 'Session expired');
+    } else {
+      // Refresh failed but this call didn't require auth — retry anonymously.
+      res = await send(null);
+    }
+  }
 
   if (res.status === 204) return undefined as T;
 
