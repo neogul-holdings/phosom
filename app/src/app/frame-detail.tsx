@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,15 +15,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isSignedIn } from '@/api/auth';
-import { deleteFrame, getFrame, toggleLike, type Frame } from '@/api/frames';
-import { resolveServerPresetUri } from '@/api/presetDownload';
+import { deleteFrame, toggleLike } from '@/api/frames';
 import { useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
-import { isBookmarked, toggleBookmark } from '@/lib/bookmarks';
-import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
+import { useFrameDetail } from '@/hooks/useFrameDetail';
+import { toggleBookmark } from '@/lib/bookmarks';
 import { CreateCanvasOp } from '@/lib/operations';
-import { LoadedPreset, loadPreset } from '@/lib/preset';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
@@ -31,34 +29,19 @@ export default function FrameDetail() {
     presetPath?: string;
     presetId?: string;
   }>();
-  const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
-  const [resolvedPath, setResolvedPath] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [bookmarked, setBookmarked] = useState(false);
-  const [serverFrame, setServerFrame] = useState<Frame | null>(null);
+  const {
+    loaded,
+    resolvedPath,
+    error,
+    serverFrame,
+    setServerFrame,
+    bookmarked,
+    setBookmarked,
+  } = useFrameDetail({ presetId, presetPath });
   const [deleting, setDeleting] = useState(false);
   const user = useCurrentUser();
 
-  const isServerFrame = !!presetId && !hasBundledPresetById(presetId);
   const canDelete = !!serverFrame && !!user && serverFrame.owner.id === user.id;
-
-  useEffect(() => {
-    // Only server-hosted frames carry like/download counters. Bundled
-    // presets render without the stats strip.
-    if (!presetId || !isServerFrame) {
-      setServerFrame(null);
-      return;
-    }
-    let cancelled = false;
-    getFrame(presetId)
-      .then((f) => {
-        if (!cancelled) setServerFrame(f);
-      })
-      .catch((err) => console.warn('frame-detail: metadata fetch failed', err));
-    return () => {
-      cancelled = true;
-    };
-  }, [presetId, isServerFrame]);
 
   const handleToggleLike = async () => {
     if (!serverFrame) return;
@@ -88,12 +71,6 @@ export default function FrameDetail() {
     }
   };
 
-  useEffect(() => {
-    const target = presetId ? { presetId } : presetPath ? { presetPath } : null;
-    if (!target) return;
-    isBookmarked(target).then(setBookmarked);
-  }, [presetId, presetPath]);
-
   const handleToggleBookmark = async () => {
     const target = presetId
       ? { presetId }
@@ -106,32 +83,6 @@ export default function FrameDetail() {
     const next = await toggleBookmark(target);
     setBookmarked(next);
   };
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const path =
-          presetPath ??
-          (presetId
-            ? hasBundledPresetById(presetId)
-              ? await resolveBundledPresetUri(presetId)
-              : await resolveServerPresetUri(presetId)
-            : null);
-        if (!path) return;
-        const result = await loadPreset(path);
-        if (cancelled) return;
-        setResolvedPath(path);
-        setLoaded(result);
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message ?? '불러오기 실패');
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [presetPath, presetId]);
 
   if (error) {
     return (
