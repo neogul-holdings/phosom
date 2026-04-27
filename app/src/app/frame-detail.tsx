@@ -16,8 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { resolveServerPresetUri } from '@/api/presetDownload';
 import { isBookmarked, toggleBookmark } from '@/lib/bookmarks';
-import { resolveBundledPresetUri } from '@/lib/bundledPresets';
+import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { CreateCanvasOp } from '@/lib/operations';
 import { LoadedPreset, loadPreset } from '@/lib/preset';
 
@@ -55,7 +56,13 @@ export default function FrameDetail() {
     let cancelled = false;
     async function load() {
       try {
-        const path = presetPath ?? (presetId ? await resolveBundledPresetUri(presetId) : null);
+        const path =
+          presetPath ??
+          (presetId
+            ? hasBundledPresetById(presetId)
+              ? await resolveBundledPresetUri(presetId)
+              : await resolveServerPresetUri(presetId)
+            : null);
         if (!path) return;
         const result = await loadPreset(path);
         if (cancelled) return;
