@@ -586,12 +586,7 @@ logs/
 # Claude Code worktrees
 .claude/
 
-# Server (Spring Boot)
-/server/build/
-/server/.gradle/
-/server/.idea/
-/server/*.iml
-/server/out/
-/server/.env
-/server/logs/
-/server/postgres_data/
+# App-internal server local state
+/app/server/.env
+/app/server/logs/
+/app/server/postgres_data/
