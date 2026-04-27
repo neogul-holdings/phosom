@@ -1,6 +1,6 @@
 import { Image as ExpoImage } from 'expo-image';
-import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -30,24 +30,31 @@ export default function ExploreScreen() {
   const [picks, setPicks] = useState<FrameSummary[]>([]);
   const [grid, setGrid] = useState<FrameSummary[]>([]);
 
-  useEffect(() => {
-    // "Editor picks" is a top-of-fold strip of popular frames until
-    // the server gains a real curation endpoint.
-    listFrames({ size: 10, sort: 'popular' })
-      .then((p) => setPicks(p.items.map(toFrameSummary)))
-      .catch((err) => console.warn('explore: picks failed', err));
-  }, []);
-
-  useEffect(() => {
-    // Category chips currently only drive sort order — the server
-    // doesn't filter by category yet, so layout-style chips
-    // ('폴라로이드', '3컷' etc.) fall through to the default feed.
-    // When a category field lands server-side, add it here.
-    const sort: FrameSort = cat === '인기' ? 'popular' : 'newest';
-    listFrames({ size: 30, sort })
-      .then((p) => setGrid(p.items.map(toFrameSummary)))
-      .catch((err) => console.warn('explore: grid failed', err));
-  }, [cat]);
+  useFocusEffect(
+    useCallback(() => {
+      // Refetch on focus so server-side changes (new uploads, deletions)
+      // are reflected when the user returns from detail.
+      // Category chips currently only drive sort order — the server
+      // doesn't filter by category yet, so layout-style chips
+      // ('폴라로이드', '3컷' etc.) fall through to the default feed.
+      // When a category field lands server-side, add it here.
+      const sort: FrameSort = cat === '인기' ? 'popular' : 'newest';
+      let cancelled = false;
+      listFrames({ size: 10, sort: 'popular' })
+        .then((p) => {
+          if (!cancelled) setPicks(p.items.map(toFrameSummary));
+        })
+        .catch((err) => console.warn('explore: picks failed', err));
+      listFrames({ size: 30, sort })
+        .then((p) => {
+          if (!cancelled) setGrid(p.items.map(toFrameSummary));
+        })
+        .catch((err) => console.warn('explore: grid failed', err));
+      return () => {
+        cancelled = true;
+      };
+    }, [cat]),
+  );
 
   // Split into two columns, keeping `tall` items in their natural position.
   const columns = useMemo(() => {
