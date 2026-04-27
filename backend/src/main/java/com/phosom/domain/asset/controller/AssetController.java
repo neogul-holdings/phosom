@@ -16,7 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,63 +29,63 @@ public class AssetController {
 
     @Operation(summary = "전체 공개 에셋 목록 조회")
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<AssetResponse>>> getPublicAssets(
+    public ApiResponse<Page<AssetResponse>> getPublicAssets(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(assetService.getPublicAssets(pageable)));
+        return ApiResponse.success(assetService.getPublicAssets(pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")
+    @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
-    public ResponseEntity<ApiResponse<AssetResponse>> createAsset(
+    public ApiResponse<AssetResponse> createAsset(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
             @RequestBody @Valid AssetCreateRequest request
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(assetService.createAsset(authUser.userId(), request)));
+        return ApiResponse.success(assetService.createAsset(authUser.userId(), request));
     }
 
     @Operation(summary = "에셋 삭제", description = "본인 에셋만 삭제 가능하다.")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteAsset(
+    public ApiResponse<Void> deleteAsset(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
             @PathVariable Long id
     ) {
         assetService.deleteAsset(authUser.userId(), id);
-        return ResponseEntity.ok(ApiResponse.success());
+        return ApiResponse.success();
     }
 
     @Operation(summary = "에셋 정보 수정", description = "본인 에셋만 수정 가능하다.")
     @PatchMapping("/{id}")
-    public ResponseEntity<ApiResponse<AssetResponse>> updateAsset(
+    public ApiResponse<AssetResponse> updateAsset(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
             @PathVariable Long id,
             @RequestBody AssetUpdateRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(assetService.updateAsset(authUser.userId(), id, request)));
+        return ApiResponse.success(assetService.updateAsset(authUser.userId(), id, request));
     }
 
     @Operation(summary = "에셋 찜하기")
     @PostMapping("/{id}/likes")
-    public ResponseEntity<ApiResponse<Void>> likeAsset(
+    public ApiResponse<Void> likeAsset(
             @PathVariable("id") Long assetId,
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser) {
         assetService.like(authUser.userId(), assetId);
-        return ResponseEntity.ok(ApiResponse.success());
+        return ApiResponse.success();
     }
 
     @Operation(summary = "에셋 찜 취소")
     @DeleteMapping("/{id}/likes")
-    public ResponseEntity<ApiResponse<Void>> unlikeAsset(
+    public ApiResponse<Void> unlikeAsset(
             @PathVariable("id") Long assetId,
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser) {
         assetService.unlike(authUser.userId(), assetId);
-        return ResponseEntity.ok(ApiResponse.success());
+        return ApiResponse.success();
     }
 
 }

@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,12 +29,12 @@ public class FileController {
                     "업로드 후 반환된 fileUrl을 프레임·에셋 등록 API에 사용한다."
     )
     @GetMapping("/presigned-url")
-    public ResponseEntity<ApiResponse<PresignedUrlResponse>> getPresignedUrl(
+    public ApiResponse<PresignedUrlResponse> getPresignedUrl(
             @RequestParam ImagePrefix prefix,
             @RequestParam String contentType,
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser    ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                fileService.generatePresignedUrl(prefix, contentType, authUser.userId())));
+        return ApiResponse.success(
+                fileService.generatePresignedUrl(prefix, contentType, authUser.userId()));
     }
 }

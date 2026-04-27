@@ -14,7 +14,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -72,14 +71,13 @@ public class FrameController {
     }
 
     @Operation(summary = "프레임 신규 등록", description = "캔버스 JSON, 썸네일 이미지 URL, 메타정보를 포함해 프레임을 등록한다.")
+    @ResponseStatus(HttpStatus.CREATED)
     @PostMapping
-    public ResponseEntity<ApiResponse<FrameCreateResponse>> createFrame(
+    public ApiResponse<FrameCreateResponse> createFrame(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
             @RequestBody @Valid FrameCreateRequest request) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(ApiResponse.success(frameService.createFrame(authUser.userId(), request)));
+        return ApiResponse.success(frameService.createFrame(authUser.userId(), request));
     }
 
     @Operation(summary = "특정 프레임 상세 조회", description = "비로그인 시 찜 여부는 false로 반환된다.")
