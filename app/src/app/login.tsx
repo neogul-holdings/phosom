@@ -1,13 +1,17 @@
 // Google sign-in screen.
 //
-// Uses expo-auth-session's Google helper in ID-token mode — the server
-// verifies the token itself, so we never hold a Google access token or
-// hit Google APIs beyond auth. On success we route back to wherever
-// the user came from (or tabs root).
+// Uses @react-native-google-signin/google-signin — the native SDK path.
+// The browser-based expo-auth-session flow doesn't work in standalone
+// Android builds because Google only accepts https redirect URIs on
+// Web OAuth clients, not the custom app scheme. The native SDK uses
+// the Android client ID directly (matched on SHA-1 + package) and
+// hands us an ID token we forward to the server as-is.
 
-import * as Google from 'expo-auth-session/providers/google';
-import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import {
+  GoogleSignin,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,41 +27,52 @@ import { loginWithGoogle } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
-WebBrowser.maybeCompleteAuthSession();
+// Configure once at module load. The webClientId is what the server
+// verifies tokens against — even on Android/iOS, Google signs the ID
+// token with this audience when we pass it here.
+GoogleSignin.configure({
+  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+  offlineAccess: false,
+});
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const [exchanging, setExchanging] = useState(false);
-
-  const [, response, promptAsync] = Google.useIdTokenAuthRequest({
-    // Client IDs come from EAS/app config; left as env for now so the
-    // same bundle works across dev/prod without a rebuild.
-    clientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-    iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-    androidClientId: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID,
-  });
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (response?.type !== 'success') return;
-    const idToken = response.params.id_token;
-    if (!idToken) {
-      Alert.alert('로그인 실패', 'Google에서 ID 토큰을 받지 못했어요.');
-      return;
-    }
-    setExchanging(true);
-    loginWithGoogle(idToken)
-      .then(() => {
-        if (redirect) router.replace(redirect as any);
-        else router.replace('/(tabs)');
-      })
-      .catch((e: any) => {
-        Alert.alert('로그인 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-      })
-      .finally(() => setExchanging(false));
-  }, [response, redirect]);
+    // Warn early if a device is missing Google Play Services — the
+    // SDK throws a confusing error mid-sign-in otherwise.
+    GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }).catch(() => {});
+  }, []);
 
-  const busy = exchanging || response?.type === 'success';
+  const handleSignIn = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const res = await GoogleSignin.signIn();
+      // v13+ returns { type, data }; older returns the userInfo directly.
+      const idToken =
+        (res as any)?.data?.idToken ?? (res as any)?.idToken ?? null;
+      if (!idToken) {
+        Alert.alert('로그인 실패', 'Google에서 ID 토큰을 받지 못했어요.');
+        return;
+      }
+      await loginWithGoogle(idToken);
+      router.replace('/(tabs)');
+    } catch (e: any) {
+      if (e?.code === statusCodes.SIGN_IN_CANCELLED) return;
+      if (e?.code === statusCodes.IN_PROGRESS) return;
+      if (e?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert('Google Play 서비스 필요', '이 기기에서는 Google 로그인을 사용할 수 없어요.');
+        return;
+      }
+      Alert.alert('로그인 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
@@ -74,7 +89,7 @@ export default function LoginScreen() {
         <Pressable
           style={[styles.googleBtn, busy && { opacity: 0.6 }]}
           disabled={busy}
-          onPress={() => promptAsync()}>
+          onPress={handleSignIn}>
           {busy ? (
             <ActivityIndicator color={ThemeA.ink} />
           ) : (
