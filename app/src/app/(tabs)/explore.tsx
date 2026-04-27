@@ -1,4 +1,3 @@
-import { Image as ExpoImage } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -13,9 +12,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toFrameSummary } from '@/api/adapters';
 import { FrameSort, listFrames } from '@/api/frames';
 import { FrameSummary } from '@/api/mockApi';
+import { EditorPickCard } from '@/components/explore/EditorPickCard';
+import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { Icon } from '@/components/Icon';
-import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
-import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { Spacing, ThemeA } from '@/constants/theme';
 
 const CATS = ['전체', '인기', '최신', '폴라로이드', '3컷', '2컷', '밈', '카드형'];
 
@@ -117,19 +117,7 @@ export default function ExploreScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
           {picks.map((p, i) => (
-            <Pressable key={p.id} style={{ width: 120 }} onPress={() => openFrame(p)}>
-              {p.thumbnail ? (
-                <ExpoImage
-                  source={p.thumbnail}
-                  style={{ width: 120, height: 160, borderRadius: Radii.lg }}
-                  contentFit="cover"
-                />
-              ) : (
-                <PhotoPlaceholder w={120} h={160} tone={p.tone} radius={Radii.lg} label={`pick-${i + 1}`} />
-              )}
-              <Text style={styles.pickTitle}>{p.title}</Text>
-              <Text style={styles.pickAuthor}>{p.author}</Text>
-            </Pressable>
+            <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
           ))}
         </ScrollView>
       </View>
@@ -139,42 +127,12 @@ export default function ExploreScreen() {
         {columns.map((col, ci) => (
           <View key={ci} style={{ flex: 1, gap: 10 }}>
             {col.map((f) => (
-              <GridCard key={f.id} frame={f} />
+              <ExploreGridCard key={f.id} frame={f} onPress={() => openFrame(f)} />
             ))}
           </View>
         ))}
       </View>
     </ScrollView>
-  );
-}
-
-function GridCard({ frame }: { frame: FrameSummary }) {
-  const h = frame.tall ? 280 : 170;
-  return (
-    <Pressable style={styles.card} onPress={() => openFrame(frame)}>
-      {frame.thumbnail ? (
-        <ExpoImage
-          source={frame.thumbnail}
-          style={{ width: '100%', height: h }}
-          contentFit="cover"
-        />
-      ) : (
-        <PhotoPlaceholder
-          w="100%"
-          h={h}
-          tone={frame.tone}
-          radius={0}
-          label={frame.layout}
-        />
-      )}
-      <View style={{ padding: 10 }}>
-        <Text style={styles.cardTitle}>{frame.title}</Text>
-        {frame.author ? (
-          <Text style={styles.cardAuthor} numberOfLines={1}>{frame.author}</Text>
-        ) : null}
-        <Text style={styles.cardMeta}>♡ {frame.likes}</Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -206,16 +164,4 @@ const styles = StyleSheet.create({
   chipIdle: { backgroundColor: ThemeA.card, borderWidth: 1, borderColor: ThemeA.line },
   chipText: { fontSize: 13, fontWeight: '500' },
   sectionCaption: { fontSize: 13, color: ThemeA.ink2 },
-  pickTitle: { fontSize: 12, fontWeight: '700', color: ThemeA.ink, marginTop: 6 },
-  pickAuthor: { fontSize: 11, color: ThemeA.ink2 },
-  card: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-  },
-  cardTitle: { fontSize: 12, fontWeight: '700', color: ThemeA.ink },
-  cardAuthor: { fontSize: 11, color: ThemeA.ink2, marginTop: 2 },
-  cardMeta: { fontSize: 10, color: ThemeA.ink2, marginTop: 2 },
 });
