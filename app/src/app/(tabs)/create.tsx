@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { MiniFramePreview } from '@/components/MiniFramePreview';
+import { FrameTypeThumb } from '@/components/FrameTypeThumb';
 import { Radii, Spacing, ThemeA, Tone } from '@/constants/theme';
 
 type TypeItem = {
@@ -56,7 +56,7 @@ export default function CreateStep1() {
             style={styles.typeCard}
             onPress={() => router.push(`/create-layout?type=${t.id}`)}>
             <View style={styles.typePreview}>
-              <MiniFramePreview type={t.id} tone={t.tone} />
+              <FrameTypeThumb type={t.id} tone={t.tone} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.typeTitle}>{t.title}</Text>

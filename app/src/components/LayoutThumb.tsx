@@ -16,7 +16,7 @@ type Props = {
   customH?: number;
 };
 
-export function LayoutPreview({
+export function LayoutThumb({
   render,
   selected = false,
   customW = 3,

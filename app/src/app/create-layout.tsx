@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { LayoutPreview } from '@/components/LayoutPreview';
+import { LayoutThumb } from '@/components/LayoutThumb';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
 type Render =
@@ -118,7 +118,7 @@ export default function CreateLayoutScreen() {
                       },
                     ]}>
                     <View style={{ height: 80, alignItems: 'center', justifyContent: 'center' }}>
-                      <LayoutPreview
+                      <LayoutThumb
                         render={l.render}
                         selected={isSel}
                         customW={customW}
