@@ -25,7 +25,7 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { useFrameDetail } from '@/hooks/useFrameDetail';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
-import { CreateCanvasOp } from '@/lib/operations';
+import { getCanvasOp } from '@/lib/operations';
 import { deletePreset, PRESETS_DIR } from '@/lib/preset';
 
 export default function FrameDetail() {
@@ -91,9 +91,7 @@ export default function FrameDetail() {
       promptLogin('게시하려면 먼저 로그인해 주세요.');
       return;
     }
-    const canvasOp = loaded.preset.operations.find((o) => o.op === 'createCanvas') as
-      | CreateCanvasOp
-      | undefined;
+    const canvasOp = getCanvasOp(loaded.preset);
     if (!canvasOp) {
       Alert.alert('게시 실패', '프레임 크기를 확인할 수 없어요.');
       return;
@@ -174,7 +172,7 @@ export default function FrameDetail() {
   }
 
   const { preset, thumbnailUri } = loaded;
-  const canvas = preset.operations.find((o) => o.op === 'createCanvas') as CreateCanvasOp | undefined;
+  const canvas = getCanvasOp(preset);
   const aspectRatio = canvas ? canvas.width / canvas.height : 1;
 
   const editFrame = () => {

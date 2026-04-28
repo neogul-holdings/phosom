@@ -163,6 +163,16 @@ export function getRenderOps(preset: Preset): Exclude<Operation, CreateCanvasOp>
   >[];
 }
 
+/** First (and only) createCanvas op. Returns undefined for malformed presets. */
+export function getCanvasOp(preset: Preset): CreateCanvasOp | undefined {
+  return preset.operations.find((o) => o.op === 'createCanvas') as CreateCanvasOp | undefined;
+}
+
+/** All takeCamera slots in a preset, in operation order. */
+export function getCameraSlots(preset: Preset): TakeCameraOp[] {
+  return preset.operations.filter((o) => o.op === 'takeCamera') as TakeCameraOp[];
+}
+
 export function uid(prefix = 'op') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }

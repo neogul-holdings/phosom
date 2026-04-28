@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
-import { CreateCanvasOp } from '@/lib/operations';
+import { getCanvasOp } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
@@ -41,9 +41,7 @@ export default function FrameRegister() {
       return;
     }
 
-    const canvas = session.preset.operations.find((o) => o.op === 'createCanvas') as
-      | CreateCanvasOp
-      | undefined;
+    const canvas = getCanvasOp(session.preset);
     if (!canvas) {
       Alert.alert('저장 실패', '프레임 크기를 확인할 수 없어요.');
       return;
