@@ -13,7 +13,21 @@ pipeline {
 
         stage('1. Checkout') {
             steps {
-                checkout scm
+                script {
+                    def isMR = env.gitlabActionType == 'MERGE'
+                    if (isMR && env.gitlabSourceBranch) {
+                        checkout([
+                            $class: 'GitSCM',
+                            branches: [[name: "origin/${env.gitlabSourceBranch}"]],
+                            userRemoteConfigs: [[
+                                url: 'https://lab.ssafy.com/s14-final/S14P31F201.git',
+                                credentialsId: 'gitlab-login-token'
+                            ]]
+                        ])
+                    } else {
+                        checkout scm
+                    }
+                }
             }
         }
 
