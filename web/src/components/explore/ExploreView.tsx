@@ -154,7 +154,8 @@ export default function ExploreView({
           setFrames([]);
         });
     } else {
-      fetchApi<any>(`/api/v1/assets?${qs.toString()}`)
+      const endpoint = activeFilter === '전체' ? '/api/v1/assets' : '/api/v1/assets/tags';
+      fetchApi<any>(`${endpoint}?${qs.toString()}`)
         .then(response => {
           const data = (response as any)?.content || response;
           if (Array.isArray(data)) {

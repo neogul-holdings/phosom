@@ -69,7 +69,7 @@ export default function HomeView({
   useEffect(() => {
     fetchApi<any>('/api/v1/banners')
       .then(response => {
-        const data = response?.data || response;
+        const data = response?.content || response?.data || response;
         if (Array.isArray(data)) setBanners(data);
         else console.warn("Banners response is not an array:", response);
       })
@@ -77,7 +77,7 @@ export default function HomeView({
 
     fetchApi<any>('/api/v1/frames')
       .then(response => {
-        const data = response?.data || response;
+        const data = response?.content || response?.data || response;
         if (Array.isArray(data)) setFrames(data);
         else console.warn("Frames response is not an array:", response);
       })
