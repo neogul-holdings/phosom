@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface LikedAssetRepository extends JpaRepository<LikedAsset, LikedAssetId> {
 
     @EntityGraph(attributePaths = {"asset", "asset.creator"})
@@ -22,4 +24,7 @@ public interface LikedAssetRepository extends JpaRepository<LikedAsset, LikedAss
             @Param("userId") Long userId,
             @Param("status") PublicStatus status,
             Pageable pageable);
+
+    @Query("SELECT la.id.assetId FROM LikedAsset la WHERE la.id.userId = :userId AND la.id.assetId IN :assetIds")
+    List<Long> findLikedAssetIdsByUserIdAndAssetIds(@Param("userId") Long userId, @Param("assetIds") List<Long> assetIds);
 }

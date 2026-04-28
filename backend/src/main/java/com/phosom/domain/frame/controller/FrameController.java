@@ -2,6 +2,8 @@ package com.phosom.domain.frame.controller;
 
 import com.phosom.domain.frame.dto.*;
 import com.phosom.domain.frame.service.FrameService;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,18 +32,35 @@ public class FrameController {
     @Operation(summary = "전체 공개 프레임 목록 조회")
     @GetMapping
     public ApiResponse<Page<FrameResponse>> getFrames(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(frameService.getPublicFrames(pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.getPublicFrames(userId, pageable));
     }
 
     @Operation(summary = "태그별 프레임 목록 조회", description = "카테고리명으로 필터링한 공개 프레임 목록을 반환한다.")
     @GetMapping("/tags")
     public ApiResponse<Page<FrameResponse>> getFramesByTag(
             @RequestParam String name,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(frameService.getFramesByTag(name, pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.getFramesByTag(name, userId, pageable));
+    }
+
+    @Operation(
+            summary = "프레임 검색",
+            description = "제목 또는 제작자 닉네임으로 부분 일치 검색한다.")
+    @GetMapping("/search")
+    public ApiResponse<Page<FrameResponse>> searchFrames(
+            @RequestParam String keyword,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        if (keyword == null || keyword.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.searchFrames(keyword.trim(), userId, pageable));
     }
 
     @Operation(summary = "공유 링크용 프레임 조회", description = "shareId(UUID)로 프레임을 조회한다. 비로그인 사용자도 접근 가능.")

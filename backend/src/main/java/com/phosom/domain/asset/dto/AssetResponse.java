@@ -2,24 +2,24 @@ package com.phosom.domain.asset.dto;
 
 import com.phosom.domain.asset.entity.Asset;
 
-import java.time.LocalDateTime;
-
 public record AssetResponse(
         Long id,
+        Long creatorId,
+        String creatorNickname,
         String title,
-        String description,
         String imageUrl,
         String isPublic,
-        LocalDateTime createdAt
+        boolean isLiked
 ) {
-    public static AssetResponse from(Asset asset) {
+    public static AssetResponse from(Asset asset, boolean isLiked) {
         return new AssetResponse(
                 asset.getId(),
+                asset.getCreator().getId(),
+                asset.getCreator().getNickname(),
                 asset.getTitle(),
-                asset.getDescription(),
                 asset.getImageUrl(),
                 asset.getIsPublic().name(),
-                asset.getCreatedAt()
+                isLiked
         );
     }
 }

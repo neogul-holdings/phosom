@@ -2,24 +2,30 @@ package com.phosom.domain.frame.dto;
 
 import com.phosom.domain.frame.entity.Frame;
 
+import java.util.UUID;
+
 public record FrameResponse(
         Long id,
         Long creatorId,
         String creatorNickname,
         String title,
-        String description,
         String imageUrl,
-        Integer price
+        String isPublic,
+        UUID shareId,
+        Integer price,
+        boolean isLiked
 ) {
-    public static FrameResponse from(Frame frame) {
+    public static FrameResponse from(Frame frame, boolean isLiked) {
         return new FrameResponse(
                 frame.getId(),
                 frame.getCreator().getId(),
                 frame.getCreator().getNickname(),
                 frame.getTitle(),
-                frame.getDescription(),
                 frame.getImageUrl(),
-                frame.getPrice()
+                frame.getIsPublic().name(),
+                frame.getShareId(),
+                frame.getPrice(),
+                isLiked
         );
     }
 }

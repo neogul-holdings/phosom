@@ -5,8 +5,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fetchApi } from '@/lib/api';
+import { useAuth } from '@/hooks/auth/useAuth';
+import { useAuthStore } from '@/store/auth';
+import { buildKakaoAuthUrl } from '@/lib/auth/kakao';
+import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 import HomeView from '@/components/home/HomeView';
 import EditorView from '@/components/editor/EditorView';
 import CameraView from '@/components/camera/CameraView';
@@ -20,19 +25,130 @@ import { HomeIcon, EditorIcon, CameraIcon, UserIcon, SearchIcon } from '@/compon
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
 export default function App() {
+  const { isAuthenticated, logout } = useAuth();
+  const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
+  const setWelcomeBannerPending = useAuthStore(
+    (s) => s.setWelcomeBannerPending,
+  );
+
   const [currentView, setCurrentView] = useState<View>('landing');
+  const isHydrated = React.useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedView = sessionStorage.getItem('phosom_current_view');
+      // Always skip landing if we have a saved view other than landing
+      // because landing is the splash page.
+      if (savedView && savedView !== 'landing') {
+        setCurrentView(savedView as View);
+      }
+      isHydrated.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isHydrated.current) {
+      sessionStorage.setItem('phosom_current_view', currentView);
+    }
+  }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const [likedFrames, setLikedFrames] = useState<number[]>([]);
-  const [savedStickerIds, setSavedStickerIds] = useState<string[]>([]);
+  const [savedAssetIds, setSavedAssetIds] = useState<number[]>([]);
+
+  // 로그아웃 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLikedFrames([]);
+      setSavedAssetIds([]);
+    }
+  }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+  const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const intentRestoredRef = useRef(false);
+
+  // 콜백에서 전달된 로그인 에러 메시지를 1회 픽업
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const stored = sessionStorage.getItem(STORAGE_KEYS.LOGIN_ERROR);
+    if (stored) {
+      sessionStorage.removeItem(STORAGE_KEYS.LOGIN_ERROR);
+      setLoginError(stored);
+    }
+  }, []);
+
+  // 로그인 에러 토스트 자동 dismiss
+  useEffect(() => {
+    if (!loginError) return;
+    const t = setTimeout(() => setLoginError(null), 5000);
+    return () => clearTimeout(t);
+  }, [loginError]);
+
+  // 신규 가입 환영 토스트 자동 dismiss
+  useEffect(() => {
+    if (!welcomeBannerPending) return;
+    const t = setTimeout(() => setWelcomeBannerPending(false), 5000);
+    return () => clearTimeout(t);
+  }, [welcomeBannerPending, setWelcomeBannerPending]);
+
+  // 로그인 후 메인 복귀 시 원래 가려던 뷰 복원 (1회만)
+  useEffect(() => {
+    if (!isAuthenticated || intentRestoredRef.current) return;
+    intentRestoredRef.current = true;
+    const raw = sessionStorage.getItem(STORAGE_KEYS.PENDING_INTENT);
+    if (!raw) return;
+    sessionStorage.removeItem(STORAGE_KEYS.PENDING_INTENT);
+    try {
+      const intent = JSON.parse(raw) as {
+        view?: View;
+        action?: 'sticker-upload' | null;
+      };
+      if (intent.view === 'editor' || intent.view === 'mypage') {
+        setEditorInitialAction(intent.action ?? null);
+        setCurrentView(intent.view);
+      }
+    } catch {
+      // 무시
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const useFrameId = searchParams.get('use_frame_id');
+      if (useFrameId) {
+        fetchApi<any>(`/api/v1/frames/${useFrameId}`)
+          .then(res => {
+            const frame = res?.data || res || {};
+            setSavedFrame({
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: '#FFFFFF',
+              type: {
+                id: 'polaroid-standard',
+                name: frame.title || frame.name || '프레임',
+                ratio: 1.2,
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              }
+            });
+            setCurrentView('camera');
+            // Clean up the URL after consumption
+            window.history.replaceState({}, '', '/');
+          })
+          .catch(err => console.error("Failed to fetch frame for deep link:", err));
+      }
+    }
+  }, []);
 
   const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
-    if ((view === 'editor' || view === 'mypage') && !isLoggedIn) {
+    if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
       setPendingView(view);
       setPendingAction(initialAction);
       setShowLoginModal(true);
@@ -42,45 +158,91 @@ export default function App() {
     setCurrentView(view);
   };
 
-  const handleToggleSaveSticker = (id: string) => {
-    if (!isLoggedIn) {
+  const handleToggleSaveAsset = async (id: number) => {
+    if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
-    setSavedStickerIds(prev => 
-      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
+    const isLiking = !savedAssetIds.includes(id);
+    
+    // Optimistic Update
+    setSavedAssetIds(prev =>
+      isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
     );
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'DELETE' });
+      }
+    } catch (err) {
+      console.error("Failed to toggle asset like", err);
+      // Revert Optimistic Update
+      setSavedAssetIds(prev =>
+        !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
+      );
+    }
   };
 
-  const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
-
-  const handleLogin = () => {
-    setIsLoggedIn(true);
-    setShowLoginModal(false);
-    setLoginModalView('prompt'); // Reset for next time
+  const startKakaoLogin = () => {
     if (pendingView) {
-      setEditorInitialAction(pendingAction);
-      setCurrentView(pendingView);
-      setPendingView(null);
-      setPendingAction(null);
+      sessionStorage.setItem(
+        STORAGE_KEYS.PENDING_INTENT,
+        JSON.stringify({ view: pendingView, action: pendingAction }),
+      );
     }
+    window.location.href = buildKakaoAuthUrl();
   };
 
-  const socialLogin = (method: 'google' | 'kakao') => {
-    console.log(`Logging in with ${method}`);
-    // Actual implementation will come after Firebase setup and/or Kakao API setup
-    handleLogin();
-  };
-
-  const toggleLike = (id: number, e?: React.MouseEvent) => {
+  const toggleLike = async (id: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (!isLoggedIn) {
+    if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
-    setLikedFrames(prev => 
-      prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
+    const isLiking = !likedFrames.includes(id);
+
+    // Optimistic Update
+    setLikedFrames(prev =>
+      isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
     );
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'DELETE' });
+      }
+    } catch (err) {
+      console.error("Failed to toggle frame like", err);
+      // Revert Optimistic Update
+      setLikedFrames(prev =>
+        !isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
+      );
+    }
+  };
+
+  const syncLikedFrames = (likedIds: number[], allIds: number[]) => {
+    setLikedFrames(prev => {
+      const set = new Set(prev);
+      allIds.forEach(id => {
+        if (likedIds.includes(id)) set.add(id);
+        else set.delete(id);
+      });
+      return Array.from(set);
+    });
+  };
+
+  const syncLikedAssets = (likedIds: number[], allIds: number[]) => {
+    setSavedAssetIds(prev => {
+      const set = new Set(prev);
+      allIds.forEach(id => {
+        if (likedIds.includes(id)) set.add(id);
+        else set.delete(id);
+      });
+      return Array.from(set);
+    });
   };
 
   const [lastShots, setLastShots] = useState<string[]>([]);
@@ -97,7 +259,7 @@ export default function App() {
           onStartEditor={() => handleViewChange('editor')} 
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
@@ -119,19 +281,22 @@ export default function App() {
           onLogoClick={() => setCurrentView('landing')}
           likedFrames={likedFrames}
           toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
         />
       );
       case 'explore': return (
         <ExploreView
           initialCategory={exploreCategory}
-          savedStickerIds={savedStickerIds}
-          onToggleSaveSticker={handleToggleSaveSticker}
+          savedAssetIds={savedAssetIds}
+          onToggleSaveAsset={handleToggleSaveAsset}
           onStartEditor={(action) => handleViewChange('editor', action)}
           likedFrames={likedFrames}
           toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
+          syncLikedAssets={syncLikedAssets}
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
@@ -181,7 +346,7 @@ export default function App() {
           toggleLike={toggleLike}
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
@@ -197,8 +362,8 @@ export default function App() {
             setCurrentView('camera');
           }}
           onManageFrames={() => setCurrentView('manage-frames')}
-          onLogout={() => {
-            setIsLoggedIn(false);
+          onLogout={async () => {
+            await logout();
             setCurrentView('landing');
           }}
         />
@@ -212,7 +377,7 @@ export default function App() {
           onUseFrame={() => {}} 
           onExplore={(category) => {
             setExploreCategory(category);
-            setCurrentView('explore');
+            handleViewChange('explore');
           }}
           likedFrames={likedFrames}
           toggleLike={toggleLike}
@@ -324,15 +489,15 @@ export default function App() {
                     소셜 계정으로 간편하게 시작하세요.
                   </p>
                   <div className="flex flex-col gap-4 w-full">
-                    <button 
-                      onClick={() => socialLogin('google')}
-                      className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-gray-50 active:scale-95"
+                    <button
+                      disabled
+                      className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
                     >
                       <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
-                      <span className="text-raccoon-dark text-sm">구글로 시작하기</span>
+                      <span className="text-raccoon-dark text-sm">구글로 시작하기 (준비 중)</span>
                     </button>
-                    <button 
-                      onClick={() => socialLogin('kakao')}
+                    <button
+                      onClick={startKakaoLogin}
                       className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
                     >
                       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -345,6 +510,37 @@ export default function App() {
               )}
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {welcomeBannerPending && (
+          <motion.div
+            key="welcome-toast"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-cotton-pink/20"
+          >
+            <p className="text-sm font-black text-raccoon-dark">환영합니다!</p>
+            <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+              마이페이지에서 닉네임을 자유롭게 변경할 수 있어요.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {loginError && (
+          <motion.div
+            key="login-error-toast"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-red-50/95 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-red-200"
+          >
+            <p className="text-sm font-medium text-red-700">{loginError}</p>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

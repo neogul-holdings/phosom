@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import type { User } from '@/lib/api/types';
+import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 
 type AuthState = {
   accessToken: string | null;
   user: User | null;
   isAuthenticated: boolean;
   isInitialized: boolean;
+  welcomeBannerPending: boolean;
 };
 
 type AuthActions = {
@@ -13,6 +15,7 @@ type AuthActions = {
   setAccessToken: (accessToken: string) => void;
   setUser: (user: User) => void;
   setInitialized: (isInitialized: boolean) => void;
+  setWelcomeBannerPending: (welcomeBannerPending: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -23,6 +26,7 @@ const INITIAL_STATE: AuthState = {
   user: null,
   isAuthenticated: false,
   isInitialized: false,
+  welcomeBannerPending: false,
 };
 
 export const useAuthStore = create<AuthStore>()((set) => ({
@@ -33,6 +37,17 @@ export const useAuthStore = create<AuthStore>()((set) => ({
     set({ accessToken, isAuthenticated: true }),
   setUser: (user) => set({ user }),
   setInitialized: (isInitialized) => set({ isInitialized }),
-  clearAuth: () =>
-    set({ accessToken: null, user: null, isAuthenticated: false }),
+  setWelcomeBannerPending: (welcomeBannerPending) =>
+    set({ welcomeBannerPending }),
+  clearAuth: () => {
+    set({
+      accessToken: null,
+      user: null,
+      isAuthenticated: false,
+      welcomeBannerPending: false,
+    });
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
+    }
+  },
 }));

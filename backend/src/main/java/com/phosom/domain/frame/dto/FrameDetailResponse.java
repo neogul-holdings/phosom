@@ -5,6 +5,7 @@ import com.phosom.domain.user.entity.User;
 import com.phosom.global.type.PublicStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public record FrameDetailResponse(
@@ -17,7 +18,8 @@ public record FrameDetailResponse(
         Integer price,
         PublicStatus isPublic,
         LocalDateTime createdAt,
-        CreatorInfo creator
+        CreatorInfo creator,
+        List<String> categories
 ) {
     public record CreatorInfo(
             Long id,
@@ -44,7 +46,10 @@ public record FrameDetailResponse(
                 frame.getPrice(),
                 frame.getIsPublic(),
                 frame.getCreatedAt(),
-                CreatorInfo.from(frame.getCreator())
+                CreatorInfo.from(frame.getCreator()),
+                frame.getFrameCategories().stream()
+                        .map(fc -> fc.getCategory().getName())
+                        .toList()
         );
     }
 }

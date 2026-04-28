@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface LikedFrameRepository extends JpaRepository<LikedFrame, LikedFrameId> {
 
     @EntityGraph(attributePaths = {"frame", "frame.creator"})
@@ -22,4 +24,7 @@ public interface LikedFrameRepository extends JpaRepository<LikedFrame, LikedFra
             @Param("userId") Long userId,
             @Param("status") PublicStatus status,
             Pageable pageable);
+
+    @Query("SELECT lf.id.frameId FROM LikedFrame lf WHERE lf.id.userId = :userId AND lf.id.frameId IN :frameIds")
+    List<Long> findLikedFrameIdsByUserIdAndFrameIds(@Param("userId") Long userId, @Param("frameIds") List<Long> frameIds);
 }

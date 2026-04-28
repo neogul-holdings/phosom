@@ -5,6 +5,8 @@ import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.service.AssetService;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,9 +35,40 @@ public class AssetController {
     @Operation(summary = "전체 공개 에셋 목록 조회")
     @GetMapping
     public ApiResponse<Page<AssetResponse>> getPublicAssets(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(assetService.getPublicAssets(pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getPublicAssets(userId, pageable));
+    }
+
+    @Operation(
+            summary = "태그(카테고리)별 에셋 조회",
+            description = "지정한 카테고리 이름에 속한 공개 에셋을 페이지로 조회한다."
+    )
+    @GetMapping("/tags")
+    public ApiResponse<Page<AssetResponse>> getAssetsByTag(
+            @RequestParam String name,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getAssetsByTag(name, userId, pageable));
+    }
+
+    @Operation(
+            summary = "에셋 검색",
+            description = "제목 또는 제작자 닉네임으로 검색 한다"
+    )
+    @GetMapping("/search")
+    public ApiResponse<Page<AssetResponse>> searchAssets(
+            @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
+            @RequestParam String keyword,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        if (keyword == null || keyword.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.searchAssets(keyword.trim(), userId, pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")

@@ -53,7 +53,7 @@ app.post('/api/webhook/gitlab', async (req, res) => {
             // MR Approve
             if (action === 'approved') {
                 const message =
-                    `### ✅ ${author}님의 MR이 Approve됐어요!\n` +
+                    `### ✅ MR이 Approve됐어요!\n` +
                     `- **승인자**: ${author}\n` +
                     `- **제목**: ${mr.title}\n` +
                     `- 🔗 [MR 보러가기](${mr.url})`;
