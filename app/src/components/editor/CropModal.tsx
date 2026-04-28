@@ -8,7 +8,7 @@
 // so RNGH gesture detectors work correctly in a separate native root view.
 
 import { Image as ExpoImage } from 'expo-image';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -224,10 +224,15 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
         stageW, stageH, fitW, fitH, origW, origH,
         imgTx: imgTx.value, imgTy: imgTy.value, imgScale: imgScale.value,
       });
-      const out = await ImageManipulator.manipulate(source)
-        .crop({ originX, originY, width, height })
-        .renderAsync()
-        .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
+      // The new ImageManipulator.manipulate(...).crop(rect) chain ignores
+      // originX/originY on Android in this SDK build, always cropping
+      // from (0, 0). The legacy manipulateAsync still honours the full
+      // rect, so use it here.
+      const out = await manipulateAsync(
+        source,
+        [{ crop: { originX, originY, width, height } }],
+        { format: SaveFormat.PNG },
+      );
       onConfirm(out.uri);
       onClose();
     } catch (e) {
