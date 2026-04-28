@@ -9,7 +9,7 @@ logging:
 
 oauth:
   kakao:
-    redirect-uri: ${KAKAO_REDIRECT_URI:https://phosom.me/auth/kakao/callback}
+    redirect-uri: ${KAKAO_REDIRECT_URI:https://phosom.me/oauth/callback/kakao}
 
 cookie:
   secure: true
