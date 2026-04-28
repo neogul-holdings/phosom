@@ -2,6 +2,8 @@ package com.phosom.domain.frame.controller;
 
 import com.phosom.domain.frame.dto.*;
 import com.phosom.domain.frame.service.FrameService;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,6 +44,21 @@ public class FrameController {
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
         return ApiResponse.success(frameService.getFramesByTag(name, pageable));
+    }
+
+    @Operation(
+            summary = "프레임 검색",
+            description = "제목 또는 제작자 닉네임으로 부분 일치 검색한다.")
+    @GetMapping("/search")
+    public ApiResponse<Page<FrameResponse>> searchFrames(
+            @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "Fun")
+            @RequestParam String keyword,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        if (keyword == null || keyword.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
+        return ApiResponse.success(frameService.searchFrames(keyword.trim(), pageable));
     }
 
     @Operation(summary = "공유 링크용 프레임 조회", description = "shareId(UUID)로 프레임을 조회한다. 비로그인 사용자도 접근 가능.")

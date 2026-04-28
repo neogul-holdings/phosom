@@ -39,8 +39,13 @@ public class AssetController {
         return ApiResponse.success(assetService.getPublicAssets(pageable));
     }
 
+    @Operation(
+            summary = "태그(카테고리)별 에셋 조회",
+            description = "지정한 카테고리 이름에 속한 공개 에셋을 페이지로 조회한다."
+    )
     @GetMapping("/tags")
     public ResponseEntity<ApiResponse<Page<AssetResponse>>> getAssetsByTag(
+            @Parameter(description = "카테고리 이름", required = true, example = "하트")
             @RequestParam String name,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
             Pageable pageable) {
