@@ -41,14 +41,14 @@ pipeline {
                         def target = env.gitlabTargetBranch ?: env.CHANGE_TARGET ?: 'develop'
                         def source = env.gitlabSourceBranch ?: env.CHANGE_BRANCH
                         
+                        sh "git fetch origin ${target}"
+
                         if (source) {
-                            sh "git fetch origin ${target}"
                             sh "git fetch origin ${source}"
 
                             diffRange = "origin/${target}...origin/${source}"
                             echo "Trigger: MR (${source} → ${target})"
                         } else {
-                            sh "git fetch origin ${target}"
                             diffRange = "origin/${target}...HEAD"
                             echo "Trigger: MR (target: ${target}, source unknown)"
                         }
