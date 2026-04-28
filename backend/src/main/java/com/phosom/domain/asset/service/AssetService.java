@@ -131,6 +131,12 @@ public class AssetService {
                 .map(AssetResponse::from);
     }
 
+    public Page<AssetResponse> searchAssets(String keyword, Pageable pageable) {
+        return assetRepository
+                .searchByKeyword(keyword, PublicStatus.PUBLIC, pageable)
+                .map(AssetResponse::from);
+    }
+
     @Transactional
     public void like(Long userId, Long assetId) {
         if (!assetRepository.existsById(assetId)) {

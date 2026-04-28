@@ -37,4 +37,23 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
     Page<Asset> findByTag(@Param("tag") String tag,
                           @Param("status") PublicStatus status,
                           Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+        SELECT a FROM Asset a
+        JOIN a.creator u
+        WHERE (LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND a.isPublic = :status
+        """,
+            countQuery = """
+        SELECT COUNT(a) FROM Asset a
+        JOIN a.creator u
+        WHERE (LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND a.isPublic = :status
+        """)
+    Page<Asset> searchByKeyword(@Param("keyword") String keyword,
+                                @Param("status") PublicStatus status,
+                                Pageable pageable);
 }
