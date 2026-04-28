@@ -41,6 +41,7 @@ function rowToEntry(row: Row): PresetIndexEntry {
     updatedAt: row.updated_at,
   };
 }
+
 /** Insert or replace the index row for a preset, using a freshly loaded copy. */
 export async function indexPreset(presetPath: string, loaded?: LoadedPreset): Promise<void> {
   const l = loaded ?? (await loadPreset(presetPath));
@@ -101,5 +102,7 @@ export async function reconcileIndex(): Promise<PresetIndexEntry[]> {
   // Add missing rows.
   const missing = paths.filter((p) => !indexed.has(p));
   await Promise.allSettled(missing.map((p) => indexPreset(p)));
+
   return listIndexedPresets();
 }
+

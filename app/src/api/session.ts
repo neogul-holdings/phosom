@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react';
 
 import { request } from './client';
-import { clearTokens, getAccessToken, saveTokens } from './auth';
+import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './auth';
 
 export type SessionUser = {
   id: string;
@@ -35,6 +35,12 @@ function broadcast(user: SessionUser | null) {
   currentUser = user;
   for (const fn of listeners) fn(user);
 }
+
+// Auto-clears (e.g. failed refresh in auth.ts) need to drop cached user
+// state too, otherwise screens still think we're signed in.
+onTokensCleared(() => {
+  if (currentUser !== null) broadcast(null);
+});
 
 /** Exchange a Google ID token for a server session. */
 export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
