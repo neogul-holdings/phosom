@@ -39,8 +39,6 @@ export default function CameraView({
 }) {
   // 상태 관리
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
-  const [isSelectingFrame, setIsSelectingFrame] = useState(false);
-  const [selectorStep, setSelectorStep] = useState<"main" | "polaroid" | "none">("main");
   const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
   const [selectedScene, setSelectedScene] = useState<any>(null);
@@ -174,8 +172,6 @@ export default function CameraView({
       }
       
       setSelectedFrameType(customType);
-    } else {
-      setIsSelectingFrame(true);
     }
   }, [frameData]);
 
@@ -764,15 +760,7 @@ export default function CameraView({
         needsLandscape={needsLandscape}
       />
 
-      <FrameSelectorOverlay
-        isSelectingFrame={isSelectingFrame}
-        setIsSelectingFrame={setIsSelectingFrame}
-        selectorStep={selectorStep}
-        setSelectorStep={setSelectorStep}
-        frameData={frameData}
-        setSelectedFrameType={setSelectedFrameType}
-        setFrameOverlay={setFrameOverlay}
-      />
+
 
       <ShotReviewOverlay
         pendingShot={pendingShot}
