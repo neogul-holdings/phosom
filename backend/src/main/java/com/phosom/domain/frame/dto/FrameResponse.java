@@ -2,6 +2,8 @@ package com.phosom.domain.frame.dto;
 
 import com.phosom.domain.frame.entity.Frame;
 
+import java.util.UUID;
+
 public record FrameResponse(
         Long id,
         Long creatorId,
@@ -9,6 +11,7 @@ public record FrameResponse(
         String title,
         String imageUrl,
         String isPublic,
+        UUID shareId,
         Integer price
 ) {
     public static FrameResponse from(Frame frame) {
@@ -19,6 +22,7 @@ public record FrameResponse(
                 frame.getTitle(),
                 frame.getImageUrl(),
                 frame.getIsPublic().name(),
+                frame.getShareId(),
                 frame.getPrice()
         );
     }

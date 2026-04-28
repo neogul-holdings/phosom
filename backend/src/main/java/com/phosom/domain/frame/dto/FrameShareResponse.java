@@ -2,6 +2,8 @@ package com.phosom.domain.frame.dto;
 
 import com.phosom.global.type.PublicStatus;
 import com.phosom.domain.frame.entity.Frame;
+
+import java.util.List;
 import java.util.UUID;
 
 public record FrameShareResponse(
@@ -14,7 +16,8 @@ public record FrameShareResponse(
         String imageUrl,
         String recipeJson,
         Integer price,
-        PublicStatus isPublic
+        PublicStatus isPublic,
+        List<String> categories
 ) {
     public static FrameShareResponse from(Frame frame) {
         return new FrameShareResponse(
@@ -27,7 +30,10 @@ public record FrameShareResponse(
                 frame.getImageUrl(),
                 frame.getRecipeJson(),
                 frame.getPrice(),
-                frame.getIsPublic()
+                frame.getIsPublic(),
+                frame.getFrameCategories().stream()
+                        .map(fc -> fc.getCategory().getName())
+                        .toList()
         );
     }
 }
