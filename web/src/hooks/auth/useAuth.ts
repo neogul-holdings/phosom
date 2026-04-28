@@ -1,12 +1,14 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useShallow } from 'zustand/react/shallow';
 import { authApi } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/auth';
 
 export function useAuth() {
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   const state = useAuthStore(
     useShallow((s) => ({
@@ -27,6 +29,7 @@ export function useAuth() {
     } finally {
       clearAuth();
       queryClient.clear();
+      router.replace('/');
     }
   };
 
