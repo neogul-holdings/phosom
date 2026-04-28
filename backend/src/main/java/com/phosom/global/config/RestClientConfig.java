@@ -17,6 +17,16 @@ public class RestClientConfig {
                 .build();
     }
 
+    @Bean
+    public RestClient runpodRestClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(180));
+        return RestClient.builder()
+                .requestFactory(factory)
+                .build();
+    }
+
     private ClientHttpRequestFactory requestFactory() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(3));

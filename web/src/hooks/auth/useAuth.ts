@@ -1,0 +1,37 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useShallow } from 'zustand/react/shallow';
+import { authApi } from '@/lib/api/auth';
+import { useAuthStore } from '@/store/auth';
+
+export function useAuth() {
+  const queryClient = useQueryClient();
+
+  const state = useAuthStore(
+    useShallow((s) => ({
+      accessToken: s.accessToken,
+      user: s.user,
+      isAuthenticated: s.isAuthenticated,
+      isInitialized: s.isInitialized,
+    })),
+  );
+
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+
+  const logout = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // 네트워크/서버 실패해도 클라이언트 상태는 무조건 정리
+    } finally {
+      clearAuth();
+      queryClient.clear();
+    }
+  };
+
+  return {
+    ...state,
+    logout,
+  };
+}

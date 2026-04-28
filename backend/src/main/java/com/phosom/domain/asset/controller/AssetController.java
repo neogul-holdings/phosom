@@ -1,6 +1,7 @@
 package com.phosom.domain.asset.controller;
 
 import com.phosom.domain.asset.dto.AssetCreateRequest;
+import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.service.AssetService;
@@ -16,8 +17,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Asset", description = "에셋 목록·등록·수정·삭제·찜 API")
 @RestController
@@ -88,4 +91,13 @@ public class AssetController {
         return ApiResponse.success();
     }
 
+    @Operation(summary = "누끼 제거")
+    @PostMapping(value = "/ai-remove", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<AssetRemoveBgResponse> removeBg(
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal AuthUser authUser,
+            @RequestPart("image") MultipartFile image) {
+
+        return ApiResponse.success(assetService.removeBg(authUser.userId(), image));
+    }
 }
