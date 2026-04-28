@@ -1,10 +1,17 @@
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toFrameDetail, toFrameSummary } from '@/api/adapters';
-import { getFeaturedFrame, listFrames } from '@/api/frames';
+import { getFeaturedFrame } from '@/api/frames';
 import { FrameDetail, FrameSummary } from '@/api/mockApi';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { CategoryChips } from '@/components/home/CategoryChips';
@@ -12,6 +19,7 @@ import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { useInfiniteFrames } from '@/hooks/useInfiniteFrames';
 import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
 const CATS = ['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유'] as const;
@@ -24,24 +32,20 @@ function openFrame(frame: { presetId?: string }) {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [featured, setFeatured] = useState<FrameDetail | null>(null);
-  const [trending, setTrending] = useState<FrameSummary[]>([]);
   const [cat, setCat] = useState<string>('전체');
   const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
+  const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20 });
 
+  // The featured frame and bookmarks are tied to focus, but the trending
+  // list owns its own lifecycle inside the hook.
   useFocusEffect(
     useCallback(() => {
-      // Refetch on every focus so deletions / new uploads elsewhere in the
-      // app surface when the user comes back to the home tab.
       let cancelled = false;
-      Promise.all([getFeaturedFrame(), listFrames({ size: 20, sort: 'popular' })])
-        .then(([feature, page]) => {
-          if (cancelled) return;
-          setFeatured(feature ? toFrameDetail(feature) : null);
-          setTrending(page.items.map(toFrameSummary));
+      getFeaturedFrame()
+        .then((feature) => {
+          if (!cancelled) setFeatured(feature ? toFrameDetail(feature) : null);
         })
-        .catch((err) => {
-          console.warn('home: failed to load feed', err);
-        });
+        .catch((err) => console.warn('home: featured fetch failed', err));
       listBookmarks().then((records) => {
         if (!cancelled) setBookmarkKeys(new Set(records.map(bookmarkKey)));
       });
@@ -63,52 +67,73 @@ export default function HomeScreen() {
     await toggleBookmark({ presetId: frame.presetId });
   }, []);
 
+  const summaries = useMemo(() => trending.items.map(toFrameSummary), [trending.items]);
+
   return (
-    <ScrollView
+    <FlatList
+      data={summaries}
+      keyExtractor={(f) => f.id}
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
-      showsVerticalScrollIndicator={false}>
-      <View style={styles.topBar}>
-        <Text style={styles.brand}>Phosom</Text>
-        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-          <RoundIconButton icon="search" iconSize={20} />
-          <RoundIconButton
-            icon="bookmark"
-            iconSize={20}
-            accessibilityLabel="책갈피 보기"
-            onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'bookmarks' } })}
+      contentContainerStyle={{
+        paddingTop: insets.top + 4,
+        paddingBottom: Spacing.eight + 40,
+      }}
+      showsVerticalScrollIndicator={false}
+      onEndReachedThreshold={0.5}
+      onEndReached={trending.loadMore}
+      refreshControl={
+        <RefreshControl refreshing={trending.refreshing} onRefresh={trending.refresh} />
+      }
+      ListHeaderComponent={
+        <>
+          <View style={styles.topBar}>
+            <Text style={styles.brand}>Phosom</Text>
+            <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+              <RoundIconButton icon="search" iconSize={20} />
+              <RoundIconButton
+                icon="bookmark"
+                iconSize={20}
+                accessibilityLabel="책갈피 보기"
+                onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'bookmarks' } })}
+              />
+            </View>
+          </View>
+
+          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
+            <Text style={styles.greetingCaption}>오늘의 프레임</Text>
+            <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
+          </View>
+
+          {featured && <HomeHero featured={featured} onPress={() => openFrame(featured)} />}
+
+          <QuickActions />
+
+          <CategoryChips categories={CATS} active={cat} onChange={setCat} />
+
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>지금 인기있는 프레임</Text>
+          </View>
+        </>
+      }
+      ItemSeparatorComponent={() => <View style={{ height: Spacing.four }} />}
+      renderItem={({ item }) => (
+        <View style={{ paddingHorizontal: Spacing.five }}>
+          <FeedCard
+            frame={item}
+            bookmarked={item.presetId ? bookmarkKeys.has(`id:${item.presetId}`) : false}
+            onPress={() => openFrame(item)}
+            onToggleBookmark={() => handleToggleBookmark(item)}
           />
         </View>
-      </View>
-
-      <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-        <Text style={styles.greetingCaption}>오늘의 프레임</Text>
-        <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
-      </View>
-
-      {featured && <HomeHero featured={featured} onPress={() => openFrame(featured)} />}
-
-      <QuickActions />
-
-      <CategoryChips categories={CATS} active={cat} onChange={setCat} />
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>지금 인기있는 프레임</Text>
-        <Text style={styles.sectionMore}>더보기 →</Text>
-      </View>
-
-      <View style={{ paddingHorizontal: Spacing.five, gap: Spacing.four }}>
-        {trending.map((f) => (
-          <FeedCard
-            key={f.id}
-            frame={f}
-            bookmarked={f.presetId ? bookmarkKeys.has(`id:${f.presetId}`) : false}
-            onPress={() => openFrame(f)}
-            onToggleBookmark={() => handleToggleBookmark(f)}
-          />
-        ))}
-      </View>
-    </ScrollView>
+      )}
+      ListFooterComponent={
+        trending.loadingMore ? (
+          <View style={{ paddingVertical: Spacing.five }}>
+            <ActivityIndicator color={ThemeA.accent} />
+          </View>
+        ) : null
+      }
+    />
   );
 }
 
@@ -138,5 +163,4 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   sectionTitle: { fontSize: 17, fontWeight: '700', color: ThemeA.ink },
-  sectionMore: { fontSize: 12, color: ThemeA.ink2 },
 });
