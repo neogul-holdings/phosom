@@ -5,6 +5,8 @@ import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.service.AssetService;
+import com.phosom.global.common.exception.BusinessException;
+import com.phosom.global.common.exception.ErrorCode;
 import com.phosom.global.common.response.ApiResponse;
 import com.phosom.global.security.AuthUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,6 +53,24 @@ public class AssetController {
             Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
                 assetService.getAssetsByTag(name, pageable)
+        ));
+    }
+
+    @Operation(
+            summary = "에셋 검색",
+            description = "제목 또는 제작자 닉네임으로 검색 한다"
+    )
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<Page<AssetResponse>>> searchAssets(
+            @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
+            @RequestParam String keyword,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        if (keyword == null || keyword.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                assetService.searchAssets(keyword.trim(), pageable)
         ));
     }
 
