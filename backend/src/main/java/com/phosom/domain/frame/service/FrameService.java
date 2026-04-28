@@ -62,10 +62,18 @@ public class FrameService {
 
         return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
-    public Page<FrameResponse> searchFrames(String keyword, Pageable pageable) {
-        return frameRepository
-                .searchByKeyword(keyword, PublicStatus.PUBLIC, pageable)
-                .map(FrameResponse::from);
+
+    public Page<FrameResponse> searchFrames(String keyword, Long userId, Pageable pageable) {
+        Page<Frame> frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return frames.map(frame -> FrameResponse.from(frame, false));
+        }
+
+        List<Long> frameIds = frames.stream().map(Frame::getId).toList();
+        List<Long> likedIds = likedFrameRepository.findLikedFrameIdsByUserIdAndFrameIds(userId, frameIds);
+
+        return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
     public FrameShareResponse getFrameByShareId(UUID shareId) {
