@@ -36,6 +36,7 @@ export default function ExploreView({
 }: ExploreViewProps & { initialCategory?: string | null }) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
   const router = useRouter();
   
@@ -93,6 +94,13 @@ export default function ExploreView({
     }
   }, [initialCategory]);
 
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
   const filters = useMemo(() => activeMainTab === 'frames' 
     ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
     : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
@@ -130,11 +138,17 @@ export default function ExploreView({
 
   React.useEffect(() => {
     const qs = new URLSearchParams();
-    if (activeFilter !== '전체') qs.append('name', activeFilter);
-    if (searchQuery) qs.append('keyword', searchQuery);
 
     if (activeMainTab === 'frames') {
-      const endpoint = activeFilter === '전체' ? '/api/v1/frames' : '/api/v1/frames/tags';
+      let endpoint = '/api/v1/frames';
+      if (debouncedSearchQuery) {
+        endpoint = '/api/v1/frames/search';
+        qs.append('keyword', debouncedSearchQuery);
+      } else if (activeFilter !== '전체') {
+        endpoint = '/api/v1/frames/tags';
+        qs.append('name', activeFilter);
+      }
+      
       fetchApi<any>(`${endpoint}?${qs.toString()}`)
         .then(response => {
           const data = (response as any)?.content || response;
@@ -154,7 +168,15 @@ export default function ExploreView({
           setFrames([]);
         });
     } else {
-      const endpoint = activeFilter === '전체' ? '/api/v1/assets' : '/api/v1/assets/tags';
+      let endpoint = '/api/v1/assets';
+      if (activeFilter !== '전체') {
+        endpoint = '/api/v1/assets/tags';
+        qs.append('name', activeFilter);
+      }
+      
+      // 스티커는 검색 API가 아직 없으므로 keyword는 일단 무시되거나 추후 확장을 위해 전달
+      if (debouncedSearchQuery) qs.append('keyword', debouncedSearchQuery);
+
       fetchApi<any>(`${endpoint}?${qs.toString()}`)
         .then(response => {
           const data = (response as any)?.content || response;
@@ -174,7 +196,7 @@ export default function ExploreView({
           setAssets([]);
         });
     }
-  }, [activeMainTab, activeFilter, searchQuery]);
+  }, [activeMainTab, activeFilter, debouncedSearchQuery]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
