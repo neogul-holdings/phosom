@@ -13,7 +13,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
-import { deleteFrame, signOut, useCurrentUser, type Frame } from '@/online';
+import {
+  deleteFrame,
+  OfflineBanner,
+  signOut,
+  useCurrentUser,
+  useInfiniteMyFrames,
+  useOnlineStatus,
+  type Frame,
+} from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { BookmarksTab } from '@/components/mypage/BookmarksTab';
@@ -23,7 +31,6 @@ import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { useInfiniteMyFrames } from '@/online';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { importPreset } from '@/lib/preset';
@@ -43,7 +50,8 @@ export default function MyPage() {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
-  const myFramesState = useInfiniteMyFrames({ enabled: !!user, pageSize: 20 });
+  const online = useOnlineStatus();
+  const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
   const myFrames = myFramesState.items;
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
@@ -95,8 +103,8 @@ export default function MyPage() {
       listBookmarkedFrames().then(setBookmarks);
       // The server-frame list is owned by useInfiniteMyFrames; refresh it
       // here so deletions / new uploads from elsewhere surface on focus.
-      if (user) myFramesState.refresh();
-    }, [reloadLocalFrames, user, myFramesState.refresh]),
+      if (user && online) myFramesState.refresh();
+    }, [reloadLocalFrames, user, online, myFramesState.refresh]),
   );
 
   const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
@@ -154,8 +162,14 @@ export default function MyPage() {
               icon={user ? 'settings' : 'user'}
               accessibilityLabel={user ? '로그아웃' : '로그인'}
               iconSize={18}
+              disabled={!user && !online}
+              color={!user && !online ? ThemeA.muted : ThemeA.ink}
               onPress={() => {
                 if (!user) {
+                  if (!online) {
+                    Alert.alert('오프라인', '연결되면 로그인할 수 있어요.');
+                    return;
+                  }
                   router.push('/login');
                   return;
                 }
@@ -167,6 +181,8 @@ export default function MyPage() {
             />
           </View>
         </View>
+
+        {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <ProfileCard
