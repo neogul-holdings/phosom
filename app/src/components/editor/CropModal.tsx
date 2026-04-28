@@ -9,7 +9,7 @@
 
 import { Image as ExpoImage } from 'expo-image';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   Gesture,
@@ -52,6 +52,12 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   const [fitH, setFitH] = useState(0);
   const [aspect, setAspect] = useState('free');
   const [busy, setBusy] = useState(false);
+  // EXIF-rotated images render correctly via expo-image but
+  // ImageManipulator operates on the raw bytes — a center crop in the
+  // UI ends up offset on disk. Normalize the source once with a no-op
+  // pass so subsequent crops use the same pixel basis the UI shows.
+  const [normalizedSource, setNormalizedSource] = useState<string | undefined>(undefined);
+  const lastNormalizedFor = useRef<string | undefined>(undefined);
 
   const swStageW = useSharedValue(0);
   const swStageH = useSharedValue(0);
@@ -72,12 +78,36 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   const snapW = useSharedValue(0);
   const snapH = useSharedValue(0);
 
+  // Bake EXIF orientation into a fresh PNG so display and crop use the
+  // same pixel basis. Only re-runs when the input source changes.
   useEffect(() => {
-    if (!source || !stageW || !stageH) return;
+    if (!source) {
+      setNormalizedSource(undefined);
+      lastNormalizedFor.current = undefined;
+      return;
+    }
+    if (lastNormalizedFor.current === source) return;
+    let cancelled = false;
+    lastNormalizedFor.current = source;
+    manipulateAsync(source, [], { format: SaveFormat.PNG })
+      .then((res) => {
+        if (!cancelled) setNormalizedSource(res.uri);
+      })
+      .catch((err) => {
+        console.warn('CropModal: source normalization failed', err);
+        if (!cancelled) setNormalizedSource(source);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [source]);
+
+  useEffect(() => {
+    if (!normalizedSource || !stageW || !stageH) return;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { Image: RNImage } = require('react-native');
     RNImage.getSize(
-      source,
+      normalizedSource,
       (w: number, h: number) => {
         setOrigW(w);
         setOrigH(h);
@@ -98,7 +128,7 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
     );
     swStageW.value = stageW;
     swStageH.value = stageH;
-  }, [source, stageW, stageH]);
+  }, [normalizedSource, stageW, stageH]);
 
   const imgPan = Gesture.Pan()
     .onStart(() => {
@@ -216,7 +246,7 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
   };
 
   const confirm = async () => {
-    if (!source || !origW || !fitW || busy) return;
+    if (!normalizedSource || !origW || !fitW || busy) return;
     setBusy(true);
     try {
       const { originX, originY, width, height } = cropRectToImagePixels({
@@ -225,11 +255,11 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
         imgTx: imgTx.value, imgTy: imgTy.value, imgScale: imgScale.value,
       });
       // The new ImageManipulator.manipulate(...).crop(rect) chain ignores
-      // originX/originY on Android in this SDK build, always cropping
-      // from (0, 0). The legacy manipulateAsync still honours the full
-      // rect, so use it here.
+      // originX/originY on Android in this SDK build. Legacy
+      // manipulateAsync honours the full rect when fed a normalized
+      // source (EXIF orientation already baked in).
       const out = await manipulateAsync(
-        source,
+        normalizedSource,
         [{ crop: { originX, originY, width, height } }],
         { format: SaveFormat.PNG },
       );
@@ -265,7 +295,7 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
               setStageW(e.nativeEvent.layout.width);
               setStageH(e.nativeEvent.layout.height);
             }}>
-            {source && fitW > 0 && (
+            {normalizedSource && fitW > 0 && (
               <GestureDetector gesture={imgGesture}>
                 <Animated.View
                   style={[
@@ -279,7 +309,7 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
                     imageAnimStyle,
                   ]}>
                   <ExpoImage
-                    source={{ uri: source }}
+                    source={{ uri: normalizedSource }}
                     style={{ width: '100%', height: '100%' }}
                     contentFit="fill"
                   />
