@@ -65,10 +65,12 @@ pipeline {
                     env.BACKEND_CHANGED = changes.contains("backend/") ? "true" : "false"
                     env.WEB_CHANGED     = changes.contains("web/")     ? "true" : "false"
                     env.INFRA_CHANGED   = changes.contains("infra/")   ? "true" : "false"
+                    env.NOTIFY_CHANGED  = changes.contains("notify-server/") ? "true" : "false"
 
                     echo "Backend changed: ${env.BACKEND_CHANGED}"
                     echo "Web changed: ${env.WEB_CHANGED}"
                     echo "Infra changed: ${env.INFRA_CHANGED}"
+                    echo "Notify changed: ${env.NOTIFY_CHANGED}"
                 }
             }
         }
@@ -107,7 +109,7 @@ pipeline {
            when {
                 allOf {
                     expression { env.gitlabBranch == 'develop' && env.gitlabActionType == 'PUSH' }
-                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" }
+                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" || env.NOTIFY_CHANGED == "true" }
                 }
             }
             steps {
@@ -134,6 +136,13 @@ pipeline {
                                     echo "Nginx 재시작 완료, 변경 감지된 다른 서비스도 갱신..."
                                     docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d
                                     echo "infra 반영 완료!"
+                                fi
+
+                                echo "[2.5/3] notify-server 변경 확인..."
+                                if [ "${env.NOTIFY_CHANGED}" == "true" ]; then
+                                    echo "notify-server 재빌드 중..."
+                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d --build notify-server
+                                    echo "notify-server 반영 완료!"
                                 fi
 
                                 echo "[3/3] 배포 스크립트 실행 중..."
