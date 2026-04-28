@@ -40,6 +40,10 @@ public class AssetController {
         return ApiResponse.success(assetService.getPublicAssets(userId, pageable));
     }
 
+    @Operation(
+            summary = "태그(카테고리)별 에셋 조회",
+            description = "지정한 카테고리 이름에 속한 공개 에셋을 페이지로 조회한다."
+    )
     @GetMapping("/tags")
     public ApiResponse<Page<AssetResponse>> getAssetsByTag(
             @RequestParam String name,
