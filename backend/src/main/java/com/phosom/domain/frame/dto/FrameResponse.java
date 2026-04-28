@@ -7,8 +7,8 @@ public record FrameResponse(
         Long creatorId,
         String creatorNickname,
         String title,
-        String description,
         String imageUrl,
+        String isPublic,
         Integer price
 ) {
     public static FrameResponse from(Frame frame) {
@@ -17,8 +17,8 @@ public record FrameResponse(
                 frame.getCreator().getId(),
                 frame.getCreator().getNickname(),
                 frame.getTitle(),
-                frame.getDescription(),
                 frame.getImageUrl(),
+                frame.getIsPublic().name(),
                 frame.getPrice()
         );
     }
