@@ -71,16 +71,69 @@ export default function FrameDetailPage() {
     router.push(`/?use_frame_id=${id}`);
   };
 
+  const handleShare = async () => {
+    const url = window.location.href;
+    const shareData = {
+      title: frame.title || frame.name || '포솜 프레임',
+      text: frame.description || '포솜에서 멋진 프레임을 확인해보세요!',
+      url: url,
+    };
+
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+    if (isMobile && navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        console.error('Error sharing:', err);
+      }
+    } else {
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('클립보드에 링크가 복사되었습니다!');
+      } catch (err) {
+        console.error('Failed to copy: ', err);
+      }
+    }
+  };
+
+  const handleBack = () => {
+    if (window.history.length <= 2) {
+      router.replace('/');
+    } else {
+      router.back();
+    }
+  };
+
   return (
     <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
       <div className="flex-1 relative bg-bg-main overflow-y-auto pb-32">
         {/* App Bar */}
-        <header className="sticky top-0 left-0 right-0 z-50 bg-bg-main/80 backdrop-blur-md px-5 py-4 flex items-center justify-between">
-          <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 hover:text-raccoon-dark transition-colors rounded-full bg-white/50 shadow-sm border border-gray-100">
+        <header className="sticky top-0 left-0 right-0 z-50 bg-bg-main/80 backdrop-blur-md px-5 h-[60px] flex items-center justify-between">
+          <button onClick={handleBack} className="p-2 -ml-2 text-gray-500 hover:text-raccoon-dark transition-colors rounded-full bg-white/50 shadow-sm border border-gray-100 relative z-10">
             <ChevronLeft size={24} />
           </button>
-          <h2 className="text-sm font-bold text-raccoon-dark">프레임 상세</h2>
-          <div className="w-10" /> {/* Spacer */}
+          
+          {/* 포솜 로고 + 타이틀 (수학적 진정한 중앙 정렬) */}
+          <div 
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer active:scale-95 transition-transform"
+            onClick={() => router.push('/')}
+          >
+            <div className="relative flex items-center">
+              <h1 className="text-[20px] font-black tracking-tight mt-[3px]">
+                <span className="text-raccoon-dark">포</span>
+                <span className="text-cotton-pink">솜</span>
+              </h1>
+              {/* 이미지의 너비가 중앙 정렬에 영향을 미치지 않도록 absolute 처리 (글자 우측에 부착) */}
+              <img 
+                src="/logo.png" 
+                alt="logo" 
+                className="absolute left-full top-1/2 -translate-y-1/2 ml-0.5 w-[22px] h-[22px] object-contain mt-0.5" 
+              />
+            </div>
+          </div>
+
+          <div className="w-10 relative z-10" /> 
         </header>
 
         {/* Content */}
@@ -113,7 +166,10 @@ export default function FrameDetailPage() {
                   {frame.title || frame.name}
                 </h1>
               </div>
-              <button className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100">
+              <button 
+                onClick={handleShare}
+                className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100"
+              >
                 <Share2 size={18} />
               </button>
             </div>
