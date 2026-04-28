@@ -120,4 +120,56 @@ export async function readAssetBytes(ref: AssetRef): Promise<Uint8Array> {
   return new File(resolveAssetRef(ref)).bytes();
 }
 
+/**
+ * Record that `presetPath` references the given asset hashes. Existing
+ * pins for the preset are replaced wholesale so the row set always
+ * mirrors the preset's current `frame.json`.
+ */
+export async function pinAssets(presetPath: string, refs: AssetRef[]): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM asset_refs WHERE preset_path = ?', presetPath);
+  for (const ref of refs) {
+    const parsed = parseRef(ref);
+    if (!parsed) continue;
+    await db.runAsync(
+      'INSERT OR IGNORE INTO asset_refs (hash, preset_path) VALUES (?, ?)',
+      parsed.hash,
+      presetPath,
+    );
+  }
+}
+
+/** Drop every pin held by `presetPath`. The asset rows survive until gc(). */
+export async function unpinPreset(presetPath: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM asset_refs WHERE preset_path = ?', presetPath);
+}
+
+/**
+ * Sweep assets with no surviving refs. Returns how many files+rows
+ * were removed. Safe to call at any time; preset deletes invoke this
+ * after unpin.
+ */
+export async function gcAssets(): Promise<number> {
+  const db = await getDb();
+  const orphaned = await db.getAllAsync<{ hash: string; ext: string; path: string }>(
+    `SELECT a.hash, a.ext, a.path
+     FROM assets a
+     LEFT JOIN asset_refs r ON r.hash = a.hash
+     WHERE r.hash IS NULL`,
+  );
+  for (const row of orphaned) {
+    const file = new File(row.path);
+    if (file.exists) {
+      try {
+        file.delete();
+      } catch (err) {
+        console.warn('gcAssets: failed to delete', row.path, err);
+      }
+    }
+    await db.runAsync('DELETE FROM assets WHERE hash = ?', row.hash);
+  }
+  return orphaned.length;
+}
+
 export { ASSETS_DIR };
