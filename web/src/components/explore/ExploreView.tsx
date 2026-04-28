@@ -4,8 +4,9 @@ import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-reac
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import { fetchApi } from '@/lib/api';
-import { FrameCard, FrameDetailModal } from '../home/HomeView';
+import { FrameCard } from '../home/HomeView';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 interface ExploreViewProps {
   savedStickerIds: string[];
@@ -28,14 +29,59 @@ export default function ExploreView({
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
-  const [selectedFrame, setSelectedFrame] = useState<any>(null);
+  const router = useRouter();
+  
+  const contentScrollRef = React.useRef<HTMLDivElement>(null);
+  const isHydrated = React.useRef(false);
 
   React.useEffect(() => {
-    setActiveMainTab('frames');
-    if (initialCategory) {
-      setActiveFilter(initialCategory);
-    } else {
-      setActiveFilter('전체');
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('explore_state');
+      if (saved) {
+        try {
+          const state = JSON.parse(saved);
+          if (state.tab) setActiveMainTab(state.tab);
+          if (state.filter && !initialCategory) setActiveFilter(state.filter);
+          if (state.query !== undefined) setSearchQuery(state.query);
+        } catch (e) {
+          console.error('Failed to parse explore state', e);
+        }
+      }
+      
+      const savedScroll = sessionStorage.getItem('explore_scroll');
+      if (savedScroll && contentScrollRef.current) {
+        setTimeout(() => {
+          if (contentScrollRef.current) {
+            contentScrollRef.current.scrollTop = parseInt(savedScroll, 10);
+          }
+        }, 50);
+      }
+      
+      isHydrated.current = true;
+    }
+  }, [initialCategory]);
+
+  React.useEffect(() => {
+    if (isHydrated.current) {
+      const state = {
+        tab: activeMainTab,
+        filter: activeFilter,
+        query: searchQuery
+      };
+      sessionStorage.setItem('explore_state', JSON.stringify(state));
+    }
+  }, [activeMainTab, activeFilter, searchQuery]);
+
+  const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
+    router.push('/frames/' + (shareId || frameId));
+  };
+
+  React.useEffect(() => {
+    if (!isHydrated.current) {
+      setActiveMainTab('frames');
+      if (initialCategory) {
+        setActiveFilter(initialCategory);
+      }
     }
   }, [initialCategory]);
 
@@ -161,7 +207,7 @@ export default function ExploreView({
                   />
                 )}
                 <Sticker size={16} />
-                스티커
+                에셋
               </button>
             </div>
 
@@ -169,7 +215,7 @@ export default function ExploreView({
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input 
-                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "스티커 이름이나 제작자 검색..."}
+                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "에셋 이름이나 제작자 검색..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm"
@@ -179,7 +225,7 @@ export default function ExploreView({
                 <button 
                   onClick={() => onStartEditor?.('sticker-upload')}
                   className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
-                  aria-label="스티커 만들기"
+                  aria-label="에셋 만들기"
                 >
                   <Plus size={24} />
                 </button>
@@ -212,7 +258,11 @@ export default function ExploreView({
           </div>
         </div>
 
-        <ScrollArea className="flex-1 px-6 pb-24">
+        <ScrollArea 
+          ref={contentScrollRef} 
+          onScroll={(e) => sessionStorage.setItem('explore_scroll', e.currentTarget.scrollTop.toString())}
+          className="flex-1 px-6 pb-24"
+        >
           {activeMainTab === 'stickers' ? (
             <div className="grid grid-cols-3 gap-4 py-4">
               {assets.map(asset => {
@@ -257,7 +307,7 @@ export default function ExploreView({
                 <FrameCard 
                   key={frame.id} 
                   frame={frame} 
-                  onClick={() => setSelectedFrame(frame)} 
+                  onClick={() => handleNavigateToFrame(frame.id, frame.shareId)} 
                   liked={likedFrames.includes(frame.id)} 
                   onLike={toggleLike} 
                 />
@@ -271,14 +321,6 @@ export default function ExploreView({
           )}
         </ScrollArea>
       </div>
-
-      <FrameDetailModal 
-        selectedFrame={selectedFrame} 
-        setSelectedFrame={setSelectedFrame} 
-        likedFrames={likedFrames} 
-        toggleLike={toggleLike} 
-        onUseFrame={onUseFrame} 
-      />
     </div>
   );
 }

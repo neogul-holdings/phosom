@@ -5,8 +5,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fetchApi } from '@/lib/api';
 import HomeView from '@/components/home/HomeView';
 import EditorView from '@/components/editor/EditorView';
 import CameraView from '@/components/camera/CameraView';
@@ -21,6 +22,25 @@ type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'm
 
 export default function App() {
   const [currentView, setCurrentView] = useState<View>('landing');
+  const isHydrated = React.useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedView = sessionStorage.getItem('phosom_current_view');
+      // Always skip landing if we have a saved view other than landing
+      // because landing is the splash page.
+      if (savedView && savedView !== 'landing') {
+        setCurrentView(savedView as View);
+      }
+      isHydrated.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isHydrated.current) {
+      sessionStorage.setItem('phosom_current_view', currentView);
+    }
+  }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -30,6 +50,37 @@ export default function App() {
   const [likedFrames, setLikedFrames] = useState<number[]>([]);
   const [savedStickerIds, setSavedStickerIds] = useState<string[]>([]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const useFrameId = searchParams.get('use_frame_id');
+      if (useFrameId) {
+        fetchApi<any>(`/api/v1/frames/${useFrameId}`)
+          .then(res => {
+            const frame = res?.data || res || {};
+            setSavedFrame({ 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: '#FFFFFF',
+              type: { 
+                id: 'polaroid-standard', 
+                name: frame.title || frame.name || '프레임', 
+                ratio: 1.2, 
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              } 
+            });
+            setCurrentView('camera');
+            // Clean up the URL after consumption
+            window.history.replaceState({}, '', '/');
+          })
+          .catch(err => console.error("Failed to fetch frame for deep link:", err));
+      }
+    }
+  }, []);
 
   const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
     if ((view === 'editor' || view === 'mypage') && !isLoggedIn) {
@@ -212,7 +263,7 @@ export default function App() {
           onUseFrame={() => {}} 
           onExplore={(category) => {
             setExploreCategory(category);
-            setCurrentView('explore');
+            handleViewChange('explore');
           }}
           likedFrames={likedFrames}
           toggleLike={toggleLike}

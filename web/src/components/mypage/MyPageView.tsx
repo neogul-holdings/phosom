@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Settings, MoreVertical, ChevronLeft, Grid, Heart, ImageIcon, X, ChevronRight, Bookmark, Settings2, Pencil, Camera, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { FrameDetailModal, ALL_FRAMES } from '../home/HomeView';
+import { ALL_FRAMES } from '../home/HomeView';
+import { useRouter } from 'next/navigation';
 import { ScrollArea } from '../ui/scroll-area';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -22,7 +23,7 @@ export default function MyPageView({
 }) {
   const [activeTab, setActiveTab] = useState<'photos' | 'frames' | 'likes'>('photos');
   const [likesSubTab, setLikesSubTab] = useState<'frames' | 'stickers'>('frames');
-  const [selectedFrame, setSelectedFrame] = useState<any>(null);
+  const router = useRouter();
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isProfileEditMode, setIsProfileEditMode] = useState(false);
   const [isProfileEditSheetOpen, setIsProfileEditSheetOpen] = useState(false);
@@ -191,7 +192,7 @@ export default function MyPageView({
                   transition={{ delay: i * 0.03 }}
                   onClick={() => {
                     if (!item.isPhoto && !item.isSticker) {
-                      setSelectedFrame(item);
+                      router.push('/frames/' + (item.shareId || item.id));
                     }
                   }}
                   className={cn(
@@ -230,14 +231,6 @@ export default function MyPageView({
 
       {/* Bottom Spacing for Nav */}
       <div className="h-32" />
-
-      <FrameDetailModal 
-        selectedFrame={selectedFrame} 
-        setSelectedFrame={setSelectedFrame} 
-        likedFrames={likedFrames} 
-        toggleLike={toggleLike} 
-        onUseFrame={onUseFrame} 
-      />
 
       <SettingsModal 
         isOpen={isSettingsModalOpen}

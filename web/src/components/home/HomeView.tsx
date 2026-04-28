@@ -65,6 +65,18 @@ export default function HomeView({
   toggleLike: (id: number, e?: React.MouseEvent) => void
 }) {
   const [currentBanner, setCurrentBanner] = useState(0);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('home_scroll');
+      if (saved) {
+        setTimeout(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = parseInt(saved, 10);
+        }, 50);
+      }
+    }
+  }, []);
   const [banners, setBanners] = useState<any[]>(BANNER_LIST);
   const [frames, setFrames] = useState<any[]>([]);
 
@@ -108,7 +120,11 @@ export default function HomeView({
         />
       </header>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
+      <div 
+        ref={scrollRef}
+        onScroll={(e) => sessionStorage.setItem('home_scroll', e.currentTarget.scrollTop.toString())}
+        className="flex-1 overflow-y-auto scrollbar-hide flex flex-col"
+      >
         <div className="flex flex-col gap-2 flex-1 pb-6">
           {/* 인사말 */}
           <section className="px-5 py-3 flex gap-1 shrink-0">
@@ -148,14 +164,14 @@ export default function HomeView({
           </section>
 
           {/* 마스코트 섹션 */}
-          <section className="mt-6 flex-1 flex flex-col justify-center items-center min-h-[220px] pb-6">
+          <section className="mt-8 flex-1 flex flex-col justify-center items-center min-h-[260px] pb-8">
             <motion.div 
               className="flex flex-col items-center cursor-pointer"
               onClick={() => onExplore('전체')}
               whileTap={{ scale: 0.95 }}
             >
-              <div className="relative w-[130px] h-[130px] flex items-center justify-center">
-                <div className="w-[100px] h-[100px] rounded-full bg-surface/50 blur-2xl absolute" />
+              <div className="relative w-[180px] h-[180px] flex items-center justify-center">
+                <div className="w-[140px] h-[140px] rounded-full bg-surface/50 blur-3xl absolute" />
                 
                 {/* Sparkle effects */}
                 <motion.div
@@ -167,7 +183,7 @@ export default function HomeView({
                   transition={{ duration: 2, repeat: Infinity, delay: 0.5 }}
                   className="absolute top-2 right-4 text-cotton-pink"
                 >
-                  <Sparkle size={16} fill="currentColor" />
+                  <Sparkle size={20} fill="currentColor" />
                 </motion.div>
                 <motion.div
                   animate={{ 
@@ -176,9 +192,9 @@ export default function HomeView({
                     rotate: [0, -45, -90]
                   }}
                   transition={{ duration: 1.5, repeat: Infinity, delay: 1.2 }}
-                  className="absolute bottom-6 left-2 text-cotton-blue"
+                  className="absolute bottom-8 left-2 text-cotton-blue"
                 >
-                  <Sparkle size={12} fill="currentColor" />
+                  <Sparkle size={14} fill="currentColor" />
                 </motion.div>
                 <motion.div
                   animate={{ 
@@ -186,28 +202,28 @@ export default function HomeView({
                     opacity: [0, 0.8, 0],
                   }}
                   transition={{ duration: 2.5, repeat: Infinity, delay: 0 }}
-                  className="absolute top-8 left-4 text-yellow-400"
+                  className="absolute top-10 left-4 text-yellow-400"
                 >
-                  <Sparkles size={14} />
+                  <Sparkles size={18} />
                 </motion.div>
 
                 <motion.img 
                   src="/phosom_mascot.png" 
                   alt="mascot" 
                   animate={{ 
-                    y: [0, -4, 0],
-                    rotate: [0, 1, -1, 0]
+                    y: [0, -6, 0],
+                    rotate: [0, 2, -2, 0]
                   }}
                   transition={{ 
                     y: { duration: 3, repeat: Infinity, ease: "easeInOut" },
                     rotate: { duration: 4, repeat: Infinity, ease: "easeInOut" },
                   }}
-                  className="relative w-[110px] h-[110px] object-contain drop-shadow-2xl"
+                  className="relative w-[150px] h-[150px] object-contain drop-shadow-2xl"
                 />
               </div>
-              <div className="flex flex-col items-center -mt-2">
-                <div className="px-[18px] py-2 bg-cotton-pink rounded-[20px] shadow-lg">
-                  <p className="text-[13px] font-bold text-white">사진 찍으러 가볼까요? ✨</p>
+              <div className="flex flex-col items-center mt-2">
+                <div className="px-6 py-3.5 bg-cotton-pink rounded-full shadow-[0_8px_30px_rgba(232,96,60,0.3)] hover:bg-cotton-pink/90 transition-colors">
+                  <p className="text-[16px] font-black text-white px-2">사진 찍으러 가볼까요? ✨</p>
                 </div>
               </div>
             </motion.div>
@@ -303,81 +319,4 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
   );
 }
 
-export function FrameDetailModal({ selectedFrame, setSelectedFrame, likedFrames, toggleLike, onUseFrame }: any) {
-  return (
-    <AnimatePresence>
-      {selectedFrame && (
-        <>
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSelectedFrame(null)}
-            className="absolute inset-0 bg-black/40 backdrop-blur-md z-[60]"
-          />
-          <div className="absolute inset-0 z-[70] flex items-center justify-center p-6 pointer-events-none">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="bg-white/70 backdrop-blur-2xl rounded-3xl shadow-2xl p-6 w-full max-w-[320px] border border-white/40 pointer-events-auto relative"
-            >
-              <button 
-                onClick={() => setSelectedFrame(null)}
-                className="absolute top-4 right-4 p-2 rounded-full transition-colors text-gray-400 z-10"
-              >
-                <X size={20} />
-              </button>
 
-              <div className="flex flex-col gap-5">
-                <div className="w-2/3 mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mt-2">
-                  <img src={selectedFrame.imageUrl || selectedFrame.thumbnailUrl || selectedFrame.image} alt={selectedFrame.title || selectedFrame.name} className="w-full h-full object-cover" />
-                </div>
-                <div className="space-y-4 text-center">
-                  <div>
-                    <h3 className="text-xl font-black text-raccoon-dark leading-tight">{selectedFrame.title || selectedFrame.name}</h3>
-                    <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                      <span className="text-xs font-bold text-gray-400">{selectedFrame.creatorNickname || selectedFrame.owner?.name || selectedFrame.creator}</span>
-                    </div>
-                  </div>
-                  
-                  <p className="text-xs text-gray-500 leading-relaxed font-medium px-2">
-                    {selectedFrame.description}
-                  </p>
-
-                  <div className="flex items-center justify-center gap-4">
-                    <div 
-                      className="flex items-center gap-1.5 cursor-pointer group/like"
-                      onClick={() => toggleLike(selectedFrame.id)}
-                    >
-                      <Heart 
-                        size={18} 
-                        className={cn(
-                          "transition-all active:scale-125",
-                          likedFrames.includes(selectedFrame.id) ? "text-cotton-pink" : "text-gray-300"
-                        )} 
-                        fill={likedFrames.includes(selectedFrame.id) ? "#E8603C" : "none"} 
-                      />
-                      <span className="text-xs font-bold text-raccoon-dark">{selectedFrame.likeCount ?? selectedFrame.likes ?? 0}</span>
-                    </div>
-                    <Badge variant="secondary" className="bg-white/50 text-gray-400 border-none text-[10px]">{selectedFrame.tag}</Badge>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <Button 
-                  onClick={() => onUseFrame(selectedFrame)}
-                  className="w-full rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl flex items-center justify-center gap-2 transition-transform"
-                >
-                  <Camera size={16} />
-                  이 프레임으로 촬영
-                </Button>
-              </div>
-            </motion.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>
-  );
-}
