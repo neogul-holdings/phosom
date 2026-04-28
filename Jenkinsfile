@@ -66,11 +66,13 @@ pipeline {
                     env.WEB_CHANGED     = changes.contains("web/")     ? "true" : "false"
                     env.INFRA_CHANGED   = changes.contains("infra/")   ? "true" : "false"
                     env.NOTIFY_CHANGED  = changes.contains("notify-server/") ? "true" : "false"
+                    env.SCRIPTS_CHANGED = changes.contains("scripts/")       ? "true" : "false"
 
                     echo "Backend changed: ${env.BACKEND_CHANGED}"
                     echo "Web changed: ${env.WEB_CHANGED}"
                     echo "Infra changed: ${env.INFRA_CHANGED}"
                     echo "Notify changed: ${env.NOTIFY_CHANGED}"
+                    echo "Scripts changed: ${env.SCRIPTS_CHANGED}"
                 }
             }
         }
@@ -109,7 +111,7 @@ pipeline {
            when {
                 allOf {
                     expression { env.gitlabBranch == 'develop' && env.gitlabActionType == 'PUSH' }
-                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" || env.NOTIFY_CHANGED == "true" }
+                    expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" || env.NOTIFY_CHANGED == "true" || env.SCRIPTS_CHANGED == "true" }
                 }
             }
             steps {
