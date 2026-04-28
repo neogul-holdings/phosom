@@ -24,6 +24,7 @@ import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { useFrameDetail } from '@/hooks/useFrameDetail';
 import { toggleBookmark } from '@/lib/bookmarks';
+import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { CreateCanvasOp } from '@/lib/operations';
 import { deletePreset, PRESETS_DIR } from '@/lib/preset';
 
@@ -62,10 +63,7 @@ export default function FrameDetail() {
   const handleToggleLike = async () => {
     if (!serverFrame) return;
     if (!(await isSignedIn())) {
-      Alert.alert('로그인이 필요해요', '좋아요를 누르려면 먼저 로그인해 주세요.', [
-        { text: '취소', style: 'cancel' },
-        { text: '로그인', onPress: () => router.push('/login') },
-      ]);
+      promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
       return;
     }
     // Optimistic flip — reconcile with the server's authoritative count.
@@ -81,19 +79,16 @@ export default function FrameDetail() {
       setServerFrame((curr) =>
         curr ? { ...curr, likedByMe: res.liked, likeCount: res.likeCount } : curr,
       );
-    } catch (e: any) {
+    } catch (e) {
       setServerFrame(prev);
-      Alert.alert('좋아요 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      alertActionFailed('좋아요 실패', e);
     }
   };
 
   const handleUpload = async () => {
     if (!loaded || !resolvedPath || uploading) return;
     if (!(await isSignedIn())) {
-      Alert.alert('로그인이 필요해요', '게시하려면 먼저 로그인해 주세요.', [
-        { text: '취소', style: 'cancel' },
-        { text: '로그인', onPress: () => router.push('/login') },
-      ]);
+      promptLogin('게시하려면 먼저 로그인해 주세요.');
       return;
     }
     const canvasOp = loaded.preset.operations.find((o) => o.op === 'createCanvas') as
@@ -121,8 +116,8 @@ export default function FrameDetail() {
       // doesn't show duplicate tiles.
       await deletePreset(resolvedPath).catch(() => {});
       router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
-    } catch (e: any) {
-      Alert.alert('게시 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } catch (e) {
+      alertActionFailed('게시 실패', e);
     } finally {
       setUploading(false);
     }
@@ -199,32 +194,24 @@ export default function FrameDetail() {
     if (deleting) return;
     if (!serverFrame && !isLocalUserPreset) return;
     const targetName = serverFrame?.name ?? preset.meta.name;
-    Alert.alert(
-      '프레임 삭제',
-      `"${targetName}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              if (serverFrame) {
-                await deleteFrame(serverFrame.id);
-              } else if (resolvedPath) {
-                await deletePreset(resolvedPath);
-              }
-              router.back();
-            } catch (e: any) {
-              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-            } finally {
-              setDeleting(false);
-            }
-          },
-        },
-      ],
-    );
+    confirmDeleteFrame({
+      name: targetName,
+      onDelete: async () => {
+        setDeleting(true);
+        try {
+          if (serverFrame) {
+            await deleteFrame(serverFrame.id);
+          } else if (resolvedPath) {
+            await deletePreset(resolvedPath);
+          }
+          router.back();
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
   };
 
   const exportFrame = async () => {

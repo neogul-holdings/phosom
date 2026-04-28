@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
+import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import { signOut, useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
@@ -110,52 +111,36 @@ export default function MyPage() {
     router.push({ pathname: '/frame-detail', params });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
-    Alert.alert(
-      '프레임 삭제',
-      `"${frame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: async () => {
-            // Optimistic drop — if the server rejects we refetch to restore.
-            setMyFrames((prev) => (prev ? prev.filter((f) => f.id !== frame.id) : prev));
-            try {
-              await deleteFrame(frame.id);
-            } catch (e: any) {
-              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-              listMyFrames({ size: 50 })
-                .then((p) => setMyFrames(p.items))
-                .catch(() => {});
-            }
-          },
-        },
-      ],
-    );
+    confirmDeleteFrame({
+      name: frame.name,
+      onDelete: async () => {
+        // Optimistic drop — if the server rejects we refetch to restore.
+        setMyFrames((prev) => (prev ? prev.filter((f) => f.id !== frame.id) : prev));
+        try {
+          await deleteFrame(frame.id);
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+          listMyFrames({ size: 50 })
+            .then((p) => setMyFrames(p.items))
+            .catch(() => {});
+        }
+      },
+    });
   };
 
   const confirmDeleteLocalFrame = (frame: { presetPath: string; name: string }) => {
-    Alert.alert(
-      '프레임 삭제',
-      `"${frame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: async () => {
-            setLocalFrames((prev) => prev.filter((f) => f.presetPath !== frame.presetPath));
-            try {
-              await deletePreset(frame.presetPath);
-            } catch (e: any) {
-              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-              reloadLocalFrames();
-            }
-          },
-        },
-      ],
-    );
+    confirmDeleteFrame({
+      name: frame.name,
+      onDelete: async () => {
+        setLocalFrames((prev) => prev.filter((f) => f.presetPath !== frame.presetPath));
+        try {
+          await deletePreset(frame.presetPath);
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+          reloadLocalFrames();
+        }
+      },
+    });
   };
 
   return (
