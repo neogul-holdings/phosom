@@ -42,9 +42,13 @@ pipeline {
                         def source = env.gitlabSourceBranch ?: env.CHANGE_BRANCH
                         
                         if (source) {
+                            sh "git fetch origin ${target}"
+                            sh "git fetch origin ${source}"
+
                             diffRange = "origin/${target}...origin/${source}"
                             echo "Trigger: MR (${source} → ${target})"
                         } else {
+                            sh "git fetch origin ${target}"
                             diffRange = "origin/${target}...HEAD"
                             echo "Trigger: MR (target: ${target}, source unknown)"
                         }
@@ -94,13 +98,15 @@ pipeline {
                         dir('web') {
                             withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
                                 sh '''
+                                    sed -i 's/\r$//' "$ENV_FILE"
+                                    
                                     set -a
                                     . "$ENV_FILE"
                                     set +a
                                     
                                     LOCK_HASH=$(sha256sum package-lock.json | cut -d' ' -f1)
                                     CACHE_FILE=".npm-cache-hash"
-    
+
                                     if [ -f "$CACHE_FILE" ] && [ "$(cat $CACHE_FILE)" = "$LOCK_HASH" ] && [ -d "node_modules" ]; then
                                         echo "✅ package-lock.json 변경 없음, npm ci 스킵 (cached)"
                                     else
