@@ -42,3 +42,13 @@ export type LoginResponse = {
 export type ReissueResponse = {
   accessToken: string;
 };
+
+export type UpdateProfileRequest = {
+  nickname?: string;
+  imageUrl?: string;
+};
+
+export type NicknameAvailabilityResponse = {
+  available: boolean;
+  reason: string | null;
+};
