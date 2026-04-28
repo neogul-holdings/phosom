@@ -11,14 +11,20 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FrameDetail, FrameSummary } from '@/api/mockApi';
-import { getFeaturedFrame, toFrameDetail, toFrameSummary } from '@/online';
+import {
+  getFeaturedFrame,
+  OfflineBanner,
+  toFrameDetail,
+  toFrameSummary,
+  useInfiniteFrames,
+  useOnlineStatus,
+} from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { CategoryChips } from '@/components/home/CategoryChips';
 import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { useInfiniteFrames } from '@/online';
 import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
 const CATS = ['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유'] as const;
@@ -33,25 +39,32 @@ export default function HomeScreen() {
   const [featured, setFeatured] = useState<FrameDetail | null>(null);
   const [cat, setCat] = useState<string>('전체');
   const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
-  const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20 });
+  const online = useOnlineStatus();
+  const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
 
   // The featured frame and bookmarks are tied to focus, but the trending
-  // list owns its own lifecycle inside the hook.
+  // list owns its own lifecycle inside the hook. The featured fetch is
+  // the one server call we make directly here, so guard it on `online`
+  // and clear stale state when the network drops.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      getFeaturedFrame()
-        .then((feature) => {
-          if (!cancelled) setFeatured(feature ? toFrameDetail(feature) : null);
-        })
-        .catch((err) => console.warn('home: featured fetch failed', err));
+      if (online) {
+        getFeaturedFrame()
+          .then((feature) => {
+            if (!cancelled) setFeatured(feature ? toFrameDetail(feature) : null);
+          })
+          .catch((err) => console.warn('home: featured fetch failed', err));
+      } else {
+        setFeatured(null);
+      }
       listBookmarks().then((records) => {
         if (!cancelled) setBookmarkKeys(new Set(records.map(bookmarkKey)));
       });
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [online]),
   );
 
   const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
@@ -102,6 +115,8 @@ export default function HomeScreen() {
             <Text style={styles.greetingCaption}>오늘의 프레임</Text>
             <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
           </View>
+
+          {!online && <OfflineBanner />}
 
           {featured && <HomeHero featured={featured} onPress={() => openFrame(featured)} />}
 
