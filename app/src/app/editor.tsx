@@ -1,7 +1,6 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, PixelRatio, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +18,7 @@ import {
 } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
+import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { TextModal } from '@/components/editor/TextModal';
@@ -202,38 +202,11 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     setTextModalOpen(false);
   };
 
-  const commitDrawing = async () => {
-    if (!drawRef.current?.hasStrokes()) return;
-    const bbox = drawRef.current.getBoundingBox();
-    if (!bbox) return;
-
-    const fullUri = await drawRef.current.captureAsPng();
-    drawRef.current.clear();
-
-    const pr = PixelRatio.get();
-    const cropped = await ImageManipulator.manipulate(fullUri)
-      .crop({
-        originX: Math.round(bbox.x * pr),
-        originY: Math.round(bbox.y * pr),
-        width: Math.max(1, Math.round(bbox.width * pr)),
-        height: Math.max(1, Math.round(bbox.height * pr)),
-      })
-      .renderAsync()
-      .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
-
-    const scale = canvasRef.current?.getScale() ?? 1;
-    addOpAndSelect({
-      op: 'drawImage',
-      id: uid('draw'),
-      source: cropped.uri,
-      kind: 'drawing',
-      x: bbox.x / scale,
-      y: bbox.y / scale,
-      width: bbox.width / scale,
-      height: bbox.height / scale,
-      rotation: 0,
-    });
-  };
+  const commitDrawing = useDrawingCommit({
+    drawRef,
+    canvasRef,
+    addOp: addOpAndSelect,
+  });
 
   const save = async () => {
     try {
