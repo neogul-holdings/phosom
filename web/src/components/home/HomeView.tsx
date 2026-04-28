@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ChevronRight, Heart, X, Instagram, Camera, Sparkle, Sparkles } from 'lucide-react';
 import { Badge } from '../ui/badge';
@@ -37,7 +38,7 @@ export const ALL_FRAMES = [
     description: '삼성과 함께하는 특별한 네컷 순간을 기록해보세요.' 
   },
   { id: 1, name: '빈티지 폴라로이드', creator: '너굴대장', instagram: '@raccoon_king', likes: '1.2k', image: 'https://picsum.photos/seed/frame1/300/400', tag: '빈티지', description: '오래된 폴라로이드의 따뜻한 감성을 담았습니다.' },
-  { id: 2, name: 'Y2K 감성 스타', creator: '솜사탕킬러', instagram: '@cotton_killer', likes: '850', image: 'https://picsum.photos/seed/frame2/300/400', tag: '시크', description: '2000년대 감성 그대로, 반짝이는 별과 함께.' },
+  { id: 2, name: 'Y2K 감성 스타', creator: '솜사탕킬러', instagram: '@cotton_killer', likes: '850', image: 'https://picsum.photos/seed/frame2/300/400', tag: '시크', description: '2000년대 감성 그대로, 반짝 편집. 별과 함께.' },
   { id: 3, name: '구름 둥둥 프레임', creator: '하늘너굴', instagram: '@sky_raccoon', likes: '2.1k', image: 'https://picsum.photos/seed/frame3/300/400', tag: '러블리', description: '하늘 위를 걷는 듯한 몽글몽글한 구름 프레임.' },
   { id: 4, name: '네온 시티', creator: '밤너굴', instagram: '@night_raccoon', likes: '500', image: 'https://picsum.photos/seed/frame4/300/400', tag: '시크', description: '도시의 밤을 닮은 시크한 네온 프레임.' },
   { id: 5, name: '체리 블라썸', creator: '봄의요정', likes: '3.4k', image: 'https://picsum.photos/seed/frame5/300/400', tag: '러블리', description: '봄바람 휘날리며~ 흩날리는 벚꽃 잎이~' },
@@ -64,13 +65,33 @@ export default function HomeView({
   toggleLike: (id: number, e?: React.MouseEvent) => void
 }) {
   const [currentBanner, setCurrentBanner] = useState(0);
+  const [banners, setBanners] = useState<any[]>(BANNER_LIST);
+  const [frames, setFrames] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetchApi<any>('/api/v1/banners')
+      .then(response => {
+        const data = response?.data || response;
+        if (Array.isArray(data)) setBanners(data);
+        else console.warn("Banners response is not an array:", response);
+      })
+      .catch(err => console.error("Failed to fetch banners", err));
+
+    fetchApi<any>('/api/v1/frames')
+      .then(response => {
+        const data = response?.data || response;
+        if (Array.isArray(data)) setFrames(data);
+        else console.warn("Frames response is not an array:", response);
+      })
+      .catch(err => console.error("Failed to fetch frames", err));
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentBanner((prev) => (prev + 1) % BANNER_LIST.length);
+      setCurrentBanner((prev) => (prev + 1) % Math.max(1, banners.length));
     }, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [banners.length]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -87,16 +108,16 @@ export default function HomeView({
         />
       </header>
 
-      <div className="flex-1 overflow-y-auto scrollbar-hide">
-        <div className="flex flex-col gap-2">
+      <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
+        <div className="flex flex-col gap-2 flex-1 pb-6">
           {/* 인사말 */}
-          <section className="px-5 py-1 flex gap-1">
+          <section className="px-5 py-3 flex gap-1 shrink-0">
             <span className="text-[15px] text-cotton-pink font-semibold">안녕하세요, </span>
             <span className="text-[15px] text-raccoon-dark font-black">오늘도 찰칵! 📸</span>
           </section>
 
           {/* 배너 섹션 */}
-          <section className="mt-2">
+          <section className="mt-2 shrink-0">
             <p className="px-5 mb-2.5 text-[12px] font-bold text-sub-text">프레임 둘러보기</p>
             <div className="relative overflow-hidden px-5">
               <div className="flex gap-3 overflow-hidden">
@@ -105,15 +126,15 @@ export default function HomeView({
                   animate={{ x: `calc(-${currentBanner * 100}% - ${currentBanner * 12}px)` }}
                   transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
                 >
-                  {BANNER_LIST.map((banner) => (
-                    <BannerCard key={banner.id} item={banner} onClick={() => onExplore('전체')} />
+                  {banners.map((banner, index) => (
+                    <BannerCard key={banner.id} item={banner} index={index} onClick={() => onExplore('전체')} />
                   ))}
                 </motion.div>
               </div>
               
               {/* 도트 인디케이터 */}
               <div className="flex justify-center gap-1.5 mt-3">
-                {BANNER_LIST.map((_, idx) => (
+                {banners.map((_, idx) => (
                   <div
                     key={idx}
                     className={cn(
@@ -127,7 +148,7 @@ export default function HomeView({
           </section>
 
           {/* 마스코트 섹션 */}
-          <section className="flex flex-col items-center mt-2">
+          <section className="mt-6 flex-1 flex flex-col justify-center items-center min-h-[220px] pb-6">
             <motion.div 
               className="flex flex-col items-center cursor-pointer"
               onClick={() => onExplore('전체')}
@@ -197,21 +218,38 @@ export default function HomeView({
   );
 }
 
-const BannerCard: React.FC<{ item: BannerItem, onClick: () => void }> = ({ item, onClick }) => {
+const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = ({ item, index, onClick }) => {
+  const fallbackTexts = [
+    { tag: "HOT", title: "이 프레임\n어떠세요? 📸" },
+    { tag: "EVENT", title: "5월 가정의 달\n스페셜 프레임 👨‍👩‍👧‍👦" },
+    { tag: "NEW", title: "요즘 뜨는\n최신 에셋 모음 ✨" }
+  ];
+  const textInfo = fallbackTexts[index % fallbackTexts.length];
+
   return (
     <div 
-      onClick={onClick}
+      onClick={() => {
+        if (item.linkUrl) window.location.href = item.linkUrl;
+        else onClick();
+      }}
       className="min-w-full h-[170px] rounded-[20px] p-[18px] flex justify-between items-end cursor-pointer relative overflow-hidden shrink-0"
-      style={{ background: item.gradient }}
+      style={{ background: item.gradient || '#fcd5c8' }}
     >
+      {item.imageUrl && (
+        <>
+          <img src={item.imageUrl} alt="banner" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        </>
+      )}
+
       <div className="flex flex-col gap-2 z-10">
-        <div className="px-2.5 py-1 bg-white/25 rounded-[20px] w-fit">
-          <span className="text-[11px] font-bold text-white">{item.tag}</span>
+        <div className="px-2.5 py-1 bg-white/25 backdrop-blur-md rounded-[20px] w-fit border border-white/20">
+          <span className="text-[11px] font-bold text-white shadow-sm">{item.tag || textInfo.tag}</span>
         </div>
-        <h3 className="text-[18px] font-black text-white whitespace-pre-line leading-[1.3]">{item.title}</h3>
+        <h3 className="text-[18px] font-black text-white whitespace-pre-line leading-[1.3] drop-shadow-md text-left">{item.title || textInfo.title}</h3>
       </div>
       
-      <div className="w-20 h-[120px] bg-white/15 rounded-[10px] p-1.5 flex flex-col gap-[3px] z-10">
+      <div className="w-20 h-[120px] bg-white/15 backdrop-blur-sm rounded-[10px] p-1.5 flex flex-col gap-[3px] z-10 border border-white/10">
         <div className="flex gap-[3px] flex-1">
           <div className="flex-1 bg-white/35 rounded-[3px]" />
           <div className="flex-1 bg-white/35 rounded-[3px]" />
@@ -233,8 +271,8 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
     >
       <div className="relative aspect-[3/4] rounded-2xl overflow-hidden cotton-shadow bg-white">
         <img 
-          src={frame.image} 
-          alt={frame.name} 
+          src={frame.imageUrl || frame.thumbnailUrl || frame.image} 
+          alt={frame.title || frame.name} 
           className="w-full h-full object-cover transition-transform duration-500"
           referrerPolicy="no-referrer"
         />
@@ -252,14 +290,14 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
                 fill={liked ? "#E8603C" : "none"} 
                 className={cn("transition-colors", liked ? "text-cotton-pink" : "text-white")} 
               />
-              <span className="text-[10px] font-bold drop-shadow-sm">{frame.likes}</span>
+              <span className="text-[10px] font-bold drop-shadow-sm">{frame.likeCount ?? frame.likes ?? 0}</span>
             </div>
           </div>
         </div>
       </div>
       <div className="mt-4 px-2 space-y-0.5">
-        <h3 className="text-sm font-bold text-raccoon-dark truncate">{frame.name}</h3>
-        <p className="text-[11px] text-gray-400 font-bold truncate">@{frame.creator}</p>
+        <h3 className="text-sm font-bold text-raccoon-dark truncate">{frame.title || frame.name}</h3>
+        <p className="text-[11px] text-gray-400 font-bold truncate">@{frame.creatorNickname || frame.owner?.name || frame.creator}</p>
       </div>
     </div>
   );
@@ -293,13 +331,13 @@ export function FrameDetailModal({ selectedFrame, setSelectedFrame, likedFrames,
 
               <div className="flex flex-col gap-5">
                 <div className="w-2/3 mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-lg mt-2">
-                  <img src={selectedFrame.image} alt={selectedFrame.name} className="w-full h-full object-cover" />
+                  <img src={selectedFrame.imageUrl || selectedFrame.thumbnailUrl || selectedFrame.image} alt={selectedFrame.title || selectedFrame.name} className="w-full h-full object-cover" />
                 </div>
                 <div className="space-y-4 text-center">
                   <div>
-                    <h3 className="text-xl font-black text-raccoon-dark leading-tight">{selectedFrame.name}</h3>
+                    <h3 className="text-xl font-black text-raccoon-dark leading-tight">{selectedFrame.title || selectedFrame.name}</h3>
                     <div className="flex items-center justify-center gap-1.5 mt-1.5">
-                      <span className="text-xs font-bold text-gray-400">{selectedFrame.creator}</span>
+                      <span className="text-xs font-bold text-gray-400">{selectedFrame.creatorNickname || selectedFrame.owner?.name || selectedFrame.creator}</span>
                     </div>
                   </div>
                   
@@ -320,7 +358,7 @@ export function FrameDetailModal({ selectedFrame, setSelectedFrame, likedFrames,
                         )} 
                         fill={likedFrames.includes(selectedFrame.id) ? "#E8603C" : "none"} 
                       />
-                      <span className="text-xs font-bold text-raccoon-dark">{selectedFrame.likes}</span>
+                      <span className="text-xs font-bold text-raccoon-dark">{selectedFrame.likeCount ?? selectedFrame.likes ?? 0}</span>
                     </div>
                     <Badge variant="secondary" className="bg-white/50 text-gray-400 border-none text-[10px]">{selectedFrame.tag}</Badge>
                   </div>

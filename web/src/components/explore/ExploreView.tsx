@@ -3,8 +3,8 @@ import { motion } from 'motion/react';
 import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
-import { PUBLIC_STICKERS } from '@/lib/mockData';
-import { ALL_FRAMES, FrameCard, FrameDetailModal } from '../home/HomeView';
+import { fetchApi } from '@/lib/api';
+import { FrameCard, FrameDetailModal } from '../home/HomeView';
 import { cn } from '@/lib/utils';
 
 interface ExploreViewProps {
@@ -39,44 +39,77 @@ export default function ExploreView({
     }
   }, [initialCategory]);
 
-  const filters = ['전체', '기본', '유저', '너굴', '핑크', '파랑', '러블리', '시크', '감성', '빈티지', '봄', '네컷'];
+  const filters = useMemo(() => activeMainTab === 'frames' 
+    ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
+    : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
+  , [activeMainTab]);
 
-  const filteredStickers = PUBLIC_STICKERS.filter(sticker => {
-    const matchesSearch = sticker.author.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         sticker.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesFilter = activeFilter === '전체' || sticker.tags.includes(activeFilter);
-    return matchesSearch && matchesFilter;
-  });
+  React.useEffect(() => {
+    if (!filters.includes(activeFilter)) {
+      setActiveFilter('전체');
+    }
+  }, [filters, activeFilter]);
 
-  const categoryMap: Record<string, string> = {
-    '기본': '러블리',
-    '너굴': '시크',
-    '핑크': '러블리',
-    '파랑': '빈티지',
-    '러블리': '러블리',
-    '시크': '시크',
-    '감성': '감성',
-    '빈티지': '빈티지',
-    '봄': '봄',
-    '네컷': '네컷'
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const [startX, setStartX] = React.useState(0);
+  const [scrollLeft, setScrollLeft] = React.useState(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    setIsDragging(true);
+    setStartX(e.pageX - scrollRef.current.offsetLeft);
+    setScrollLeft(scrollRef.current.scrollLeft);
+  };
+  const handleMouseLeave = () => setIsDragging(false);
+  const handleMouseUp = () => setIsDragging(false);
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX) * 2;
+    scrollRef.current.scrollLeft = scrollLeft - walk;
   };
 
-  const filteredFrames = useMemo(() => {
-    let frames = ALL_FRAMES;
-    if (activeFilter !== '전체') {
-      const targetTag = categoryMap[activeFilter];
-      if (targetTag) {
-        frames = frames.filter(f => f.tag === targetTag);
-      }
+  const [assets, setAssets] = useState<any[]>([]);
+  const [frames, setFrames] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    const qs = new URLSearchParams();
+    if (activeFilter !== '전체') qs.append('name', activeFilter);
+    if (searchQuery) qs.append('keyword', searchQuery);
+
+    if (activeMainTab === 'frames') {
+      const endpoint = activeFilter === '전체' ? '/api/v1/frames' : '/api/v1/frames/tags';
+      fetchApi<any>(`${endpoint}?${qs.toString()}`)
+        .then(response => {
+          const data = (response as any)?.content || response;
+          if (Array.isArray(data)) setFrames(data);
+          else {
+            console.warn("Frames response is not an array:", response);
+            setFrames([]);
+          }
+        })
+        .catch(err => {
+          console.error("Failed to fetch frames:", err);
+          setFrames([]);
+        });
+    } else {
+      fetchApi<any>(`/api/v1/assets?${qs.toString()}`)
+        .then(response => {
+          const data = (response as any)?.content || response;
+          if (Array.isArray(data)) setAssets(data);
+          else {
+            console.warn("Assets response is not an array:", response);
+            setAssets([]);
+          }
+        })
+        .catch(err => {
+          console.error("Failed to fetch assets:", err);
+          setAssets([]);
+        });
     }
-    if (searchQuery) {
-      frames = frames.filter(f => 
-        f.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        f.creator.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-    return frames;
-  }, [searchQuery, activeFilter]);
+  }, [activeMainTab, activeFilter, searchQuery]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -154,13 +187,20 @@ export default function ExploreView({
             </div>
           </div>
           
-          <div className="flex gap-2 overflow-x-auto pb-4 px-6 no-scrollbar touch-pan-x">
+          <div 
+            ref={scrollRef}
+            onMouseDown={handleMouseDown}
+            onMouseLeave={handleMouseLeave}
+            onMouseUp={handleMouseUp}
+            onMouseMove={handleMouseMove}
+            className={cn("flex gap-2 overflow-x-auto pb-4 px-6 scrollbar-hide touch-pan-x", isDragging ? "cursor-grabbing" : "cursor-grab")}
+          >
             {filters.map(filter => (
               <button
                 key={filter}
                 onClick={() => setActiveFilter(filter)}
                 className={cn(
-                  "px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent",
+                  "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",
                   activeFilter === filter 
                     ? "bg-cotton-pink text-white shadow-cotton-pink/20" 
                     : "bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-100"
@@ -175,21 +215,21 @@ export default function ExploreView({
         <ScrollArea className="flex-1 px-6 pb-24">
           {activeMainTab === 'stickers' ? (
             <div className="grid grid-cols-3 gap-4 py-4">
-              {filteredStickers.map(sticker => {
-                const isSaved = savedStickerIds.includes(sticker.id);
+              {assets.map(asset => {
+                const isSaved = savedStickerIds.includes(asset.id);
                 return (
-                  <div key={sticker.id} className="relative group">
+                  <div key={asset.id} className="relative group">
                     <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all">
-                      <img src={sticker.url} alt="sticker" className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
+                      <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
                     </div>
                     <div className="mt-2 px-1">
                       <div className="flex justify-between items-start gap-1">
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{sticker.tags[0] || '스티커'}</h4>
-                          <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{sticker.author}</p>
+                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '에셋'}</h4>
+                          <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
                         <button 
-                          onClick={() => onToggleSaveSticker(sticker.id)}
+                          onClick={() => onToggleSaveSticker(asset.id)}
                           className="p-1 -mr-1 rounded-full transition-colors shrink-0"
                         >
                           <Heart 
@@ -205,15 +245,15 @@ export default function ExploreView({
                   </div>
                 );
               })}
-              {filteredStickers.length === 0 && (
+              {assets.length === 0 && (
                 <div className="col-span-3 py-20 text-center text-gray-400 font-bold">
-                  스티커를 찾을 수 없어요.
+                  에셋을 찾을 수 없어요.
                 </div>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 py-4">
-              {filteredFrames.map((frame) => (
+              {frames.map((frame) => (
                 <FrameCard 
                   key={frame.id} 
                   frame={frame} 
@@ -222,7 +262,7 @@ export default function ExploreView({
                   onLike={toggleLike} 
                 />
               ))}
-              {filteredFrames.length === 0 && (
+              {frames.length === 0 && (
                 <div className="col-span-2 py-20 text-center text-gray-400 font-bold">
                   프레임을 찾을 수 없어요.
                 </div>

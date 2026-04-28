@@ -97,7 +97,7 @@ export default function App() {
           onStartEditor={() => handleViewChange('editor')} 
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
@@ -131,7 +131,7 @@ export default function App() {
           toggleLike={toggleLike}
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
@@ -181,7 +181,7 @@ export default function App() {
           toggleLike={toggleLike}
           onUseFrame={(frame) => {
             setSavedFrame({ 
-              url: frame.overlayImage && frame.overlayImage.length > 0 ? frame.overlayImage : null, 
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
               type: { 
                 id: 'polaroid-standard', 
