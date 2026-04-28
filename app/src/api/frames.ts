@@ -3,7 +3,7 @@
 // two in lockstep. Uploads are a three-step dance (request URLs → PUT
 // bytes to R2 → finalize) that the helpers here hide from callers.
 
-import { request } from './client';
+import { request } from '@/online';
 
 export type OwnerRef = {
   id: string;

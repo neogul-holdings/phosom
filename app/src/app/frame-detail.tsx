@@ -14,10 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isSignedIn } from '@/api/auth';
 import { deleteFrame, toggleLike } from '@/api/frames';
-import { useCurrentUser } from '@/api/session';
 import { uploadFrame } from '@/api/uploadFrame';
+import { isSignedIn, useCurrentUser } from '@/online';
 import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';

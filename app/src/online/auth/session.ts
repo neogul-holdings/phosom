@@ -1,7 +1,7 @@
 // High-level session glue: exchange a Google ID token for Phosom tokens,
 // fetch the signed-in user, and surface both through a hook.
 //
-// Tokens persist in expo-secure-store via ./auth.ts. This module adds:
+// Tokens persist in expo-secure-store via ./tokens.ts. This module adds:
 //  - `loginWithGoogle(idToken)` — the /api/auth/google round-trip
 //  - `signOut()` — wipes tokens and user cache
 //  - `useCurrentUser()` — subscribes screens to the signed-in user
@@ -12,8 +12,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { request } from './client';
-import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './auth';
+import { request } from '../http/client';
+import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './tokens';
 
 export type SessionUser = {
   id: string;
@@ -36,7 +36,7 @@ function broadcast(user: SessionUser | null) {
   for (const fn of listeners) fn(user);
 }
 
-// Auto-clears (e.g. failed refresh in auth.ts) need to drop cached user
+// Auto-clears (e.g. failed refresh in tokens.ts) need to drop cached user
 // state too, otherwise screens still think we're signed in.
 onTokensCleared(() => {
   if (currentUser !== null) broadcast(null);

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { SessionUser } from '@/api/session';
+import type { SessionUser } from '@/online';
 import { Icon } from '@/components/Icon';
 import { Radii, ThemeA, Tone, TonePairs } from '@/constants/theme';
 

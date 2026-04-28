@@ -7,7 +7,7 @@
 // Android emulator talking to a local server. The trailing slash is
 // stripped so callers can build paths with a leading "/api/...".
 
-import { getAccessToken, refreshAccessToken } from './auth';
+import { getAccessToken, refreshAccessToken } from '../auth/tokens';
 
 const RAW_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, '');

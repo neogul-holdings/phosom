@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { getFrame, type Frame } from '@/api/frames';
 import { resolveServerPresetUri } from '@/api/presetDownload';
-import { useCurrentUser } from '@/api/session';
+import { useCurrentUser } from '@/online';
 import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
