@@ -18,7 +18,7 @@ import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { useInfiniteFrames } from '@/hooks/useInfiniteFrames';
+import { useInfiniteFrames } from '@/online';
 import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
 const CATS = ['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유'] as const;

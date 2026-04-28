@@ -18,7 +18,7 @@ import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { Icon } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { useInfiniteFrames } from '@/hooks/useInfiniteFrames';
+import { useInfiniteFrames } from '@/online';
 
 const CATS = ['전체', '인기', '최신', '폴라로이드', '3컷', '2컷', '밈', '카드형'];
 

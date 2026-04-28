@@ -23,7 +23,7 @@ import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { useInfiniteMyFrames } from '@/hooks/useInfiniteMyFrames';
+import { useInfiniteMyFrames } from '@/online';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { importPreset } from '@/lib/preset';

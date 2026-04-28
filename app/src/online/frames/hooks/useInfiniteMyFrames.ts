@@ -1,48 +1,45 @@
-// Infinite-scroll glue for the public frame feed.
+// Variant of useInfiniteFrames for the authenticated /mine endpoint.
 //
-// The server exposes offset-based pagination today (cursor lands later
-// in Track C). This hook bookmarks the next page index, dedupes by id
-// across pages so a server-side race never produces duplicates in the
-// rendered list, and exposes `loadMore` / `refresh` that screens wire
-// to FlatList's onEndReached and RefreshControl respectively.
+// Mirrors the offset-pagination, dedup, and stale-response handling of
+// the public-feed hook but pulls listMyFrames instead. Splitting the
+// hooks keeps the public-vs-owned auth contract explicit and lets each
+// caller hold its own list independently (e.g. mypage merges server
+// uploads with local-only frames after the hook hands back its slice).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { listFrames, type Frame, type FrameSort } from '@/online';
+import { listMyFrames, type Frame } from '../api';
 
 type Args = {
-  sort: FrameSort;
+  enabled: boolean;
   pageSize?: number;
 };
 
-export type InfiniteFramesState = {
+export type InfiniteMyFramesState = {
   items: Frame[];
   hasMore: boolean;
   initialLoading: boolean;
   loadingMore: boolean;
   refreshing: boolean;
-  /** Last error from a failed page fetch; cleared on the next attempt. */
   error: Error | null;
   loadMore: () => void;
   refresh: () => void;
+  /** Drop a frame from the in-memory list (for optimistic delete). */
+  remove: (id: string) => void;
 };
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args): InfiniteFramesState {
+export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: Args): InfiniteMyFramesState {
   const [items, setItems] = useState<Frame[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  // Track the latest in-flight request so a stale response (e.g. from a
-  // previous sort) can't overwrite fresh state.
   const requestId = useRef(0);
-  // Mirror page/hasMore in refs so loadMore can read the current value
-  // without forcing the callback identity to change every render.
   const pageRef = useRef(0);
   const hasMoreRef = useRef(true);
   pageRef.current = page;
@@ -55,7 +52,7 @@ export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args):
       else if (mode === 'append') setLoadingMore(true);
       else setRefreshing(true);
       try {
-        const res = await listFrames({ page: pageIndex, size: pageSize, sort });
+        const res = await listMyFrames({ page: pageIndex, size: pageSize });
         if (myReq !== requestId.current) return;
         setItems((prev) => {
           if (mode !== 'append') return res.items;
@@ -78,27 +75,38 @@ export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args):
         }
       }
     },
-    [sort, pageSize],
+    [pageSize],
   );
 
-  // Reset and reload whenever the sort changes.
+  // Reload from scratch when authentication toggles. When `enabled` flips
+  // off we drop the existing list so a stale list isn't shown after a
+  // sign-out.
   useEffect(() => {
-    setItems([]);
-    setHasMore(true);
-    setPage(0);
+    if (!enabled) {
+      requestId.current += 1;
+      setItems([]);
+      setPage(0);
+      setHasMore(true);
+      setError(null);
+      return;
+    }
     fetchPage(0, 'initial');
-  }, [fetchPage]);
+  }, [enabled, fetchPage]);
 
   const loadMore = useCallback(() => {
-    if (!hasMoreRef.current) return;
+    if (!enabled || !hasMoreRef.current) return;
     if (loadingMore || initialLoading || refreshing) return;
     fetchPage(pageRef.current + 1, 'append');
-  }, [fetchPage, loadingMore, initialLoading, refreshing]);
+  }, [enabled, fetchPage, loadingMore, initialLoading, refreshing]);
 
   const refresh = useCallback(() => {
-    if (refreshing) return;
+    if (!enabled || refreshing) return;
     fetchPage(0, 'refresh');
-  }, [fetchPage, refreshing]);
+  }, [enabled, fetchPage, refreshing]);
+
+  const remove = useCallback((id: string) => {
+    setItems((prev) => prev.filter((f) => f.id !== id));
+  }, []);
 
   return {
     items,
@@ -109,5 +117,6 @@ export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args):
     error,
     loadMore,
     refresh,
+    remove,
   };
 }
