@@ -18,6 +18,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -37,6 +38,16 @@ public class AssetController {
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(assetService.getPublicAssets(userId, pageable));
+    }
+
+    @GetMapping("/tags")
+    public ResponseEntity<ApiResponse<Page<AssetResponse>>> getAssetsByTag(
+            @RequestParam String name,
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.success(
+                assetService.getAssetsByTag(name, pageable)
+        ));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")
