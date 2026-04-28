@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
-import { getFrame, resolveServerPresetUri, useCurrentUser, type Frame } from '@/online';
 import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
+
+import { useCurrentUser } from '../../auth/session';
+import { getFrame, type Frame } from '../api';
+import { resolveServerPresetUri } from '../presetDownload';
 
 type Args = { presetId?: string; presetPath?: string };
 

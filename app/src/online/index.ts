@@ -63,3 +63,8 @@ export {
   useInfiniteMyFrames,
   type InfiniteMyFramesState,
 } from './frames/hooks/useInfiniteMyFrames';
+
+export {
+  useFrameDetail,
+  type FrameDetailData,
+} from './frames/hooks/useFrameDetail';

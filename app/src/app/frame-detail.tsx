@@ -20,7 +20,7 @@ import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
-import { useFrameDetail } from '@/hooks/useFrameDetail';
+import { useFrameDetail } from '@/online';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { getCanvasOp } from '@/lib/operations';
