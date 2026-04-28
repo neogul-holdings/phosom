@@ -41,10 +41,14 @@ type Props = {
   onComplete: (finalUri: string, options: { removedBackground: boolean }) => void;
 };
 
-// Sticker assets sit on the canvas at quarter-canvas size by default;
-// 1024 is plenty of headroom and keeps the cropper tunable while
-// avoiding multi-megabyte intermediate files.
-const CROPPER_MAX = 1024;
+// uCrop downsamples to <=CROPPER_MAX on the longest side while keeping
+// the user's freeform aspect. We bump the cap above the model's
+// 1024x1024 inference resolution so the final composited PNG keeps
+// the source's RGB detail — RMBG only needs a 1024 mask, but the
+// cropped layer underneath benefits from extra pixels when stickers
+// are scaled large on the canvas. 2048 stays well under the typical
+// peak-memory budget for ARGB_8888 intermediates.
+const CROPPER_MAX = 2048;
 
 const CROPPER_OPTIONS = {
   width: CROPPER_MAX,
