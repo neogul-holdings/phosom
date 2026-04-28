@@ -65,14 +65,6 @@ export default function ExploreScreen() {
     }, [online]),
   );
 
-  // Explore is fundamentally about discovering other people's frames —
-  // there's nothing meaningful to surface offline. Replace the screen
-  // body with a clear placeholder so users aren't stuck staring at an
-  // empty grid wondering why nothing loads.
-  if (!online) {
-    return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
-  }
-
   // Distribute incoming items into two masonry columns, keeping `tall`
   // items in their natural position. Recomputed only when the underlying
   // list changes.
@@ -94,6 +86,14 @@ export default function ExploreScreen() {
     }
     return [left, right];
   }, [grid.items]);
+
+  // Explore is fundamentally about discovering other people's frames —
+  // there's nothing meaningful to surface offline. Replace the screen
+  // body with a clear placeholder so users aren't stuck staring at an
+  // empty grid wondering why nothing loads.
+  if (!online) {
+    return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
+  }
 
   // FlatList drives onEndReached / RefreshControl with a single-item
   // dataset — the actual content lives in renderItem. Using a list is
