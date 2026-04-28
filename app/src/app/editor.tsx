@@ -1,12 +1,12 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, PixelRatio, Pressable, Text, View } from 'react-native';
+import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
-import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import {
@@ -123,7 +123,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
-  const [cropTargetId, setCropTargetId] = useState<string | null>(null);
   const [stickerCreatorOpen, setStickerCreatorOpen] = useState(false);
   const [userStickerRefreshKey, setUserStickerRefreshKey] = useState(0);
   const canvasRef = useRef<EditorCanvasHandle>(null);
@@ -148,22 +147,35 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     addOp: addOpAndSelect,
   });
 
-  const openCropForSelection = () => {
+  // Pop the OS-level cropper for the currently selected drawImage op.
+  // We use react-native-image-crop-picker's openCropper instead of the
+  // old Reanimated CropModal because the custom crop math didn't line
+  // up with the manipulator output on this SDK build.
+  const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
-    setCropTargetId(selectedOp.id);
+    const targetId = selectedOp.id;
+    const sourceUri = (selectedOp as DrawImageOp).source;
+    if (!sourceUri) return;
+    try {
+      const result = await ImageCropPicker.openCropper({
+        path: sourceUri,
+        mediaType: 'photo',
+        freeStyleCropEnabled: true,
+        compressImageQuality: 0.95,
+        includeExif: false,
+        cropperToolbarTitle: '자르기',
+        cropperChooseText: '완료',
+        cropperCancelText: '취소',
+      });
+      if (result?.path) {
+        updateOp(targetId, { source: result.path } as Partial<Operation>);
+      }
+    } catch (e: any) {
+      if (e?.code !== 'E_PICKER_CANCELLED') {
+        Alert.alert('자르기 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      }
+    }
   };
-
-  const applyCrop = (newUri: string) => {
-    if (!cropTargetId) return;
-    updateOp(cropTargetId, { source: newUri } as Partial<Operation>);
-    setCropTargetId(null);
-  };
-
-  const cropTargetSource =
-    (cropTargetId &&
-      (preset.operations.find((o) => o.id === cropTargetId) as DrawImageOp | undefined)
-        ?.source) ||
-    undefined;
 
   const commitText = () => {
     if (!textDraft.trim()) {
@@ -347,13 +359,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onChangeDraft={setTextDraft}
         onCancel={() => setTextModalOpen(false)}
         onCommit={commitText}
-      />
-
-      <CropModal
-        visible={!!cropTargetId}
-        source={cropTargetSource}
-        onClose={() => setCropTargetId(null)}
-        onConfirm={applyCrop}
       />
 
       <StickerCreatorModal
