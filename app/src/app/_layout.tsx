@@ -1,11 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
+import { probeOnline } from '@/online';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -13,6 +15,16 @@ export default function RootLayout() {
     // unreferenced assets in the background. Failures are logged
     // inside the helper.
     runStartupAssetSweep();
+
+    // Seed OnlineStatus on launch and re-probe whenever the app comes
+    // back to the foreground — that's when network conditions are most
+    // likely to have changed. Failures are silent; the controller logs
+    // its own state transitions.
+    probeOnline();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') probeOnline();
+    });
+    return () => sub.remove();
   }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: ThemeA.bg }}>
