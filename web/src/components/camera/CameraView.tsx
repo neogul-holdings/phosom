@@ -81,6 +81,9 @@ export default function CameraView({
 
   const isLandscapeUI = isFrameLandscape && deviceOrientation === "landscape";
 
+  // 거울 모드 상태 일원화
+  const isMirror = cameraFacing === "user";
+
   // 활성 슬롯 계산 로직
   const {
     shots,
@@ -98,7 +101,7 @@ export default function CameraView({
   } = useCapture({
     selectedFrameType,
     frameData,
-    cameraFacing,
+    isMirror,
     isNukkiMode,
     segmentationReady: true, // will be updated
     virtualCanvasRef,
@@ -648,7 +651,7 @@ export default function CameraView({
                           <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
                             <SlotVideo
                               stream={stream}
-                              isMirror={cameraFacing === "user"}
+                              isMirror={isMirror}
                               isNukkiMode={isNukkiMode}
                               virtualCanvasRef={virtualCanvasRef}
                               slot={slot}
@@ -696,7 +699,7 @@ export default function CameraView({
                             <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
                               <SlotVideo
                                 stream={stream}
-                                isMirror={cameraFacing === "user"}
+                                isMirror={isMirror}
                                 isNukkiMode={isNukkiMode}
                                 virtualCanvasRef={virtualCanvasRef}
                                 slot={{ left: 0.5, top: py + i * (slotHeight + gap) + slotHeight / 2, width: 1 - 2 * px, height: slotHeight, isDefault: true }}

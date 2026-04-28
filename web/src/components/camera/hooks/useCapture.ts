@@ -5,7 +5,7 @@ import { getSlotRect } from "../utils/slotUtils";
 interface UseCaptureProps {
   selectedFrameType: FrameType | null;
   frameData: FrameData | null;
-  cameraFacing: "user" | "environment";
+  isMirror: boolean;
   isNukkiMode: boolean;
   segmentationReady: boolean;
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
@@ -15,7 +15,7 @@ interface UseCaptureProps {
 export function useCapture({
   selectedFrameType,
   frameData,
-  cameraFacing,
+  isMirror,
   isNukkiMode,
   segmentationReady,
   virtualCanvasRef,
@@ -141,7 +141,7 @@ export function useCapture({
         sy = (vh - sh) / 2;
       }
 
-      if (cameraFacing === "user") {
+      if (isMirror) {
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
       }
@@ -157,7 +157,7 @@ export function useCapture({
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [cameraFacing, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
+  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
 
   const capturePhoto = useCallback(() => {
     const hasBg = !!frameData?.backgroundImage;
