@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react';
 
 import { request } from '../http/client';
+import { isNetworkError, OnlineStatus } from '../status/OnlineStatus';
 import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './tokens';
 
 export type SessionUser = {
@@ -59,19 +60,24 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Fetch /api/me if we have a token. Returns null if unauthenticated or
- * the request fails — screens treat that as "signed out".
+ * Fetch /api/me if we have a token. Returns null if we have no token at
+ * all, or if the server actively rejects us (401/403, etc). Network
+ * failures preserve the cached user — being offline is not the same as
+ * being signed out, and clearing state would force the UI to flash
+ * back to a signed-out shell whenever the wifi blips.
  */
 export async function fetchCurrentUser(): Promise<SessionUser | null> {
   if (!(await getAccessToken())) {
     broadcast(null);
     return null;
   }
+  if (OnlineStatus.isOffline()) return currentUser;
   try {
     const user = await request<SessionUser>('/api/me', { requireAuth: true });
     broadcast(user);
     return user;
-  } catch {
+  } catch (e) {
+    if (isNetworkError(e)) return currentUser;
     broadcast(null);
     return null;
   }
