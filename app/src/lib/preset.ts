@@ -212,6 +212,22 @@ export async function importPreset(sourceUri: string): Promise<string> {
 
   const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
   await indexPresetMeta(candidate, preset, thumbnailBytes).catch(() => {});
+
+  // Pin any asset refs the imported preset declares so a future GC pass
+  // doesn't strip files referenced only by imported presets. Legacy
+  // (basename-keyed) sources stay archive-only and are not pinned —
+  // they live inside the .frame.preset itself anyway.
+  const refs: AssetRef[] = [];
+  for (const op of preset.operations) {
+    if (op.op !== 'drawImage') continue;
+    const src = (op as DrawImageOp).source;
+    if (isAssetRef(src)) refs.push(src);
+  }
+  if (refs.length > 0) {
+    await pinAssets(candidate, refs).catch((err) => {
+      console.warn('importPreset: pinAssets failed', err);
+    });
+  }
   return candidate;
 }
 
