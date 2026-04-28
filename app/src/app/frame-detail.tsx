@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { File, Paths } from 'expo-file-system';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -217,8 +217,10 @@ export default function FrameDetail() {
     if (!resolvedPath) return;
     try {
       const safeName = preset.meta.name.replace(/[^\p{L}\p{N} _-]+/gu, '_').trim() || 'frame';
-      const dest = `${FileSystem.cacheDirectory}${safeName}.frame.preset`;
-      await FileSystem.copyAsync({ from: resolvedPath, to: dest });
+      const destFile = new File(Paths.cache, `${safeName}.frame.preset`);
+      if (destFile.exists) destFile.delete();
+      new File(resolvedPath).copy(destFile);
+      const dest = destFile.uri;
       if (!(await Sharing.isAvailableAsync())) {
         Alert.alert('공유 불가', '이 기기에서는 파일 공유를 지원하지 않아요.');
         return;

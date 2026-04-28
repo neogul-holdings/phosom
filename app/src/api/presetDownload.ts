@@ -9,20 +9,21 @@
 // If the cached file is missing or the server URL expired, we
 // re-request and refresh the cache.
 
-import * as FileSystem from 'expo-file-system/legacy';
+import { Directory, File, Paths } from 'expo-file-system';
 
 import { recordDownload } from './frames';
 
-function cachePath(id: string): string {
-  return `${FileSystem.cacheDirectory}frames/${id}.frame.preset`;
+function cacheDir(): Directory {
+  return new Directory(Paths.cache, 'frames');
 }
 
-async function ensureCacheDir(): Promise<void> {
-  const dir = `${FileSystem.cacheDirectory}frames`;
-  const info = await FileSystem.getInfoAsync(dir);
-  if (!info.exists) {
-    await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-  }
+function cacheFile(id: string): File {
+  return new File(cacheDir(), `${id}.frame.preset`);
+}
+
+function ensureCacheDir(): void {
+  const dir = cacheDir();
+  if (!dir.exists) dir.create({ intermediates: true });
 }
 
 /**
@@ -31,22 +32,20 @@ async function ensureCacheDir(): Promise<void> {
  * counter; subsequent calls reuse the cached file.
  */
 export async function resolveServerPresetUri(id: string): Promise<string> {
-  await ensureCacheDir();
-  const dest = cachePath(id);
-  const existing = await FileSystem.getInfoAsync(dest);
-  if (existing.exists && existing.size > 0) {
-    return dest;
+  ensureCacheDir();
+  const dest = cacheFile(id);
+  if (dest.exists && dest.size > 0) {
+    return dest.uri;
   }
   const { presetUrl } = await recordDownload(id);
-  const { uri } = await FileSystem.downloadAsync(presetUrl, dest);
-  return uri;
+  // downloadFileAsync streams the response straight into the destination
+  // file; no base64 round-trip and partial files are cleaned up on failure.
+  const downloaded = await File.downloadFileAsync(presetUrl, dest, { idempotent: true });
+  return downloaded.uri;
 }
 
 /** Drop the cached preset for an id — used when a user wants a fresh copy. */
 export async function invalidateCachedPreset(id: string): Promise<void> {
-  const dest = cachePath(id);
-  const info = await FileSystem.getInfoAsync(dest);
-  if (info.exists) {
-    await FileSystem.deleteAsync(dest, { idempotent: true });
-  }
+  const dest = cacheFile(id);
+  if (dest.exists) dest.delete();
 }
