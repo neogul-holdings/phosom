@@ -189,6 +189,12 @@ class Rmbg14Processor(private val context: Context) {
     }
 
     val scaled = Bitmap.createScaledBitmap(padded, MODEL_SIZE, MODEL_SIZE, true)
+    // Free the padded square as soon as we've handed the data to the
+    // small 1024x1024 scaled copy. For a 2048-side input that's a 16 MB
+    // intermediate the JVM doesn't have to keep alive while we wait for
+    // inference; bigger inputs scale linearly and benefit even more.
+    padded.recycle()
+
     val tensorShape = longArrayOf(1, 3, MODEL_SIZE.toLong(), MODEL_SIZE.toLong())
     val inputTensor = OnnxTensor.createTensor(environment, bitmapToFloatBuffer(scaled), tensorShape)
 
@@ -199,10 +205,13 @@ class Rmbg14Processor(private val context: Context) {
         floatMaskToBitmap(rawMask)
       }
     }
+    scaled.recycle()
+
     // Mask comes back at 1024x1024 (the padded square). Scale to the
     // padded resolution, then crop the actual content region back out
     // so it lines up pixel-for-pixel with `prepared`.
     val maskAtPaddedSize = Bitmap.createScaledBitmap(maskBitmap, side, side, true)
+    maskBitmap.recycle()
     val maskUnpadded = Bitmap.createBitmap(
       maskAtPaddedSize,
       padX,
@@ -210,6 +219,7 @@ class Rmbg14Processor(private val context: Context) {
       prepared.width,
       prepared.height,
     )
+    maskAtPaddedSize.recycle()
 
     onState(State.Compositing)
     return composeMatte(prepared, maskUnpadded)
