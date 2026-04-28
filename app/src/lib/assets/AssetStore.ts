@@ -52,7 +52,7 @@ export type IngestResult = {
 };
 
 /** True for opaque asset refs produced by this module. */
-export function isAssetRef(value: string | undefined | null): value is AssetRef {
+export function isAssetRef(value: string | undefined | null): boolean {
   return !!value && value.startsWith(SCHEME);
 }
 

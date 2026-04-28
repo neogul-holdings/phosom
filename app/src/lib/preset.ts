@@ -9,6 +9,15 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 
+import {
+  AssetRef,
+  ingestAsset,
+  isAssetRef,
+  pinAssets,
+  resolveAssetRef,
+  unpinPreset,
+  gcAssets,
+} from './assets/AssetStore';
 import { DrawImageOp, Operation, Preset } from './operations';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPreset, indexPresetMeta, removeIndexEntry } from './presetIndex';
@@ -49,27 +58,41 @@ export async function packPreset(input: PackInput): Promise<string> {
   ensureDir(PRESETS_DIR);
   const preset = input.preset;
 
-  // Gather asset URIs: caller-supplied entries + any drawImage source that
-  // points at a local file. Each local source is resized to the rectangle
-  // it actually renders into before being copied into the archive.
-  const assetUris: Record<string, string> = { ...(input.assetUris ?? {}) };
+  // Walk drawImage ops and route every local-file source through the
+  // asset store. After this loop every op.source is either an asset:
+  // ref, an http(s)/data URI, or a legacy "assets/..." key. The legacy
+  // path stays so older presets keep loading; new saves are uniformly
+  // content-addressed.
+  const referencedRefs: AssetRef[] = [];
   for (const op of preset.operations) {
     if (op.op !== 'drawImage') continue;
     const draw = op as DrawImageOp;
     const src = draw.source;
     if (!src) continue;
+    if (isAssetRef(src)) {
+      referencedRefs.push(src);
+      continue;
+    }
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
     const optimized = await resizeAssetForPack(src, draw);
-    const fname = optimized.split('/').pop() ?? `img-${Date.now()}.png`;
-    const key = `assets/${fname}`;
-    assetUris[key] = optimized;
-    draw.source = key;
+    const ingested = await ingestAsset(optimized);
+    draw.source = ingested.ref;
+    referencedRefs.push(ingested.ref);
   }
 
+  // Caller-supplied raw assetUris stay byte-keyed for backwards compat
+  // (the editor doesn't use this path today, but keep it functional).
   const assets: Record<string, Uint8Array> = {};
-  for (const [key, uri] of Object.entries(assetUris)) {
+  for (const [key, uri] of Object.entries(input.assetUris ?? {})) {
     assets[key] = await readFileBytes(uri);
+  }
+  // Embed every referenced asset under a hash-based archive key so the
+  // archive is self-contained even if the local store gets pruned.
+  for (const ref of referencedRefs) {
+    const key = archiveKeyForRef(ref);
+    if (assets[key]) continue;
+    assets[key] = await readFileBytes(resolveAssetRef(ref));
   }
 
   const thumbnailBytes = input.thumbnailUri ? await readFileBytes(input.thumbnailUri) : undefined;
@@ -78,10 +101,17 @@ export async function packPreset(input: PackInput): Promise<string> {
 
   const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
   writeFileBytes(outPath, zipBytes);
-  // Index from the in-memory preset/thumbnail rather than re-reading the
-  // file we just wrote.
   await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
+  await pinAssets(outPath, referencedRefs).catch((err) => {
+    console.warn('packPreset: pinAssets failed', err);
+  });
   return outPath;
+}
+
+/** Archive-relative path for an asset ref: assets/<hash>.<ext>. */
+function archiveKeyForRef(ref: AssetRef): string {
+  const tail = ref.slice('asset:'.length);
+  return `assets/${tail}`;
 }
 
 export type LoadedPreset = {
@@ -120,6 +150,15 @@ export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
   const resolvedOperations: Operation[] = preset.operations.map((op) => {
     if (op.op === 'drawImage') {
       const src = (op as DrawImageOp).source;
+      if (isAssetRef(src)) {
+        // Hash-keyed: prefer the persistent store, fall back to the
+        // archive copy that was written next to it.
+        try {
+          return { ...op, source: resolveAssetRef(src) } as Operation;
+        } catch {
+          return { ...op, source: extractDir + archiveKeyForRef(src) } as Operation;
+        }
+      }
       if (src?.startsWith('assets/')) {
         return { ...op, source: extractDir + src } as Operation;
       }
@@ -143,6 +182,10 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
   const file = new File(presetFileUri);
   if (file.exists) file.delete();
   await removeIndexEntry(presetFileUri).catch(() => {});
+  // Drop this preset's asset pins, then collect any asset whose last
+  // pin just disappeared.
+  await unpinPreset(presetFileUri).catch(() => {});
+  await gcAssets().catch(() => {});
 }
 
 /**
