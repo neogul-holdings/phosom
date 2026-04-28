@@ -106,7 +106,9 @@ pipeline {
                                     cp ${REPO_PATH}/infra/docker-compose.prod.yml ${INFRA_PATH}/
                                     cp -r ${REPO_PATH}/infra/nginx/. ${INFRA_PATH}/nginx/
                                     docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d --force-recreate nginx
-                                    echo "Nginx 재시작 완료!"
+                                    echo "Nginx 재시작 완료, 변경 감지된 다른 서비스도 갱신..."
+                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d
+                                    echo "infra 반영 완료!"
                                 fi
 
                                 echo "[3/3] 배포 스크립트 실행 중..."
