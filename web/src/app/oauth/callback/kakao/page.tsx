@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Splash } from '@/components/common/Splash';
 import { authApi } from '@/lib/api/auth';
 import { ApiClientError } from '@/lib/api/client';
 import { consumeKakaoState } from '@/lib/auth/kakao';
@@ -26,12 +27,7 @@ function messageForCode(code: string): string {
 }
 
 function LoadingFallback() {
-  return (
-    <div className="flex flex-col items-center justify-center h-screen bg-[#F8F5F0]">
-      <div className="w-12 h-12 border-4 border-[#FF7A00] border-t-transparent rounded-full animate-spin" />
-      <p className="mt-4 text-sm font-medium text-gray-500">로그인 중...</p>
-    </div>
-  );
+  return <Splash message="로그인 중..." />;
 }
 
 function KakaoCallbackInner() {
@@ -76,6 +72,7 @@ function KakaoCallbackInner() {
       try {
         const data = await authApi.login({ provider: 'KAKAO', code });
         setAuth(data.accessToken, data.user);
+        localStorage.setItem(STORAGE_KEYS.HAS_LOGGED_IN, '1');
         if (data.isNewUser) {
           setWelcomeBannerPending(true);
         }
