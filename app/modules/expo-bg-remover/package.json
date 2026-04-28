@@ -4,5 +4,8 @@
   "description": "On-device background removal via RMBG 1.4 (ONNX Runtime).",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "expo-modules-core": "*"
+  }
 }
