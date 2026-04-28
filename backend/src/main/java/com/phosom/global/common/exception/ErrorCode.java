@@ -54,7 +54,13 @@ public enum ErrorCode {
     LIKE_NOT_FOUND(HttpStatus.NOT_FOUND, "L002", "찜 내역을 찾을 수 없습니다."),
 
     // 사진
-    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "사진을 찾을 수 없습니다.");
+    PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "사진을 찾을 수 없습니다."),
+
+    // AI 처리
+    AI_PROCESSING_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "AI001", "AI 처리 중 오류가 발생했습니다."),
+    AI_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "AI002", "AI 처리 시간이 초과되었습니다. 잠시 후 다시 시도해주세요."),
+    AI_IMAGE_TOO_LARGE(HttpStatus.BAD_REQUEST, "AI003", "이미지 크기가 너무 큽니다. 20MB 이하로 업로드해주세요."),
+    AI_IMAGE_FETCH_FAILED(HttpStatus.BAD_GATEWAY, "AI004", "이미지를 가져올 수 없습니다.");
 
     private final HttpStatus status;
     private final String code;

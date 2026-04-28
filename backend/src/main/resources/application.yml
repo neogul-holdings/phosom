@@ -96,3 +96,8 @@ nickname:
     - 공식
     - 시스템
     - 어드민
+
+runpod:
+  api-key: ${RUNPOD_API_KEY}
+  endpoint-url: https://api.runpod.ai/v2/7obvawirnddq43/runsync
+  status-url: https://api.runpod.ai/v2/7obvawirnddq43/status

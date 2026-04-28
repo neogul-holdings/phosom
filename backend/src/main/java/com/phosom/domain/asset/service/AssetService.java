@@ -1,5 +1,6 @@
 package com.phosom.domain.asset.service;
 
+import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.entity.LikedAsset;
 import com.phosom.domain.asset.entity.LikedAssetId;
@@ -17,6 +18,7 @@ import com.phosom.domain.user.entity.User;
 import com.phosom.domain.user.repository.UserRepository;
 import com.phosom.global.common.exception.BusinessException;
 import com.phosom.global.common.exception.ErrorCode;
+import com.phosom.global.infra.runpod.RunpodClient;
 import com.phosom.global.type.PublicStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +26,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Base64;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +41,7 @@ public class AssetService {
     private final CategoryRepository categoryRepository;
     private final AssetCategoryRepository assetCategoryRepository;
     private final LikedAssetRepository likedAssetRepository;
+    private final RunpodClient runpodClient;
 
     @Transactional
     public AssetResponse createAsset(Long userId, AssetCreateRequest request) {
@@ -154,5 +161,26 @@ public class AssetService {
         return likedAssetRepository
                 .findByUserIdAndAssetIsPublic(userId, PublicStatus.PUBLIC, pageable)
                 .map(la -> AssetResponse.from(la.getAsset()));
+    }
+
+    @Transactional
+    public AssetRemoveBgResponse removeBg(Long userId, MultipartFile image) {
+        if (image.getSize() > 20 * 1024 * 1024) {
+            throw new BusinessException(ErrorCode.AI_IMAGE_TOO_LARGE);
+        }
+
+        String dataUri = toDataUri(image);
+        String resultDataUri = runpodClient.removeBg(dataUri);
+
+        return new AssetRemoveBgResponse(resultDataUri);
+    }
+
+    private String toDataUri(MultipartFile image) {
+        try {
+            String base64 = Base64.getEncoder().encodeToString(image.getBytes());
+            return "data:" + image.getContentType() + ";base64," + base64;
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
     }
 }
