@@ -90,9 +90,11 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   };
 
   const handleCropClose = () => {
-    // Cancel the crop step — fall back to the source step so the user
-    // can either pick another image or close the wizard.
-    setStep('source');
+    // CropModal calls onConfirm and onClose back-to-back on a successful
+    // crop, so we only fall back to the source step if confirm hasn't
+    // already advanced to 'bg'. Functional update keeps us safe against
+    // the batched setState ordering.
+    setStep((current) => (current === 'crop' ? 'source' : current));
   };
 
   const finishWithBackground = (removeBackground: boolean) => {
