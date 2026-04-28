@@ -8,6 +8,10 @@
 // The factor 2 keeps headroom for high-DPI rendering and modest user
 // resizes after the fact while still yielding a meaningful reduction
 // for typical phone-camera inputs.
+//
+// Output format honours the input: PNG stays PNG so a user-uploaded
+// transparent image keeps its alpha channel. Stickers/drawings stay
+// PNG even when the input format is unknown.
 
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image } from 'react-native';
@@ -15,6 +19,14 @@ import { Image } from 'react-native';
 import type { DrawImageOp } from './operations';
 
 const HEADROOM = 2;
+
+function isJpegUri(uri: string): boolean {
+  return /\.(jpe?g)(\?|$)/i.test(uri);
+}
+
+function isPngUri(uri: string): boolean {
+  return /\.png(\?|$)/i.test(uri);
+}
 
 function getImageSize(uri: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
@@ -48,7 +60,13 @@ export async function resizeAssetForPack(uri: string, op: DrawImageOp): Promise<
   const newW = Math.max(1, Math.round(dims.width * scale));
   const newH = Math.max(1, Math.round(dims.height * scale));
 
-  const usePng = op.kind === 'sticker' || op.kind === 'drawing';
+  const inputIsJpeg = isJpegUri(uri);
+  const inputIsPng = isPngUri(uri);
+  const needsAlpha = op.kind === 'sticker' || op.kind === 'drawing';
+  // Preserve the source's encoding so PNG inputs keep their alpha. We
+  // only fall through to PNG by default when the input format is
+  // ambiguous and the layer kind suggests transparency.
+  const usePng = inputIsPng || (!inputIsJpeg && needsAlpha);
   try {
     const result = await ImageManipulator.manipulate(uri)
       .resize({ width: newW, height: newH })

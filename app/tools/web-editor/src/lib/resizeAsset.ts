@@ -52,10 +52,18 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
  * Resize `blob` so that its longest side fits within op.width / op.height
  * scaled by HEADROOM. Falls back to the original blob (with its existing
  * extension) when measurement or rendering fails.
+ *
+ * Output format mirrors the input — a PNG stays PNG and a JPEG stays
+ * JPEG — so users who relied on a PNG's alpha channel for a regular
+ * drawImage layer don't lose transparency on save. Stickers and
+ * drawings additionally force PNG when the input format is unknown.
  */
 export async function resizeBlobForOp(blob: Blob, op: Op): Promise<ResizedAsset> {
-  const usePng = op.op === 'drawImage' && (op.kind === 'sticker' || op.kind === 'drawing');
-  const fallbackExt = blob.type === 'image/jpeg' ? 'jpg' : 'png';
+  const inputIsJpeg = blob.type === 'image/jpeg';
+  const inputIsPng = blob.type === 'image/png';
+  const needsAlpha = op.op === 'drawImage' && (op.kind === 'sticker' || op.kind === 'drawing');
+  const usePng = inputIsPng || (!inputIsJpeg && needsAlpha);
+  const fallbackExt = inputIsJpeg ? 'jpg' : 'png';
 
   if (!Number.isFinite(op.width) || !Number.isFinite(op.height) || op.width <= 0 || op.height <= 0) {
     return { blob, ext: fallbackExt };
