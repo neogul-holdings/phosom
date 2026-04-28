@@ -8,7 +8,7 @@
 // so RNGH gesture detectors work correctly in a separate native root view.
 
 import { Image as ExpoImage } from 'expo-image';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { FlipType, manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -89,7 +89,15 @@ export function CropModal({ visible, source, onClose, onConfirm }: Props) {
     if (lastNormalizedFor.current === source) return;
     let cancelled = false;
     lastNormalizedFor.current = source;
-    manipulateAsync(source, [], { format: SaveFormat.PNG })
+    // Empty-actions manipulateAsync may skip pixel processing on some
+    // SDK versions, leaving the EXIF rotation only in metadata. A pair
+    // of horizontal flips is a visual no-op but guarantees a fresh
+    // bitmap pass that bakes the orientation into the output PNG.
+    manipulateAsync(
+      source,
+      [{ flip: FlipType.Horizontal }, { flip: FlipType.Horizontal }],
+      { format: SaveFormat.PNG },
+    )
       .then((res) => {
         if (!cancelled) setNormalizedSource(res.uri);
       })
