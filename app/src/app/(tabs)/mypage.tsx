@@ -26,7 +26,7 @@ import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
-import { importPreset, loadPreset } from '@/lib/preset';
+import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
@@ -51,13 +51,13 @@ export default function MyPage() {
 
   const reloadLocalFrames = useCallback(async () => {
     const entries = await reconcileIndex();
-    setLocalFrames(
-      entries.map((e) => ({
-        presetPath: e.presetPath,
-        name: e.name,
-        thumbnailUri: e.thumbnailUri,
-      })),
-    );
+    const next = entries.map((e) => ({
+      presetPath: e.presetPath,
+      name: e.name,
+      thumbnailUri: e.thumbnailUri,
+    }));
+    setLocalFrames(next);
+    return next;
   }, []);
 
   const handleImportPreset = useCallback(async () => {
@@ -76,10 +76,10 @@ export default function MyPage() {
         return;
       }
       const path = await importPreset(asset.uri);
-      await reloadLocalFrames();
+      const entries = await reloadLocalFrames();
       setTab('frames');
-      const loaded = await loadPreset(path);
-      Alert.alert('가져오기 완료', `"${loaded.preset.meta.name}" 프레임이 추가되었어요.`);
+      const importedName = entries.find((e) => e.presetPath === path)?.name ?? '프레임';
+      Alert.alert('가져오기 완료', `"${importedName}" 프레임이 추가되었어요.`);
     } catch (e: any) {
       Alert.alert('가져오기 실패', e?.message ?? '알 수 없는 오류');
     } finally {

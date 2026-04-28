@@ -10,8 +10,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { DrawImageOp, Operation, Preset } from './operations';
-import { decodePresetMeta, decodePresetZip, encodePresetZip } from './presetCodec';
-import { indexPreset, removeIndexEntry } from './presetIndex';
+import { decodePresetZip, encodePresetZip } from './presetCodec';
+import { indexPreset, indexPresetMeta, removeIndexEntry } from './presetIndex';
 
 const PRESETS_DIR = Paths.document.uri + 'presets/';
 const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
@@ -74,7 +74,9 @@ export async function packPreset(input: PackInput): Promise<string> {
 
   const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
   writeFileBytes(outPath, zipBytes);
-  await indexPreset(outPath).catch(() => {});
+  // Index from the in-memory preset/thumbnail rather than re-reading the
+  // file we just wrote.
+  await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
   return outPath;
 }
 
@@ -148,20 +150,42 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
 export async function importPreset(sourceUri: string): Promise<string> {
   ensureDir(PRESETS_DIR);
   const sourceFile = new File(sourceUri);
-  // Read once to validate + derive id; we hold the bytes so the
-  // subsequent indexPreset call doesn't have to re-open the file.
+  // Open the zip exactly once: pull the preset metadata + thumbnail bytes
+  // out, then stream-copy the archive to its final location. Indexing
+  // reuses the in-memory preset so we never have to re-decode the file.
   const bytes = await sourceFile.bytes();
-  const preset = await decodePresetMeta(bytes);
+  const { preset, entries } = await decodePresetZip(bytes);
   const baseId = preset.meta.id || `imported-${Date.now()}`;
 
   let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
   if (new File(candidate).exists) {
     candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
   }
-  // Streamed copy — no base64 detour.
   sourceFile.copy(new File(candidate));
-  await indexPreset(candidate).catch(() => {});
+
+  const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
+  await indexPresetMeta(candidate, preset, thumbnailBytes).catch(() => {});
   return candidate;
+}
+
+/**
+ * Write just the thumbnail.png for a preset to the same cache path
+ * loadPreset would extract it to. Used by indexPresetMeta to populate
+ * the mypage grid thumbnail without unpacking every asset.
+ */
+export function writeThumbnailToCache(
+  presetId: string,
+  thumbnailRel: string,
+  bytes: Uint8Array,
+): string {
+  ensureDir(EXTRACT_DIR);
+  const extractDir = `${EXTRACT_DIR}${presetId || 'preset'}/`;
+  ensureDir(extractDir);
+  const dest = extractDir + thumbnailRel;
+  const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
+  ensureDir(parent);
+  writeFileBytes(dest, bytes);
+  return dest;
 }
 
 export { PRESETS_DIR, EXTRACT_DIR };
