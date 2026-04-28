@@ -97,7 +97,18 @@ pipeline {
                                     set -a
                                     . "$ENV_FILE"
                                     set +a
-                                    npm ci
+                                    
+                                    LOCK_HASH=$(sha256sum package-lock.json | cut -d' ' -f1)
+                                    CACHE_FILE=".npm-cache-hash"
+    
+                                    if [ -f "$CACHE_FILE" ] && [ "$(cat $CACHE_FILE)" = "$LOCK_HASH" ] && [ -d "node_modules" ]; then
+                                        echo "✅ package-lock.json 변경 없음, npm ci 스킵 (cached)"
+                                    else
+                                        echo "📦 package-lock.json 변경됨, npm ci 실행"
+                                        npm ci --prefer-offline --no-audit
+                                        echo "$LOCK_HASH" > "$CACHE_FILE"
+                                    fi
+                                    
                                     npm run build
                                 '''
                             }
