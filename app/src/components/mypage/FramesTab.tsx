@@ -12,6 +12,7 @@ type Props = {
   onOpenServer: (frame: Frame) => void;
   onOpenLocal: (frame: LocalFrame) => void;
   onLongPressServer: (frame: Frame) => void;
+  onLongPressLocal: (frame: LocalFrame) => void;
 };
 
 // Renders server-hosted uploads first (signed-in users), followed by any
@@ -24,6 +25,7 @@ export function FramesTab({
   onOpenServer,
   onOpenLocal,
   onLongPressServer,
+  onLongPressLocal,
 }: Props) {
   const hasServer = !!myFrames && myFrames.length > 0;
   const hasLocal = localFrames.length > 0;
@@ -49,6 +51,7 @@ export function FramesTab({
             name={frame.name}
             thumbnailUri={frame.thumbnailUri}
             onPress={() => onOpenLocal(frame)}
+            onLongPress={() => onLongPressLocal(frame)}
           />
         ))}
     </>

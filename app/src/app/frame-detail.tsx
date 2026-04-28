@@ -25,7 +25,7 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { useFrameDetail } from '@/hooks/useFrameDetail';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { CreateCanvasOp } from '@/lib/operations';
-import { deletePreset } from '@/lib/preset';
+import { deletePreset, PRESETS_DIR } from '@/lib/preset';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
@@ -48,10 +48,15 @@ export default function FrameDetail() {
   const [askedUpload, setAskedUpload] = useState(false);
   const user = useCurrentUser();
 
-  const canDelete = !!serverFrame && !!user && serverFrame.owner.id === user.id;
-  // Local-only: we have a preset on disk but the server has nothing for
-  // it (either presetPath was provided, or presetId points at a bundled
-  // asset). Signed-in users can publish from this state.
+  // Local-only preset: we have a pack on disk and the server has nothing
+  // for it. presetPath that lives under the app's PRESETS_DIR is a user-
+  // owned local frame (saved from the editor or imported). Bundled
+  // presets resolve to a path under the app bundle and are read-only —
+  // those should not be deletable.
+  const isLocalUserPreset =
+    !serverFrame && !!resolvedPath && resolvedPath.startsWith(PRESETS_DIR);
+  const canDelete =
+    (!!serverFrame && !!user && serverFrame.owner.id === user.id) || isLocalUserPreset;
   const canUpload = !!resolvedPath && !!loaded && !serverFrame && !!user;
 
   const handleToggleLike = async () => {
@@ -191,10 +196,12 @@ export default function FrameDetail() {
   };
 
   const handleDelete = () => {
-    if (!serverFrame || deleting) return;
+    if (deleting) return;
+    if (!serverFrame && !isLocalUserPreset) return;
+    const targetName = serverFrame?.name ?? preset.meta.name;
     Alert.alert(
       '프레임 삭제',
-      `"${serverFrame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
+      `"${targetName}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
       [
         { text: '취소', style: 'cancel' },
         {
@@ -203,7 +210,11 @@ export default function FrameDetail() {
           onPress: async () => {
             setDeleting(true);
             try {
-              await deleteFrame(serverFrame.id);
+              if (serverFrame) {
+                await deleteFrame(serverFrame.id);
+              } else if (resolvedPath) {
+                await deletePreset(resolvedPath);
+              }
               router.back();
             } catch (e: any) {
               Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');

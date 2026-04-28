@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
+import { deletePreset } from '@/lib/preset';
 import { signOut, useCurrentUser } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
@@ -134,6 +135,29 @@ export default function MyPage() {
     );
   };
 
+  const confirmDeleteLocalFrame = (frame: { presetPath: string; name: string }) => {
+    Alert.alert(
+      '프레임 삭제',
+      `"${frame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
+      [
+        { text: '취소', style: 'cancel' },
+        {
+          text: '삭제',
+          style: 'destructive',
+          onPress: async () => {
+            setLocalFrames((prev) => prev.filter((f) => f.presetPath !== frame.presetPath));
+            try {
+              await deletePreset(frame.presetPath);
+            } catch (e: any) {
+              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+              reloadLocalFrames();
+            }
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <>
       <ScrollView
@@ -195,6 +219,7 @@ export default function MyPage() {
               onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
               onOpenLocal={(f) => openFrameDetail({ presetPath: f.presetPath })}
               onLongPressServer={confirmDeleteMyFrame}
+              onLongPressLocal={confirmDeleteLocalFrame}
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
