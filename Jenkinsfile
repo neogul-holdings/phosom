@@ -55,6 +55,13 @@ pipeline {
                     echo "Backend changed: ${env.BACKEND_CHANGED}"
                     echo "Web changed: ${env.WEB_CHANGED}"
                     echo "Infra changed: ${env.INFRA_CHANGED}"
+
+                    echo "--- Branch detection debug ---"
+                    echo "BRANCH_NAME: ${env.BRANCH_NAME ?: 'null'}"
+                    echo "GIT_BRANCH: ${env.GIT_BRANCH ?: 'null'}"
+                    echo "gitlabBranch: ${env.gitlabBranch ?: 'null'}"
+                    echo "gitlabTargetBranch: ${env.gitlabTargetBranch ?: 'null'}"
+                    echo "gitlabActionType: ${env.gitlabActionType ?: 'null'}"
                 }
             }
         }
@@ -83,9 +90,14 @@ pipeline {
         }
 
         stage('4. Deploy (CD)') {
-            when {
+           when {
                 allOf {
-                    branch 'develop'
+                    anyOf {
+                        branch 'develop'
+                        expression { env.GIT_BRANCH == 'origin/develop' }
+                        expression { env.gitlabBranch == 'develop' }
+                        expression { env.gitlabTargetBranch == 'develop' && env.gitlabActionType == 'PUSH' }
+                    }
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" }
                 }
             }
