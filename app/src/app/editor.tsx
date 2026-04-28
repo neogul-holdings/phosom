@@ -8,6 +8,7 @@ import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import {
   DRAW_COLORS,
   DRAW_SIZES,
@@ -24,6 +25,8 @@ import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
+import { addUserSticker, deleteUserSticker } from '@/lib/assets/UserStickerStore';
+import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { EditorSession } from '@/lib/editorSession';
 import {
@@ -121,6 +124,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
+  const [stickerCreatorOpen, setStickerCreatorOpen] = useState(false);
+  const [userStickerRefreshKey, setUserStickerRefreshKey] = useState(0);
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
@@ -300,10 +305,21 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               setTextModalOpen(true);
             }}
             onAddSticker={addSticker}
-            onRequestNewSticker={() => {
-              // Step-2 modal lands in the next commit; warn for now.
-              console.warn('sticker creator modal not yet wired');
+            onRequestNewSticker={() => setStickerCreatorOpen(true)}
+            onLongPressUserSticker={(sticker) => {
+              confirmDeleteFrame({
+                name: '스티커',
+                onDelete: async () => {
+                  try {
+                    await deleteUserSticker(sticker.id);
+                    setUserStickerRefreshKey((n) => n + 1);
+                  } catch (e) {
+                    alertActionFailed('삭제 실패', e);
+                  }
+                },
+              });
             }}
+            userStickerRefreshKey={userStickerRefreshKey}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
@@ -338,6 +354,23 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         source={cropTargetSource}
         onClose={() => setCropTargetId(null)}
         onConfirm={applyCrop}
+      />
+
+      <StickerCreatorModal
+        visible={stickerCreatorOpen}
+        onClose={() => setStickerCreatorOpen(false)}
+        onComplete={async (uri) => {
+          try {
+            const sticker = await addUserSticker(uri);
+            setStickerCreatorOpen(false);
+            setUserStickerRefreshKey((n) => n + 1);
+            // Drop the freshly-added sticker on the canvas as a sensible
+            // default — the user just expressed intent to use it.
+            addSticker(sticker.uri);
+          } catch (e) {
+            alertActionFailed('스티커 저장 실패', e);
+          }
+        }}
       />
     </View>
   );
