@@ -12,6 +12,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { DrawImageOp, Operation, Preset } from './operations';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPreset, indexPresetMeta, removeIndexEntry } from './presetIndex';
+import { resizeAssetForPack } from './resizeAsset';
 
 const PRESETS_DIR = Paths.document.uri + 'presets/';
 const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
@@ -49,18 +50,21 @@ export async function packPreset(input: PackInput): Promise<string> {
   const preset = input.preset;
 
   // Gather asset URIs: caller-supplied entries + any drawImage source that
-  // points at a local file. Rewrites each op's source to its archive key.
+  // points at a local file. Each local source is resized to the rectangle
+  // it actually renders into before being copied into the archive.
   const assetUris: Record<string, string> = { ...(input.assetUris ?? {}) };
   for (const op of preset.operations) {
     if (op.op !== 'drawImage') continue;
-    const src = (op as DrawImageOp).source;
+    const draw = op as DrawImageOp;
+    const src = draw.source;
     if (!src) continue;
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
-    const fname = src.split('/').pop() ?? `img-${Date.now()}.png`;
+    const optimized = await resizeAssetForPack(src, draw);
+    const fname = optimized.split('/').pop() ?? `img-${Date.now()}.png`;
     const key = `assets/${fname}`;
-    assetUris[key] = src;
-    (op as DrawImageOp).source = key;
+    assetUris[key] = optimized;
+    draw.source = key;
   }
 
   const assets: Record<string, Uint8Array> = {};
