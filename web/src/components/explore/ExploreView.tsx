@@ -5,6 +5,7 @@ import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import { fetchApi } from '@/lib/api';
 import { FrameCard } from '../home/HomeView';
+import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 
@@ -15,6 +16,7 @@ interface ExploreViewProps {
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onStartEditor?: (initialAction?: 'sticker-upload' | null) => void;
+  onLogoClick?: () => void;
 }
 
 export default function ExploreView({ 
@@ -24,7 +26,8 @@ export default function ExploreView({
   onUseFrame,
   likedFrames,
   toggleLike,
-  initialCategory
+  initialCategory,
+  onLogoClick
 }: ExploreViewProps & { initialCategory?: string | null }) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
@@ -160,17 +163,7 @@ export default function ExploreView({
   return (
     <div className="h-full flex flex-col bg-bg-main">
       {/* 상단 앱바 */}
-      <header className="flex justify-between items-center px-5 py-3 bg-bg-main z-10 shrink-0">
-        <h1 className="text-[22px] font-black tracking-tight">
-          <span className="text-raccoon-dark">포</span>
-          <span className="text-cotton-pink">솜</span>
-        </h1>
-        <img 
-          src="/logo.png" 
-          alt="logo" 
-          className="w-8 h-8 object-contain" 
-        />
-      </header>
+      <AppHeader onLogoClick={onLogoClick} className="justify-between shrink-0" />
 
       <div className="flex-1 overflow-hidden flex flex-col">
         <div className="pt-4 bg-bg-main z-10">

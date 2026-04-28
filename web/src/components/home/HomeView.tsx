@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { ChevronRight, Heart, X, Instagram, Camera, Sparkle, Sparkles } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { AppHeader } from '../common/AppHeader';
 
 // =============================================
 // 데이터 모델
@@ -108,17 +109,7 @@ export default function HomeView({
   return (
     <div className="h-full flex flex-col bg-bg-main">
       {/* 상단 앱바 */}
-      <header className="flex justify-between items-center px-5 py-3 bg-bg-main z-10">
-        <h1 className="text-[22px] font-black tracking-tight cursor-pointer" onClick={onLogoClick}>
-          <span className="text-raccoon-dark">포</span>
-          <span className="text-cotton-pink">솜</span>
-        </h1>
-        <img 
-          src="/logo.png" 
-          alt="logo" 
-          className="w-8 h-8 object-contain" 
-        />
-      </header>
+      <AppHeader onLogoClick={onLogoClick} className="justify-between z-10 shrink-0" />
 
       <div 
         ref={scrollRef}
