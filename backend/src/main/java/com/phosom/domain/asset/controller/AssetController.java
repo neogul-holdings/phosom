@@ -41,13 +41,12 @@ public class AssetController {
     }
 
     @GetMapping("/tags")
-    public ResponseEntity<ApiResponse<Page<AssetResponse>>> getAssetsByTag(
+    public ApiResponse<Page<AssetResponse>> getAssetsByTag(
             @RequestParam String name,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(
-                assetService.getAssetsByTag(name, pageable)
-        ));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getAssetsByTag(name, userId, pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")
