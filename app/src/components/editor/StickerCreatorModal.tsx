@@ -1,13 +1,15 @@
-// Three-step wizard for creating a user sticker.
+// Two-step wizard for creating a user sticker.
 //
-//   1. Source — pick from gallery or capture with the camera
-//   2. Crop   — reuse CropModal to trim to the desired bounds
-//   3. Background — keep the cropped image as-is, or strip the background
-//
-// The background-removal step is wired as a no-op placeholder for now;
-// a real RMBG-1.4 integration lands in a later commit.
+//   1. Source — open the gallery or camera through
+//      react-native-image-crop-picker, which performs the crop in its
+//      own native UI. We use this library instead of building on
+//      expo-image-picker + a custom crop modal because the crop math
+//      in our Reanimated-based modal didn't reliably match the
+//      ImageManipulator output on this SDK build.
+//   2. Background — keep the cropped image as-is, or strip the
+//      background. The background-removal button is wired as a no-op
+//      placeholder for now; real RMBG-1.4 integration lands later.
 
-import * as ImagePicker from 'expo-image-picker';
 import { Image as ExpoImage } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
@@ -19,13 +21,13 @@ import {
   Text,
   View,
 } from 'react-native';
+import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { CropModal } from '@/components/editor/CropModal';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
-type Step = 'source' | 'crop' | 'bg';
+type Step = 'source' | 'bg';
 
 type Props = {
   visible: boolean;
@@ -33,10 +35,27 @@ type Props = {
   onComplete: (finalUri: string, options: { removedBackground: boolean }) => void;
 };
 
+// Sticker assets sit on the canvas at quarter-canvas size by default;
+// 1024 is plenty of headroom and keeps the cropper tunable while
+// avoiding multi-megabyte intermediate files.
+const CROPPER_MAX = 1024;
+
+const CROPPER_OPTIONS = {
+  width: CROPPER_MAX,
+  height: CROPPER_MAX,
+  cropping: true as const,
+  freeStyleCropEnabled: true,
+  mediaType: 'photo' as const,
+  compressImageQuality: 0.9,
+  includeExif: false,
+  cropperToolbarTitle: '자르기',
+  cropperChooseText: '완료',
+  cropperCancelText: '취소',
+};
+
 export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('source');
-  const [pickedUri, setPickedUri] = useState<string | null>(null);
   const [croppedUri, setCroppedUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -44,57 +63,46 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   useEffect(() => {
     if (!visible) {
       setStep('source');
-      setPickedUri(null);
       setCroppedUri(null);
       setBusy(false);
     }
   }, [visible]);
 
   const handlePickGallery = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('권한이 필요해요', '갤러리 접근 권한을 허용해 주세요.');
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const image = await ImageCropPicker.openPicker(CROPPER_OPTIONS);
+      if (image?.path) {
+        setCroppedUri(image.path);
+        setStep('bg');
+      }
+    } catch (e: any) {
+      // The picker rejects with E_PICKER_CANCELLED on cancel; ignore.
+      if (e?.code !== 'E_PICKER_CANCELLED') {
+        Alert.alert('이미지 선택 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      }
+    } finally {
+      setBusy(false);
     }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: false,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    setPickedUri(res.assets[0].uri);
   };
 
   const handlePickCamera = async () => {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert('권한이 필요해요', '카메라 접근 권한을 허용해 주세요.');
-      return;
+    if (busy) return;
+    setBusy(true);
+    try {
+      const image = await ImageCropPicker.openCamera(CROPPER_OPTIONS);
+      if (image?.path) {
+        setCroppedUri(image.path);
+        setStep('bg');
+      }
+    } catch (e: any) {
+      if (e?.code !== 'E_PICKER_CANCELLED') {
+        Alert.alert('카메라 실행 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      }
+    } finally {
+      setBusy(false);
     }
-    const res = await ImagePicker.launchCameraAsync({
-      quality: 0.9,
-      allowsEditing: false,
-    });
-    if (res.canceled || !res.assets?.[0]) return;
-    setPickedUri(res.assets[0].uri);
-  };
-
-  const proceedToCrop = () => {
-    if (!pickedUri) return;
-    setStep('crop');
-  };
-
-  const handleCropConfirm = (uri: string) => {
-    setCroppedUri(uri);
-    setStep('bg');
-  };
-
-  const handleCropClose = () => {
-    // CropModal calls onConfirm and onClose back-to-back on a successful
-    // crop, so we only fall back to the source step if confirm hasn't
-    // already advanced to 'bg'. Functional update keeps us safe against
-    // the batched setState ordering.
-    setStep((current) => (current === 'crop' ? 'source' : current));
   };
 
   const finishWithBackground = (removeBackground: boolean) => {
@@ -106,106 +114,101 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     onComplete(croppedUri, { removedBackground: removeBackground });
   };
 
-  const stepIndex = step === 'source' ? 0 : step === 'crop' ? 1 : 2;
-  const stepLabel = step === 'source' ? '이미지 선택' : step === 'crop' ? '자르기' : '배경 정리';
+  const stepIndex = step === 'source' ? 0 : 1;
+  const stepLabel = step === 'source' ? '이미지 선택' : '배경 정리';
 
   return (
-    <>
-      <Modal
-        visible={visible && step !== 'crop'}
-        transparent
-        animationType="slide"
-        onRequestClose={onClose}>
-        <View style={styles.backdrop}>
-          <View style={[styles.sheet, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
-            <View style={styles.header}>
-              <Pressable onPress={onClose} accessibilityLabel="닫기">
-                <Icon name="close" size={20} color={ThemeA.ink} />
-              </Pressable>
-              <View style={{ flex: 1, alignItems: 'center' }}>
-                <Text style={styles.headerTitle}>새 스티커</Text>
-                <Text style={styles.headerSub}>
-                  {stepIndex + 1} / 3 · {stepLabel}
-                </Text>
-              </View>
-              <View style={{ width: 20 }} />
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={[styles.sheet, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.header}>
+            <Pressable onPress={onClose} accessibilityLabel="닫기">
+              <Icon name="close" size={20} color={ThemeA.ink} />
+            </Pressable>
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={styles.headerTitle}>새 스티커</Text>
+              <Text style={styles.headerSub}>
+                {stepIndex + 1} / 2 · {stepLabel}
+              </Text>
             </View>
+            <View style={{ width: 20 }} />
+          </View>
 
-            {step === 'source' ? (
-              <View style={styles.body}>
-                <View style={styles.preview}>
-                  {pickedUri ? (
-                    <ExpoImage source={{ uri: pickedUri }} style={styles.previewImg} contentFit="contain" />
-                  ) : (
-                    <View style={styles.previewEmpty}>
-                      <Icon name="image" size={48} color={ThemeA.muted} />
-                      <Text style={styles.previewHint}>갤러리에서 고르거나 새로 촬영해 주세요</Text>
-                    </View>
-                  )}
+          {step === 'source' ? (
+            <View style={styles.body}>
+              <View style={styles.preview}>
+                <View style={styles.previewEmpty}>
+                  <Icon name="image" size={48} color={ThemeA.muted} />
+                  <Text style={styles.previewHint}>
+                    선택한 이미지는 다음 화면에서 자른 뒤 스티커로 저장돼요
+                  </Text>
                 </View>
-                <View style={styles.sourceRow}>
-                  <Pressable style={styles.sourceBtn} onPress={handlePickGallery}>
-                    <Icon name="image" size={18} color={ThemeA.ink} />
-                    <Text style={styles.sourceBtnText}>갤러리</Text>
-                  </Pressable>
-                  <Pressable style={styles.sourceBtn} onPress={handlePickCamera}>
-                    <Icon name="camera" size={18} color={ThemeA.ink} />
-                    <Text style={styles.sourceBtnText}>촬영</Text>
-                  </Pressable>
-                </View>
+              </View>
+              <View style={styles.sourceRow}>
                 <Pressable
-                  style={[styles.primaryBtn, !pickedUri && { opacity: 0.4 }]}
-                  onPress={proceedToCrop}
-                  disabled={!pickedUri}>
-                  <Text style={styles.primaryBtnText}>다음</Text>
+                  style={[styles.sourceBtn, busy && { opacity: 0.5 }]}
+                  onPress={handlePickGallery}
+                  disabled={busy}>
+                  {busy ? (
+                    <ActivityIndicator color={ThemeA.ink} />
+                  ) : (
+                    <>
+                      <Icon name="image" size={18} color={ThemeA.ink} />
+                      <Text style={styles.sourceBtnText}>갤러리</Text>
+                    </>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[styles.sourceBtn, busy && { opacity: 0.5 }]}
+                  onPress={handlePickCamera}
+                  disabled={busy}>
+                  {busy ? (
+                    <ActivityIndicator color={ThemeA.ink} />
+                  ) : (
+                    <>
+                      <Icon name="camera" size={18} color={ThemeA.ink} />
+                      <Text style={styles.sourceBtnText}>촬영</Text>
+                    </>
+                  )}
                 </Pressable>
               </View>
-            ) : null}
-
-            {step === 'bg' ? (
-              <View style={styles.body}>
-                <View style={styles.preview}>
-                  {croppedUri ? (
-                    <ExpoImage source={{ uri: croppedUri }} style={styles.previewImg} contentFit="contain" />
-                  ) : null}
-                </View>
-                <Text style={styles.bgPrompt}>배경을 어떻게 할까요?</Text>
-                <View style={styles.bgRow}>
-                  <Pressable
-                    style={[styles.bgBtn, busy && { opacity: 0.5 }]}
-                    disabled={busy}
-                    onPress={() => finishWithBackground(true)}>
-                    {busy ? (
-                      <ActivityIndicator color={ThemeA.ink} />
-                    ) : (
-                      <>
-                        <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
-                        <Text style={styles.bgBtnText}>배경 제거</Text>
-                        <Text style={styles.bgBtnHint}>곧 도입</Text>
-                      </>
-                    )}
-                  </Pressable>
-                  <Pressable
-                    style={[styles.bgBtn, busy && { opacity: 0.5 }]}
-                    disabled={busy}
-                    onPress={() => finishWithBackground(false)}>
-                    <Icon name="check" size={18} color={ThemeA.ink} />
-                    <Text style={styles.bgBtnText}>그대로 사용</Text>
-                  </Pressable>
-                </View>
+            </View>
+          ) : (
+            <View style={styles.body}>
+              <View style={styles.preview}>
+                {croppedUri ? (
+                  <ExpoImage source={{ uri: croppedUri }} style={styles.previewImg} contentFit="contain" />
+                ) : null}
               </View>
-            ) : null}
-          </View>
+              <Text style={styles.bgPrompt}>배경을 어떻게 할까요?</Text>
+              <View style={styles.bgRow}>
+                <Pressable
+                  style={[styles.bgBtn, busy && { opacity: 0.5 }]}
+                  disabled={busy}
+                  onPress={() => finishWithBackground(true)}>
+                  {busy ? (
+                    <ActivityIndicator color={ThemeA.ink} />
+                  ) : (
+                    <>
+                      <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
+                      <Text style={styles.bgBtnText}>배경 제거</Text>
+                      <Text style={styles.bgBtnHint}>곧 도입</Text>
+                    </>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[styles.bgBtn, busy && { opacity: 0.5 }]}
+                  disabled={busy}
+                  onPress={() => finishWithBackground(false)}>
+                  <Icon name="check" size={18} color={ThemeA.ink} />
+                  <Text style={styles.bgBtnText}>그대로 사용</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
         </View>
-      </Modal>
-
-      <CropModal
-        visible={visible && step === 'crop'}
-        source={pickedUri ?? undefined}
-        onClose={handleCropClose}
-        onConfirm={handleCropConfirm}
-      />
-    </>
+      </View>
+    </Modal>
   );
 }
 
@@ -255,13 +258,6 @@ const styles = StyleSheet.create({
     borderColor: ThemeA.line,
   },
   sourceBtnText: { fontSize: 14, fontWeight: '600', color: ThemeA.ink },
-  primaryBtn: {
-    backgroundColor: ThemeA.accent,
-    paddingVertical: 14,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-  },
-  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   bgPrompt: {
     fontSize: 14,
     color: ThemeA.ink2,
