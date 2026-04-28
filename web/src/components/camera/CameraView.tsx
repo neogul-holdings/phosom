@@ -103,36 +103,9 @@ export default function CameraView({
     segmentationReady: true, // will be updated
     virtualCanvasRef,
     sourceVideoRef,
-    activeSlot: null, // will be updated below
   });
 
-  const activeSlot = useMemo(() => {
-    if (!selectedFrameType) return null;
-    const hasSlotData = selectedFrameType.slotData && selectedFrameType.slotData.length > 0;
-    const totalSlots = hasSlotData ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
-    const index = shots.length;
 
-    if (index >= totalSlots) return null;
-
-    if (hasSlotData) return selectedFrameType.slotData[index];
-
-    const slots = Math.max(1, selectedFrameType.slots);
-    const px = selectedFrameType.paddingX ?? 0;
-    const py = selectedFrameType.paddingY ?? 0;
-    const gap = selectedFrameType.gap ?? 0;
-    const footer = selectedFrameType.footer ?? 0;
-
-    const slotHeight = (1 - py - footer - (slots - 1) * gap) / slots;
-    const slotWidth = 1 - 2 * px;
-
-    return {
-      left: 0.5,
-      top: py + index * (slotHeight + gap) + slotHeight / 2,
-      width: slotWidth,
-      height: slotHeight,
-      isDefault: true,
-    };
-  }, [selectedFrameType, shots.length]);
 
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {

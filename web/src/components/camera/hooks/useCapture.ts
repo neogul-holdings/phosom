@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { FrameType, FrameData } from "../types";
+import { getSlotRect } from "../utils/slotUtils";
 
 interface UseCaptureProps {
   selectedFrameType: FrameType | null;
@@ -9,7 +10,6 @@ interface UseCaptureProps {
   segmentationReady: boolean;
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   sourceVideoRef: React.RefObject<HTMLVideoElement>;
-  activeSlot: any;
 }
 
 export function useCapture({
@@ -20,7 +20,6 @@ export function useCapture({
   segmentationReady,
   virtualCanvasRef,
   sourceVideoRef,
-  activeSlot,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>([]);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -68,33 +67,23 @@ export function useCapture({
     const canvas = document.createElement("canvas");
 
     // Calculate target dimensions based on current slot
-    const currentActiveSlot = activeSlot;
+    const slotRect = getSlotRect(selectedFrameType, shots.length);
     let slotX = 0,
       slotY = 0,
       slotW = vw,
       slotH = vh;
     let targetRatio = vw / vh;
 
-    if (currentActiveSlot) {
+    if (slotRect) {
       const totalW = selectedFrameType.canvasSize?.width || 1080;
       const totalH =
         selectedFrameType.canvasSize?.height ||
         Math.round(1080 * (selectedFrameType.ratio || 1.4));
 
-      const isDefault = !!currentActiveSlot.isDefault;
-
-      slotW = isDefault
-        ? currentActiveSlot.width * totalW
-        : currentActiveSlot.width;
-      slotH = isDefault
-        ? currentActiveSlot.height * totalH
-        : currentActiveSlot.height;
-      slotX = isDefault
-        ? (currentActiveSlot.left - currentActiveSlot.width / 2) * totalW
-        : currentActiveSlot.left - currentActiveSlot.width / 2;
-      slotY = isDefault
-        ? (currentActiveSlot.top - currentActiveSlot.height / 2) * totalH
-        : currentActiveSlot.top - currentActiveSlot.height / 2;
+      slotW = slotRect.width;
+      slotH = slotRect.height;
+      slotX = slotRect.centerX - slotRect.width / 2;
+      slotY = slotRect.centerY - slotRect.height / 2;
 
       targetRatio = slotW / slotH;
     }
@@ -117,11 +106,7 @@ export function useCapture({
         srcY = slotY,
         srcW = slotW,
         srcH = slotH;
-      if (
-        currentActiveSlot &&
-        !currentActiveSlot.isDefault &&
-        selectedFrameType?.canvasSize
-      ) {
+      if (slotRect && selectedFrameType?.canvasSize) {
         const sx2 = source.width / selectedFrameType.canvasSize.width;
         const sy2 = source.height / selectedFrameType.canvasSize.height;
         srcX = slotX * sx2;
@@ -172,7 +157,7 @@ export function useCapture({
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [activeSlot, cameraFacing, frameData?.backgroundColor, pendingShot, selectedFrameType]);
+  }, [cameraFacing, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
 
   const capturePhoto = useCallback(() => {
     const hasBg = !!frameData?.backgroundImage;
