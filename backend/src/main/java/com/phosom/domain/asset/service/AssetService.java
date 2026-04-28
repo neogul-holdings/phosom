@@ -146,10 +146,17 @@ public class AssetService {
         return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Page<AssetResponse> searchAssets(String keyword, Pageable pageable) {
-        return assetRepository
-                .searchByKeyword(keyword, PublicStatus.PUBLIC, pageable)
-                .map(AssetResponse::from);
+    public Page<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
+        Page<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return assets.map(asset -> AssetResponse.from(asset, false));
+        }
+
+        List<Long> assetIds = assets.stream().map(Asset::getId).toList();
+        List<Long> likedIds = likedAssetRepository.findLikedAssetIdsByUserIdAndAssetIds(userId, assetIds);
+
+        return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
     @Transactional

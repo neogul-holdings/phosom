@@ -20,7 +20,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -60,17 +59,16 @@ public class AssetController {
             description = "제목 또는 제작자 닉네임으로 검색 한다"
     )
     @GetMapping("/search")
-    public ResponseEntity<ApiResponse<Page<AssetResponse>>> searchAssets(
+    public ApiResponse<Page<AssetResponse>> searchAssets(
             @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
             @RequestParam String keyword,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         if (keyword == null || keyword.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
         }
-        return ResponseEntity.ok(ApiResponse.success(
-                assetService.searchAssets(keyword.trim(), pageable)
-        ));
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.searchAssets(keyword.trim(), userId, pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")
