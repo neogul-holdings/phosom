@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { Frame } from '@/api/frames';
+import type { Frame } from '@/online';
 import { EmptyState } from '@/components/mypage/EmptyState';
 import { GridTile } from '@/components/mypage/GridTile';
 

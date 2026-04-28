@@ -22,3 +22,34 @@ export {
   useCurrentUser,
   type SessionUser,
 } from './auth/session';
+
+export {
+  createFrame,
+  deleteFrame,
+  getFeaturedFrame,
+  getFrame,
+  listFrames,
+  listMyFrames,
+  recordDownload,
+  requestUploadUrls,
+  toggleLike,
+  updateFrame,
+  type CreateFrameInput,
+  type DownloadResponse,
+  type Frame,
+  type FramePage,
+  type FrameSort,
+  type LikeResponse,
+  type OwnerRef,
+  type UploadUrls,
+} from './frames/api';
+
+export { uploadFrame, type UploadFrameInput } from './frames/upload';
+
+export {
+  hasCachedServerPreset,
+  invalidateCachedPreset,
+  resolveServerPresetUri,
+} from './frames/presetDownload';
+
+export { toFrameDetail, toFrameSummary } from './frames/adapters';

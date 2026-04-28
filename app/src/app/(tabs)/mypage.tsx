@@ -11,10 +11,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { deleteFrame, type Frame } from '@/api/frames';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
-import { signOut, useCurrentUser } from '@/online';
+import { deleteFrame, signOut, useCurrentUser, type Frame } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { BookmarksTab } from '@/components/mypage/BookmarksTab';

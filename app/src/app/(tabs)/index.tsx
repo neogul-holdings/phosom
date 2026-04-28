@@ -10,9 +10,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { toFrameDetail, toFrameSummary } from '@/api/adapters';
-import { getFeaturedFrame } from '@/api/frames';
 import { FrameDetail, FrameSummary } from '@/api/mockApi';
+import { getFeaturedFrame, toFrameDetail, toFrameSummary } from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { CategoryChips } from '@/components/home/CategoryChips';
 import { FeedCard } from '@/components/home/FeedCard';

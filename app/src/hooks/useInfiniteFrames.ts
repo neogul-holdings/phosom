@@ -8,8 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { listFrames, type FrameSort } from '@/api/frames';
-import type { Frame } from '@/api/frames';
+import { listFrames, type Frame, type FrameSort } from '@/online';
 
 type Args = {
   sort: FrameSort;

@@ -11,7 +11,7 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { recordDownload } from './frames';
+import { recordDownload } from './api';
 
 function cacheDir(): Directory {
   return new Directory(Paths.cache, 'frames');
@@ -42,6 +42,12 @@ export async function resolveServerPresetUri(id: string): Promise<string> {
   // file; no base64 round-trip and partial files are cleaned up on failure.
   const downloaded = await File.downloadFileAsync(presetUrl, dest, { idempotent: true });
   return downloaded.uri;
+}
+
+/** True when we already have the preset bytes for this server frame on disk. */
+export function hasCachedServerPreset(id: string): boolean {
+  const dest = cacheFile(id);
+  return dest.exists && dest.size > 0;
 }
 
 /** Drop the cached preset for an id — used when a user wants a fresh copy. */

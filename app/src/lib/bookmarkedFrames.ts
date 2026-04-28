@@ -2,7 +2,7 @@
 // router params). Lives outside bookmarks.ts so the storage module stays
 // free of preset/filesystem concerns.
 
-import { getFrame } from '@/api/frames';
+import { getFrame } from '@/online';
 
 import { BookmarkRecord, bookmarkKey, listBookmarks } from './bookmarks';
 import { hasBundledPresetById, resolveBundledPresetUri } from './bundledPresets';

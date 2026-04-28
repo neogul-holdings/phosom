@@ -12,9 +12,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { toFrameSummary } from '@/api/adapters';
-import { listFrames, type FrameSort } from '@/api/frames';
 import { FrameSummary } from '@/api/mockApi';
+import { listFrames, toFrameSummary, type FrameSort } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { Icon } from '@/components/Icon';

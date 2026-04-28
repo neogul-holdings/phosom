@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { listMyFrames, type Frame } from '@/api/frames';
+import { listMyFrames, type Frame } from '@/online';
 
 type Args = {
   enabled: boolean;

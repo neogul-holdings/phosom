@@ -7,8 +7,9 @@
 // tone for the same frame.
 
 import type { FrameDetail, FrameSummary } from '@/api/mockApi';
-import type { Frame } from '@/api/frames';
 import type { Tone } from '@/constants/theme';
+
+import type { Frame } from './api';
 
 const TONES: Tone[] = ['peach', 'sage', 'blush', 'cream', 'lilac', 'sky', 'mono', 'rose'];
 
