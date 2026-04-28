@@ -173,7 +173,22 @@ class Rmbg14Processor(private val context: Context) {
     onState: suspend (State) -> Unit
   ): Bitmap {
     val prepared = source.ensureArgb8888()
-    val scaled = Bitmap.createScaledBitmap(prepared, MODEL_SIZE, MODEL_SIZE, true)
+
+    // Letterbox the prepared bitmap to a square so the inference input
+    // preserves aspect ratio. RMBG was trained on 1024x1024 inputs;
+    // squashing a 1024x600 crop into 1024x1024 distorts content and
+    // hurts mask quality. We pad with black instead and undo the pad
+    // on the way back out.
+    val side = maxOf(prepared.width, prepared.height)
+    val padX = (side - prepared.width) / 2
+    val padY = (side - prepared.height) / 2
+    val padded = createBitmap(side, side).apply {
+      val canvas = Canvas(this)
+      canvas.drawColor(Color.BLACK)
+      canvas.drawBitmap(prepared, padX.toFloat(), padY.toFloat(), null)
+    }
+
+    val scaled = Bitmap.createScaledBitmap(padded, MODEL_SIZE, MODEL_SIZE, true)
     val tensorShape = longArrayOf(1, 3, MODEL_SIZE.toLong(), MODEL_SIZE.toLong())
     val inputTensor = OnnxTensor.createTensor(environment, bitmapToFloatBuffer(scaled), tensorShape)
 
@@ -184,10 +199,20 @@ class Rmbg14Processor(private val context: Context) {
         floatMaskToBitmap(rawMask)
       }
     }
-    val resizedMask = Bitmap.createScaledBitmap(maskBitmap, prepared.width, prepared.height, true)
+    // Mask comes back at 1024x1024 (the padded square). Scale to the
+    // padded resolution, then crop the actual content region back out
+    // so it lines up pixel-for-pixel with `prepared`.
+    val maskAtPaddedSize = Bitmap.createScaledBitmap(maskBitmap, side, side, true)
+    val maskUnpadded = Bitmap.createBitmap(
+      maskAtPaddedSize,
+      padX,
+      padY,
+      prepared.width,
+      prepared.height,
+    )
 
     onState(State.Compositing)
-    return composeMatte(prepared, resizedMask)
+    return composeMatte(prepared, maskUnpadded)
   }
 
   private fun floatMaskToBitmap(mask: Array<FloatArray>): Bitmap {
