@@ -74,8 +74,15 @@ pipeline {
                     when { expression { env.WEB_CHANGED == "true" } }
                     steps {
                         dir('web') {
-                            sh "npm ci"
-                            sh "npm run build"
+                            withCredentials([file(credentialsId: 'env-prod', variable: 'ENV_FILE')]) {
+                                sh '''
+                                    set -a
+                                    . "$ENV_FILE"
+                                    set +a
+                                    npm ci
+                                    npm run build
+                                '''
+                            }
                         }
                     }
                 }
