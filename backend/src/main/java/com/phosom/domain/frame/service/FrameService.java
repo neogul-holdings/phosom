@@ -48,6 +48,11 @@ public class FrameService {
                 .findByTag(tag, PublicStatus.PUBLIC, pageable)
                 .map(FrameResponse::from);
     }
+    public Page<FrameResponse> searchFrames(String keyword, Pageable pageable) {
+        return frameRepository
+                .searchByKeyword(keyword, PublicStatus.PUBLIC, pageable)
+                .map(FrameResponse::from);
+    }
 
     public FrameShareResponse getFrameByShareId(UUID shareId) {
         Frame frame = frameRepository.findByShareId(shareId)

@@ -42,4 +42,23 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
 
     @EntityGraph(attributePaths = "creator")
     Optional<Frame> findWithCreatorById(Long id);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+        SELECT f FROM Frame f
+        JOIN f.creator u
+        WHERE (LOWER(f.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND f.isPublic = :status
+        """,
+            countQuery = """
+        SELECT COUNT(f) FROM Frame f
+        JOIN f.creator u
+        WHERE (LOWER(f.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND f.isPublic = :status
+        """)
+    Page<Frame> searchByKeyword(@Param("keyword") String keyword,
+                                @Param("status") PublicStatus status,
+                                Pageable pageable);
 }
