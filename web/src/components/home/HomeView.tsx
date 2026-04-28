@@ -2,41 +2,25 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { ChevronRight, Heart, X, Instagram, Camera, Sparkle, Sparkles } from 'lucide-react';
-import { Badge } from '../ui/badge';
-import { Button } from '../ui/button';
+import { Heart, Sparkle, Sparkles } from 'lucide-react';
 import { AppHeader } from '../common/AppHeader';
 
 // =============================================
 // 데이터 모델
 // =============================================
-interface BannerItem {
-  id: number;
-  tag: string;
-  title: string;
-  emoji: string;
-  gradient: string;
-}
 
-const BANNER_LIST: BannerItem[] = [
-  { id: 1, tag: "NEW", title: "어떤 사진\n찍어볼까요? ✨", emoji: "✨", gradient: "linear-gradient(135deg, #f5a58a 0%, #E8603C 100%)" },
-  { id: 2, tag: "HOT", title: "프레임\n구경할까요? 🌸", emoji: "🌸", gradient: "linear-gradient(135deg, #fcd5c8 0%, #f5a58a 100%)" },
-  { id: 3, tag: "DARK", title: "나만의 감성\n찾아보기 🖤", emoji: "🖤", gradient: "linear-gradient(135deg, #C04A28 0%, #2C2C2A 100%)" },
-];
-
-const TAGS = ['전체', '인기', '신상', '러블리', '시크', '빈티지', '감성'];
 
 export const ALL_FRAMES = [
-  { 
-    id: 11, 
-    name: 'SAMSUNG Special', 
-    creator: 'SAMSUNG', 
-    instagram: '@samsungkorea', 
-    likes: '9.9k', 
+  {
+    id: 11,
+    name: 'SAMSUNG Special',
+    creator: 'SAMSUNG',
+    instagram: '@samsungkorea',
+    likes: '9.9k',
     image: 'https://picsum.photos/seed/samsung/300/400',
     overlayImage: 'https://picsum.photos/seed/samsungframe/300/400',
-    tag: '신상', 
-    description: '삼성과 함께하는 특별한 네컷 순간을 기록해보세요.' 
+    tag: '신상',
+    description: '삼성과 함께하는 특별한 네컷 순간을 기록해보세요.'
   },
   { id: 1, name: '빈티지 폴라로이드', creator: '너굴대장', instagram: '@raccoon_king', likes: '1.2k', image: 'https://picsum.photos/seed/frame1/300/400', tag: '빈티지', description: '오래된 폴라로이드의 따뜻한 감성을 담았습니다.' },
   { id: 2, name: 'Y2K 감성 스타', creator: '솜사탕킬러', instagram: '@cotton_killer', likes: '850', image: 'https://picsum.photos/seed/frame2/300/400', tag: '시크', description: '2000년대 감성 그대로, 반짝 편집. 별과 함께.' },
@@ -50,15 +34,15 @@ export const ALL_FRAMES = [
   { id: 10, name: '핑크 클라우드', creator: '핑크구름', likes: '3.1k', image: 'https://picsum.photos/seed/frame10/300/400', tag: '러블리', description: '핑크빛 구름이 둥실둥실.' },
 ];
 
-export default function HomeView({ 
-  onStartEditor, 
-  onUseFrame, 
+export default function HomeView({
+  onStartEditor,
+  onUseFrame,
   onExplore,
   onLogoClick,
   likedFrames,
   toggleLike
-}: { 
-  onStartEditor: () => void, 
+}: {
+  onStartEditor: () => void,
   onUseFrame: (frame: any) => void,
   onExplore: (category: string) => void,
   onLogoClick?: () => void,
@@ -78,7 +62,7 @@ export default function HomeView({
       }
     }
   }, []);
-  const [banners, setBanners] = useState<any[]>(BANNER_LIST);
+  const [banners, setBanners] = useState<any[]>([]);
   const [frames, setFrames] = useState<any[]>([]);
 
   useEffect(() => {
@@ -111,7 +95,7 @@ export default function HomeView({
       {/* 상단 앱바 */}
       <AppHeader onLogoClick={onLogoClick} className="justify-between z-10 shrink-0" />
 
-      <div 
+      <div
         ref={scrollRef}
         onScroll={(e) => sessionStorage.setItem('home_scroll', e.currentTarget.scrollTop.toString())}
         className="flex-1 overflow-y-auto scrollbar-hide flex flex-col"
@@ -128,7 +112,7 @@ export default function HomeView({
             <p className="px-5 mb-2.5 text-[12px] font-bold text-sub-text">프레임 둘러보기</p>
             <div className="relative overflow-hidden px-5">
               <div className="flex gap-3 overflow-hidden">
-                <motion.div 
+                <motion.div
                   className="flex gap-3 w-full"
                   animate={{ x: `calc(-${currentBanner * 100}% - ${currentBanner * 12}px)` }}
                   transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
@@ -138,7 +122,7 @@ export default function HomeView({
                   ))}
                 </motion.div>
               </div>
-              
+
               {/* 도트 인디케이터 */}
               <div className="flex justify-center gap-1.5 mt-3">
                 {banners.map((_, idx) => (
@@ -156,17 +140,17 @@ export default function HomeView({
 
           {/* 마스코트 섹션 */}
           <section className="mt-8 flex-1 flex flex-col justify-center items-center min-h-[260px] pb-8">
-            <motion.div 
+            <motion.div
               className="flex flex-col items-center cursor-pointer"
               onClick={() => onExplore('전체')}
               whileTap={{ scale: 0.95 }}
             >
               <div className="relative w-[180px] h-[180px] flex items-center justify-center">
                 <div className="w-[140px] h-[140px] rounded-full bg-surface/50 blur-3xl absolute" />
-                
+
                 {/* Sparkle effects */}
                 <motion.div
-                  animate={{ 
+                  animate={{
                     scale: [0, 1.2, 0],
                     opacity: [0, 1, 0],
                     rotate: [0, 45, 90]
@@ -177,7 +161,7 @@ export default function HomeView({
                   <Sparkle size={20} fill="currentColor" />
                 </motion.div>
                 <motion.div
-                  animate={{ 
+                  animate={{
                     scale: [0, 1, 0],
                     opacity: [0, 1, 0],
                     rotate: [0, -45, -90]
@@ -188,7 +172,7 @@ export default function HomeView({
                   <Sparkle size={14} fill="currentColor" />
                 </motion.div>
                 <motion.div
-                  animate={{ 
+                  animate={{
                     scale: [0, 1, 0],
                     opacity: [0, 0.8, 0],
                   }}
@@ -198,14 +182,14 @@ export default function HomeView({
                   <Sparkles size={18} />
                 </motion.div>
 
-                <motion.img 
-                  src="/phosom_mascot.png" 
-                  alt="mascot" 
-                  animate={{ 
+                <motion.img
+                  src="/phosom_mascot.png"
+                  alt="mascot"
+                  animate={{
                     y: [0, -6, 0],
                     rotate: [0, 2, -2, 0]
                   }}
-                  transition={{ 
+                  transition={{
                     y: { duration: 3, repeat: Infinity, ease: "easeInOut" },
                     rotate: { duration: 4, repeat: Infinity, ease: "easeInOut" },
                   }}
@@ -234,7 +218,7 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
   const textInfo = fallbackTexts[index % fallbackTexts.length];
 
   return (
-    <div 
+    <div
       onClick={() => {
         if (item.linkUrl) window.location.href = item.linkUrl;
         else onClick();
@@ -255,7 +239,7 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
         </div>
         <h3 className="text-[18px] font-black text-white whitespace-pre-line leading-[1.3] drop-shadow-md text-left">{item.title || textInfo.title}</h3>
       </div>
-      
+
       <div className="w-20 h-[120px] bg-white/15 backdrop-blur-sm rounded-[10px] p-1.5 flex flex-col gap-[3px] z-10 border border-white/10">
         <div className="flex gap-[3px] flex-1">
           <div className="flex-1 bg-white/35 rounded-[3px]" />
@@ -277,25 +261,25 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
       onClick={onClick}
     >
       <div className="relative aspect-[3/4] rounded-2xl overflow-hidden cotton-shadow bg-white">
-        <img 
-          src={frame.imageUrl || frame.thumbnailUrl || frame.image} 
-          alt={frame.title || frame.name} 
+        <img
+          src={frame.imageUrl || frame.thumbnailUrl || frame.image}
+          alt={frame.title || frame.name}
           className="w-full h-full object-cover transition-transform duration-500"
           referrerPolicy="no-referrer"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-4">
           <div className="flex justify-end items-center text-white">
-            <div 
+            <div
               className="flex flex-col items-center gap-0.5 cursor-pointer shrink-0"
               onClick={(e) => {
                 e.stopPropagation();
                 onLike(frame.id, e);
               }}
             >
-              <Heart 
-                size={18} 
-                fill={liked ? "#E8603C" : "none"} 
-                className={cn("transition-colors", liked ? "text-cotton-pink" : "text-white")} 
+              <Heart
+                size={18}
+                fill={liked ? "#E8603C" : "none"}
+                className={cn("transition-colors", liked ? "text-cotton-pink" : "text-white")}
               />
               <span className="text-[10px] font-bold drop-shadow-sm">{frame.likeCount ?? frame.likes ?? 0}</span>
             </div>
