@@ -6,6 +6,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
@@ -18,4 +20,21 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
 
     @EntityGraph(attributePaths = "creator")
     Page<Asset> findAllByCreatorId(Long creatorId, Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+        SELECT a FROM Asset a
+        JOIN AssetCategory ac ON ac.asset = a
+        WHERE ac.category.name = :tag
+          AND a.isPublic = :status
+        """,
+            countQuery = """
+        SELECT COUNT(a) FROM Asset a
+        JOIN AssetCategory ac ON ac.asset = a
+        WHERE ac.category.name = :tag
+          AND a.isPublic = :status
+        """)
+    Page<Asset> findByTag(@Param("tag") String tag,
+                          @Param("status") PublicStatus status,
+                          Pageable pageable);
 }
