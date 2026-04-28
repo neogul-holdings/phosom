@@ -13,6 +13,12 @@ import { listFrames, type Frame, type FrameSort } from '../api';
 type Args = {
   sort: FrameSort;
   pageSize?: number;
+  /**
+   * When false the hook keeps an empty list and skips fetches. Screens
+   * pass `online` here so an offline launch doesn't hammer the server.
+   * Defaults to true to preserve the previous behavior.
+   */
+  enabled?: boolean;
 };
 
 export type InfiniteFramesState = {
@@ -29,11 +35,15 @@ export type InfiniteFramesState = {
 
 const DEFAULT_PAGE_SIZE = 20;
 
-export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args): InfiniteFramesState {
+export function useInfiniteFrames({
+  sort,
+  pageSize = DEFAULT_PAGE_SIZE,
+  enabled = true,
+}: Args): InfiniteFramesState {
   const [items, setItems] = useState<Frame[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(enabled);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -81,24 +91,35 @@ export function useInfiniteFrames({ sort, pageSize = DEFAULT_PAGE_SIZE }: Args):
     [sort, pageSize],
   );
 
-  // Reset and reload whenever the sort changes.
+  // Reset and reload whenever the sort changes — or whenever `enabled`
+  // toggles. When disabled we drop any previous list so a stale feed
+  // doesn't linger after the network goes away.
   useEffect(() => {
+    if (!enabled) {
+      requestId.current += 1;
+      setItems([]);
+      setPage(0);
+      setHasMore(true);
+      setInitialLoading(false);
+      setError(null);
+      return;
+    }
     setItems([]);
     setHasMore(true);
     setPage(0);
     fetchPage(0, 'initial');
-  }, [fetchPage]);
+  }, [enabled, fetchPage]);
 
   const loadMore = useCallback(() => {
-    if (!hasMoreRef.current) return;
+    if (!enabled || !hasMoreRef.current) return;
     if (loadingMore || initialLoading || refreshing) return;
     fetchPage(pageRef.current + 1, 'append');
-  }, [fetchPage, loadingMore, initialLoading, refreshing]);
+  }, [enabled, fetchPage, loadingMore, initialLoading, refreshing]);
 
   const refresh = useCallback(() => {
-    if (refreshing) return;
+    if (!enabled || refreshing) return;
     fetchPage(0, 'refresh');
-  }, [fetchPage, refreshing]);
+  }, [enabled, fetchPage, refreshing]);
 
   return {
     items,
