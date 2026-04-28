@@ -171,7 +171,7 @@ export default function MyPage() {
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <ProfileCard
             user={user}
-            frameCount={myFrames?.length ?? 0}
+            frameCount={(myFrames?.length ?? 0) + localFrames.length}
             bookmarkCount={bookmarks.length}
             photoCount={photos.length}
           />
@@ -179,7 +179,7 @@ export default function MyPage() {
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <StatsRow
-            frameCount={myFrames?.length ?? localFrames.length}
+            frameCount={(myFrames?.length ?? 0) + localFrames.length}
             bookmarkCount={bookmarks.length}
             photoCount={photos.length}
           />
@@ -192,7 +192,6 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              hasUser={!!user}
               onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
               onOpenLocal={(f) => openFrameDetail({ presetPath: f.presetPath })}
               onLongPressServer={confirmDeleteMyFrame}

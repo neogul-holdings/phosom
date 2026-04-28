@@ -9,48 +9,48 @@ type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
 type Props = {
   myFrames: Frame[] | null;
   localFrames: LocalFrame[];
-  hasUser: boolean;
   onOpenServer: (frame: Frame) => void;
   onOpenLocal: (frame: LocalFrame) => void;
   onLongPressServer: (frame: Frame) => void;
 };
 
+// Renders server-hosted uploads first (signed-in users), followed by any
+// presets stored on-device (imports, drafts). Both lists coexist so an
+// imported .frame.preset shows up immediately even when the user is also
+// signed in and has server frames.
 export function FramesTab({
   myFrames,
   localFrames,
-  hasUser,
   onOpenServer,
   onOpenLocal,
   onLongPressServer,
 }: Props) {
-  if (myFrames && myFrames.length > 0) {
-    return (
-      <>
-        {myFrames.map((frame) => (
+  const hasServer = !!myFrames && myFrames.length > 0;
+  const hasLocal = localFrames.length > 0;
+  if (!hasServer && !hasLocal) {
+    return <EmptyState icon="layers" label="아직 만든 프레임이 없어요" />;
+  }
+  return (
+    <>
+      {hasServer &&
+        myFrames!.map((frame) => (
           <GridTile
-            key={frame.id}
+            key={`server:${frame.id}`}
             name={frame.name}
             thumbnailUri={frame.thumbnailUrl}
             onPress={() => onOpenServer(frame)}
             onLongPress={() => onLongPressServer(frame)}
           />
         ))}
-      </>
-    );
-  }
-  if (!hasUser && localFrames.length > 0) {
-    return (
-      <>
-        {localFrames.map((frame) => (
+      {hasLocal &&
+        localFrames.map((frame) => (
           <GridTile
-            key={frame.presetPath}
+            key={`local:${frame.presetPath}`}
             name={frame.name}
             thumbnailUri={frame.thumbnailUri}
             onPress={() => onOpenLocal(frame)}
           />
         ))}
-      </>
-    );
-  }
-  return <EmptyState icon="layers" label="아직 만든 프레임이 없어요" />;
+    </>
+  );
 }
