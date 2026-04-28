@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { User } from '@/lib/api/types';
+import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 
 type AuthState = {
   accessToken: string | null;
@@ -38,11 +39,15 @@ export const useAuthStore = create<AuthStore>()((set) => ({
   setInitialized: (isInitialized) => set({ isInitialized }),
   setWelcomeBannerPending: (welcomeBannerPending) =>
     set({ welcomeBannerPending }),
-  clearAuth: () =>
+  clearAuth: () => {
     set({
       accessToken: null,
       user: null,
       isAuthenticated: false,
       welcomeBannerPending: false,
-    }),
+    });
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
+    }
+  },
 }));
