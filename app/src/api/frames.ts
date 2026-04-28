@@ -28,9 +28,9 @@ export type Frame = {
 
 export type FramePage = {
   items: Frame[];
-  totalElements: number;
   page: number;
   size: number;
+  hasMore: boolean;
 };
 
 export type FrameSort = 'newest' | 'popular' | 'downloaded';

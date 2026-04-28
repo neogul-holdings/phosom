@@ -41,7 +41,7 @@ public class FrameController {
         int clamped = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         var pageable = PageRequest.of(Math.max(page, 0), clamped, sortFor(sort));
         var result = query.listActive(pageable, viewerId(jwt));
-        return new FrameListResponse(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+        return new FrameListResponse(result.getContent(), result.getNumber(), result.getSize(), result.hasNext());
     }
 
     /** A small curated pick for the home hero — currently just "most-liked, top 1". */
@@ -65,7 +65,7 @@ public class FrameController {
         // listByOwner already sorts by createdAt DESC via repository default.
         var pageable = PageRequest.of(Math.max(page, 0), clamped);
         var result = query.listByOwner(me, pageable, me);
-        return new FrameListResponse(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+        return new FrameListResponse(result.getContent(), result.getNumber(), result.getSize(), result.hasNext());
     }
 
     @GetMapping("/{id}")

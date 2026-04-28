@@ -1,8 +1,8 @@
 package in.ouor.phosom.repository;
 
 import in.ouor.phosom.domain.Frame;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -17,7 +17,7 @@ public interface FrameRepository extends JpaRepository<Frame, UUID> {
      * owner.name / avatarUrl without firing a per-row SELECT.
      */
     @Query("SELECT f FROM Frame f JOIN FETCH f.owner WHERE f.deletedAt IS NULL")
-    Page<Frame> findAllActive(Pageable pageable);
+    Slice<Frame> findAllActive(Pageable pageable);
 
     /**
      * Frames owned by a given user, active only. Default ordering is
@@ -25,7 +25,7 @@ public interface FrameRepository extends JpaRepository<Frame, UUID> {
      * stable sequence even when the controller's Pageable omits Sort.
      */
     @Query("SELECT f FROM Frame f JOIN FETCH f.owner WHERE f.owner.id = :ownerId AND f.deletedAt IS NULL ORDER BY f.createdAt DESC, f.id DESC")
-    Page<Frame> findActiveByOwner(UUID ownerId, Pageable pageable);
+    Slice<Frame> findActiveByOwner(UUID ownerId, Pageable pageable);
 
     /** Single frame by id, only when not soft-deleted. */
     @Query("SELECT f FROM Frame f JOIN FETCH f.owner WHERE f.id = :id AND f.deletedAt IS NULL")
