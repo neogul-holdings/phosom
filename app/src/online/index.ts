@@ -34,6 +34,8 @@ export {
 
 export { default as LoginScreen } from './auth/LoginScreen';
 
+export { OfflineBanner } from './ui/OfflineBanner';
+
 export {
   createFrame,
   deleteFrame,
