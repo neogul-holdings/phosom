@@ -124,10 +124,14 @@ public class FrameController {
     }
 
     private static Sort sortFor(String key) {
+        // The trailing id keeps the ordering deterministic when rows tie
+        // on the primary sort columns — e.g. many freshly-uploaded frames
+        // share likeCount=0, and createdAt has millisecond granularity.
+        // Without a tiebreaker, the same row can drift between pages.
         return switch (key) {
-            case "popular" -> Sort.by(Sort.Direction.DESC, "likeCount", "createdAt");
-            case "downloaded" -> Sort.by(Sort.Direction.DESC, "downloadCount", "createdAt");
-            default -> Sort.by(Sort.Direction.DESC, "createdAt");
+            case "popular" -> Sort.by(Sort.Direction.DESC, "likeCount", "createdAt", "id");
+            case "downloaded" -> Sort.by(Sort.Direction.DESC, "downloadCount", "createdAt", "id");
+            default -> Sort.by(Sort.Direction.DESC, "createdAt", "id");
         };
     }
 
