@@ -40,6 +40,26 @@ async function initialize(db: SQLite.SQLiteDatabase): Promise<void> {
       updated_at INTEGER NOT NULL,
       indexed_at INTEGER NOT NULL
     );
+
+    -- Content-addressed asset store. The hash uniquely identifies a
+    -- byte sequence; path points at documentDirectory/assets/<hash>.<ext>.
+    CREATE TABLE IF NOT EXISTS assets (
+      hash TEXT PRIMARY KEY NOT NULL,
+      ext TEXT NOT NULL,
+      path TEXT NOT NULL,
+      byte_length INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    -- Many-to-many between asset hashes and the presets that reference them.
+    -- A row's existence is the refcount: if no rows survive for a hash, the
+    -- file under assets/<hash>.<ext> can be reclaimed.
+    CREATE TABLE IF NOT EXISTS asset_refs (
+      hash TEXT NOT NULL,
+      preset_path TEXT NOT NULL,
+      PRIMARY KEY (hash, preset_path)
+    );
+    CREATE INDEX IF NOT EXISTS idx_asset_refs_preset ON asset_refs(preset_path);
   `);
 }
 
