@@ -30,7 +30,7 @@ docker compose -f $COMPOSE_FILE --env-file $ENV_FILE \
 echo "[Health Check] $IDLE_PORT 포트로 접속 시도 중..."
 for i in {1..24}
 do
-    STATUS=$(curl -s http://localhost:$IDLE_PORT/actuator/health | grep '"status":"UP"')
+    STATUS=$(curl -s http://localhost:$IDLE_PORT/actuator/health | grep '"status":"UP"' || true)
     if [ -n "$STATUS" ]; then
         echo "✅ 헬스체크 성공!"
         break
