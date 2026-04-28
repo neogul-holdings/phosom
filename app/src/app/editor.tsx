@@ -22,12 +22,11 @@ import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
+import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
-import { addUserSticker, deleteUserSticker } from '@/lib/assets/UserStickerStore';
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import {
   CreateCanvasOp,
@@ -123,8 +122,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
-  const [stickerCreatorOpen, setStickerCreatorOpen] = useState(false);
-  const [userStickerRefreshKey, setUserStickerRefreshKey] = useState(0);
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
@@ -146,6 +143,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     currentOps: preset.operations,
     addOp: addOpAndSelect,
   });
+
+  const stickerCreator = useStickerCreator({ addSticker });
 
   // Pop the OS-level cropper for the currently selected drawImage op.
   // We use react-native-image-crop-picker's openCropper instead of the
@@ -268,21 +267,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               setTextModalOpen(true);
             }}
             onAddSticker={addSticker}
-            onRequestNewSticker={() => setStickerCreatorOpen(true)}
-            onLongPressUserSticker={(sticker) => {
-              confirmDeleteFrame({
-                name: '스티커',
-                onDelete: async () => {
-                  try {
-                    await deleteUserSticker(sticker.id);
-                    setUserStickerRefreshKey((n) => n + 1);
-                  } catch (e) {
-                    alertActionFailed('삭제 실패', e);
-                  }
-                },
-              });
-            }}
-            userStickerRefreshKey={userStickerRefreshKey}
+            onRequestNewSticker={stickerCreator.onRequestOpen}
+            onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
+            userStickerRefreshKey={stickerCreator.refreshKey}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
@@ -313,20 +300,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       />
 
       <StickerCreatorModal
-        visible={stickerCreatorOpen}
-        onClose={() => setStickerCreatorOpen(false)}
-        onComplete={async (uri) => {
-          try {
-            const sticker = await addUserSticker(uri);
-            setStickerCreatorOpen(false);
-            setUserStickerRefreshKey((n) => n + 1);
-            // Drop the freshly-added sticker on the canvas as a sensible
-            // default — the user just expressed intent to use it.
-            addSticker(sticker.uri);
-          } catch (e) {
-            alertActionFailed('스티커 저장 실패', e);
-          }
-        }}
+        visible={stickerCreator.open}
+        onClose={stickerCreator.onClose}
+        onComplete={stickerCreator.onComplete}
       />
     </View>
   );
