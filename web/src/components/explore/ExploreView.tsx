@@ -169,13 +169,13 @@ export default function ExploreView({
         });
     } else {
       let endpoint = '/api/v1/assets';
-      if (activeFilter !== '전체') {
+      if (debouncedSearchQuery) {
+        endpoint = '/api/v1/assets/search';
+        qs.append('keyword', debouncedSearchQuery);
+      } else if (activeFilter !== '전체') {
         endpoint = '/api/v1/assets/tags';
         qs.append('name', activeFilter);
       }
-      
-      // 스티커는 검색 API가 아직 없으므로 keyword는 일단 무시되거나 추후 확장을 위해 전달
-      if (debouncedSearchQuery) qs.append('keyword', debouncedSearchQuery);
 
       fetchApi<any>(`${endpoint}?${qs.toString()}`)
         .then(response => {
