@@ -83,16 +83,14 @@ pipeline {
         }
 
         stage('4. Deploy (CD)') {
-            when {
+           when {
                 allOf {
-                    branch 'develop'
+                    expression { env.gitlabBranch == 'develop' && env.gitlabActionType == 'PUSH' }
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" }
                 }
             }
             steps {
                 script {
-                    sendMattermostAlert('배포 시작', '#3498db', '🚀')
-
                     sshagent(credentials: [env.SSH_KEY_ID]) {
                         sh """
                             ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_HOST} '
@@ -157,14 +155,12 @@ def sendMattermostAlert(String status, String colorCode, String icon) {
     }
 
     def actionType = (currentBranch == 'develop') ? '배포(CD)' : '빌드(CI)'
-    def log = (status == '실패') ? '\n' + currentBuild.rawBuild.getLog(30).join('\n') : ''
 
     def mmMessage = "${icon} **[${actionType} ${status}] PHOSOM**\n" +
                     "**작성자**: ${author}\n" +
                     "**브랜치**: ${currentBranch}\n" +
                     "**커밋**: ${commitMsg}\n" +
-                    "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)" +
-                    log
+                    "🔗 [상세 로그 확인하기](${env.BUILD_URL}console)"
 
     mattermostSend(
         endpoint: env.MATTERMOST_URL,
