@@ -47,7 +47,6 @@ export function AuthInitializer({ children }: { children: React.ReactNode }) {
         // 가드 3 (시점): reissue 진행 중 콜백이 setAuth 한 경우 보존
         if (!useAuthStore.getState().accessToken) {
           clearAuth();
-          localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
         }
       } finally {
         setInitialized(true);
