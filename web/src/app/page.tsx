@@ -57,13 +57,13 @@ export default function App() {
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const [likedFrames, setLikedFrames] = useState<number[]>([]);
-  const [savedStickerIds, setSavedStickerIds] = useState<number[]>([]);
+  const [savedAssetIds, setSavedAssetIds] = useState<number[]>([]);
 
   // 로그아웃 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화
   useEffect(() => {
     if (!isAuthenticated) {
       setLikedFrames([]);
-      setSavedStickerIds([]);
+      setSavedAssetIds([]);
     }
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
@@ -158,15 +158,15 @@ export default function App() {
     setCurrentView(view);
   };
 
-  const handleToggleSaveSticker = async (id: number) => {
+  const handleToggleSaveAsset = async (id: number) => {
     if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
-    const isLiking = !savedStickerIds.includes(id);
+    const isLiking = !savedAssetIds.includes(id);
     
     // Optimistic Update
-    setSavedStickerIds(prev =>
+    setSavedAssetIds(prev =>
       isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
     );
 
@@ -179,7 +179,7 @@ export default function App() {
     } catch (err) {
       console.error("Failed to toggle asset like", err);
       // Revert Optimistic Update
-      setSavedStickerIds(prev =>
+      setSavedAssetIds(prev =>
         !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
       );
     }
@@ -235,7 +235,7 @@ export default function App() {
   };
 
   const syncLikedAssets = (likedIds: number[], allIds: number[]) => {
-    setSavedStickerIds(prev => {
+    setSavedAssetIds(prev => {
       const set = new Set(prev);
       allIds.forEach(id => {
         if (likedIds.includes(id)) set.add(id);
@@ -287,8 +287,8 @@ export default function App() {
       case 'explore': return (
         <ExploreView
           initialCategory={exploreCategory}
-          savedStickerIds={savedStickerIds}
-          onToggleSaveSticker={handleToggleSaveSticker}
+          savedAssetIds={savedAssetIds}
+          onToggleSaveAsset={handleToggleSaveAsset}
           onStartEditor={(action) => handleViewChange('editor', action)}
           likedFrames={likedFrames}
           toggleLike={toggleLike}

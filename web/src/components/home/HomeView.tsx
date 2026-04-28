@@ -40,7 +40,8 @@ export default function HomeView({
   onExplore,
   onLogoClick,
   likedFrames,
-  toggleLike
+  toggleLike,
+  syncLikedFrames
 }: {
   onStartEditor: () => void,
   onUseFrame: (frame: any) => void,
@@ -78,7 +79,12 @@ export default function HomeView({
     fetchApi<any>('/api/v1/frames')
       .then(response => {
         const data = response?.content || response?.data || response;
-        if (Array.isArray(data)) setFrames(data);
+        if (Array.isArray(data)) {
+          setFrames(data);
+          if (data.length > 0 && syncLikedFrames) {
+            syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+          }
+        }
         else console.warn("Frames response is not an array:", response);
       })
       .catch(err => console.error("Failed to fetch frames", err));

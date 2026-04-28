@@ -11,8 +11,8 @@ import { useRouter } from 'next/navigation';
 
 export interface ExploreViewProps {
   initialCategory?: string | null;
-  savedStickerIds: number[];
-  onToggleSaveSticker: (id: number) => void;
+  savedAssetIds: number[];
+  onToggleSaveAsset: (id: number) => void;
   onUseFrame: (frame: any) => void;
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
@@ -23,8 +23,8 @@ export interface ExploreViewProps {
 }
 
 export default function ExploreView({ 
-  savedStickerIds, 
-  onToggleSaveSticker, 
+  savedAssetIds, 
+  onToggleSaveAsset, 
   onStartEditor,
   onUseFrame,
   likedFrames,
@@ -34,7 +34,7 @@ export default function ExploreView({
   syncLikedFrames,
   syncLikedAssets
 }: ExploreViewProps & { initialCategory?: string | null }) {
-  const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
+  const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
@@ -225,13 +225,13 @@ export default function ExploreView({
                 프레임
               </button>
               <button
-                onClick={() => setActiveMainTab('stickers')}
+                onClick={() => setActiveMainTab('assets')}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
-                  activeMainTab === 'stickers' ? "text-cotton-pink" : "text-gray-400"
+                  activeMainTab === 'assets' ? "text-cotton-pink" : "text-gray-400"
                 )}
               >
-                {activeMainTab === 'stickers' && (
+                {activeMainTab === 'assets' && (
                   <motion.div 
                     layoutId="activeExploreTab"
                     className="absolute inset-0 bg-white rounded-xl shadow-sm -z-10"
@@ -252,7 +252,7 @@ export default function ExploreView({
                   className="pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm"
                 />
               </div>
-              {activeMainTab === 'stickers' && (
+              {activeMainTab === 'assets' && (
                 <button 
                   onClick={() => onStartEditor?.('sticker-upload')}
                   className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
@@ -294,10 +294,10 @@ export default function ExploreView({
           onScroll={(e) => sessionStorage.setItem('explore_scroll', e.currentTarget.scrollTop.toString())}
           className="flex-1 px-6 pb-24"
         >
-          {activeMainTab === 'stickers' ? (
+          {activeMainTab === 'assets' ? (
             <div className="grid grid-cols-3 gap-4 py-4">
               {assets.map(asset => {
-                const isSaved = savedStickerIds.includes(asset.id);
+                const isSaved = savedAssetIds.includes(asset.id);
                 return (
                   <div key={asset.id} className="relative group">
                     <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all">
@@ -310,7 +310,7 @@ export default function ExploreView({
                           <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
                         <button 
-                          onClick={() => onToggleSaveSticker(asset.id)}
+                          onClick={() => onToggleSaveAsset(asset.id)}
                           className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
                         >
                           <Heart 
