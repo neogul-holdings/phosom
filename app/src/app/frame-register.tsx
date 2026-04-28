@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
@@ -84,9 +85,7 @@ export default function FrameRegister() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
         <View style={styles.topBar}>
-          <Pressable style={styles.iconBtn} onPress={() => router.back()}>
-            <Icon name="close" size={18} color={ThemeA.ink} />
-          </Pressable>
+          <RoundIconButton icon="close" iconSize={18} onPress={() => router.back()} />
           <Text style={styles.title}>프레임 등록</Text>
           <View style={{ width: 38 }} />
         </View>
@@ -155,16 +154,6 @@ const styles = StyleSheet.create({
     borderBottomColor: ThemeA.line,
   },
   title: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: ThemeA.ink },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   thumbPlaceholder: {
     width: 200,
     height: 200,

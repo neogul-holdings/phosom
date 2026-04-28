@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { toFrameDetail, toFrameSummary } from '@/api/adapters';
 import { getFeaturedFrame, listFrames } from '@/api/frames';
 import { FrameDetail, FrameSummary } from '@/api/mockApi';
-import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { CategoryChips } from '@/components/home/CategoryChips';
 import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
@@ -71,15 +71,13 @@ export default function HomeScreen() {
       <View style={styles.topBar}>
         <Text style={styles.brand}>Phosom</Text>
         <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-          <Pressable style={styles.iconBtn}>
-            <Icon name="search" size={20} color={ThemeA.ink} />
-          </Pressable>
-          <Pressable
-            style={styles.iconBtn}
+          <RoundIconButton icon="search" iconSize={20} />
+          <RoundIconButton
+            icon="bookmark"
+            iconSize={20}
+            accessibilityLabel="책갈피 보기"
             onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'bookmarks' } })}
-            accessibilityLabel="책갈피 보기">
-            <Icon name="bookmark" size={20} color={ThemeA.ink} />
-          </Pressable>
+          />
         </View>
       </View>
 
@@ -124,16 +122,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   brand: { fontSize: 28, color: ThemeA.ink, fontWeight: '500', letterSpacing: -0.5 },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   greetingCaption: { fontSize: 13, color: ThemeA.ink2, marginBottom: 4 },
   greetingTitle: {
     fontSize: 22,

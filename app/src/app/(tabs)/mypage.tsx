@@ -15,8 +15,8 @@ import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import { signOut, useCurrentUser } from '@/api/session';
-import { Icon } from '@/components/Icon';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { BookmarksTab } from '@/components/mypage/BookmarksTab';
 import { FramesTab } from '@/components/mypage/FramesTab';
 import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage/MypageTabs';
@@ -152,15 +152,18 @@ export default function MyPage() {
         <View style={styles.topBar}>
           <Text style={styles.title}>마이페이지</Text>
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            <Pressable
-              style={styles.iconBtn}
+            <RoundIconButton
+              icon="download"
               onPress={handleImportPreset}
               disabled={importing}
-              accessibilityLabel="프레임 가져오기">
-              <Icon name="download" size={18} color={importing ? ThemeA.muted : ThemeA.ink} />
-            </Pressable>
-            <Pressable
-              style={styles.iconBtn}
+              accessibilityLabel="프레임 가져오기"
+              color={importing ? ThemeA.muted : ThemeA.ink}
+              iconSize={18}
+            />
+            <RoundIconButton
+              icon={user ? 'settings' : 'user'}
+              accessibilityLabel={user ? '로그아웃' : '로그인'}
+              iconSize={18}
               onPress={() => {
                 if (!user) {
                   router.push('/login');
@@ -171,9 +174,7 @@ export default function MyPage() {
                   { text: '로그아웃', style: 'destructive', onPress: () => signOut() },
                 ]);
               }}
-              accessibilityLabel={user ? '로그아웃' : '로그인'}>
-              <Icon name={user ? 'settings' : 'user'} size={18} color={ThemeA.ink} />
-            </Pressable>
+            />
           </View>
         </View>
 
@@ -236,16 +237,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { fontSize: 22, fontWeight: '700', color: ThemeA.ink, letterSpacing: -0.5 },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   grid: {
     paddingHorizontal: Spacing.five,
     paddingTop: Spacing.four,

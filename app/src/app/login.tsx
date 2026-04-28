@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { loginWithGoogle } from '@/api/session';
 import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
 // Configure once at module load. The webClientId is what the server
@@ -76,9 +77,12 @@ export default function LoginScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
-      <Pressable style={styles.closeBtn} onPress={() => router.back()} accessibilityLabel="닫기">
-        <Icon name="chevron-left" size={20} color={ThemeA.ink} />
-      </Pressable>
+      <RoundIconButton
+        icon="chevron-left"
+        iconSize={20}
+        onPress={() => router.back()}
+        accessibilityLabel="닫기"
+      />
 
       <View style={styles.hero}>
         <Text style={styles.brand}>Phosom</Text>
@@ -113,16 +117,6 @@ const styles = StyleSheet.create({
     backgroundColor: ThemeA.bg,
     paddingHorizontal: Spacing.five,
     justifyContent: 'space-between',
-  },
-  closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   hero: { alignItems: 'center', gap: 8 },
   brand: { fontSize: 40, color: ThemeA.ink, fontWeight: '500', letterSpacing: -1 },

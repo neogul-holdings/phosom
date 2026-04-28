@@ -21,6 +21,7 @@ import { uploadFrame } from '@/api/uploadFrame';
 import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { useFrameDetail } from '@/hooks/useFrameDetail';
 import { toggleBookmark } from '@/lib/bookmarks';
@@ -241,20 +242,15 @@ export default function FrameDetail() {
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <View style={styles.topBar}>
-        <Pressable style={styles.iconBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={18} color={ThemeA.ink} />
-        </Pressable>
+        <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
         <Text style={styles.topTitle} numberOfLines={1}>{preset.meta.name}</Text>
-        <Pressable
-          style={styles.iconBtn}
+        <RoundIconButton
+          icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
           onPress={handleToggleBookmark}
-          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}>
-          <Icon
-            name={bookmarked ? 'bookmark-fill' : 'bookmark'}
-            size={18}
-            color={bookmarked ? ThemeA.accent : ThemeA.ink}
-          />
-        </Pressable>
+          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}
+          color={bookmarked ? ThemeA.accent : ThemeA.ink}
+          iconSize={18}
+        />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -318,16 +314,6 @@ const styles = StyleSheet.create({
     borderBottomColor: ThemeA.line,
   },
   topTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: ThemeA.ink },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   frameName: { fontSize: 22, fontWeight: '700', color: ThemeA.ink },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },
