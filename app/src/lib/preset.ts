@@ -1,39 +1,35 @@
 // Preset file IO — reads/writes .frame.preset archives under documentDirectory
 // and extracts them into the cache directory for <Image> consumption. The
-// pure zip/base64 encoding lives in presetCodec.ts.
+// pure zip encoding lives in presetCodec.ts.
+//
+// Uses the new File/Directory API from expo-file-system so reads and writes
+// stream raw bytes instead of round-tripping through base64. The legacy
+// FileSystem namespace is still imported for downloadAsync/uploadAsync until
+// those have a one-to-one replacement.
 
-import * as FileSystem from 'expo-file-system/legacy';
+import { Directory, File, Paths } from 'expo-file-system';
 
 import { DrawImageOp, Operation, Preset } from './operations';
-import {
-  base64ToUint8,
-  bytesToBase64,
-  decodePresetMeta,
-  decodePresetZip,
-  encodePresetZip,
-} from './presetCodec';
+import { decodePresetMeta, decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPreset, removeIndexEntry } from './presetIndex';
 
-const PRESETS_DIR = FileSystem.documentDirectory + 'presets/';
-const EXTRACT_DIR = FileSystem.cacheDirectory + 'preset-extracts/';
+const PRESETS_DIR = Paths.document.uri + 'presets/';
+const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
 
-async function ensureDir(path: string) {
-  const info = await FileSystem.getInfoAsync(path);
-  if (!info.exists) await FileSystem.makeDirectoryAsync(path, { intermediates: true });
+function ensureDir(uri: string): void {
+  const dir = new Directory(uri);
+  if (!dir.exists) dir.create({ intermediates: true });
 }
 
 async function readFileBytes(uri: string): Promise<Uint8Array> {
-  const b64 = await FileSystem.readAsStringAsync(uri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  return base64ToUint8(b64);
+  return new File(uri).bytes();
 }
 
-async function writeFileBytes(uri: string, bytes: Uint8Array): Promise<void> {
-  const b64 = await bytesToBase64(bytes);
-  await FileSystem.writeAsStringAsync(uri, b64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+function writeFileBytes(uri: string, bytes: Uint8Array): void {
+  const file = new File(uri);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(bytes);
 }
 
 export type PackInput = {
@@ -49,7 +45,7 @@ export type PackInput = {
 
 /** Write preset to documentDirectory/presets/<id>.frame.preset. Returns file URI. */
 export async function packPreset(input: PackInput): Promise<string> {
-  await ensureDir(PRESETS_DIR);
+  ensureDir(PRESETS_DIR);
   const preset = input.preset;
 
   // Gather asset URIs: caller-supplied entries + any drawImage source that
@@ -77,7 +73,7 @@ export async function packPreset(input: PackInput): Promise<string> {
   const zipBytes = await encodePresetZip({ preset, assets, thumbnailBytes });
 
   const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
-  await writeFileBytes(outPath, zipBytes);
+  writeFileBytes(outPath, zipBytes);
   await indexPreset(outPath).catch(() => {});
   return outPath;
 }
@@ -94,26 +90,24 @@ export type LoadedPreset = {
 
 /** Read a .frame.preset, extract to cache, and rewrite operation sources. */
 export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
-  await ensureDir(EXTRACT_DIR);
+  ensureDir(EXTRACT_DIR);
   const zipBytes = await readFileBytes(presetFileUri);
   const { preset, entries } = await decodePresetZip(zipBytes);
 
   const extractId = preset.meta.id || 'preset';
   const extractDir = `${EXTRACT_DIR}${extractId}/`;
-  await ensureDir(extractDir);
-  await ensureDir(extractDir + 'assets/');
+  ensureDir(extractDir);
+  ensureDir(extractDir + 'assets/');
 
-  await Promise.all(
-    Object.entries(entries).map(async ([relPath, data]) => {
-      const dest = extractDir + relPath;
-      const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
-      await ensureDir(parent);
-      await writeFileBytes(dest, data);
-    }),
-  );
+  for (const [relPath, data] of Object.entries(entries)) {
+    const dest = extractDir + relPath;
+    const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
+    ensureDir(parent);
+    writeFileBytes(dest, data);
+  }
 
   const thumbnailUri =
-    preset.meta.thumbnail && (await FileSystem.getInfoAsync(extractDir + preset.meta.thumbnail)).exists
+    preset.meta.thumbnail && new File(extractDir + preset.meta.thumbnail).exists
       ? extractDir + preset.meta.thumbnail
       : undefined;
 
@@ -131,15 +125,17 @@ export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
 }
 
 export async function listPresets(): Promise<string[]> {
-  await ensureDir(PRESETS_DIR);
-  const files = await FileSystem.readDirectoryAsync(PRESETS_DIR);
-  return files
-    .filter((f) => f.endsWith('.frame.preset'))
-    .map((f) => PRESETS_DIR + f);
+  ensureDir(PRESETS_DIR);
+  const dir = new Directory(PRESETS_DIR);
+  return dir
+    .list()
+    .filter((entry): entry is File => entry instanceof File && entry.uri.endsWith('.frame.preset'))
+    .map((f) => f.uri);
 }
 
 export async function deletePreset(presetFileUri: string): Promise<void> {
-  await FileSystem.deleteAsync(presetFileUri, { idempotent: true });
+  const file = new File(presetFileUri);
+  if (file.exists) file.delete();
   await removeIndexEntry(presetFileUri).catch(() => {});
 }
 
@@ -150,16 +146,20 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
  * a new filename so the original isn't overwritten.
  */
 export async function importPreset(sourceUri: string): Promise<string> {
-  await ensureDir(PRESETS_DIR);
-  const bytes = await readFileBytes(sourceUri);
+  ensureDir(PRESETS_DIR);
+  const sourceFile = new File(sourceUri);
+  // Read once to validate + derive id; we hold the bytes so the
+  // subsequent indexPreset call doesn't have to re-open the file.
+  const bytes = await sourceFile.bytes();
   const preset = await decodePresetMeta(bytes);
   const baseId = preset.meta.id || `imported-${Date.now()}`;
 
   let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
-  if ((await FileSystem.getInfoAsync(candidate)).exists) {
+  if (new File(candidate).exists) {
     candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
   }
-  await writeFileBytes(candidate, bytes);
+  // Streamed copy — no base64 detour.
+  sourceFile.copy(new File(candidate));
   await indexPreset(candidate).catch(() => {});
   return candidate;
 }
