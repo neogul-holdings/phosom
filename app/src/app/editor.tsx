@@ -300,6 +300,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               setTextModalOpen(true);
             }}
             onAddSticker={addSticker}
+            onRequestNewSticker={() => {
+              // Step-2 modal lands in the next commit; warn for now.
+              console.warn('sticker creator modal not yet wired');
+            }}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
