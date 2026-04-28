@@ -19,6 +19,7 @@ import {
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
+import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { TextModal } from '@/components/editor/TextModal';
@@ -28,7 +29,6 @@ import { ThemeA } from '@/constants/theme';
 import { addUserSticker, deleteUserSticker } from '@/lib/assets/UserStickerStore';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
-import { EditorSession } from '@/lib/editorSession';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -36,7 +36,7 @@ import {
   Preset,
   uid,
 } from '@/lib/operations';
-import { loadPreset, packPreset } from '@/lib/preset';
+import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
@@ -208,29 +208,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     addOp: addOpAndSelect,
   });
 
-  const save = async () => {
-    try {
-      const thumb = await canvasRef.current?.capture({ format: 'png' });
-      const updatedPreset = { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } };
-
-      if (presetPath) {
-        const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
-        // Edits land as a fresh local pack. We re-route through the
-        // detail screen with promptUpload=1 so users can publish the
-        // result as a new (forked) frame — server-side updates of an
-        // existing frame's assets aren't supported.
-        router.replace({
-          pathname: '/frame-detail',
-          params: { presetPath: path, promptUpload: '1' },
-        });
-      } else {
-        EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
-        router.push('/frame-register');
-      }
-    } catch (e) {
-      console.warn('save failed', e);
-    }
-  };
+  const save = useEditorSave({ preset, presetPath, canvasRef });
 
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}>
