@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { getFrame, type Frame } from '@/api/frames';
 import { resolveServerPresetUri } from '@/api/presetDownload';
+import { useCurrentUser } from '@/api/session';
 import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
@@ -25,11 +26,15 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
   const [error, setError] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
+  const user = useCurrentUser();
+  const userId = user?.id ?? null;
 
   const isServerFrame = !!presetId && !hasBundledPresetById(presetId);
 
   // Server-side metadata (likes, downloads, owner). Only fetched when the
   // frame is server-hosted — bundled presets render without the stats strip.
+  // Re-runs on userId change so likedByMe / owner-derived flags refresh
+  // after sign-in or sign-out without needing the screen to remount.
   useEffect(() => {
     if (!presetId || !isServerFrame) {
       setServerFrameState(null);
@@ -44,7 +49,7 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
     return () => {
       cancelled = true;
     };
-  }, [presetId, isServerFrame]);
+  }, [presetId, isServerFrame, userId]);
 
   useEffect(() => {
     const target = presetId ? { presetId } : presetPath ? { presetPath } : null;
