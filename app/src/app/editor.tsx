@@ -225,7 +225,14 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
 
       if (presetPath) {
         const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
-        router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
+        // Edits land as a fresh local pack. We re-route through the
+        // detail screen with promptUpload=1 so users can publish the
+        // result as a new (forked) frame — server-side updates of an
+        // existing frame's assets aren't supported.
+        router.replace({
+          pathname: '/frame-detail',
+          params: { presetPath: path, promptUpload: '1' },
+        });
       } else {
         EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
         router.push('/frame-register');
