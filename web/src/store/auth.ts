@@ -6,6 +6,7 @@ type AuthState = {
   user: User | null;
   isAuthenticated: boolean;
   isInitialized: boolean;
+  welcomeBannerPending: boolean;
 };
 
 type AuthActions = {
@@ -13,6 +14,7 @@ type AuthActions = {
   setAccessToken: (accessToken: string) => void;
   setUser: (user: User) => void;
   setInitialized: (isInitialized: boolean) => void;
+  setWelcomeBannerPending: (welcomeBannerPending: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -23,6 +25,7 @@ const INITIAL_STATE: AuthState = {
   user: null,
   isAuthenticated: false,
   isInitialized: false,
+  welcomeBannerPending: false,
 };
 
 export const useAuthStore = create<AuthStore>()((set) => ({
@@ -33,6 +36,13 @@ export const useAuthStore = create<AuthStore>()((set) => ({
     set({ accessToken, isAuthenticated: true }),
   setUser: (user) => set({ user }),
   setInitialized: (isInitialized) => set({ isInitialized }),
+  setWelcomeBannerPending: (welcomeBannerPending) =>
+    set({ welcomeBannerPending }),
   clearAuth: () =>
-    set({ accessToken: null, user: null, isAuthenticated: false }),
+    set({
+      accessToken: null,
+      user: null,
+      isAuthenticated: false,
+      welcomeBannerPending: false,
+    }),
 }));
