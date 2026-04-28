@@ -3,95 +3,205 @@ import { motion } from 'motion/react';
 import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
-import { PUBLIC_STICKERS } from '@/lib/mockData';
-import { ALL_FRAMES, FrameCard, FrameDetailModal } from '../home/HomeView';
+import { fetchApi } from '@/lib/api';
+import { FrameCard } from '../home/HomeView';
+import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
-interface ExploreViewProps {
-  savedStickerIds: string[];
-  onToggleSaveSticker: (id: string) => void;
+export interface ExploreViewProps {
+  initialCategory?: string | null;
+  savedAssetIds: number[];
+  onToggleSaveAsset: (id: number) => void;
   onUseFrame: (frame: any) => void;
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onStartEditor?: (initialAction?: 'sticker-upload' | null) => void;
+  onLogoClick?: () => void;
+  syncLikedFrames?: (likedIds: number[], allIds: number[]) => void;
+  syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
 }
 
 export default function ExploreView({ 
-  savedStickerIds, 
-  onToggleSaveSticker, 
+  savedAssetIds, 
+  onToggleSaveAsset, 
   onStartEditor,
   onUseFrame,
   likedFrames,
   toggleLike,
-  initialCategory
+  initialCategory,
+  onLogoClick,
+  syncLikedFrames,
+  syncLikedAssets
 }: ExploreViewProps & { initialCategory?: string | null }) {
-  const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
+  const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
-  const [selectedFrame, setSelectedFrame] = useState<any>(null);
+  const router = useRouter();
+  
+  const contentScrollRef = React.useRef<HTMLDivElement>(null);
+  const isHydrated = React.useRef(false);
 
   React.useEffect(() => {
-    setActiveMainTab('frames');
-    if (initialCategory) {
-      setActiveFilter(initialCategory);
-    } else {
-      setActiveFilter('전체');
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('explore_state');
+      if (saved) {
+        try {
+          const state = JSON.parse(saved);
+          if (state.tab) setActiveMainTab(state.tab);
+          if (state.filter && !initialCategory) setActiveFilter(state.filter);
+          if (state.query !== undefined) setSearchQuery(state.query);
+        } catch (e) {
+          console.error('Failed to parse explore state', e);
+        }
+      }
+      
+      const savedScroll = sessionStorage.getItem('explore_scroll');
+      if (savedScroll && contentScrollRef.current) {
+        setTimeout(() => {
+          if (contentScrollRef.current) {
+            contentScrollRef.current.scrollTop = parseInt(savedScroll, 10);
+          }
+        }, 50);
+      }
+      
+      isHydrated.current = true;
     }
   }, [initialCategory]);
 
-  const filters = ['전체', '기본', '유저', '너굴', '핑크', '파랑', '러블리', '시크', '감성', '빈티지', '봄', '네컷'];
+  React.useEffect(() => {
+    if (isHydrated.current) {
+      const state = {
+        tab: activeMainTab,
+        filter: activeFilter,
+        query: searchQuery
+      };
+      sessionStorage.setItem('explore_state', JSON.stringify(state));
+    }
+  }, [activeMainTab, activeFilter, searchQuery]);
 
-  const filteredStickers = PUBLIC_STICKERS.filter(sticker => {
-    const matchesSearch = sticker.author.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         sticker.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesFilter = activeFilter === '전체' || sticker.tags.includes(activeFilter);
-    return matchesSearch && matchesFilter;
-  });
-
-  const categoryMap: Record<string, string> = {
-    '기본': '러블리',
-    '너굴': '시크',
-    '핑크': '러블리',
-    '파랑': '빈티지',
-    '러블리': '러블리',
-    '시크': '시크',
-    '감성': '감성',
-    '빈티지': '빈티지',
-    '봄': '봄',
-    '네컷': '네컷'
+  const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
+    router.push('/frames/' + (shareId || frameId));
   };
 
-  const filteredFrames = useMemo(() => {
-    let frames = ALL_FRAMES;
-    if (activeFilter !== '전체') {
-      const targetTag = categoryMap[activeFilter];
-      if (targetTag) {
-        frames = frames.filter(f => f.tag === targetTag);
+  React.useEffect(() => {
+    if (!isHydrated.current) {
+      setActiveMainTab('frames');
+      if (initialCategory) {
+        setActiveFilter(initialCategory);
       }
     }
-    if (searchQuery) {
-      frames = frames.filter(f => 
-        f.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        f.creator.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+  }, [initialCategory]);
+
+  React.useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
+  const filters = useMemo(() => activeMainTab === 'frames' 
+    ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
+    : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
+  , [activeMainTab]);
+
+  React.useEffect(() => {
+    if (!filters.includes(activeFilter)) {
+      setActiveFilter('전체');
     }
-    return frames;
-  }, [searchQuery, activeFilter]);
+  }, [filters, activeFilter]);
+
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const [startX, setStartX] = React.useState(0);
+  const [scrollLeft, setScrollLeft] = React.useState(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    setIsDragging(true);
+    setStartX(e.pageX - scrollRef.current.offsetLeft);
+    setScrollLeft(scrollRef.current.scrollLeft);
+  };
+  const handleMouseLeave = () => setIsDragging(false);
+  const handleMouseUp = () => setIsDragging(false);
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX) * 2;
+    scrollRef.current.scrollLeft = scrollLeft - walk;
+  };
+
+  const [assets, setAssets] = useState<any[]>([]);
+  const [frames, setFrames] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    const qs = new URLSearchParams();
+
+    if (activeMainTab === 'frames') {
+      let endpoint = '/api/v1/frames';
+      if (debouncedSearchQuery) {
+        endpoint = '/api/v1/frames/search';
+        qs.append('keyword', debouncedSearchQuery);
+      } else if (activeFilter !== '전체') {
+        endpoint = '/api/v1/frames/tags';
+        qs.append('name', activeFilter);
+      }
+      
+      fetchApi<any>(`${endpoint}?${qs.toString()}`)
+        .then(response => {
+          const data = (response as any)?.content || response;
+          if (Array.isArray(data)) {
+            setFrames(data);
+            if (data.length > 0 && syncLikedFrames) {
+              syncLikedFrames(data.filter(f => f.isLiked).map(f => f.id), data.map(f => f.id));
+            }
+          }
+          else {
+            console.warn("Frames response is not an array:", response);
+            setFrames([]);
+          }
+        })
+        .catch(err => {
+          console.error("Failed to fetch frames:", err);
+          setFrames([]);
+        });
+    } else {
+      let endpoint = '/api/v1/assets';
+      if (debouncedSearchQuery) {
+        endpoint = '/api/v1/assets/search';
+        qs.append('keyword', debouncedSearchQuery);
+      } else if (activeFilter !== '전체') {
+        endpoint = '/api/v1/assets/tags';
+        qs.append('name', activeFilter);
+      }
+
+      fetchApi<any>(`${endpoint}?${qs.toString()}`)
+        .then(response => {
+          const data = (response as any)?.content || response;
+          if (Array.isArray(data)) {
+            setAssets(data);
+            if (data.length > 0 && syncLikedAssets) {
+              syncLikedAssets(data.filter(a => a.isLiked).map(a => a.id), data.map(a => a.id));
+            }
+          }
+          else {
+            console.warn("Assets response is not an array:", response);
+            setAssets([]);
+          }
+        })
+        .catch(err => {
+          console.error("Failed to fetch assets:", err);
+          setAssets([]);
+        });
+    }
+  }, [activeMainTab, activeFilter, debouncedSearchQuery]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
       {/* 상단 앱바 */}
-      <header className="flex justify-between items-center px-5 py-3 bg-bg-main z-10 shrink-0">
-        <h1 className="text-[22px] font-black tracking-tight">
-          <span className="text-raccoon-dark">포</span>
-          <span className="text-cotton-pink">솜</span>
-        </h1>
-        <img 
-          src="/logo.png" 
-          alt="logo" 
-          className="w-8 h-8 object-contain" 
-        />
-      </header>
+      <AppHeader onLogoClick={onLogoClick} className="justify-between shrink-0" />
 
       <div className="flex-1 overflow-hidden flex flex-col">
         <div className="pt-4 bg-bg-main z-10">
@@ -115,20 +225,20 @@ export default function ExploreView({
                 프레임
               </button>
               <button
-                onClick={() => setActiveMainTab('stickers')}
+                onClick={() => setActiveMainTab('assets')}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
-                  activeMainTab === 'stickers' ? "text-cotton-pink" : "text-gray-400"
+                  activeMainTab === 'assets' ? "text-cotton-pink" : "text-gray-400"
                 )}
               >
-                {activeMainTab === 'stickers' && (
+                {activeMainTab === 'assets' && (
                   <motion.div 
                     layoutId="activeExploreTab"
                     className="absolute inset-0 bg-white rounded-xl shadow-sm -z-10"
                   />
                 )}
                 <Sticker size={16} />
-                스티커
+                에셋
               </button>
             </div>
 
@@ -136,17 +246,17 @@ export default function ExploreView({
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input 
-                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "스티커 이름이나 제작자 검색..."}
+                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "에셋 이름이나 제작자 검색..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm"
                 />
               </div>
-              {activeMainTab === 'stickers' && (
+              {activeMainTab === 'assets' && (
                 <button 
                   onClick={() => onStartEditor?.('sticker-upload')}
                   className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
-                  aria-label="스티커 만들기"
+                  aria-label="에셋 만들기"
                 >
                   <Plus size={24} />
                 </button>
@@ -154,13 +264,20 @@ export default function ExploreView({
             </div>
           </div>
           
-          <div className="flex gap-2 overflow-x-auto pb-4 px-6 no-scrollbar touch-pan-x">
+          <div 
+            ref={scrollRef}
+            onMouseDown={handleMouseDown}
+            onMouseLeave={handleMouseLeave}
+            onMouseUp={handleMouseUp}
+            onMouseMove={handleMouseMove}
+            className={cn("flex gap-2 overflow-x-auto pb-4 px-6 scrollbar-hide touch-pan-x", isDragging ? "cursor-grabbing" : "cursor-grab")}
+          >
             {filters.map(filter => (
               <button
                 key={filter}
                 onClick={() => setActiveFilter(filter)}
                 className={cn(
-                  "px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent",
+                  "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",
                   activeFilter === filter 
                     ? "bg-cotton-pink text-white shadow-cotton-pink/20" 
                     : "bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-100"
@@ -172,28 +289,32 @@ export default function ExploreView({
           </div>
         </div>
 
-        <ScrollArea className="flex-1 px-6 pb-24">
-          {activeMainTab === 'stickers' ? (
+        <ScrollArea 
+          ref={contentScrollRef} 
+          onScroll={(e) => sessionStorage.setItem('explore_scroll', e.currentTarget.scrollTop.toString())}
+          className="flex-1 px-6 pb-24"
+        >
+          {activeMainTab === 'assets' ? (
             <div className="grid grid-cols-3 gap-4 py-4">
-              {filteredStickers.map(sticker => {
-                const isSaved = savedStickerIds.includes(sticker.id);
+              {assets.map(asset => {
+                const isSaved = savedAssetIds.includes(asset.id);
                 return (
-                  <div key={sticker.id} className="relative group">
+                  <div key={asset.id} className="relative group">
                     <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all">
-                      <img src={sticker.url} alt="sticker" className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
+                      <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
                     </div>
                     <div className="mt-2 px-1">
                       <div className="flex justify-between items-start gap-1">
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{sticker.tags[0] || '스티커'}</h4>
-                          <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{sticker.author}</p>
+                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '에셋'}</h4>
+                          <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
                         <button 
-                          onClick={() => onToggleSaveSticker(sticker.id)}
-                          className="p-1 -mr-1 rounded-full transition-colors shrink-0"
+                          onClick={() => onToggleSaveAsset(asset.id)}
+                          className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
                         >
                           <Heart 
-                            size={12} 
+                            size={16} 
                             className={cn(
                               "transition-colors",
                               isSaved ? "fill-cotton-pink text-cotton-pink" : "text-gray-300"
@@ -205,24 +326,24 @@ export default function ExploreView({
                   </div>
                 );
               })}
-              {filteredStickers.length === 0 && (
+              {assets.length === 0 && (
                 <div className="col-span-3 py-20 text-center text-gray-400 font-bold">
-                  스티커를 찾을 수 없어요.
+                  에셋을 찾을 수 없어요.
                 </div>
               )}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 py-4">
-              {filteredFrames.map((frame) => (
+              {frames.map((frame) => (
                 <FrameCard 
                   key={frame.id} 
                   frame={frame} 
-                  onClick={() => setSelectedFrame(frame)} 
+                  onClick={() => handleNavigateToFrame(frame.id, frame.shareId)} 
                   liked={likedFrames.includes(frame.id)} 
-                  onLike={toggleLike} 
+                  onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)} 
                 />
               ))}
-              {filteredFrames.length === 0 && (
+              {frames.length === 0 && (
                 <div className="col-span-2 py-20 text-center text-gray-400 font-bold">
                   프레임을 찾을 수 없어요.
                 </div>
@@ -231,14 +352,6 @@ export default function ExploreView({
           )}
         </ScrollArea>
       </div>
-
-      <FrameDetailModal 
-        selectedFrame={selectedFrame} 
-        setSelectedFrame={setSelectedFrame} 
-        likedFrames={likedFrames} 
-        toggleLike={toggleLike} 
-        onUseFrame={onUseFrame} 
-      />
     </div>
   );
 }

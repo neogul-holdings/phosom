@@ -34,13 +34,13 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
                           @Param("status") PublicStatus status,
                           Pageable pageable);
 
-    @EntityGraph(attributePaths = "creator")
+    @EntityGraph(attributePaths = {"creator", "frameCategories", "frameCategories.category"})
     Optional<Frame> findByShareId(UUID shareId);
 
     @EntityGraph(attributePaths = "creator")
     Page<Frame> findAllByCreatorId(Long creatorId, Pageable pageable);
 
-    @EntityGraph(attributePaths = "creator")
+    @EntityGraph(attributePaths = {"creator", "frameCategories", "frameCategories.category"})
     Optional<Frame> findWithCreatorById(Long id);
 
     @EntityGraph(attributePaths = "creator")

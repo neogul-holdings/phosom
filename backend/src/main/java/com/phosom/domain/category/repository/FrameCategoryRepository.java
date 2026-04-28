@@ -7,8 +7,12 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface FrameCategoryRepository extends JpaRepository<FrameCategory, FrameCategoryId> {
     @Modifying
     @Query("DELETE FROM FrameCategory fc WHERE fc.frame.id = :frameId")
     void bulkDeleteByFrameId(@Param("frameId") Long frameId);
+
+    List<FrameCategory> findByFrameId(Long frameId);
 }

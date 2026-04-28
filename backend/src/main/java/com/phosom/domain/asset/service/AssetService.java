@@ -30,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Base64;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -77,7 +78,7 @@ public class AssetService {
             });
         }
 
-        return AssetResponse.from(asset);
+        return AssetResponse.from(asset, false);
     }
 
     @Transactional
@@ -116,25 +117,46 @@ public class AssetService {
             });
         }
 
-        return AssetResponse.from(asset);
+        return AssetResponse.from(asset, false);
     }
 
-    public Page<AssetResponse> getPublicAssets(Pageable pageable) {
-        return assetRepository
-                .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
-                .map(AssetResponse::from);
+    public Page<AssetResponse> getPublicAssets(Long userId, Pageable pageable) {
+        Page<Asset> assets = assetRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return assets.map(asset -> AssetResponse.from(asset, false));
+        }
+
+        List<Long> assetIds = assets.stream().map(Asset::getId).toList();
+        List<Long> likedIds = likedAssetRepository.findLikedAssetIdsByUserIdAndAssetIds(userId, assetIds);
+
+        return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Page<AssetResponse> getAssetsByTag(String tag, Pageable pageable) {
-        return assetRepository
-                .findByTag(tag, PublicStatus.PUBLIC, pageable)
-                .map(AssetResponse::from);
+    public Page<AssetResponse> getAssetsByTag(String tag, Long userId, Pageable pageable) {
+        Page<Asset> assets = assetRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return assets.map(asset -> AssetResponse.from(asset, false));
+        }
+
+        List<Long> assetIds = assets.stream().map(Asset::getId).toList();
+        List<Long> likedIds = likedAssetRepository.findLikedAssetIdsByUserIdAndAssetIds(userId, assetIds);
+
+        return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Page<AssetResponse> searchAssets(String keyword, Pageable pageable) {
-        return assetRepository
-                .searchByKeyword(keyword, PublicStatus.PUBLIC, pageable)
-                .map(AssetResponse::from);
+    public Page<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
+        Page<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return assets.map(asset -> AssetResponse.from(asset, false));
+        }
+
+        List<Long> assetIds = assets.stream().map(Asset::getId).toList();
+        List<Long> likedIds = likedAssetRepository.findLikedAssetIdsByUserIdAndAssetIds(userId, assetIds);
+
+        return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
     @Transactional
@@ -166,13 +188,13 @@ public class AssetService {
     public Page<AssetResponse> getMyAssets(Long userId, Pageable pageable) {
         return assetRepository
                 .findAllByCreatorId(userId, pageable)
-                .map(AssetResponse::from);
+                .map(asset -> AssetResponse.from(asset, false));
     }
 
     public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {
         return likedAssetRepository
                 .findByUserIdAndAssetIsPublic(userId, PublicStatus.PUBLIC, pageable)
-                .map(la -> AssetResponse.from(la.getAsset()));
+                .map(la -> AssetResponse.from(la.getAsset(), true));
     }
 
     @Transactional
