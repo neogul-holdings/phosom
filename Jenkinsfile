@@ -25,9 +25,15 @@ pipeline {
 
                     if (isMR) {
                         def target = env.gitlabTargetBranch ?: env.CHANGE_TARGET ?: 'develop'
-                        sh "git fetch origin ${target}:refs/remotes/origin/${target} || true"
-                        diffRange = "origin/${target}...HEAD"
-                        echo "Trigger: MR (target: ${target})"
+                        def source = env.gitlabSourceBranch ?: env.CHANGE_BRANCH
+                        
+                        if (source) {
+                            diffRange = "origin/${target}...origin/${source}"
+                            echo "Trigger: MR (${source} → ${target})"
+                        } else {
+                            diffRange = "origin/${target}...HEAD"
+                            echo "Trigger: MR (target: ${target}, source unknown)"
+                        }
                     } else {
                         diffRange = "HEAD^1 HEAD"
                         echo "Trigger: PUSH"
