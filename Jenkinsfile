@@ -103,8 +103,6 @@ pipeline {
             }
             steps {
                 script {
-                    sendMattermostAlert('배포 시작', '#3498db', '🚀')
-
                     sshagent(credentials: [env.SSH_KEY_ID]) {
                         sh """
                             ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_HOST} '
