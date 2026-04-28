@@ -10,12 +10,17 @@
 //      background. The background-removal button is wired as a no-op
 //      placeholder for now; real RMBG-1.4 integration lands later.
 
+import {
+  removeBackground as runRemoveBackground,
+  type BgRemoverProgress,
+} from 'expo-bg-remover';
 import { Image as ExpoImage } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -24,6 +29,7 @@ import {
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BgRemoveProgressModal } from '@/components/editor/BgRemoveProgressModal';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
@@ -53,11 +59,17 @@ const CROPPER_OPTIONS = {
   cropperCancelText: '취소',
 };
 
+// RMBG 1.4 only ships the Android pipeline today; iOS callers see the
+// option labelled as "곧 지원" and the button stays disabled.
+const BG_REMOVAL_AVAILABLE = Platform.OS === 'android';
+
 export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('source');
   const [croppedUri, setCroppedUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [bgRemoving, setBgRemoving] = useState(false);
+  const [bgProgress, setBgProgress] = useState<BgRemoverProgress | null>(null);
 
   // Reset every time the modal closes so the next open starts fresh.
   useEffect(() => {
@@ -65,6 +77,8 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       setStep('source');
       setCroppedUri(null);
       setBusy(false);
+      setBgRemoving(false);
+      setBgProgress(null);
     }
   }, [visible]);
 
@@ -105,13 +119,41 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     }
   };
 
-  const finishWithBackground = (removeBackground: boolean) => {
-    if (!croppedUri || busy) return;
+  const completeWithCropped = (removed: boolean) => {
+    if (!croppedUri) return;
+    onComplete(croppedUri, { removedBackground: removed });
+  };
+
+  const handleRemoveBackground = async () => {
+    if (!croppedUri || busy || bgRemoving) return;
+    if (!BG_REMOVAL_AVAILABLE) return;
+    setBgRemoving(true);
+    setBgProgress(null);
+    try {
+      const result = await runRemoveBackground(croppedUri, (state) => setBgProgress(state));
+      onComplete(result.uri, { removedBackground: true });
+    } catch (e: any) {
+      Alert.alert(
+        '배경 제거 실패',
+        `${e?.message ?? '잠시 후 다시 시도해 주세요.'}\n\n원본 이미지를 그대로 저장할까요?`,
+        [
+          { text: '취소', style: 'cancel' },
+          {
+            text: '원본으로 저장',
+            onPress: () => completeWithCropped(false),
+          },
+        ],
+      );
+    } finally {
+      setBgRemoving(false);
+      setBgProgress(null);
+    }
+  };
+
+  const handleKeepAsIs = () => {
+    if (!croppedUri || busy || bgRemoving) return;
     setBusy(true);
-    // Real bg removal lands later; for now both branches commit the
-    // cropped image as-is. The flag is forwarded so the outer caller
-    // can record whether the user requested removal.
-    onComplete(croppedUri, { removedBackground: removeBackground });
+    completeWithCropped(false);
   };
 
   const stepIndex = step === 'source' ? 0 : 1;
@@ -183,23 +225,22 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
               <Text style={styles.bgPrompt}>배경을 어떻게 할까요?</Text>
               <View style={styles.bgRow}>
                 <Pressable
-                  style={[styles.bgBtn, busy && { opacity: 0.5 }]}
-                  disabled={busy}
-                  onPress={() => finishWithBackground(true)}>
-                  {busy ? (
-                    <ActivityIndicator color={ThemeA.ink} />
-                  ) : (
-                    <>
-                      <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
-                      <Text style={styles.bgBtnText}>배경 제거</Text>
-                      <Text style={styles.bgBtnHint}>곧 도입</Text>
-                    </>
-                  )}
+                  style={[
+                    styles.bgBtn,
+                    (busy || bgRemoving || !BG_REMOVAL_AVAILABLE) && { opacity: 0.5 },
+                  ]}
+                  disabled={busy || bgRemoving || !BG_REMOVAL_AVAILABLE}
+                  onPress={handleRemoveBackground}>
+                  <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
+                  <Text style={styles.bgBtnText}>배경 제거</Text>
+                  {!BG_REMOVAL_AVAILABLE ? (
+                    <Text style={styles.bgBtnHint}>곧 지원</Text>
+                  ) : null}
                 </Pressable>
                 <Pressable
-                  style={[styles.bgBtn, busy && { opacity: 0.5 }]}
-                  disabled={busy}
-                  onPress={() => finishWithBackground(false)}>
+                  style={[styles.bgBtn, (busy || bgRemoving) && { opacity: 0.5 }]}
+                  disabled={busy || bgRemoving}
+                  onPress={handleKeepAsIs}>
                   <Icon name="check" size={18} color={ThemeA.ink} />
                   <Text style={styles.bgBtnText}>그대로 사용</Text>
                 </Pressable>
@@ -208,6 +249,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
           )}
         </View>
       </View>
+      <BgRemoveProgressModal visible={bgRemoving} state={bgProgress} />
     </Modal>
   );
 }
