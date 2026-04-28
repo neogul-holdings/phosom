@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
-import { probeOnline } from '@/online';
+import { OnlineStatus, prefetchBookmarkedServerFrames, probeOnline } from '@/online';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -20,11 +20,24 @@ export default function RootLayout() {
     // back to the foreground — that's when network conditions are most
     // likely to have changed. Failures are silent; the controller logs
     // its own state transitions.
-    probeOnline();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') probeOnline();
+    probeOnline().then(() => {
+      if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
     });
-    return () => sub.remove();
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        probeOnline().then(() => {
+          if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
+        });
+      }
+    });
+    // Also try when we transition online from offline mid-session.
+    const onlineSub = OnlineStatus.subscribe((s) => {
+      if (s === 'online') prefetchBookmarkedServerFrames();
+    });
+    return () => {
+      appStateSub.remove();
+      onlineSub();
+    };
   }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: ThemeA.bg }}>
