@@ -60,6 +60,16 @@ async function initialize(db: SQLite.SQLiteDatabase): Promise<void> {
       PRIMARY KEY (hash, preset_path)
     );
     CREATE INDEX IF NOT EXISTS idx_asset_refs_preset ON asset_refs(preset_path);
+
+    -- User-curated stickers. asset_ref points at the AssetStore copy of
+    -- the cropped (and optionally background-removed) image so the GC
+    -- treats every sticker as a live reference.
+    CREATE TABLE IF NOT EXISTS user_stickers (
+      id TEXT PRIMARY KEY NOT NULL,
+      asset_ref TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
   `);
 }
 
