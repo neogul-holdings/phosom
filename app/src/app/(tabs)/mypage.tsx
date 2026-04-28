@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
+import { deleteFrame, type Frame } from '@/api/frames';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import { signOut, useCurrentUser } from '@/api/session';
@@ -24,6 +24,7 @@ import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { useInfiniteMyFrames } from '@/hooks/useInfiniteMyFrames';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { importPreset } from '@/lib/preset';
@@ -43,7 +44,8 @@ export default function MyPage() {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
-  const [myFrames, setMyFrames] = useState<Frame[] | null>(null);
+  const myFramesState = useInfiniteMyFrames({ enabled: !!user, pageSize: 20 });
+  const myFrames = myFramesState.items;
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
@@ -92,19 +94,10 @@ export default function MyPage() {
       reloadLocalFrames();
       listCapturedPhotos().then(setPhotos);
       listBookmarkedFrames().then(setBookmarks);
-      if (user) {
-        // Server frames owned by the caller. A failure (token expired,
-        // offline) falls back to the local list rather than blanking the tab.
-        listMyFrames({ size: 50 })
-          .then((p) => setMyFrames(p.items))
-          .catch((err) => {
-            console.warn('mypage: mine fetch failed', err);
-            setMyFrames(null);
-          });
-      } else {
-        setMyFrames(null);
-      }
-    }, [reloadLocalFrames, user]),
+      // The server-frame list is owned by useInfiniteMyFrames; refresh it
+      // here so deletions / new uploads from elsewhere surface on focus.
+      if (user) myFramesState.refresh();
+    }, [reloadLocalFrames, user, myFramesState.refresh]),
   );
 
   const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
@@ -114,15 +107,13 @@ export default function MyPage() {
     confirmDeleteFrame({
       name: frame.name,
       onDelete: async () => {
-        // Optimistic drop — if the server rejects we refetch to restore.
-        setMyFrames((prev) => (prev ? prev.filter((f) => f.id !== frame.id) : prev));
+        // Optimistic drop — if the server rejects we refresh to restore.
+        myFramesState.remove(frame.id);
         try {
           await deleteFrame(frame.id);
         } catch (e) {
           alertActionFailed('삭제 실패', e);
-          listMyFrames({ size: 50 })
-            .then((p) => setMyFrames(p.items))
-            .catch(() => {});
+          myFramesState.refresh();
         }
       },
     });
