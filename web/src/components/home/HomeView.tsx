@@ -47,7 +47,8 @@ export default function HomeView({
   onExplore: (category: string) => void,
   onLogoClick?: () => void,
   likedFrames: number[],
-  toggleLike: (id: number, e?: React.MouseEvent) => void
+  toggleLike: (id: number, e?: React.MouseEvent) => void,
+  syncLikedFrames?: (likedIds: number[], allIds: number[]) => void
 }) {
   const [currentBanner, setCurrentBanner] = useState(0);
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -254,9 +255,9 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
   );
 };
 
-export function FrameCard({ frame, onClick, liked, onLike }: any) {
+export function FrameCard({ frame, liked, onToggleLike, onClick }: { frame: any, liked: boolean, onToggleLike: (e: React.MouseEvent) => void, onClick: () => void }) {
   return (
-    <div
+    <motion.div
       className="group cursor-pointer"
       onClick={onClick}
     >
@@ -264,24 +265,23 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
         <img
           src={frame.imageUrl || frame.thumbnailUrl || frame.image}
           alt={frame.title || frame.name}
-          className="w-full h-full object-cover transition-transform duration-500"
+          className="w-full h-full object-contain transition-transform duration-500"
           referrerPolicy="no-referrer"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-4">
           <div className="flex justify-end items-center text-white">
             <div
-              className="flex flex-col items-center gap-0.5 cursor-pointer shrink-0"
+              className="flex items-center justify-center cursor-pointer shrink-0 p-3 -m-3"
               onClick={(e) => {
                 e.stopPropagation();
-                onLike(frame.id, e);
+                onToggleLike(e);
               }}
             >
               <Heart
-                size={18}
+                size={22}
                 fill={liked ? "#E8603C" : "none"}
                 className={cn("transition-colors", liked ? "text-cotton-pink" : "text-white")}
               />
-              <span className="text-[10px] font-bold drop-shadow-sm">{frame.likeCount ?? frame.likes ?? 0}</span>
             </div>
           </div>
         </div>
@@ -290,7 +290,7 @@ export function FrameCard({ frame, onClick, liked, onLike }: any) {
         <h3 className="text-sm font-bold text-raccoon-dark truncate">{frame.title || frame.name}</h3>
         <p className="text-[11px] text-gray-400 font-bold truncate">@{frame.creatorNickname || frame.owner?.name || frame.creator}</p>
       </div>
-    </div>
+    </motion.div>
   );
 }
 

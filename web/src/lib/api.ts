@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useAuthStore } from '@/store/auth';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
 export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
@@ -11,7 +13,7 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
   };
 
   if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('access_token');
+    const token = useAuthStore.getState().accessToken;
     if (token) {
       defaultHeaders['Authorization'] = `Bearer ${token}`;
     }

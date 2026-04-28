@@ -57,7 +57,15 @@ export default function App() {
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const [likedFrames, setLikedFrames] = useState<number[]>([]);
-  const [savedStickerIds, setSavedStickerIds] = useState<string[]>([]);
+  const [savedStickerIds, setSavedStickerIds] = useState<number[]>([]);
+
+  // 로그아웃 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setLikedFrames([]);
+      setSavedStickerIds([]);
+    }
+  }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
   const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -150,14 +158,31 @@ export default function App() {
     setCurrentView(view);
   };
 
-  const handleToggleSaveSticker = (id: string) => {
+  const handleToggleSaveSticker = async (id: number) => {
     if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
+    const isLiking = !savedStickerIds.includes(id);
+    
+    // Optimistic Update
     setSavedStickerIds(prev =>
-      prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]
+      isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
     );
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'DELETE' });
+      }
+    } catch (err) {
+      console.error("Failed to toggle asset like", err);
+      // Revert Optimistic Update
+      setSavedStickerIds(prev =>
+        !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
+      );
+    }
   };
 
   const startKakaoLogin = () => {
@@ -170,15 +195,54 @@ export default function App() {
     window.location.href = buildKakaoAuthUrl();
   };
 
-  const toggleLike = (id: number, e?: React.MouseEvent) => {
+  const toggleLike = async (id: number, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
+    const isLiking = !likedFrames.includes(id);
+
+    // Optimistic Update
     setLikedFrames(prev =>
-      prev.includes(id) ? prev.filter(fId => fId !== id) : [...prev, id]
+      isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
     );
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'DELETE' });
+      }
+    } catch (err) {
+      console.error("Failed to toggle frame like", err);
+      // Revert Optimistic Update
+      setLikedFrames(prev =>
+        !isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
+      );
+    }
+  };
+
+  const syncLikedFrames = (likedIds: number[], allIds: number[]) => {
+    setLikedFrames(prev => {
+      const set = new Set(prev);
+      allIds.forEach(id => {
+        if (likedIds.includes(id)) set.add(id);
+        else set.delete(id);
+      });
+      return Array.from(set);
+    });
+  };
+
+  const syncLikedAssets = (likedIds: number[], allIds: number[]) => {
+    setSavedStickerIds(prev => {
+      const set = new Set(prev);
+      allIds.forEach(id => {
+        if (likedIds.includes(id)) set.add(id);
+        else set.delete(id);
+      });
+      return Array.from(set);
+    });
   };
 
   const [lastShots, setLastShots] = useState<string[]>([]);
@@ -217,6 +281,7 @@ export default function App() {
           onLogoClick={() => setCurrentView('landing')}
           likedFrames={likedFrames}
           toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
         />
       );
       case 'explore': return (
@@ -227,6 +292,8 @@ export default function App() {
           onStartEditor={(action) => handleViewChange('editor', action)}
           likedFrames={likedFrames}
           toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
+          syncLikedAssets={syncLikedAssets}
           onUseFrame={(frame) => {
             setSavedFrame({ 
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,

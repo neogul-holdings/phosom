@@ -9,14 +9,17 @@ import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 
-interface ExploreViewProps {
-  savedStickerIds: string[];
-  onToggleSaveSticker: (id: string) => void;
+export interface ExploreViewProps {
+  initialCategory?: string | null;
+  savedStickerIds: number[];
+  onToggleSaveSticker: (id: number) => void;
   onUseFrame: (frame: any) => void;
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onStartEditor?: (initialAction?: 'sticker-upload' | null) => void;
   onLogoClick?: () => void;
+  syncLikedFrames?: (likedIds: number[], allIds: number[]) => void;
+  syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
 }
 
 export default function ExploreView({ 
@@ -27,7 +30,9 @@ export default function ExploreView({
   likedFrames,
   toggleLike,
   initialCategory,
-  onLogoClick
+  onLogoClick,
+  syncLikedFrames,
+  syncLikedAssets
 }: ExploreViewProps & { initialCategory?: string | null }) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'stickers'>('frames');
   const [searchQuery, setSearchQuery] = useState('');
@@ -133,7 +138,12 @@ export default function ExploreView({
       fetchApi<any>(`${endpoint}?${qs.toString()}`)
         .then(response => {
           const data = (response as any)?.content || response;
-          if (Array.isArray(data)) setFrames(data);
+          if (Array.isArray(data)) {
+            setFrames(data);
+            if (data.length > 0 && syncLikedFrames) {
+              syncLikedFrames(data.filter(f => f.isLiked).map(f => f.id), data.map(f => f.id));
+            }
+          }
           else {
             console.warn("Frames response is not an array:", response);
             setFrames([]);
@@ -147,7 +157,12 @@ export default function ExploreView({
       fetchApi<any>(`/api/v1/assets?${qs.toString()}`)
         .then(response => {
           const data = (response as any)?.content || response;
-          if (Array.isArray(data)) setAssets(data);
+          if (Array.isArray(data)) {
+            setAssets(data);
+            if (data.length > 0 && syncLikedAssets) {
+              syncLikedAssets(data.filter(a => a.isLiked).map(a => a.id), data.map(a => a.id));
+            }
+          }
           else {
             console.warn("Assets response is not an array:", response);
             setAssets([]);
@@ -273,10 +288,10 @@ export default function ExploreView({
                         </div>
                         <button 
                           onClick={() => onToggleSaveSticker(asset.id)}
-                          className="p-1 -mr-1 rounded-full transition-colors shrink-0"
+                          className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
                         >
                           <Heart 
-                            size={12} 
+                            size={16} 
                             className={cn(
                               "transition-colors",
                               isSaved ? "fill-cotton-pink text-cotton-pink" : "text-gray-300"
@@ -302,7 +317,7 @@ export default function ExploreView({
                   frame={frame} 
                   onClick={() => handleNavigateToFrame(frame.id, frame.shareId)} 
                   liked={likedFrames.includes(frame.id)} 
-                  onLike={toggleLike} 
+                  onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)} 
                 />
               ))}
               {frames.length === 0 && (
