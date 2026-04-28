@@ -8,12 +8,12 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = params.id;
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-  const fetchUrl = isUUID ? `/api/v1/frames/shared/${id}` : `/api/v1/frames/${id}`;
+  const fetchUrl = isUUID ? `/frames/shared/${id}` : `/frames/${id}`;
 
   try {
     const res = await fetchApi<any>(fetchUrl, { next: { revalidate: 60 } });
     const frame = res?.data || res || {};
-    
+
     const title = frame.title || frame.name || '포솜 프레임';
     const description = frame.description || '이 프레임을 사용하여 멋진 네컷 사진을 만들어보세요!';
     const imageUrl = frame.imageUrl || frame.thumbnailUrl || frame.image || 'https://phosom.com/logo.png';
