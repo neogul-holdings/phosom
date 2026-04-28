@@ -14,13 +14,21 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { deleteFrame, isSignedIn, toggleLike, uploadFrame, useCurrentUser } from '@/online';
+import {
+  deleteFrame,
+  isSignedIn,
+  OfflineBanner,
+  toggleLike,
+  uploadFrame,
+  useCurrentUser,
+  useFrameDetail,
+  useOnlineStatus,
+} from '@/online';
 import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
-import { useFrameDetail } from '@/online';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { getCanvasOp } from '@/lib/operations';
@@ -46,6 +54,7 @@ export default function FrameDetail() {
   const [uploading, setUploading] = useState(false);
   const [askedUpload, setAskedUpload] = useState(false);
   const user = useCurrentUser();
+  const online = useOnlineStatus();
 
   // Local-only preset: we have a pack on disk and the server has nothing
   // for it. presetPath that lives under the app's PRESETS_DIR is a user-
@@ -54,12 +63,19 @@ export default function FrameDetail() {
   // those should not be deletable.
   const isLocalUserPreset =
     !serverFrame && !!resolvedPath && resolvedPath.startsWith(PRESETS_DIR);
+  // A server-owned delete needs the network; a local-preset delete is
+  // pure filesystem work and stays available offline.
   const canDelete =
-    (!!serverFrame && !!user && serverFrame.owner.id === user.id) || isLocalUserPreset;
-  const canUpload = !!resolvedPath && !!loaded && !serverFrame && !!user;
+    (!!serverFrame && !!user && serverFrame.owner.id === user.id && online) ||
+    isLocalUserPreset;
+  const canUpload = !!resolvedPath && !!loaded && !serverFrame && !!user && online;
 
   const handleToggleLike = async () => {
     if (!serverFrame) return;
+    if (!online) {
+      Alert.alert('오프라인', '연결되면 좋아요를 누를 수 있어요.');
+      return;
+    }
     if (!(await isSignedIn())) {
       promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
       return;
@@ -283,6 +299,9 @@ export default function FrameDetail() {
             <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
           )}
           <Text style={styles.frameDate}>{updatedDate} 수정</Text>
+          {!online && (serverFrame || (presetId && !resolvedPath)) ? (
+            <OfflineBanner message="오프라인이라 좋아요와 게시는 잠시 쉬어가요." />
+          ) : null}
           {serverFrame && <FrameStatsRow frame={serverFrame} onToggleLike={handleToggleLike} />}
         </View>
 
