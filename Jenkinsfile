@@ -20,10 +20,33 @@ pipeline {
         stage('2. Detect Changes') {
             steps {
                 script {
+                    def isMR = env.gitlabActionType == 'MERGE' || env.CHANGE_ID != null
+                    def diffRange
+
+                    if (isMR) {
+                        def target = env.gitlabTargetBranch ?: env.CHANGE_TARGET ?: 'develop'
+                        def source = env.gitlabSourceBranch ?: env.CHANGE_BRANCH
+                        
+                        if (source) {
+                            diffRange = "origin/${target}...origin/${source}"
+                            echo "Trigger: MR (${source} → ${target})"
+                        } else {
+                            diffRange = "origin/${target}...HEAD"
+                            echo "Trigger: MR (target: ${target}, source unknown)"
+                        }
+                    } else {
+                        diffRange = "HEAD^1 HEAD"
+                        echo "Trigger: PUSH"
+                    }
+
+                    echo "Diff range: ${diffRange}"
+
                     def changes = sh(
-                        script: "git diff --name-only HEAD^1 HEAD",
+                        script: "git diff --name-only ${diffRange}",
                         returnStdout: true
                     ).trim()
+
+                    echo "Changed files:\n${changes}"
 
                     env.BACKEND_CHANGED = changes.contains("backend/") ? "true" : "false"
                     env.WEB_CHANGED     = changes.contains("web/")     ? "true" : "false"
@@ -32,6 +55,13 @@ pipeline {
                     echo "Backend changed: ${env.BACKEND_CHANGED}"
                     echo "Web changed: ${env.WEB_CHANGED}"
                     echo "Infra changed: ${env.INFRA_CHANGED}"
+
+                    echo "--- Branch detection debug ---"
+                    echo "BRANCH_NAME: ${env.BRANCH_NAME ?: 'null'}"
+                    echo "GIT_BRANCH: ${env.GIT_BRANCH ?: 'null'}"
+                    echo "gitlabBranch: ${env.gitlabBranch ?: 'null'}"
+                    echo "gitlabTargetBranch: ${env.gitlabTargetBranch ?: 'null'}"
+                    echo "gitlabActionType: ${env.gitlabActionType ?: 'null'}"
                 }
             }
         }
@@ -60,9 +90,14 @@ pipeline {
         }
 
         stage('4. Deploy (CD)') {
-            when {
+           when {
                 allOf {
-                    branch 'develop'
+                    anyOf {
+                        branch 'develop'
+                        expression { env.GIT_BRANCH == 'origin/develop' }
+                        expression { env.gitlabBranch == 'develop' }
+                        expression { env.gitlabTargetBranch == 'develop' && env.gitlabActionType == 'PUSH' }
+                    }
                     expression { env.BACKEND_CHANGED == "true" || env.WEB_CHANGED == "true" || env.INFRA_CHANGED == "true" }
                 }
             }
@@ -73,15 +108,25 @@ pipeline {
                     sshagent(credentials: [env.SSH_KEY_ID]) {
                         sh """
                             ssh -o StrictHostKeyChecking=no ubuntu@${SERVER_HOST} '
+                                set -euo pipefail
+
                                 echo "[1/3] 코드 최신화 중..."
-                                cd ${REPO_PATH} && git pull origin develop
+                                cd ${REPO_PATH}
+                                BEFORE=\$(git rev-parse HEAD)
+                                git pull origin develop
+                                AFTER=\$(git rev-parse HEAD)
+                                echo "Before commit: \$BEFORE"
+                                echo "After commit:  \$AFTER"
 
                                 echo "[2/3] infra 변경 확인..."
                                 if [ "${env.INFRA_CHANGED}" == "true" ]; then
-                                    echo "Nginx 설정 반영 중..."
+                                    echo "infra 설정 반영 중..."
+                                    cp ${REPO_PATH}/infra/docker-compose.prod.yml ${INFRA_PATH}/
                                     cp -r ${REPO_PATH}/infra/nginx/. ${INFRA_PATH}/nginx/
                                     docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d --force-recreate nginx
-                                    echo "Nginx 재시작 완료!"
+                                    echo "Nginx 재시작 완료, 변경 감지된 다른 서비스도 갱신..."
+                                    docker compose -f ${INFRA_PATH}/docker-compose.prod.yml --env-file ${INFRA_PATH}/.env.prod up -d
+                                    echo "infra 반영 완료!"
                                 fi
 
                                 echo "[3/3] 배포 스크립트 실행 중..."
