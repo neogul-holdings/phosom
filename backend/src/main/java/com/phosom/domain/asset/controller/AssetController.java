@@ -33,9 +33,10 @@ public class AssetController {
     @Operation(summary = "전체 공개 에셋 목록 조회")
     @GetMapping
     public ApiResponse<Page<AssetResponse>> getPublicAssets(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(assetService.getPublicAssets(pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getPublicAssets(userId, pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")

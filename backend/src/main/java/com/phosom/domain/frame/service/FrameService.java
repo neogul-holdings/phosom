@@ -37,16 +37,30 @@ public class FrameService {
     private final CategoryRepository categoryRepository;
     private final FrameCategoryRepository frameCategoryRepository;
 
-    public Page<FrameResponse> getPublicFrames(Pageable pageable) {
-        return frameRepository
-                .findAllByIsPublic(PublicStatus.PUBLIC, pageable)
-                .map(FrameResponse::from);
+    public Page<FrameResponse> getPublicFrames(Long userId, Pageable pageable) {
+        Page<Frame> frames = frameRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return frames.map(frame -> FrameResponse.from(frame, false));
+        }
+
+        List<Long> frameIds = frames.stream().map(Frame::getId).toList();
+        List<Long> likedIds = likedFrameRepository.findLikedFrameIdsByUserIdAndFrameIds(userId, frameIds);
+
+        return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
-    public Page<FrameResponse> getFramesByTag(String tag, Pageable pageable) {
-        return frameRepository
-                .findByTag(tag, PublicStatus.PUBLIC, pageable)
-                .map(FrameResponse::from);
+    public Page<FrameResponse> getFramesByTag(String tag, Long userId, Pageable pageable) {
+        Page<Frame> frames = frameRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
+
+        if (userId == null) {
+            return frames.map(frame -> FrameResponse.from(frame, false));
+        }
+
+        List<Long> frameIds = frames.stream().map(Frame::getId).toList();
+        List<Long> likedIds = likedFrameRepository.findLikedFrameIdsByUserIdAndFrameIds(userId, frameIds);
+
+        return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
     public FrameShareResponse getFrameByShareId(UUID shareId) {
@@ -86,13 +100,13 @@ public class FrameService {
     public Page<FrameResponse> getMyFrames(Long userId, Pageable pageable) {
         return frameRepository
                 .findAllByCreatorId(userId, pageable)
-                .map(FrameResponse::from);
+                .map(frame -> FrameResponse.from(frame, false));
     }
 
     public Page<FrameResponse> getLikedFrames(Long userId, Pageable pageable) {
         return likedFrameRepository
                 .findByUserIdAndFrameIsPublic(userId, PublicStatus.PUBLIC, pageable)
-                .map(lf -> FrameResponse.from(lf.getFrame()));
+                .map(lf -> FrameResponse.from(lf.getFrame(), true));
     }
 
     @Transactional

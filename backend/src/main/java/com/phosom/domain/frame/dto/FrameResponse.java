@@ -12,9 +12,10 @@ public record FrameResponse(
         String imageUrl,
         String isPublic,
         UUID shareId,
-        Integer price
+        Integer price,
+        boolean isLiked
 ) {
-    public static FrameResponse from(Frame frame) {
+    public static FrameResponse from(Frame frame, boolean isLiked) {
         return new FrameResponse(
                 frame.getId(),
                 frame.getCreator().getId(),
@@ -23,7 +24,8 @@ public record FrameResponse(
                 frame.getImageUrl(),
                 frame.getIsPublic().name(),
                 frame.getShareId(),
-                frame.getPrice()
+                frame.getPrice(),
+                isLiked
         );
     }
 }

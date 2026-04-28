@@ -30,18 +30,20 @@ public class FrameController {
     @Operation(summary = "전체 공개 프레임 목록 조회")
     @GetMapping
     public ApiResponse<Page<FrameResponse>> getFrames(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(frameService.getPublicFrames(pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.getPublicFrames(userId, pageable));
     }
 
     @Operation(summary = "태그별 프레임 목록 조회", description = "카테고리명으로 필터링한 공개 프레임 목록을 반환한다.")
     @GetMapping("/tags")
     public ApiResponse<Page<FrameResponse>> getFramesByTag(
             @RequestParam String name,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC)
-            Pageable pageable) {
-        return ApiResponse.success(frameService.getFramesByTag(name, pageable));
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(frameService.getFramesByTag(name, userId, pageable));
     }
 
     @Operation(summary = "공유 링크용 프레임 조회", description = "shareId(UUID)로 프레임을 조회한다. 비로그인 사용자도 접근 가능.")

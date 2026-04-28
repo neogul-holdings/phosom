@@ -8,16 +8,18 @@ public record AssetResponse(
         String creatorNickname,
         String title,
         String imageUrl,
-        String isPublic
+        String isPublic,
+        boolean isLiked
 ) {
-    public static AssetResponse from(Asset asset) {
+    public static AssetResponse from(Asset asset, boolean isLiked) {
         return new AssetResponse(
                 asset.getId(),
                 asset.getCreator().getId(),
                 asset.getCreator().getNickname(),
                 asset.getTitle(),
                 asset.getImageUrl(),
-                asset.getIsPublic().name()
+                asset.getIsPublic().name(),
+                isLiked
         );
     }
 }
