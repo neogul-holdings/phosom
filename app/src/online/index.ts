@@ -3,7 +3,16 @@
 // subdirectories directly. This keeps the surface area auditable and
 // lets us swap internals without rippling through the app.
 
-export { API_BASE_URL, ApiError, request } from './http/client';
+export {
+  API_BASE_URL,
+  ApiError,
+  probeOnline,
+  request,
+  withOfflineFallback,
+} from './http/client';
+
+export { OnlineStatus, isNetworkError, type Status } from './status/OnlineStatus';
+export { useOnlineStatus } from './status/useOnlineStatus';
 
 export {
   clearTokens,
