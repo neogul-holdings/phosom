@@ -67,6 +67,7 @@ public class Frame {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Builder.Default
     @OneToMany(mappedBy = "frame", fetch = FetchType.LAZY)
     private List<FrameCategory> frameCategories = new ArrayList<>();
 
