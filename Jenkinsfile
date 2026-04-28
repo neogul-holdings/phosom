@@ -41,16 +41,17 @@ pipeline {
                         def target = env.gitlabTargetBranch ?: env.CHANGE_TARGET ?: 'develop'
                         def source = env.gitlabSourceBranch ?: env.CHANGE_BRANCH
                         
-                        sh "git fetch origin ${target}"
-
-                        if (source) {
-                            sh "git fetch origin ${source}"
-
-                            diffRange = "origin/${target}...origin/${source}"
-                            echo "Trigger: MR (${source} → ${target})"
-                        } else {
-                            diffRange = "origin/${target}...HEAD"
-                            echo "Trigger: MR (target: ${target}, source unknown)"
+                        withCredentials([gitUsernamePassword(credentialsId: 'gitlab-login-token')]) {
+                            sh "git fetch origin ${target}"
+                            
+                            if (source) {
+                                sh "git fetch origin ${source}"
+                                diffRange = "origin/${target}...origin/${source}"
+                                echo "Trigger: MR (${source} → ${target})"
+                            } else {
+                                diffRange = "origin/${target}...HEAD"
+                                echo "Trigger: MR (target: ${target}, source unknown)"
+                            }
                         }
                     } else {
                         diffRange = "HEAD^1 HEAD"
