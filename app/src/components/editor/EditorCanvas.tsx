@@ -188,7 +188,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             x={selectedTransform.x}
             y={selectedTransform.y}
             width={selectedTransform.width}
+            height={selectedTransform.height}
             canvasWidth={w}
+            canvasHeight={h}
             canCrop={canCropSelected}
             onReorderUp={onReorderSelectedUp ?? (() => {})}
             onReorderDown={onReorderSelectedDown ?? (() => {})}
