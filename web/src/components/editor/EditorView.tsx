@@ -44,6 +44,12 @@ import FrameTypeSelector from "./components/FrameTypeSelector";
 import FrameRegistrationModal from "./components/FrameRegistrationModal";
 import StickerBrowserModal from "./components/StickerBrowserModal";
 import AssetCreationModal from "./components/AssetCreationModal";
+import ImagePanel from "./components/panels/ImagePanel";
+import SlotPanel from "./components/panels/SlotPanel";
+import TextPanel from "./components/panels/TextPanel";
+import StickerPanel from "./components/panels/StickerPanel";
+import DrawPanel from "./components/panels/DrawPanel";
+import BackgroundPanel from "./components/panels/BackgroundPanel";
 
 export default function EditorView({
   onBack,
@@ -67,7 +73,6 @@ export default function EditorView({
   const containerRef = useRef<HTMLDivElement>(null);
   const [frameColor, setFrameColor] = useState("#FFFFFF");
   const [bgImage, setBgImage] = useState<string | null>(null);
-  const bgImageInputRef = useRef<HTMLInputElement>(null);
   const [frameType, setFrameType] = useState(FRAME_TYPES[0]);
   const [showTypeSelector, setShowTypeSelector] = useState(!initialAction);
   const [selectedStyle, setSelectedStyle] = useState<
@@ -998,6 +1003,7 @@ export default function EditorView({
 
     // Capture the entire canvas area exactly
     const dataURL = fabricCanvas.toDataURL({
+      multiplier: 1,
       format: "png",
       quality: 1,
       left: 0,
@@ -1231,441 +1237,64 @@ export default function EditorView({
                   className="px-5 py-4 h-full overflow-y-auto"
                 >
                   {activeTab === "image" && (
-                    <div className="space-y-4">
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] ml-1">
-                        이미지
-                      </p>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          onClick={() => {
-                            const input = document.createElement("input");
-                            input.type = "file";
-                            input.accept = "image/*";
-                            input.onchange = (e) => {
-                              const file = (e.target as HTMLInputElement)
-                                .files?.[0];
-                              if (file) {
-                                const reader = new FileReader();
-                                reader.onload = (f) => {
-                                  const url = f.target?.result as string;
-                                  FabricImage.fromURL(url).then((img) => {
-                                    const isNoFrame =
-                                      frameType.category === "none" ||
-                                      frameType.id.includes("none");
-                                    if (fabricCanvas && isNoFrame) {
-                                      // Force remove all placeholder slots when adding a custom image in no-frame mode
-                                      const slots = fabricCanvas
-                                        .getObjects()
-                                        .filter(
-                                          (o) =>
-                                            o.name?.startsWith("slot") ||
-                                            (o.type === "rect" &&
-                                              !o.get("fill")),
-                                        );
-                                      fabricCanvas.remove(...slots);
-                                      fabricCanvas.requestRenderAll();
-                                    }
-                                    img.set({
-                                      left: canvasSize.width / 2,
-                                      top: canvasSize.height / 2,
-                                      scaleX: 0.5,
-                                      scaleY: 0.5,
-                                      originX: "center",
-                                      originY: "center",
-                                      name: "sticker",
-                                    });
-                                    fabricCanvas?.add(img);
-                                    fabricCanvas?.setActiveObject(img);
-                                    fabricCanvas?.renderAll();
-                                  });
-                                };
-                                reader.readAsDataURL(file);
-                              }
-                            };
-                            input.click();
-                          }}
-                          className="flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent group active:scale-[0.98]"
-                        >
-                          <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
-                            <ImageIcon className="text-gray-600" size={24} />
-                          </div>
-                          <span className="font-bold text-gray-800 text-sm">
-                            갤러리
-                          </span>
-                        </button>
-                        <button
-                          onClick={handleSave}
-                          className="flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent group active:scale-[0.98]"
-                        >
-                          <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
-                            <Camera className="text-gray-600" size={24} />
-                          </div>
-                          <span className="font-bold text-gray-800 text-sm">
-                            촬영
-                          </span>
-                        </button>
-                      </div>
-                    </div>
+                    <ImagePanel
+                      fabricCanvas={fabricCanvas}
+                      frameType={frameType}
+                      canvasSize={canvasSize}
+                      onCapture={handleSave}
+                    />
                   )}
 
                   {activeTab === "camera" && (
-                    <div className="space-y-4">
-                      <div className="flex justify-between items-center px-1">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-                          레이어 및 영역 구성
-                        </p>
-                        <span className="text-[10px] font-black text-[#E55737] flex items-center gap-1">
-                          <Layers size={12} />
-                          영역{" "}
-                          {
-                            fabricCanvas
-                              ?.getObjects()
-                              .filter(
-                                (o) =>
-                                  o.name?.startsWith("slot") &&
-                                  !o.name?.includes("label"),
-                              ).length
-                          }
-                          개
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3">
-                        <button
-                          onClick={addSlot}
-                          className="h-24 rounded-3xl bg-gray-50 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-2 group active:scale-[0.98] transition-all"
-                        >
-                          <Plus
-                            size={20}
-                            className="text-gray-400 group-hover:scale-110 transition-transform"
-                          />
-                          <span className="text-[11px] font-black text-gray-500">
-                            영역 추가
-                          </span>
-                        </button>
-                      </div>
-
-                      {selectedObject && (
-                        <div className="grid grid-cols-2 gap-2 mt-2">
-                          <button
-                            onClick={() => updateOrder("up")}
-                            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
-                          >
-                            <ArrowUp size={14} />
-                            앞으로 보내기
-                          </button>
-                          <button
-                            onClick={() => updateOrder("down")}
-                            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
-                          >
-                            <ArrowDown size={14} />
-                            뒤로 보내기
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                          도움말
-                        </p>
-                        <p className="text-[11px] text-gray-500 font-medium leading-relaxed">
-                          영역을 자유롭게 배치하고 우측 상단 '저장' 버튼을 눌러
-                          <br />
-                          나만의 인생네컷 촬영을 시작해보세요!
-                        </p>
-                      </div>
-                    </div>
+                    <SlotPanel
+                      fabricCanvas={fabricCanvas}
+                      selectedObject={selectedObject}
+                      onAddSlot={addSlot}
+                      onUpdateOrder={updateOrder}
+                    />
                   )}
 
                   {activeTab === "text" && (
-                    <div className="space-y-5">
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] ml-1">
-                        텍스트 설정
-                      </p>
-
-                      {selectedObject && selectedObject.type === "i-text" && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            onClick={() => updateOrder("up")}
-                            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
-                          >
-                            <ArrowUp size={14} />
-                            앞으로
-                          </button>
-                          <button
-                            onClick={() => updateOrder("down")}
-                            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
-                          >
-                            <ArrowDown size={14} />
-                            뒤로
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between px-2 bg-gray-50 p-4 rounded-2xl">
-                        <span className="text-xs font-black text-gray-500">
-                          글씨 크기
-                        </span>
-                        <div className="flex items-center gap-4">
-                          <button
-                            onClick={() =>
-                              setFontSize(Math.max(12, fontSize - 4))
-                            }
-                            className="w-8 h-8 rounded-full bg-white shadow-sm flex items-center justify-center text-lg font-bold"
-                          >
-                            -
-                          </button>
-                          <span className="w-8 text-center font-black text-gray-800">
-                            {fontSize}
-                          </span>
-                          <button
-                            onClick={() =>
-                              setFontSize(Math.min(200, fontSize + 4))
-                            }
-                            className="w-8 h-8 rounded-full bg-white shadow-sm flex items-center justify-center text-lg font-bold"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                      <Button
-                        onClick={addText}
-                        className="w-full h-16 bg-[#2B2621] text-white rounded-3xl font-black text-lg shadow-lg active:scale-[0.98] transition-transform"
-                      >
-                        텍스트 추가
-                      </Button>
-                    </div>
+                    <TextPanel
+                      selectedObject={selectedObject}
+                      fontSize={fontSize}
+                      setFontSize={setFontSize}
+                      onAddText={addText}
+                      onUpdateOrder={updateOrder}
+                    />
                   )}
 
                   {activeTab === "sticker" && (
-                    <div className="space-y-4">
-                      <div className="flex justify-between items-center px-1">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-                          추천 스티커
-                        </p>
-                        <div className="flex items-center gap-2">
-                          {selectedObject &&
-                            (selectedObject as any).name === "sticker" && (
-                              <div className="flex gap-1 mr-2">
-                                <button
-                                  onClick={() => updateOrder("up")}
-                                  className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100"
-                                >
-                                  <ArrowUp size={12} />
-                                </button>
-                                <button
-                                  onClick={() => updateOrder("down")}
-                                  className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100"
-                                >
-                                  <ArrowDown size={12} />
-                                </button>
-                              </div>
-                            )}
-                          <button
-                            onClick={() => setShowStickerModal(true)}
-                            className="text-[10px] font-black text-[#E55737]"
-                          >
-                            더보기 {">"}
-                          </button>
-                        </div>
-                      </div>
-                      <ScrollArea className="w-full">
-                        <div className="flex gap-3 pb-2 items-center">
-                          <button
-                            onClick={() => {
-                              setShowBgRemovalModal(true);
-                            }}
-                            className="w-16 h-16 bg-[#E55737]/10 rounded-2xl p-2 hover:bg-[#E55737]/20 transition-colors flex-shrink-0 border-2 border-dashed border-[#E55737]/30 flex flex-col items-center justify-center gap-1"
-                          >
-                            <Plus size={20} className="text-[#E55737]" />
-                          </button>
-                          {STICKERS.slice(0, 10).map((emoji, i) => (
-                            <button
-                              key={i}
-                              onClick={() => addSticker(emoji)}
-                              className="w-16 h-16 bg-gray-50 rounded-2xl text-3xl hover:bg-gray-100 flex-shrink-0 flex items-center justify-center shadow-sm"
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
-                      </ScrollArea>
-                    </div>
+                    <StickerPanel
+                      selectedObject={selectedObject}
+                      onUpdateOrder={updateOrder}
+                      onShowStickerModal={() => setShowStickerModal(true)}
+                      onShowBgRemovalModal={() => setShowBgRemovalModal(true)}
+                      onAddSticker={addSticker}
+                    />
                   )}
 
                   {activeTab === "draw" && (
-                    <div className="space-y-3">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => {
-                            setIsDrawing(true);
-                            setBrushType("pen");
-                            if (fabricCanvas) {
-                              fabricCanvas.isDrawingMode = true;
-                              fabricCanvas.freeDrawingBrush = new PencilBrush(
-                                fabricCanvas,
-                              );
-                              fabricCanvas.freeDrawingBrush.width = brushWidth;
-                              fabricCanvas.freeDrawingBrush.color = brushColor;
-                            }
-                          }}
-                          className={cn(
-                            "flex-1 py-3 rounded-xl border-2 font-black transition-all flex items-center justify-center gap-2",
-                            brushType === "pen" && isDrawing
-                              ? "border-gray-900 bg-gray-900 text-white shadow-md"
-                              : "border-gray-100 bg-gray-50 text-gray-400",
-                          )}
-                        >
-                          <Pencil size={18} />펜
-                        </button>
-                        <button
-                          onClick={() => {
-                            setIsDrawing(true);
-                            setBrushType("eraser");
-                          }}
-                          className={cn(
-                            "flex-1 py-3 rounded-xl border-2 font-black transition-all flex items-center justify-center gap-2",
-                            brushType === "eraser" && isDrawing
-                              ? "border-gray-900 bg-gray-900 text-white shadow-md"
-                              : "border-gray-100 bg-gray-50 text-gray-400",
-                          )}
-                        >
-                          <Eraser size={18} />
-                          지우개
-                        </button>
-                      </div>
-
-                      <div className="space-y-2">
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] ml-1">
-                          브러쉬 색상
-                        </p>
-                        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                          {[
-                            "#000000",
-                            "#FFFFFF",
-                            "#FF0000",
-                            "#0284c7",
-                            "#16a34a",
-                            "#eab308",
-                            "#9333ea",
-                            "#db2777",
-                            "#f97316",
-                          ].map((color) => (
-                            <button
-                              key={color}
-                              onClick={() => setBrushColor(color)}
-                              className={cn(
-                                "w-8 h-8 rounded-full border-2 transition-all flex-shrink-0 shadow-sm",
-                                brushColor === color
-                                  ? "border-gray-800 scale-110 shadow-md ring-2 ring-gray-100"
-                                  : "border-white",
-                              )}
-                              style={{ backgroundColor: color }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <div className="flex justify-between items-center px-1">
-                          <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-                            두께
-                          </p>
-                          <span className="text-[10px] font-black text-gray-700">
-                            {brushWidth}px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min="1"
-                          max="100"
-                          value={brushWidth}
-                          onChange={(e) =>
-                            setBrushWidth(parseInt(e.target.value))
-                          }
-                          className="w-full h-1.5 bg-gray-100 rounded-lg appearance-none cursor-pointer accent-gray-900"
-                        />
-                      </div>
-                    </div>
+                    <DrawPanel
+                      fabricCanvas={fabricCanvas}
+                      isDrawing={isDrawing}
+                      setIsDrawing={setIsDrawing}
+                      brushType={brushType}
+                      setBrushType={setBrushType}
+                      brushWidth={brushWidth}
+                      setBrushWidth={setBrushWidth}
+                      brushColor={brushColor}
+                      setBrushColor={setBrushColor}
+                    />
                   )}
 
                   {activeTab === "background" && (
-                    <div className="space-y-4">
-                      <input
-                        ref={bgImageInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            const reader = new FileReader();
-                            reader.onload = (ev) =>
-                              setBgImage(ev.target?.result as string);
-                            reader.readAsDataURL(file);
-                          }
-                          e.target.value = "";
-                        }}
-                      />
-                      <div>
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-3">
-                          배경 이미지
-                        </p>
-                        {bgImage ? (
-                          <div className="flex items-center gap-3">
-                            <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100 shadow-sm">
-                              <img
-                                src={bgImage}
-                                className="w-full h-full object-cover"
-                                alt="background"
-                              />
-                            </div>
-                            <div className="flex-1 flex gap-2">
-                              <button
-                                onClick={() => bgImageInputRef.current?.click()}
-                                className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-600"
-                              >
-                                변경
-                              </button>
-                              <button
-                                onClick={() => setBgImage(null)}
-                                className="flex-1 py-2 rounded-xl border border-red-100 text-xs font-bold text-red-400"
-                              >
-                                제거
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => bgImageInputRef.current?.click()}
-                            className="w-full py-3 rounded-xl border-2 border-dashed border-gray-200 text-sm font-bold text-gray-400 flex items-center justify-center gap-2"
-                          >
-                            <ImageIcon size={16} />
-                            이미지로 배경 설정
-                          </button>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-3">
-                          배경 색상
-                        </p>
-                        <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-                          {FRAME_COLORS.map((item) => (
-                            <button
-                              key={item.color}
-                              onClick={() => setFrameColor(item.color)}
-                              className={cn(
-                                "w-12 h-12 rounded-full border-4 transition-all flex-shrink-0",
-                                frameColor === item.color
-                                  ? "border-gray-800 scale-110 shadow-lg"
-                                  : "border-white shadow-sm",
-                              )}
-                              style={{ backgroundColor: item.color }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
+                    <BackgroundPanel
+                      bgImage={bgImage}
+                      setBgImage={setBgImage}
+                      frameColor={frameColor}
+                      setFrameColor={setFrameColor}
+                    />
                   )}
                 </motion.div>
               ) : (
