@@ -30,8 +30,8 @@ export type User = {
 export type OAuthProvider = 'KAKAO';
 
 export type LoginRequest =
-  | { provider: OAuthProvider; code: string; accessToken?: never }
-  | { provider: OAuthProvider; accessToken: string; code?: never };
+    | { provider: OAuthProvider; code: string; accessToken?: never }
+    | { provider: OAuthProvider; accessToken: string; code?: never };
 
 export type LoginResponse = {
   accessToken: string;
@@ -53,9 +53,26 @@ export type NicknameAvailabilityResponse = {
   reason: string | null;
 };
 
-export type ImagePrefix = 'PROFILES' | 'FRAMES' | 'ASSETS' | 'PHOTOS';
+export type Page<T> = {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  first: boolean;
+  last: boolean;
+  numberOfElements: number;
+  empty: boolean;
+};
 
-export type PresignedUrlResponse = {
-  presignedUrl: string;
-  fileUrl: string;
+export type FrameResponse = {
+  id: number;
+  creatorId: number;
+  creatorNickname: string;
+  title: string;
+  imageUrl: string;
+  isPublic: string;
+  shareId: string;
+  price: number | null;
+  isLiked: boolean;
 };
