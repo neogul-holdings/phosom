@@ -48,14 +48,20 @@ type Props = {
 // cropped layer underneath benefits from extra pixels when stickers
 // are scaled large on the canvas. 2048 stays well under the typical
 // peak-memory budget for ARGB_8888 intermediates.
+//
+// Dimension caps go through compressImageMaxWidth/Height (which keep
+// the user's chosen aspect) instead of width/height (which scale the
+// freestyle crop to a fixed box, squishing tall/wide selections into
+// a square — the bug that made every saved sticker look square in the
+// rail/preview/canvas).
 const CROPPER_MAX = 2048;
 
 const CROPPER_OPTIONS = {
-  width: CROPPER_MAX,
-  height: CROPPER_MAX,
   cropping: true as const,
   freeStyleCropEnabled: true,
   mediaType: 'photo' as const,
+  compressImageMaxWidth: CROPPER_MAX,
+  compressImageMaxHeight: CROPPER_MAX,
   compressImageQuality: 0.9,
   includeExif: false,
   cropperToolbarTitle: '자르기',
