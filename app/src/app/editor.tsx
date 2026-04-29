@@ -118,6 +118,13 @@ export default function EditorScreen() {
   return <EditorBody initial={initial} presetPath={params.presetPath} />;
 }
 
+// Approximate heights of the floating bars used to inset the canvas area
+// so it does not sit beneath them. The bars themselves render at their
+// natural intrinsic size; the canvas just needs enough padding to clear
+// them.
+const TOP_BAR_HEIGHT = 62;
+const BOTTOM_PANEL_RESERVE = 220;
+
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
   const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
@@ -284,21 +291,14 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
 
   const save = useEditorSave({ preset, presetPath, canvasRef });
 
+  // The canvas fills the entire screen as a static background layer; the
+  // top bar and bottom panel float above it. This keeps the canvas size
+  // independent of the soft keyboard, which would otherwise squeeze the
+  // canvas to nothing when the text input is focused.
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <EditorTopBar
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onClose={() => router.back()}
-        onUndo={undo}
-        onRedo={redo}
-        onSave={save}
-      />
-
+    <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
       <Pressable
-        style={{ flex: 1, padding: 16 }}
+        style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
         onPress={() => setSelectedId(null)}>
         <CanvasFitter
           render={(w, h) => (
@@ -332,7 +332,20 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         />
       </Pressable>
 
-      <View>
+      <View style={{ position: 'absolute', top: insets.top + 4, left: 0, right: 0 }}>
+        <EditorTopBar
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onClose={() => router.back()}
+          onUndo={undo}
+          onRedo={redo}
+          onSave={save}
+        />
+      </View>
+
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
         <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
           <ToolPanel
             tool={tool}
@@ -366,13 +379,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         </View>
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
-      </View>
+      </KeyboardAvoidingView>
 
       <StickerCreatorModal
         visible={stickerCreator.open}
         onClose={stickerCreator.onClose}
         onComplete={stickerCreator.onComplete}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
