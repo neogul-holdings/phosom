@@ -16,6 +16,7 @@ import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import {
   DRAW_COLORS,
   DRAW_SIZES,
+  matchTextFontId,
   TEXT_COLORS,
   TEXT_FONTS,
   TEXT_SIZE_DEFAULT_MULTIPLIER,
@@ -306,17 +307,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         Math.min(TEXT_SIZE_MAX_MULTIPLIER, Math.max(TEXT_SIZE_MIN_MULTIPLIER, multiplier)),
       );
     }
-    const matchedFont =
-      TEXT_FONTS.find((f) => {
-        const fam = f.family === 'System' ? undefined : f.family;
-        return fam === textOp.fontFamily && f.weight === String(textOp.weight ?? '600');
-      }) ??
-      TEXT_FONTS.find((f) => {
-        const fam = f.family === 'System' ? undefined : f.family;
-        return fam === textOp.fontFamily;
-      }) ??
-      TEXT_FONTS[0];
-    setTextFontId(matchedFont.id);
+    setTextFontId(matchTextFontId(textOp));
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commitDrawing = useDrawingCommit({
