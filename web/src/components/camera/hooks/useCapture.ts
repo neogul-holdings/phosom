@@ -1,26 +1,25 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { FrameType, FrameData } from "../types";
+import { getSlotRect } from "../utils/slotUtils";
 
 interface UseCaptureProps {
   selectedFrameType: FrameType | null;
   frameData: FrameData | null;
-  cameraFacing: "user" | "environment";
+  isMirror: boolean;
   isNukkiMode: boolean;
   segmentationReady: boolean;
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   sourceVideoRef: React.RefObject<HTMLVideoElement>;
-  activeSlot: any;
 }
 
 export function useCapture({
   selectedFrameType,
   frameData,
-  cameraFacing,
+  isMirror,
   isNukkiMode,
   segmentationReady,
   virtualCanvasRef,
   sourceVideoRef,
-  activeSlot,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>([]);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -32,8 +31,12 @@ export function useCapture({
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Clean up timer on unmount
+  const shutterSoundRef = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
+    // Pre-load shutter sound
+    shutterSoundRef.current = new Audio("/shutter.mp3");
+
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
@@ -62,39 +65,36 @@ export function useCapture({
 
     // Trigger shutter flash
     setShowFlash(true);
+    
+    // Play shutter sound
+    if (shutterSoundRef.current) {
+      shutterSoundRef.current.currentTime = 0;
+      shutterSoundRef.current.play().catch(err => console.warn("Shutter sound play failed:", err));
+    }
+
     setTimeout(() => setShowFlash(false), 150);
     setIsCapturing(true);
 
     const canvas = document.createElement("canvas");
 
     // Calculate target dimensions based on current slot
-    const currentActiveSlot = activeSlot;
+    const slotRect = getSlotRect(selectedFrameType, shots.length);
     let slotX = 0,
       slotY = 0,
       slotW = vw,
       slotH = vh;
     let targetRatio = vw / vh;
 
-    if (currentActiveSlot) {
+    if (slotRect) {
       const totalW = selectedFrameType.canvasSize?.width || 1080;
       const totalH =
         selectedFrameType.canvasSize?.height ||
         Math.round(1080 * (selectedFrameType.ratio || 1.4));
 
-      const isDefault = !!currentActiveSlot.isDefault;
-
-      slotW = isDefault
-        ? currentActiveSlot.width * totalW
-        : currentActiveSlot.width;
-      slotH = isDefault
-        ? currentActiveSlot.height * totalH
-        : currentActiveSlot.height;
-      slotX = isDefault
-        ? (currentActiveSlot.left - currentActiveSlot.width / 2) * totalW
-        : currentActiveSlot.left - currentActiveSlot.width / 2;
-      slotY = isDefault
-        ? (currentActiveSlot.top - currentActiveSlot.height / 2) * totalH
-        : currentActiveSlot.top - currentActiveSlot.height / 2;
+      slotW = slotRect.width;
+      slotH = slotRect.height;
+      slotX = slotRect.centerX - slotRect.width / 2;
+      slotY = slotRect.centerY - slotRect.height / 2;
 
       targetRatio = slotW / slotH;
     }
@@ -112,57 +112,28 @@ export function useCapture({
     ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (source instanceof HTMLCanvasElement) {
-      let srcX = slotX,
-        srcY = slotY,
-        srcW = slotW,
-        srcH = slotH;
-      if (
-        currentActiveSlot &&
-        !currentActiveSlot.isDefault &&
-        selectedFrameType?.canvasSize
-      ) {
-        const sx2 = source.width / selectedFrameType.canvasSize.width;
-        const sy2 = source.height / selectedFrameType.canvasSize.height;
-        srcX = slotX * sx2;
-        srcY = slotY * sy2;
-        srcW = slotW * sx2;
-        srcH = slotH * sy2;
-      }
-      ctx.drawImage(
-        source,
-        srcX,
-        srcY,
-        srcW,
-        srcH,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
+    // Calculate crop area from source to match targetRatio
+    const inputRatio = vw / vh;
+    let sw, sh, sx, sy;
+
+    if (inputRatio > targetRatio) {
+      sh = vh;
+      sw = vh * targetRatio;
+      sx = (vw - sw) / 2;
+      sy = 0;
     } else {
-      const inputRatio = vw / vh;
-      let sw, sh, sx, sy;
-
-      if (inputRatio > targetRatio) {
-        sh = vh;
-        sw = vh * targetRatio;
-        sx = (vw - sw) / 2;
-        sy = 0;
-      } else {
-        sw = vw;
-        sh = vw / targetRatio;
-        sx = 0;
-        sy = (vh - sh) / 2;
-      }
-
-      if (cameraFacing === "user") {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
-
-      ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      sw = vw;
+      sh = vw / targetRatio;
+      sx = 0;
+      sy = (vh - sh) / 2;
     }
+
+    if (isMirror) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     try {
       const data = canvas.toDataURL("image/jpeg", 0.9);
@@ -172,7 +143,7 @@ export function useCapture({
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [activeSlot, cameraFacing, frameData?.backgroundColor, pendingShot, selectedFrameType]);
+  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
 
   const capturePhoto = useCallback(() => {
     const hasBg = !!frameData?.backgroundImage;

@@ -20,9 +20,10 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
         : false
     : false;
 
-  const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
+  const isMobile = typeof window !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   const isPortrait =
     typeof window !== "undefined" && window.innerHeight > window.innerWidth;
+  // 모바일이면서 세로 방향일 때만 가로 모드 유도
   const needsLandscape = isFrameLandscape && isMobile && isPortrait;
 
   const startCamera = useCallback(async () => {
