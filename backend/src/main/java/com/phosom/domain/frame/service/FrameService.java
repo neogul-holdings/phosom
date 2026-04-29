@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +38,8 @@ public class FrameService {
     private final CategoryRepository categoryRepository;
     private final FrameCategoryRepository frameCategoryRepository;
 
-    public Page<FrameResponse> getPublicFrames(Long userId, Pageable pageable) {
-        Page<Frame> frames = frameRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
+    public Slice<FrameResponse> getPublicFrames(Long userId, Pageable pageable) {
+        Slice<Frame> frames = frameRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return frames.map(frame -> FrameResponse.from(frame, false));
@@ -50,8 +51,8 @@ public class FrameService {
         return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
-    public Page<FrameResponse> getFramesByTag(String tag, Long userId, Pageable pageable) {
-        Page<Frame> frames = frameRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
+    public Slice<FrameResponse> getFramesByTag(String tag, Long userId, Pageable pageable) {
+        Slice<Frame> frames = frameRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return frames.map(frame -> FrameResponse.from(frame, false));
@@ -63,8 +64,8 @@ public class FrameService {
         return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
-    public Page<FrameResponse> searchFrames(String keyword, Long userId, Pageable pageable) {
-        Page<Frame> frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<FrameResponse> searchFrames(String keyword, Long userId, Pageable pageable) {
+        Slice<Frame> frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return frames.map(frame -> FrameResponse.from(frame, false));

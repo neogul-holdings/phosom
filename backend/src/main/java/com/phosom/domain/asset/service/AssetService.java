@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -120,8 +121,8 @@ public class AssetService {
         return AssetResponse.from(asset, false);
     }
 
-    public Page<AssetResponse> getPublicAssets(Long userId, Pageable pageable) {
-        Page<Asset> assets = assetRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
+    public Slice<AssetResponse> getPublicAssets(Long userId, Pageable pageable) {
+        Slice<Asset> assets = assetRepository.findAllByIsPublic(PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return assets.map(asset -> AssetResponse.from(asset, false));
@@ -133,8 +134,8 @@ public class AssetService {
         return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Page<AssetResponse> getAssetsByTag(String tag, Long userId, Pageable pageable) {
-        Page<Asset> assets = assetRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
+    public Slice<AssetResponse> getAssetsByTag(String tag, Long userId, Pageable pageable) {
+        Slice<Asset> assets = assetRepository.findByTag(tag, PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return assets.map(asset -> AssetResponse.from(asset, false));
@@ -146,8 +147,8 @@ public class AssetService {
         return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Page<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
-        Page<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
+        Slice<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
 
         if (userId == null) {
             return assets.map(asset -> AssetResponse.from(asset, false));

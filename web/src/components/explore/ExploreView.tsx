@@ -39,23 +39,49 @@ export default function ExploreView({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
   
-  // 무한 스크롤 상태
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
+  // 무한 스크롤 상태 (프레임/에셋 독립 관리)
+  const [framePage, setFramePage] = useState(0);
+  const [assetPage, setAssetPage] = useState(0);
+  const [frameHasMore, setFrameHasMore] = useState(true);
+  const [assetHasMore, setAssetHasMore] = useState(true);
+  const [isFrameLoading, setIsFrameLoading] = useState(false);
+  const [isAssetLoading, setIsAssetLoading] = useState(false);
+  const [assets, setAssets] = useState<any[]>([]);
+  const [frames, setFrames] = useState<any[]>([]);
+
   const fetchingRef = React.useRef(false);
   const observerRef = React.useRef<HTMLDivElement>(null);
 
   const resetListState = useCallback(() => {
-    setPage(0);
-    setHasMore(true);
-    setFrames([]);
-    setAssets([]);
-  }, []);
+    if (activeMainTab === 'frames') {
+      setFramePage(0);
+      frameTargetPage.current = 0;
+      setFrameHasMore(true);
+      setFrames([]);
+      setIsFrameLoading(true);
+    } else {
+      setAssetPage(0);
+      assetTargetPage.current = 0;
+      setAssetHasMore(true);
+      setAssets([]);
+      setIsAssetLoading(true);
+    }
+  }, [activeMainTab]);
 
   const router = useRouter();
 
   const contentScrollRef = React.useRef<HTMLDivElement>(null);
   const isHydrated = React.useRef(false);
+  
+  const lastFetchedFramePage = React.useRef<number>(-1);
+  const lastFetchedAssetPage = React.useRef<number>(-1);
+  const lastFetchedFilter = React.useRef<string>('');
+  const lastFetchedQuery = React.useRef<string>('');
+  
+  // 복구 시 목표 페이지를 추적
+  const frameTargetPage = React.useRef<number>(0);
+  const assetTargetPage = React.useRef<number>(0);
+  const isRestoring = React.useRef<boolean>(false);
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -63,9 +89,17 @@ export default function ExploreView({
       if (saved) {
         try {
           const state = JSON.parse(saved);
-          if (state.tab) setActiveMainTab(state.tab);
-          if (state.filter && !initialCategory) setActiveFilter(state.filter);
           if (state.query !== undefined) setSearchQuery(state.query);
+          if (state.tab !== undefined) setActiveMainTab(state.tab);
+          if (state.filter !== undefined) setActiveFilter(state.filter);
+          
+          // 페이지 정보를 상태에 직접 넣지 않고 기록만 해둡니다. (페칭 로직에서 사용)
+          if (state.framePage !== undefined) frameTargetPage.current = state.framePage;
+          if (state.assetPage !== undefined) assetTargetPage.current = state.assetPage;
+          
+          // 복구된 상태를 기록에 동기화
+          lastFetchedFilter.current = state.filter ?? '전체';
+          lastFetchedQuery.current = state.query ?? '';
         } catch (e) {
           console.error('Failed to parse explore state', e);
         }
@@ -86,14 +120,21 @@ export default function ExploreView({
 
   React.useEffect(() => {
     if (isHydrated.current) {
-      const state = {
-        tab: activeMainTab,
-        filter: activeFilter,
-        query: searchQuery
-      };
-      sessionStorage.setItem('explore_state', JSON.stringify(state));
+      const handler = setTimeout(() => {
+        const state = {
+          tab: activeMainTab,
+          filter: activeFilter,
+          query: searchQuery,
+          framePage,
+          assetPage,
+          // 대량의 데이터(frames, assets)는 저장하지 않음
+        };
+        sessionStorage.setItem('explore_state', JSON.stringify(state));
+      }, 500); // 데이터가 빠졌으므로 디바운스 시간을 줄여도 무방
+
+      return () => clearTimeout(handler);
     }
-  }, [activeMainTab, activeFilter, searchQuery]);
+  }, [activeMainTab, activeFilter, searchQuery, frames, assets, framePage, assetPage, frameHasMore, assetHasMore]);
 
   const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
     router.push('/frames/' + (shareId || frameId));
@@ -109,12 +150,15 @@ export default function ExploreView({
   }, [initialCategory]);
 
   React.useEffect(() => {
+    // 이미 디바운스된 쿼리와 현재 쿼리가 다를 때만 실행
+    if (searchQuery === debouncedSearchQuery) return;
+
     const handler = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
       resetListState();
     }, 400);
     return () => clearTimeout(handler);
-  }, [searchQuery, resetListState]);
+  }, [searchQuery, debouncedSearchQuery, resetListState]);
 
   const filters = useMemo(() => activeMainTab === 'frames'
     ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
@@ -149,18 +193,21 @@ export default function ExploreView({
     scrollRef.current.scrollLeft = scrollLeft - walk;
   };
 
-  const [assets, setAssets] = useState<any[]>([]);
-  const [frames, setFrames] = useState<any[]>([]);
+
 
 
 
   // 무한 스크롤 옵저버
   const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
     const target = entries[0];
-    if (target.isIntersecting && hasMore && !fetchingRef.current) {
-      setPage(prev => prev + 1);
+    const currentListEmpty = activeMainTab === 'frames' ? frames.length === 0 : assets.length === 0;
+    const hasMore = activeMainTab === 'frames' ? frameHasMore : assetHasMore;
+    
+    if (target.isIntersecting && hasMore && !fetchingRef.current && !currentListEmpty) {
+      if (activeMainTab === 'frames') setFramePage(prev => prev + 1);
+      else setAssetPage(prev => prev + 1);
     }
-  }, [hasMore]);
+  }, [frameHasMore, assetHasMore, activeMainTab, frames.length, assets.length]);
 
   React.useEffect(() => {
     const observer = new IntersectionObserver(handleObserver, { threshold: 0.1 });
@@ -170,83 +217,118 @@ export default function ExploreView({
 
   // 데이터 패칭
   React.useEffect(() => {
-    if (!hasMore || fetchingRef.current) return;
+    const hasMore = activeMainTab === 'frames' ? frameHasMore : assetHasMore;
+    const page = activeMainTab === 'frames' ? framePage : assetPage;
+    
+    // 중복 호출 방지 체크
+    const isNewFilterOrQuery = lastFetchedFilter.current !== activeFilter || lastFetchedQuery.current !== debouncedSearchQuery;
+    const isAlreadyFetched = activeMainTab === 'frames' 
+      ? (!isNewFilterOrQuery && page === lastFetchedFramePage.current && frames.length > 0)
+      : (!isNewFilterOrQuery && page === lastFetchedAssetPage.current && assets.length > 0);
+
+    // 복구 중이 아닐 때만 이미 불러온 데이터인지 체크
+    if (!isRestoring.current && isAlreadyFetched) {
+      if (!fetchingRef.current) {
+        if (isFrameLoading) setIsFrameLoading(false);
+        if (isAssetLoading) setIsAssetLoading(false);
+      }
+      return;
+    }
+    
+    // 더 불러올 게 없는 경우 종료 (단, 페이지가 0인 경우는 최초 로드이므로 예외)
+    if (!hasMore && page > 0) return;
+    
+    if (activeMainTab === 'frames') {
+      setIsFrameLoading(true);
+    } else {
+      setIsAssetLoading(true);
+    }
+    
+    lastFetchedFilter.current = activeFilter;
+    lastFetchedQuery.current = debouncedSearchQuery;
+
+    // Ref 상태 업데이트 (순환 호출 방지)
+    if (activeMainTab === 'frames') lastFetchedFramePage.current = framePage;
+    else lastFetchedAssetPage.current = assetPage;
 
     let isCancelled = false;
 
     const fetchData = async () => {
+      if (fetchingRef.current) return;
       fetchingRef.current = true;
-      const qs = new URLSearchParams();
-      qs.append('page', page.toString());
-      qs.append('size', '20');
+      isRestoring.current = true;
 
-      if (activeMainTab === 'frames') {
-        let endpoint = '/frames';
-        if (debouncedSearchQuery) {
-          endpoint = '/frames/search';
-          qs.append('keyword', debouncedSearchQuery);
-        } else if (activeFilter !== '전체') {
-          endpoint = '/frames/tags';
-          qs.append('name', activeFilter);
-        }
+      try {
+        const targetPage = activeMainTab === 'frames' ? frameTargetPage.current : assetTargetPage.current;
+        const results: any[] = [];
+        let finalHasMore = true;
 
-        try {
-          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
+        // 0페이지부터 목표 페이지까지 순차적으로(또는 한 번에) 가져오기
+        // 여기서는 안전하게 0부터 목표 페이지까지 루프를 돕니다.
+        for (let p = 0; p <= targetPage; p++) {
+          if (isCancelled) break;
           
-          const data = response?.content || response;
-          const isLast = response?.last ?? true;
-          
-          if (Array.isArray(data)) {
-            setFrames(prev => page === 0 ? data : [...prev, ...data]);
-            setHasMore(!isLast);
-            if (data.length > 0 && syncLikedFrames) {
-              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+          const qs = new URLSearchParams();
+          qs.append('page', p.toString());
+          qs.append('size', '20');
+
+          let endpoint = '';
+          if (activeMainTab === 'frames') {
+            endpoint = '/frames';
+            if (debouncedSearchQuery) {
+              endpoint = '/frames/search';
+              qs.append('keyword', debouncedSearchQuery);
+            } else if (activeFilter !== '전체') {
+              endpoint = '/frames/tags';
+              qs.append('name', activeFilter);
             }
           } else {
-            if (page === 0) setFrames([]);
-            setHasMore(false);
+            endpoint = '/assets';
+            if (debouncedSearchQuery) {
+              endpoint = '/assets/search';
+              qs.append('keyword', debouncedSearchQuery);
+            } else if (activeFilter !== '전체') {
+              endpoint = '/assets/tags';
+              qs.append('name', activeFilter);
+            }
           }
-        } catch (err) {
-          console.error("Failed to fetch frames:", err);
-          if (page === 0) setFrames([]);
-          setHasMore(false);
-        } finally {
-          if (!isCancelled) fetchingRef.current = false;
-        }
-      } else {
-        let endpoint = '/assets';
-        if (debouncedSearchQuery) {
-          endpoint = '/assets/search';
-          qs.append('keyword', debouncedSearchQuery);
-        } else if (activeFilter !== '전체') {
-          endpoint = '/assets/tags';
-          qs.append('name', activeFilter);
-        }
 
-        try {
           const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
-          
           const data = response?.content || response;
           const isLast = response?.last ?? true;
-          
+
           if (Array.isArray(data)) {
-            setAssets(prev => page === 0 ? data : [...prev, ...data]);
-            setHasMore(!isLast);
-            if (data.length > 0 && syncLikedAssets) {
+            results.push(...data);
+            finalHasMore = !isLast;
+            if (activeMainTab === 'frames' && syncLikedFrames && data.length > 0) {
+              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+            } else if (activeMainTab === 'assets' && syncLikedAssets && data.length > 0) {
               syncLikedAssets(data.filter((a: any) => a.isLiked).map((a: any) => a.id), data.map((a: any) => a.id));
             }
-          } else {
-            if (page === 0) setAssets([]);
-            setHasMore(false);
           }
-        } catch (err) {
-          console.error("Failed to fetch assets:", err);
-          if (page === 0) setAssets([]);
-          setHasMore(false);
-        } finally {
-          if (!isCancelled) fetchingRef.current = false;
+          if (isLast) break; // 더 이상 데이터가 없으면 중단
+        }
+
+        if (!isCancelled) {
+          if (activeMainTab === 'frames') {
+            setFrames(results);
+            setFrameHasMore(finalHasMore);
+            // 목표 페이지 달성 후 초기화
+            frameTargetPage.current = framePage; 
+          } else {
+            setAssets(results);
+            setAssetHasMore(finalHasMore);
+            assetTargetPage.current = assetPage;
+          }
+        }
+      } catch (err) {
+        console.error(`Failed to fetch ${activeMainTab}:`, err);
+      } finally {
+        if (!isCancelled) {
+          fetchingRef.current = false;
+          isRestoring.current = false;
+          setIsFrameLoading(false);
+          setIsAssetLoading(false);
         }
       }
     };
@@ -257,7 +339,7 @@ export default function ExploreView({
       isCancelled = true;
       fetchingRef.current = false;
     };
-  }, [activeMainTab, activeFilter, debouncedSearchQuery, page, hasMore, syncLikedFrames, syncLikedAssets]);
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, framePage, assetPage, frameHasMore, assetHasMore, syncLikedFrames, syncLikedAssets]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -272,7 +354,6 @@ export default function ExploreView({
               <button
                 onClick={() => {
                   setActiveMainTab('frames');
-                  resetListState();
                 }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
@@ -291,7 +372,6 @@ export default function ExploreView({
               <button
                 onClick={() => {
                   setActiveMainTab('assets');
-                  resetListState();
                 }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
@@ -396,7 +476,7 @@ export default function ExploreView({
                   </div>
                 );
               })}
-              {assets.length === 0 && (
+              {assets.length === 0 && !isAssetLoading && (
                 <div className="col-span-3 py-20 text-center text-gray-400 font-bold">
                   에셋을 찾을 수 없어요.
                 </div>
@@ -413,7 +493,7 @@ export default function ExploreView({
                   onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)}
                 />
               ))}
-              {frames.length === 0 && (
+              {frames.length === 0 && !isFrameLoading && (
                 <div className="col-span-2 py-20 text-center text-gray-400 font-bold">
                   프레임을 찾을 수 없어요.
                 </div>
@@ -421,10 +501,22 @@ export default function ExploreView({
             </div>
           )}
           
-          {/* 무한 스크롤 관찰 타겟 */}
-          <div ref={observerRef} className="h-10 w-full flex items-center justify-center mt-4 mb-8">
-            {hasMore && <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />}
-          </div>
+          {/* 무한 스크롤 관찰 타겟 및 로딩 인디케이터 */}
+          {((activeMainTab === 'frames' && frameHasMore) || (activeMainTab === 'assets' && assetHasMore)) && (
+            <div ref={observerRef} className="h-20 w-full flex items-center justify-center mt-4 mb-8">
+              {(isFrameLoading || isAssetLoading) && (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-10 h-10 border-4 border-cotton-pink border-t-transparent rounded-full animate-spin" />
+                  <p className="text-xs font-bold text-cotton-pink animate-pulse">불러오는 중...</p>
+                </div>
+              )}
+            </div>
+          )}
+          {((activeMainTab === 'frames' && !frameHasMore && frames.length > 0) || (activeMainTab === 'assets' && !assetHasMore && assets.length > 0)) && (
+            <div className="py-10 text-center text-gray-300 text-xs font-medium">
+              마지막 목록입니다.
+            </div>
+          )}
         </ScrollArea>
       </div>
     </div>
