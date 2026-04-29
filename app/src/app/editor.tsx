@@ -14,6 +14,8 @@ import {
   TEXT_COLORS,
   TEXT_FONTS,
   TEXT_SIZE_DEFAULT_MULTIPLIER,
+  TEXT_SIZE_MAX_MULTIPLIER,
+  TEXT_SIZE_MIN_MULTIPLIER,
   Tool,
 } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
@@ -30,6 +32,7 @@ import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import {
   CreateCanvasOp,
   DrawImageOp,
+  DrawTextOp,
   Operation,
   Preset,
   uid,
@@ -225,6 +228,36 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       rotation: 0,
     });
   };
+
+  // When the user selects an existing drawText element, switch to the text
+  // tool and mirror all of the op's properties into the panel so they can
+  // edit it immediately without having to re-enter every setting.
+  useEffect(() => {
+    const op = preset.operations.find((o) => o.id === selectedId);
+    if (!op || op.op !== 'drawText') return;
+    const textOp = op as DrawTextOp;
+    setTool('text');
+    setTextDraft(textOp.text);
+    setTextColor(textOp.color);
+    setTextStrokeColor(textOp.strokeColor ?? null);
+    if (canvasOp.width > 0) {
+      const multiplier = textOp.fontSize / canvasOp.width;
+      setTextSizeMultiplier(
+        Math.min(TEXT_SIZE_MAX_MULTIPLIER, Math.max(TEXT_SIZE_MIN_MULTIPLIER, multiplier)),
+      );
+    }
+    const matchedFont =
+      TEXT_FONTS.find((f) => {
+        const fam = f.family === 'System' ? undefined : f.family;
+        return fam === textOp.fontFamily && f.weight === String(textOp.weight ?? '600');
+      }) ??
+      TEXT_FONTS.find((f) => {
+        const fam = f.family === 'System' ? undefined : f.family;
+        return fam === textOp.fontFamily;
+      }) ??
+      TEXT_FONTS[0];
+    setTextFontId(matchedFont.id);
+  }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commitDrawing = useDrawingCommit({
     drawRef,
