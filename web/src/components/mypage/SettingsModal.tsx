@@ -72,12 +72,20 @@ export function SettingsModal({
               <li>카카오 계정 식별자</li>
             </ul>
 
-            <p className="font-semibold text-gray-700 mt-3">1.2 서비스 이용 과정에서 자동으로 수집되는 정보</p>
+            <p className="font-semibold text-gray-700 mt-3">1.2 Google 계정 로그인 시</p>
+            <ul className="list-disc pl-4 mt-1 space-y-1">
+              <li>이메일 주소</li>
+              <li>프로필 이름(표시명)</li>
+              <li>프로필 사진 URL</li>
+              <li>Google 계정 식별자(Google account ID)</li>
+            </ul>
+
+            <p className="font-semibold text-gray-700 mt-3">1.3 서비스 이용 과정에서 자동으로 수집되는 정보</p>
             <ul className="list-disc pl-4 mt-1 space-y-1">
               <li>앱 버전, 운영체제 버전, 디바이스 모델 (오류 진단 목적)</li>
             </ul>
 
-            <p className="font-semibold text-gray-700 mt-3">1.3 사용자가 직접 등록하는 콘텐츠</p>
+            <p className="font-semibold text-gray-700 mt-3">1.4 사용자가 직접 등록하는 콘텐츠</p>
             <ul className="list-disc pl-4 mt-1 space-y-1">
               <li>사용자가 제작·업로드하는 프레임(이미지 및 메타데이터)</li>
               <li>프레임에 포함된 사진 및 그래픽 요소</li>
@@ -85,7 +93,7 @@ export function SettingsModal({
               <li>좋아요·북마크·다운로드 기록</li>
             </ul>
 
-            <p className="font-semibold text-gray-700 mt-3">1.4 디바이스 내 로컬 저장 데이터 (서버에 전송되지 않음)</p>
+            <p className="font-semibold text-gray-700 mt-3">1.5 디바이스 내 로컬 저장 데이터 (서버에 전송되지 않음)</p>
             <ul className="list-disc pl-4 mt-1 space-y-1">
               <li>사용자가 촬영한 사진 (앱 내 갤러리)</li>
               <li>로컬 프레임 프리셋</li>
@@ -100,7 +108,7 @@ export function SettingsModal({
                 <div className="flex-1 px-3 py-2">사용 항목</div>
               </div>
               {([
-                ['회원 식별 및 로그인', '카카오 계정 정보'],
+                ['회원 식별 및 로그인', '카카오 / Google 계정 정보'],
                 ['서비스 제공 (프레임 업로드/공유/좋아요)', '사용자 콘텐츠, 활동 기록'],
                 ['서비스 운영 및 품질 개선', '디바이스 정보, 오류 로그'],
                 ['부적절한 콘텐츠 신고 처리', '사용자 식별자, 콘텐츠'],
@@ -148,6 +156,7 @@ export function SettingsModal({
               </div>
               {([
                 ['Kakao Corp.', 'OAuth 로그인 인증'],
+                ['Google LLC', 'OAuth 로그인 인증'],
                 ['Cloudflare, Inc.', '이미지 파일 호스팅 (R2 Object Storage)'],
               ] as const).map(([company, content], i) => (
                 <div key={i} className="flex border-t border-gray-200">
