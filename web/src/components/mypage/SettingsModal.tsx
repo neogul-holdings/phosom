@@ -167,6 +167,7 @@ export function SettingsModal({
                 ['Kakao Corp.', 'OAuth 로그인 인증'],
                 ['Google LLC', 'OAuth 로그인 인증'],
                 ['Cloudflare, Inc.', '이미지 파일 호스팅 (R2 Object Storage)'],
+                ['Runpod Inc.', 'AI 배경 제거 처리 (이미지 일시 전송, 처리 후 즉시 파기)'],
               ] as const).map(([company, content], i) => (
                 <div key={i} className="flex border-t border-gray-200">
                   <div className="flex-1 px-3 py-2 border-r border-gray-200">{company}</div>
