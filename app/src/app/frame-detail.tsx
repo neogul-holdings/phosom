@@ -1,6 +1,5 @@
 import { File, Paths } from 'expo-file-system';
 import { Image as ExpoImage } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
@@ -33,6 +32,7 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { getCanvasOp } from '@/lib/operations';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { deletePreset, packPreset, PRESETS_DIR } from '@/lib/preset';
 
 export default function FrameDetail() {
@@ -199,16 +199,8 @@ export default function FrameDetail() {
 
   const editThumbnail = async () => {
     if (!canEditThumbnail || !resolvedPath || updatingThumbnail) return;
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (res.canceled || !res.assets?.length) return;
-    const newUri = res.assets[0].uri;
+    const newUri = await pickThumbnailFromGallery();
+    if (!newUri) return;
     setUpdatingThumbnail(true);
     try {
       // Repack the existing preset zip with the new thumbnail. The preset

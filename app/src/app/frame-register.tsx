@@ -1,5 +1,4 @@
 import { Image as ExpoImage } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -20,6 +19,7 @@ import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
@@ -32,16 +32,8 @@ export default function FrameRegister() {
   const [busy, setBusy] = useState(false);
 
   const pickThumbnail = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (res.canceled || !res.assets?.length) return;
-    setThumbnailUri(res.assets[0].uri);
+    const uri = await pickThumbnailFromGallery();
+    if (uri) setThumbnailUri(uri);
   };
 
   useEffect(() => {
