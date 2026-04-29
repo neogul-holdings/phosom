@@ -23,7 +23,6 @@ import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
-import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
@@ -114,7 +113,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
-  const [textModalOpen, setTextModalOpen] = useState(false);
   const [textDraft, setTextDraft] = useState('');
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
@@ -208,10 +206,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   };
 
   const commitText = () => {
-    if (!textDraft.trim()) {
-      setTextModalOpen(false);
-      return;
-    }
+    if (!textDraft.trim()) return;
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
     addOpAndSelect({
       op: 'drawText',
@@ -229,7 +224,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       height: canvasOp.height * 0.1,
       rotation: 0,
     });
-    setTextModalOpen(false);
   };
 
   const commitDrawing = useDrawingCommit({
@@ -287,16 +281,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       </Pressable>
 
       <View>
-        <View style={{ height: 150, justifyContent: 'flex-end' }}>
+        <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
           <ToolPanel
             tool={tool}
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={() => {
-              setTextDraft('');
-              setTextModalOpen(true);
-            }}
+            onAddText={commitText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
@@ -308,6 +299,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             drawSize={drawSize}
             setDrawColor={setDrawColor}
             setDrawSize={setDrawSize}
+            textDraft={textDraft}
+            onChangeDraft={setTextDraft}
             textColor={textColor}
             textFontId={textFontId}
             textSizeMultiplier={textSizeMultiplier}
@@ -321,14 +314,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
       </View>
-
-      <TextModal
-        visible={textModalOpen}
-        draft={textDraft}
-        onChangeDraft={setTextDraft}
-        onCancel={() => setTextModalOpen(false)}
-        onCommit={commitText}
-      />
 
       <StickerCreatorModal
         visible={stickerCreator.open}

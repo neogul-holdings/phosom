@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import {
   TEXT_COLORS,
@@ -16,6 +16,8 @@ import { toolStyles } from './toolStyles';
 
 type Props = {
   onAddText: () => void;
+  textDraft: string;
+  onChangeDraft: (s: string) => void;
   textColor: string;
   textFontId: string;
   textSizeMultiplier: number;
@@ -28,6 +30,8 @@ type Props = {
 
 export function TextTool({
   onAddText,
+  textDraft,
+  onChangeDraft,
   textColor,
   textFontId,
   textSizeMultiplier,
@@ -39,7 +43,24 @@ export function TextTool({
 }: Props) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={toolStyles.label}>텍스트</Text>
+      <TextInput
+        value={textDraft}
+        onChangeText={onChangeDraft}
+        onSubmitEditing={onAddText}
+        returnKeyType="done"
+        placeholder="텍스트를 입력하세요"
+        placeholderTextColor={ThemeA.muted}
+        style={{
+          backgroundColor: ThemeA.card,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: ThemeA.line,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          color: ThemeA.ink,
+          fontSize: 14,
+        }}
+      />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
           {TEXT_FONTS.map((f) => {

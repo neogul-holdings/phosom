@@ -27,6 +27,8 @@ type Props = {
   drawSize: number;
   setDrawColor: (c: string) => void;
   setDrawSize: (s: number) => void;
+  textDraft: string;
+  onChangeDraft: (s: string) => void;
   textColor: string;
   textFontId: string;
   textSizeMultiplier: number;
@@ -54,6 +56,8 @@ export function ToolPanel({
   drawSize,
   setDrawColor,
   setDrawSize,
+  textDraft,
+  onChangeDraft,
   textColor,
   textFontId,
   textSizeMultiplier,
@@ -70,6 +74,8 @@ export function ToolPanel({
       {tool === 'text' && (
         <TextTool
           onAddText={onAddText}
+          textDraft={textDraft}
+          onChangeDraft={onChangeDraft}
           textColor={textColor}
           textFontId={textFontId}
           textSizeMultiplier={textSizeMultiplier}
