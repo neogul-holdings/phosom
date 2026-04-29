@@ -27,7 +27,7 @@
 - **Native:** Kotlin, Jetpack Compose, ONNX Runtime (On-device AI)
 
 ### Backend
-- **Core:** Java 17, Spring Boot 3.x, Spring Data JPA
+- **Core:** Java 21, Spring Boot 3.x, Spring Data JPA
 - **Database:** PostgreSQL (JSONB 활용), Redis
 - **Infra:** AWS S3, Runpod (AI Background Removal Server)
 
