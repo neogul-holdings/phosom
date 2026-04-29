@@ -90,12 +90,12 @@ export function SettingsModal({
               <li>사용자가 제작·업로드하는 프레임(이미지 및 메타데이터)</li>
               <li>프레임에 포함된 사진 및 그래픽 요소</li>
               <li>프레임 이름, 설명, 태그</li>
+              <li>촬영 후 저장한 사진 (서버에 업로드됩니다)</li>
               <li>좋아요·북마크·다운로드 기록</li>
             </ul>
 
             <p className="font-semibold text-gray-700 mt-3">1.5 디바이스 내 로컬 저장 데이터 (서버에 전송되지 않음)</p>
             <ul className="list-disc pl-4 mt-1 space-y-1">
-              <li>사용자가 촬영한 사진 (앱 내 갤러리)</li>
               <li>로컬 프레임 프리셋</li>
               <li>사용자 스티커</li>
               <li>책갈피 목록 (서버 동기화 옵션 사용 시 제외)</li>
@@ -131,6 +131,7 @@ export function SettingsModal({
                 ['회원 정보', '회원 탈퇴 시까지. 탈퇴 시 30일 이내 파기'],
                 ['사용자 업로드 콘텐츠', '사용자가 직접 삭제 또는 회원 탈퇴 시'],
                 ['서비스 이용 기록 (좋아요·북마크)', '회원 탈퇴 시까지'],
+                ['탈퇴 후 닉네임', '30일간 재사용 불가 (동일 닉네임 도용 방지)'],
                 ['법령상 보존 필요 정보', '관련 법령에서 정한 기간'],
               ] as const).map(([data, period], i) => (
                 <div key={i} className="flex border-t border-gray-200">
@@ -171,7 +172,7 @@ export function SettingsModal({
             <p className="mt-1">사용자는 언제든지 다음 권리를 행사할 수 있습니다:</p>
             <ul className="list-disc pl-4 mt-2 space-y-2">
               <li><span className="font-semibold">개인정보 열람·정정·삭제:</span> 앱 내 마이페이지에서 직접 가능, 또는 아래 연락처로 요청</li>
-              <li><span className="font-semibold">회원 탈퇴 (계정 삭제):</span> 앱 내 마이페이지 → 설정 → 회원탈퇴. 탈퇴 시 업로드한 콘텐츠를 포함한 모든 개인정보가 30일 이내 영구 삭제됩니다.</li>
+              <li><span className="font-semibold">회원 탈퇴 (계정 삭제):</span> 앱 내 마이페이지 → 설정 → 회원탈퇴. 탈퇴 시 업로드한 콘텐츠를 포함한 모든 개인정보가 30일 이내 영구 삭제됩니다. 단, 닉네임은 도용 방지를 위해 탈퇴 후 30일간 재사용이 제한됩니다.</li>
               <li><span className="font-semibold">처리 정지 요청:</span> 아래 연락처로 요청</li>
             </ul>
 
