@@ -127,7 +127,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const bottomPanelStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -keyboard.height.value }],
   }));
-  const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
+  const { preset, setPreset, replacePreset, pushHistory, undo, redo, canUndo, canRedo } =
+    usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
@@ -145,7 +146,12 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const canvasOp = preset.operations[0] as CreateCanvasOp;
 
-  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+  // While the user is mid-edit on a text element, route mutations through
+  // replacePreset so each keystroke (and any panel tweak made during the
+  // edit) does not push its own undo entry. The single anchor entry was
+  // already recorded when the edit session started.
+  const activeSetter = editingId ? replacePreset : setPreset;
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(activeSetter);
   const addOpAndSelect = (op: Operation) => {
     addOp(op);
     setSelectedId(op.id);
@@ -322,7 +328,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                 }}
                 onChangeOp={updateOp}
                 editingId={editingId}
-                onEnterEdit={(id) => setEditingId(id)}
+                onEnterEdit={(id) => {
+                  pushHistory();
+                  setEditingId(id);
+                }}
                 maxWidth={w}
                 maxHeight={h}
                 canCropSelected={selectedOp?.op === 'drawImage'}
