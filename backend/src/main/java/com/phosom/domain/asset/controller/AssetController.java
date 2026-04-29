@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,7 @@ public class AssetController {
 
     @Operation(summary = "전체 공개 에셋 목록 조회")
     @GetMapping
-    public ApiResponse<Page<AssetResponse>> getPublicAssets(
+    public ApiResponse<Slice<AssetResponse>> getPublicAssets(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
@@ -46,7 +47,7 @@ public class AssetController {
             description = "지정한 카테고리 이름에 속한 공개 에셋을 페이지로 조회한다."
     )
     @GetMapping("/tags")
-    public ApiResponse<Page<AssetResponse>> getAssetsByTag(
+    public ApiResponse<Slice<AssetResponse>> getAssetsByTag(
             @RequestParam String name,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
@@ -59,7 +60,7 @@ public class AssetController {
             description = "제목 또는 제작자 닉네임으로 검색 한다"
     )
     @GetMapping("/search")
-    public ApiResponse<Page<AssetResponse>> searchAssets(
+    public ApiResponse<Slice<AssetResponse>> searchAssets(
             @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
             @RequestParam String keyword,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,

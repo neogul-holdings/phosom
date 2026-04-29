@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -31,7 +32,7 @@ public class FrameController {
 
     @Operation(summary = "전체 공개 프레임 목록 조회")
     @GetMapping
-    public ApiResponse<Page<FrameResponse>> getFrames(
+    public ApiResponse<Slice<FrameResponse>> getFrames(
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
@@ -40,7 +41,7 @@ public class FrameController {
 
     @Operation(summary = "태그별 프레임 목록 조회", description = "카테고리명으로 필터링한 공개 프레임 목록을 반환한다.")
     @GetMapping("/tags")
-    public ApiResponse<Page<FrameResponse>> getFramesByTag(
+    public ApiResponse<Slice<FrameResponse>> getFramesByTag(
             @RequestParam String name,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
@@ -52,7 +53,7 @@ public class FrameController {
             summary = "프레임 검색",
             description = "제목 또는 제작자 닉네임으로 부분 일치 검색한다.")
     @GetMapping("/search")
-    public ApiResponse<Page<FrameResponse>> searchFrames(
+    public ApiResponse<Slice<FrameResponse>> searchFrames(
             @RequestParam String keyword,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {

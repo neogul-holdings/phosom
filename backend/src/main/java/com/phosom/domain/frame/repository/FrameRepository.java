@@ -4,6 +4,7 @@ import com.phosom.domain.frame.entity.Frame;
 import com.phosom.global.type.PublicStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,7 +16,7 @@ import java.util.UUID;
 public interface FrameRepository extends JpaRepository<Frame, Long> {
 
     @EntityGraph(attributePaths = "creator")
-    Page<Frame> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
+    Slice<Frame> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
 
     @EntityGraph(attributePaths = "creator")
     @Query(value = """
@@ -23,14 +24,8 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
             JOIN FrameCategory fc ON fc.frame = f
             WHERE fc.category.name = :tag
               AND f.isPublic = :status
-            """,
-            countQuery = """
-            SELECT COUNT(f) FROM Frame f
-            JOIN FrameCategory fc ON fc.frame = f
-            WHERE fc.category.name = :tag
-              AND f.isPublic = :status
             """)
-    Page<Frame> findByTag(@Param("tag") String tag,
+    Slice<Frame> findByTag(@Param("tag") String tag,
                           @Param("status") PublicStatus status,
                           Pageable pageable);
 
@@ -50,15 +45,8 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
         WHERE (LOWER(f.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
           AND f.isPublic = :status
-        """,
-            countQuery = """
-        SELECT COUNT(f) FROM Frame f
-        JOIN f.creator u
-        WHERE (LOWER(f.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
-               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
-          AND f.isPublic = :status
         """)
-    Page<Frame> searchByKeyword(@Param("keyword") String keyword,
+    Slice<Frame> searchByKeyword(@Param("keyword") String keyword,
                                 @Param("status") PublicStatus status,
                                 Pageable pageable);
 
