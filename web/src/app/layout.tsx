@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Toaster } from "sonner";
 import "./globals.css";
 import { AuthInitializer } from "@/providers/AuthInitializer";
 import { QueryProvider } from "@/providers/QueryProvider";
@@ -32,6 +33,7 @@ export default function RootLayout({
       >
         <QueryProvider>
           <AuthInitializer>{children}</AuthInitializer>
+          <Toaster position="top-center" richColors />
         </QueryProvider>
       </body>
     </html>

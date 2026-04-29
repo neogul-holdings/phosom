@@ -59,11 +59,15 @@ export default function App() {
   const [likedFrames, setLikedFrames] = useState<number[]>([]);
   const [savedAssetIds, setSavedAssetIds] = useState<number[]>([]);
 
-  // 로그아웃 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화
+  // 로그아웃/탈퇴 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화 +
+  // 인증 필요 뷰에 머물러 있다면 홈으로 이동시켜 잔존 컴포넌트의 me 재호출(401) 방지
   useEffect(() => {
     if (!isAuthenticated) {
       setLikedFrames([]);
       setSavedAssetIds([]);
+      setCurrentView((prev) =>
+        prev === 'mypage' || prev === 'manage-frames' ? 'home' : prev,
+      );
     }
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);

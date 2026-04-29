@@ -2,8 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { authApi } from '@/lib/api/auth';
+import { usersApi } from '@/lib/api/users';
 import { useAuthStore } from '@/store/auth';
 
 export function useAuth() {
@@ -30,11 +32,23 @@ export function useAuth() {
       clearAuth();
       queryClient.clear();
       router.replace('/');
+      toast.success('로그아웃되었어요');
     }
+  };
+
+  // 탈퇴 실패는 호출부에서 처리해야 하므로 logout과 달리 catch하지 않음.
+  // 성공 시에만 클라이언트 상태 정리 (실패한 사용자는 로그인 상태 유지).
+  const withdraw = async () => {
+    await usersApi.withdraw();
+    clearAuth();
+    queryClient.clear();
+    router.replace('/');
+    toast.success('회원 탈퇴가 완료되었어요');
   };
 
   return {
     ...state,
     logout,
+    withdraw,
   };
 }

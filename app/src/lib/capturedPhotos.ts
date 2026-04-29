@@ -2,11 +2,11 @@
 // camera session. The image file lives under documentDirectory/captured-photos/
 // and its metadata lives in SQLite (captured_photos table).
 
-import * as FileSystem from 'expo-file-system/legacy';
+import { Directory, File, Paths } from 'expo-file-system';
 
 import { getDb } from './db';
 
-const DIR = FileSystem.documentDirectory + 'captured-photos/';
+const DIR = Paths.document.uri + 'captured-photos/';
 
 export type CapturedPhotoRecord = {
   id: string;
@@ -17,9 +17,9 @@ export type CapturedPhotoRecord = {
   uri: string;
 };
 
-async function ensureDir() {
-  const info = await FileSystem.getInfoAsync(DIR);
-  if (!info.exists) await FileSystem.makeDirectoryAsync(DIR, { intermediates: true });
+function ensureDir() {
+  const dir = new Directory(DIR);
+  if (!dir.exists) dir.create({ intermediates: true });
 }
 
 function makeId(): string {
@@ -57,11 +57,11 @@ function rowToRecord(row: Row): CapturedPhotoRecord {
 
 /** Copy a captured composite into app storage and insert metadata. */
 export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhotoRecord> {
-  await ensureDir();
+  ensureDir();
   const id = makeId();
   const ext = guessExt(input.sourceUri);
   const dest = `${DIR}${id}.${ext}`;
-  await FileSystem.copyAsync({ from: input.sourceUri, to: dest });
+  new File(input.sourceUri).copy(new File(dest));
 
   const record: CapturedPhotoRecord = {
     id,
@@ -99,7 +99,8 @@ export async function deleteCapturedPhoto(id: string): Promise<void> {
     id,
   );
   if (row?.uri) {
-    await FileSystem.deleteAsync(row.uri, { idempotent: true });
+    const f = new File(row.uri);
+    if (f.exists) f.delete();
   }
   await db.runAsync('DELETE FROM captured_photos WHERE id = ?', id);
 }

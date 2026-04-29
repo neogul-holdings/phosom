@@ -1,0 +1,7 @@
+.gradle
+build
+postgres_data
+.env
+.git
+.gitignore
+README.md

@@ -7,8 +7,9 @@
 // heals divergences (e.g. files that appeared without going through our
 // API, or rows whose files have been deleted out-of-band).
 
+import { Preset } from './operations';
 import { getDb } from './db';
-import { LoadedPreset, listPresets, loadPreset } from './preset';
+import { LoadedPreset, listPresets, loadPreset, writeThumbnailToCache } from './preset';
 
 export type PresetIndexEntry = {
   presetPath: string;
@@ -41,10 +42,37 @@ function rowToEntry(row: Row): PresetIndexEntry {
     updatedAt: row.updated_at,
   };
 }
+
 /** Insert or replace the index row for a preset, using a freshly loaded copy. */
 export async function indexPreset(presetPath: string, loaded?: LoadedPreset): Promise<void> {
   const l = loaded ?? (await loadPreset(presetPath));
-  const meta = l.preset.meta;
+  await writeIndexRow(presetPath, l.preset, l.thumbnailUri);
+}
+
+/**
+ * Light variant of {@link indexPreset} for callers that already hold the
+ * decoded preset and (optionally) the thumbnail bytes. Skips re-opening
+ * the zip and extracting every asset — only the thumbnail is written so
+ * the mypage grid can render it.
+ */
+export async function indexPresetMeta(
+  presetPath: string,
+  preset: Preset,
+  thumbnailBytes?: Uint8Array,
+): Promise<void> {
+  let thumbnailUri: string | undefined;
+  if (thumbnailBytes && preset.meta.thumbnail) {
+    thumbnailUri = writeThumbnailToCache(preset.meta.id, preset.meta.thumbnail, thumbnailBytes);
+  }
+  await writeIndexRow(presetPath, preset, thumbnailUri);
+}
+
+async function writeIndexRow(
+  presetPath: string,
+  preset: Preset,
+  thumbnailUri: string | undefined,
+): Promise<void> {
+  const meta = preset.meta;
   const db = await getDb();
   await db.runAsync(
     `INSERT OR REPLACE INTO preset_index
@@ -55,7 +83,7 @@ export async function indexPreset(presetPath: string, loaded?: LoadedPreset): Pr
     meta.name,
     meta.description ?? null,
     meta.author ?? null,
-    l.thumbnailUri ?? null,
+    thumbnailUri ?? null,
     meta.updatedAt ?? Date.now(),
     Date.now(),
   );
@@ -101,5 +129,7 @@ export async function reconcileIndex(): Promise<PresetIndexEntry[]> {
   // Add missing rows.
   const missing = paths.filter((p) => !indexed.has(p));
   await Promise.allSettled(missing.map((p) => indexPreset(p)));
+
   return listIndexedPresets();
 }
+

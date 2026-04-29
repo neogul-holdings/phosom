@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Frame } from '@/api/frames';
+import type { Frame } from '@/online';
 import { Icon } from '@/components/Icon';
 import { Radii, ThemeA } from '@/constants/theme';
 

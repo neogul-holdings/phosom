@@ -15,14 +15,13 @@ Backend for the Phosom frame-sharing app. Spring Boot 4 + Java 17 + PostgreSQL.
 # 1. Fill in secrets
 cp .env.example .env  # then edit
 
-# 2. Start Postgres (creates ./postgres_data on first run)
+# 2. Start Postgres and the Spring Boot server
 docker compose --env-file .env up -d
-
-# 3. Boot the server
-./gradlew bootRun
 ```
 
-Stop Postgres with `docker compose down`. Data survives across restarts in `./postgres_data`.
+The API is exposed on `SERVER_PORT` (default `8080`). Stop services with
+`docker compose down`. Postgres data survives across restarts in
+`./postgres_data`.
 
 ## Configuration
 

@@ -11,10 +11,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { deleteFrame, listMyFrames, type Frame } from '@/api/frames';
-import { signOut, useCurrentUser } from '@/api/session';
-import { Icon } from '@/components/Icon';
+import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { deletePreset } from '@/lib/preset';
+import {
+  deleteFrame,
+  OfflineBanner,
+  signOut,
+  useCurrentUser,
+  useInfiniteMyFrames,
+  useOnlineStatus,
+  type Frame,
+} from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { BookmarksTab } from '@/components/mypage/BookmarksTab';
 import { FramesTab } from '@/components/mypage/FramesTab';
 import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage/MypageTabs';
@@ -24,7 +33,7 @@ import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
-import { importPreset, loadPreset } from '@/lib/preset';
+import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
@@ -41,7 +50,9 @@ export default function MyPage() {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
-  const [myFrames, setMyFrames] = useState<Frame[] | null>(null);
+  const online = useOnlineStatus();
+  const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
+  const myFrames = myFramesState.items;
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
@@ -49,13 +60,13 @@ export default function MyPage() {
 
   const reloadLocalFrames = useCallback(async () => {
     const entries = await reconcileIndex();
-    setLocalFrames(
-      entries.map((e) => ({
-        presetPath: e.presetPath,
-        name: e.name,
-        thumbnailUri: e.thumbnailUri,
-      })),
-    );
+    const next = entries.map((e) => ({
+      presetPath: e.presetPath,
+      name: e.name,
+      thumbnailUri: e.thumbnailUri,
+    }));
+    setLocalFrames(next);
+    return next;
   }, []);
 
   const handleImportPreset = useCallback(async () => {
@@ -74,10 +85,10 @@ export default function MyPage() {
         return;
       }
       const path = await importPreset(asset.uri);
-      await reloadLocalFrames();
+      const entries = await reloadLocalFrames();
       setTab('frames');
-      const loaded = await loadPreset(path);
-      Alert.alert('가져오기 완료', `"${loaded.preset.meta.name}" 프레임이 추가되었어요.`);
+      const importedName = entries.find((e) => e.presetPath === path)?.name ?? '프레임';
+      Alert.alert('가져오기 완료', `"${importedName}" 프레임이 추가되었어요.`);
     } catch (e: any) {
       Alert.alert('가져오기 실패', e?.message ?? '알 수 없는 오류');
     } finally {
@@ -90,48 +101,44 @@ export default function MyPage() {
       reloadLocalFrames();
       listCapturedPhotos().then(setPhotos);
       listBookmarkedFrames().then(setBookmarks);
-      if (user) {
-        // Server frames owned by the caller. A failure (token expired,
-        // offline) falls back to the local list rather than blanking the tab.
-        listMyFrames({ size: 50 })
-          .then((p) => setMyFrames(p.items))
-          .catch((err) => {
-            console.warn('mypage: mine fetch failed', err);
-            setMyFrames(null);
-          });
-      } else {
-        setMyFrames(null);
-      }
-    }, [reloadLocalFrames, user]),
+      // The server-frame list is owned by useInfiniteMyFrames; refresh it
+      // here so deletions / new uploads from elsewhere surface on focus.
+      if (user && online) myFramesState.refresh();
+    }, [reloadLocalFrames, user, online, myFramesState.refresh]),
   );
 
   const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
     router.push({ pathname: '/frame-detail', params });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
-    Alert.alert(
-      '프레임 삭제',
-      `"${frame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: async () => {
-            // Optimistic drop — if the server rejects we refetch to restore.
-            setMyFrames((prev) => (prev ? prev.filter((f) => f.id !== frame.id) : prev));
-            try {
-              await deleteFrame(frame.id);
-            } catch (e: any) {
-              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-              listMyFrames({ size: 50 })
-                .then((p) => setMyFrames(p.items))
-                .catch(() => {});
-            }
-          },
-        },
-      ],
-    );
+    confirmDeleteFrame({
+      name: frame.name,
+      onDelete: async () => {
+        // Optimistic drop — if the server rejects we refresh to restore.
+        myFramesState.remove(frame.id);
+        try {
+          await deleteFrame(frame.id);
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+          myFramesState.refresh();
+        }
+      },
+    });
+  };
+
+  const confirmDeleteLocalFrame = (frame: { presetPath: string; name: string }) => {
+    confirmDeleteFrame({
+      name: frame.name,
+      onDelete: async () => {
+        setLocalFrames((prev) => prev.filter((f) => f.presetPath !== frame.presetPath));
+        try {
+          await deletePreset(frame.presetPath);
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+          reloadLocalFrames();
+        }
+      },
+    });
   };
 
   return (
@@ -143,17 +150,26 @@ export default function MyPage() {
         <View style={styles.topBar}>
           <Text style={styles.title}>마이페이지</Text>
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            <Pressable
-              style={styles.iconBtn}
+            <RoundIconButton
+              icon="download"
               onPress={handleImportPreset}
               disabled={importing}
-              accessibilityLabel="프레임 가져오기">
-              <Icon name="download" size={18} color={importing ? ThemeA.muted : ThemeA.ink} />
-            </Pressable>
-            <Pressable
-              style={styles.iconBtn}
+              accessibilityLabel="프레임 가져오기"
+              color={importing ? ThemeA.muted : ThemeA.ink}
+              iconSize={18}
+            />
+            <RoundIconButton
+              icon={user ? 'settings' : 'user'}
+              accessibilityLabel={user ? '로그아웃' : '로그인'}
+              iconSize={18}
+              disabled={!user && !online}
+              color={!user && !online ? ThemeA.muted : ThemeA.ink}
               onPress={() => {
                 if (!user) {
+                  if (!online) {
+                    Alert.alert('오프라인', '연결되면 로그인할 수 있어요.');
+                    return;
+                  }
                   router.push('/login');
                   return;
                 }
@@ -162,16 +178,16 @@ export default function MyPage() {
                   { text: '로그아웃', style: 'destructive', onPress: () => signOut() },
                 ]);
               }}
-              accessibilityLabel={user ? '로그아웃' : '로그인'}>
-              <Icon name={user ? 'settings' : 'user'} size={18} color={ThemeA.ink} />
-            </Pressable>
+            />
           </View>
         </View>
+
+        {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <ProfileCard
             user={user}
-            frameCount={myFrames?.length ?? 0}
+            frameCount={(myFrames?.length ?? 0) + localFrames.length}
             bookmarkCount={bookmarks.length}
             photoCount={photos.length}
           />
@@ -179,7 +195,7 @@ export default function MyPage() {
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <StatsRow
-            frameCount={myFrames?.length ?? localFrames.length}
+            frameCount={(myFrames?.length ?? 0) + localFrames.length}
             bookmarkCount={bookmarks.length}
             photoCount={photos.length}
           />
@@ -192,10 +208,10 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              hasUser={!!user}
               onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
               onOpenLocal={(f) => openFrameDetail({ presetPath: f.presetPath })}
               onLongPressServer={confirmDeleteMyFrame}
+              onLongPressLocal={confirmDeleteLocalFrame}
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
@@ -227,16 +243,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { fontSize: 22, fontWeight: '700', color: ThemeA.ink, letterSpacing: -0.5 },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   grid: {
     paddingHorizontal: Spacing.five,
     paddingTop: Spacing.four,
