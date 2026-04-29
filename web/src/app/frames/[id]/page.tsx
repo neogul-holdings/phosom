@@ -20,9 +20,9 @@ export default function FrameDetailPage() {
 
   useEffect(() => {
     if (!id) return;
-    
+
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id as string);
-    const fetchUrl = isUUID ? `/api/v1/frames/shared/${id}` : `/api/v1/frames/${id}`;
+    const fetchUrl = isUUID ? `/frames/shared/${id}` : `/frames/${id}`;
 
     // Fetch frame detail (handles both FrameDetailResponse and FrameShareResponse)
     fetchApi<any>(fetchUrl)
@@ -113,9 +113,9 @@ export default function FrameDetailPage() {
           <button onClick={handleBack} className="p-2 -ml-2 text-gray-500 hover:text-raccoon-dark transition-colors rounded-full bg-white/50 shadow-sm border border-gray-100 relative z-10">
             <ChevronLeft size={24} />
           </button>
-          
+
           {/* 포솜 로고 + 타이틀 (수학적 진정한 중앙 정렬) */}
-          <div 
+          <div
             className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-pointer active:scale-95 transition-transform"
             onClick={() => router.push('/')}
           >
@@ -125,19 +125,19 @@ export default function FrameDetailPage() {
                 <span className="text-cotton-pink">솜</span>
               </h1>
               {/* 이미지의 너비가 중앙 정렬에 영향을 미치지 않도록 absolute 처리 (글자 우측에 부착) */}
-              <img 
-                src="/logo.png" 
-                alt="logo" 
-                className="absolute left-full top-1/2 -translate-y-1/2 ml-0.5 w-[22px] h-[22px] object-contain mt-0.5" 
+              <img
+                src="/logo.png"
+                alt="logo"
+                className="absolute left-full top-1/2 -translate-y-1/2 ml-0.5 w-[22px] h-[22px] object-contain mt-0.5"
               />
             </div>
           </div>
 
-          <div className="w-10 relative z-10" /> 
+          <div className="w-10 relative z-10" />
         </header>
 
         {/* Content */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col items-center px-6 pt-4 space-y-6"
@@ -146,7 +146,7 @@ export default function FrameDetailPage() {
           <div className="w-full aspect-[3/4] max-w-[280px] bg-white rounded-[32px] p-2.5 shadow-xl shadow-gray-200/50 border border-gray-100 relative">
             <div className="absolute inset-0 bg-gradient-to-tr from-cotton-pink/5 via-transparent to-cotton-blue/5 rounded-[32px]" />
             <div className="relative w-full h-full rounded-[24px] overflow-hidden bg-gray-50">
-              <img 
+              <img
                 src={frame.imageUrl || frame.thumbnailUrl || frame.image}
                 alt={frame.title || frame.name}
                 className="w-full h-full object-cover"
@@ -166,7 +166,7 @@ export default function FrameDetailPage() {
                   {frame.title || frame.name}
                 </h1>
               </div>
-              <button 
+              <button
                 onClick={handleShare}
                 className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100"
               >
@@ -177,10 +177,10 @@ export default function FrameDetailPage() {
             <div className="flex items-center gap-3 py-4 border-y border-gray-50">
               <div className="w-11 h-11 rounded-full bg-gray-100 overflow-hidden border border-gray-200 shrink-0 shadow-inner flex items-center justify-center text-gray-400">
                 {frame.creator?.profileImageUrl ? (
-                  <img 
-                    src={frame.creator.profileImageUrl} 
-                    alt="creator" 
-                    className="w-full h-full object-cover" 
+                  <img
+                    src={frame.creator.profileImageUrl}
+                    alt="creator"
+                    className="w-full h-full object-cover"
                   />
                 ) : (
                   <User size={24} />
@@ -201,7 +201,7 @@ export default function FrameDetailPage() {
 
       {/* Floating Action Bar */}
       <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-white via-white/95 to-transparent pt-12 z-50">
-        <Button 
+        <Button
           onClick={handleUseFrame}
           className="w-full py-6 rounded-2xl font-bold text-[15px] cotton-gradient text-white shadow-xl shadow-cotton-pink/20 flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform active:scale-95 border-none"
         >

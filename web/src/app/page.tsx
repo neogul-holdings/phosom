@@ -121,7 +121,7 @@ export default function App() {
       const searchParams = new URLSearchParams(window.location.search);
       const useFrameId = searchParams.get('use_frame_id');
       if (useFrameId) {
-        fetchApi<any>(`/api/v1/frames/${useFrameId}`)
+        fetchApi<any>(`/frames/${useFrameId}`)
           .then(res => {
             const frame = res?.data || res || {};
             setSavedFrame({
@@ -164,7 +164,7 @@ export default function App() {
       return;
     }
     const isLiking = !savedAssetIds.includes(id);
-    
+
     // Optimistic Update
     setSavedAssetIds(prev =>
       isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
@@ -172,9 +172,9 @@ export default function App() {
 
     try {
       if (isLiking) {
-        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'POST' });
+        await fetchApi(`/assets/${id}/likes`, { method: 'POST' });
       } else {
-        await fetchApi(`/api/v1/assets/${id}/likes`, { method: 'DELETE' });
+        await fetchApi(`/assets/${id}/likes`, { method: 'DELETE' });
       }
     } catch (err) {
       console.error("Failed to toggle asset like", err);
@@ -210,9 +210,9 @@ export default function App() {
 
     try {
       if (isLiking) {
-        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'POST' });
+        await fetchApi(`/frames/${id}/likes`, { method: 'POST' });
       } else {
-        await fetchApi(`/api/v1/frames/${id}/likes`, { method: 'DELETE' });
+        await fetchApi(`/frames/${id}/likes`, { method: 'DELETE' });
       }
     } catch (err) {
       console.error("Failed to toggle frame like", err);
@@ -250,27 +250,27 @@ export default function App() {
   const renderView = () => {
     switch (currentView) {
       case 'landing': return (
-        <LandingView 
-          onStart={() => setCurrentView('home')} 
+        <LandingView
+          onStart={() => setCurrentView('home')}
         />
       );
       case 'home': return (
-        <HomeView 
-          onStartEditor={() => handleViewChange('editor')} 
+        <HomeView
+          onStartEditor={() => handleViewChange('editor')}
           onUseFrame={(frame) => {
-            setSavedFrame({ 
+            setSavedFrame({
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
-              type: { 
-                id: 'polaroid-standard', 
-                name: frame.name, 
-                ratio: 1.2, 
+              type: {
+                id: 'polaroid-standard',
+                name: frame.name,
+                ratio: 1.2,
                 slots: 1,
                 paddingX: 0.08,
                 paddingY: 0.08,
                 footer: 0.22,
                 category: 'polaroid'
-              } 
+              }
             });
             setCurrentView('camera');
           }}
@@ -295,69 +295,69 @@ export default function App() {
           syncLikedFrames={syncLikedFrames}
           syncLikedAssets={syncLikedAssets}
           onUseFrame={(frame) => {
-            setSavedFrame({ 
+            setSavedFrame({
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
-              type: { 
-                id: 'polaroid-standard', 
-                name: frame.name, 
-                ratio: 1.2, 
+              type: {
+                id: 'polaroid-standard',
+                name: frame.name,
+                ratio: 1.2,
                 slots: 1,
                 paddingX: 0.08,
                 paddingY: 0.08,
                 footer: 0.22,
                 category: 'polaroid'
-              } 
+              }
             });
             setCurrentView('camera');
           }}
         />
       );
       case 'editor': return (
-        <EditorView 
+        <EditorView
           shots={lastShots}
           onBack={() => {
             const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
             setEditorInitialAction(null);
             setCurrentView(returnView);
-          }} 
+          }}
           onSaveFrame={(frameData) => {
             setSavedFrame(frameData);
             setEditorInitialAction(null);
             setCurrentView('camera');
-          }} 
+          }}
           initialAction={editorInitialAction}
         />
       );
       case 'camera': return (
-        <CameraView 
-          frameData={savedFrame} 
+        <CameraView
+          frameData={savedFrame}
           onComplete={(shots) => {
             setLastShots(shots);
             // Optionally could go to editor or home, usually home with success
             setCurrentView('home');
           }}
-          onBack={() => setCurrentView('home')} 
+          onBack={() => setCurrentView('home')}
         />
       );
       case 'mypage': return (
-        <MyPageView 
+        <MyPageView
           likedFrames={likedFrames}
           toggleLike={toggleLike}
           onUseFrame={(frame) => {
-            setSavedFrame({ 
+            setSavedFrame({
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
               backgroundColor: '#FFFFFF',
-              type: { 
-                id: 'polaroid-standard', 
-                name: frame.name, 
-                ratio: 1.2, 
+              type: {
+                id: 'polaroid-standard',
+                name: frame.name,
+                ratio: 1.2,
                 slots: 1,
                 paddingX: 0.08,
                 paddingY: 0.08,
                 footer: 0.22,
                 category: 'polaroid'
-              } 
+              }
             });
             setCurrentView('camera');
           }}
@@ -372,9 +372,9 @@ export default function App() {
         <ManageFramesView onBack={() => setCurrentView('mypage')} />
       );
       default: return (
-        <HomeView 
-          onStartEditor={() => handleViewChange('editor')} 
-          onUseFrame={() => {}} 
+        <HomeView
+          onStartEditor={() => handleViewChange('editor')}
+          onUseFrame={() => { }}
           onExplore={(category) => {
             setExploreCategory(category);
             handleViewChange('explore');
@@ -405,26 +405,26 @@ export default function App() {
 
       {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
         <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 py-4 flex justify-around items-center z-50 safe-area-bottom shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
-          <NavButton 
-            active={currentView === 'home'} 
+          <NavButton
+            active={currentView === 'home'}
             onClick={() => handleViewChange('home')}
             icon={<HomeIcon active={currentView === 'home'} />}
             label="홈"
           />
-          <NavButton 
-            active={currentView === 'explore'} 
+          <NavButton
+            active={currentView === 'explore'}
             onClick={() => handleViewChange('explore')}
             icon={<SearchIcon active={currentView === 'explore'} />}
             label="탐색"
           />
-          <NavButton 
-            active={(currentView as string) === 'editor'} 
+          <NavButton
+            active={(currentView as string) === 'editor'}
             onClick={() => handleViewChange('editor')}
             icon={<EditorIcon active={(currentView as string) === 'editor'} />}
             label="제작"
           />
-          <NavButton 
-            active={currentView === 'mypage'} 
+          <NavButton
+            active={currentView === 'mypage'}
             onClick={() => handleViewChange('mypage')}
             icon={<UserIcon active={currentView === 'mypage'} />}
             label="마이"
@@ -435,7 +435,7 @@ export default function App() {
       <AnimatePresence>
         {showLoginModal && (
           <div className="absolute inset-0 z-[100] flex items-center justify-center p-6">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -455,16 +455,16 @@ export default function App() {
                   </div>
                   <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>
                   <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
-                    제작하기와 마이페이지 기능은<br/>로그인 후 이용하실 수 있습니다.
+                    제작하기와 마이페이지 기능은<br />로그인 후 이용하실 수 있습니다.
                   </p>
                   <div className="flex flex-col gap-3 w-full">
-                    <button 
+                    <button
                       onClick={() => setLoginModalView('methods')}
                       className="w-full py-4 cotton-gradient text-white rounded-xl font-bold shadow-xl transition-transform active:scale-95"
                     >
                       로그인하기
                     </button>
-                    <button 
+                    <button
                       onClick={() => setShowLoginModal(false)}
                       className="w-full py-4 bg-white/50 text-gray-400 rounded-xl font-bold transition-colors hover:bg-white/80"
                     >
@@ -475,12 +475,12 @@ export default function App() {
               ) : (
                 <>
                   <div className="w-full flex justify-start mb-4">
-                    <button 
+                    <button
                       onClick={() => setLoginModalView('prompt')}
                       className="p-2 text-gray-400 hover:text-raccoon-dark transition-colors"
                     >
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </button>
                   </div>
@@ -501,7 +501,7 @@ export default function App() {
                       className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
                     >
                       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E"/>
+                        <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E" />
                       </svg>
                       <span className="text-[#3C1E1E] text-sm">카카오로 시작하기</span>
                     </button>
@@ -549,7 +549,7 @@ export default function App() {
 
 function NavButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
   return (
-    <button 
+    <button
       onClick={onClick}
       className={cn(
         "flex flex-col items-center gap-1.5 transition-all duration-300",

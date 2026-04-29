@@ -68,7 +68,7 @@ export default function HomeView({
   const [frames, setFrames] = useState<any[]>([]);
 
   useEffect(() => {
-    fetchApi<any>('/api/v1/banners')
+    fetchApi<any>('/banners')
       .then(response => {
         const data = response?.content || response?.data || response;
         if (Array.isArray(data)) setBanners(data);
@@ -76,7 +76,7 @@ export default function HomeView({
       })
       .catch(err => console.error("Failed to fetch banners", err));
 
-    fetchApi<any>('/api/v1/frames')
+    fetchApi<any>('/frames')
       .then(response => {
         const data = response?.content || response?.data || response;
         if (Array.isArray(data)) {
