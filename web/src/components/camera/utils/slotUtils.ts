@@ -53,6 +53,6 @@ export function getSlotRect(frameType: FrameType | null, index: number): SlotRec
     width: slotWidthRel * totalW,
     height: slotHeightRel * totalH,
     angle: 0,
-    rx: 4, // default border radius
+    rx: 0, // default border radius (let UI handle styling)
   };
 }

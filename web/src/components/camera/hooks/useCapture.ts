@@ -31,8 +31,12 @@ export function useCapture({
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Clean up timer on unmount
+  const shutterSoundRef = useRef<HTMLAudioElement | null>(null);
+
   useEffect(() => {
+    // Pre-load shutter sound
+    shutterSoundRef.current = new Audio("/shutter.mp3");
+
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
@@ -63,8 +67,10 @@ export function useCapture({
     setShowFlash(true);
     
     // Play shutter sound
-    const audio = new Audio("/shutter.mp3");
-    audio.play().catch(err => console.warn("Shutter sound play failed:", err));
+    if (shutterSoundRef.current) {
+      shutterSoundRef.current.currentTime = 0;
+      shutterSoundRef.current.play().catch(err => console.warn("Shutter sound play failed:", err));
+    }
 
     setTimeout(() => setShowFlash(false), 150);
     setIsCapturing(true);
