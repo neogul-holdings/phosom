@@ -44,3 +44,13 @@ app-example
 
 # Claude Code
 .claude/
+
+# Server (Spring Boot)
+/server/build/
+/server/.gradle/
+/server/.idea/
+/server/*.iml
+/server/out/
+/server/.env
+/server/logs/
+/server/postgres_data/

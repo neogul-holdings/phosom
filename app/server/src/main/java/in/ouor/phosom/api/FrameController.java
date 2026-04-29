@@ -41,7 +41,7 @@ public class FrameController {
         int clamped = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         var pageable = PageRequest.of(Math.max(page, 0), clamped, sortFor(sort));
         var result = query.listActive(pageable, viewerId(jwt));
-        return new FrameListResponse(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+        return new FrameListResponse(result.getContent(), result.getNumber(), result.getSize(), result.hasNext());
     }
 
     /** A small curated pick for the home hero — currently just "most-liked, top 1". */
@@ -65,7 +65,7 @@ public class FrameController {
         // listByOwner already sorts by createdAt DESC via repository default.
         var pageable = PageRequest.of(Math.max(page, 0), clamped);
         var result = query.listByOwner(me, pageable, me);
-        return new FrameListResponse(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+        return new FrameListResponse(result.getContent(), result.getNumber(), result.getSize(), result.hasNext());
     }
 
     @GetMapping("/{id}")
@@ -124,10 +124,14 @@ public class FrameController {
     }
 
     private static Sort sortFor(String key) {
+        // The trailing id keeps the ordering deterministic when rows tie
+        // on the primary sort columns — e.g. many freshly-uploaded frames
+        // share likeCount=0, and createdAt has millisecond granularity.
+        // Without a tiebreaker, the same row can drift between pages.
         return switch (key) {
-            case "popular" -> Sort.by(Sort.Direction.DESC, "likeCount", "createdAt");
-            case "downloaded" -> Sort.by(Sort.Direction.DESC, "downloadCount", "createdAt");
-            default -> Sort.by(Sort.Direction.DESC, "createdAt");
+            case "popular" -> Sort.by(Sort.Direction.DESC, "likeCount", "createdAt", "id");
+            case "downloaded" -> Sort.by(Sort.Direction.DESC, "downloadCount", "createdAt", "id");
+            default -> Sort.by(Sort.Direction.DESC, "createdAt", "id");
         };
     }
 

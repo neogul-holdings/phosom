@@ -66,7 +66,7 @@ public final class FrameDtos {
         }
     }
 
-    public record FrameListResponse(List<FrameResponse> items, long totalElements, int page, int size) {}
+    public record FrameListResponse(List<FrameResponse> items, int page, int size, boolean hasMore) {}
 
     public record LikeResponse(boolean liked, int likeCount) {}
 

@@ -6,8 +6,14 @@
 // During development you can point it at http://10.0.2.2:8080 for an
 // Android emulator talking to a local server. The trailing slash is
 // stripped so callers can build paths with a leading "/api/...".
+//
+// Every successful round-trip and every transport-level failure feeds
+// the OnlineStatus controller — that's how the rest of the app learns
+// the device just lost (or regained) the server. HTTP-level errors are
+// not network errors; ApiError leaves the OnlineStatus alone.
 
-import { getAccessToken, refreshAccessToken } from './auth';
+import { getAccessToken, refreshAccessToken } from '../auth/tokens';
+import { isNetworkError, OnlineStatus } from '../status/OnlineStatus';
 
 const RAW_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 export const API_BASE_URL = RAW_BASE.replace(/\/+$/, '');
@@ -41,7 +47,11 @@ type RequestOptions = {
  */
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   if (!API_BASE_URL) {
-    throw new Error('EXPO_PUBLIC_API_BASE_URL is not configured — set it in app.json > expo.extra or your env.');
+    // Treat a missing base URL as "transport down" — the same shape as a
+    // DNS failure from the caller's perspective.
+    const err = new TypeError('EXPO_PUBLIC_API_BASE_URL is not configured');
+    OnlineStatus.recordFailure(err);
+    throw err;
   }
   const attachAuth = opts.auth !== false;
   const url = `${API_BASE_URL}${path}`;
@@ -64,7 +74,13 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (!token && opts.requireAuth) throw new ApiError(401, null, 'Not signed in');
   }
 
-  let res = await send(token);
+  let res: Response;
+  try {
+    res = await send(token);
+  } catch (e) {
+    OnlineStatus.recordFailure(e);
+    throw e;
+  }
 
   // On 401 with an attached access token, try refresh once and retry.
   // Public endpoints also return 401 when a stale token is attached, so
@@ -73,14 +89,27 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   if (res.status === 401 && attachAuth && token) {
     const refreshed = await refreshAccessToken();
     if (refreshed) {
-      res = await send(refreshed);
+      try {
+        res = await send(refreshed);
+      } catch (e) {
+        OnlineStatus.recordFailure(e);
+        throw e;
+      }
     } else if (opts.requireAuth) {
       throw new ApiError(401, null, 'Session expired');
     } else {
       // Refresh failed but this call didn't require auth — retry anonymously.
-      res = await send(null);
+      try {
+        res = await send(null);
+      } catch (e) {
+        OnlineStatus.recordFailure(e);
+        throw e;
+      }
     }
   }
+
+  // The server answered, even if it's a 4xx/5xx. That counts as online.
+  OnlineStatus.recordSuccess();
 
   if (res.status === 204) return undefined as T;
 
@@ -107,4 +136,44 @@ function extractErrorMessage(body: unknown): string | null {
   if (typeof anyBody.message === 'string') return anyBody.message;
   if (typeof anyBody.error === 'string') return anyBody.error;
   return null;
+}
+
+/**
+ * Wrap an online call so a transport failure (or known-offline state)
+ * resolves to a fallback value instead of throwing. Use this in screens
+ * that want a quiet degrade when the server is unreachable. HTTP errors
+ * still bubble up — this only catches network-shaped failures.
+ */
+export async function withOfflineFallback<T>(
+  fn: () => Promise<T>,
+  fallback: T,
+): Promise<T> {
+  if (OnlineStatus.isOffline()) return fallback;
+  try {
+    return await fn();
+  } catch (e) {
+    if (isNetworkError(e)) return fallback;
+    throw e;
+  }
+}
+
+/**
+ * Cheap connectivity probe. Hits a HEAD on the root URL with a short
+ * timeout — the result feeds OnlineStatus via the same pathway as a
+ * normal request. Safe to call on app focus or from a "retry" button.
+ */
+export async function probeOnline(timeoutMs = 4000): Promise<boolean> {
+  if (!API_BASE_URL) return false;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(API_BASE_URL, { method: 'HEAD', signal: ctrl.signal });
+    OnlineStatus.recordSuccess();
+    return res.ok || res.status >= 400; // any HTTP answer = server reachable
+  } catch (e) {
+    OnlineStatus.recordFailure(e);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

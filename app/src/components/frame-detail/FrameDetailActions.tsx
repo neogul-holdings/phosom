@@ -11,6 +11,9 @@ type Props = {
   onDelete?: () => void;
   canDelete?: boolean;
   deleting?: boolean;
+  onUpload?: () => void;
+  canUpload?: boolean;
+  uploading?: boolean;
 };
 
 export function FrameDetailActions({
@@ -20,6 +23,9 @@ export function FrameDetailActions({
   onDelete,
   canDelete,
   deleting,
+  onUpload,
+  canUpload,
+  uploading,
 }: Props) {
   return (
     <View style={styles.container}>
@@ -31,6 +37,21 @@ export function FrameDetailActions({
         <Icon name="pen" size={18} color={ThemeA.ink} />
         <Text style={styles.editBtnText}>수정하기</Text>
       </Pressable>
+      {canUpload && onUpload && (
+        <Pressable
+          style={[styles.uploadBtn, uploading && { opacity: 0.5 }]}
+          onPress={onUpload}
+          disabled={uploading}>
+          {uploading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <>
+              <Icon name="upload" size={18} color="#fff" />
+              <Text style={styles.uploadBtnText}>온라인에 게시</Text>
+            </>
+          )}
+        </Pressable>
+      )}
       <Pressable style={styles.editBtn} onPress={onExport}>
         <Icon name="share" size={18} color={ThemeA.ink} />
         <Text style={styles.editBtnText}>파일로 내보내기</Text>
@@ -78,6 +99,16 @@ const styles = StyleSheet.create({
     borderColor: ThemeA.line,
   },
   editBtnText: { color: ThemeA.ink, fontWeight: '700', fontSize: 15 },
+  uploadBtn: {
+    backgroundColor: ThemeA.peachDeep,
+    borderRadius: Radii.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  uploadBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   deleteBtn: {
     backgroundColor: ThemeA.card,
     borderRadius: Radii.pill,

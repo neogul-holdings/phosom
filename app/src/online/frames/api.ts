@@ -3,7 +3,7 @@
 // two in lockstep. Uploads are a three-step dance (request URLs → PUT
 // bytes to R2 → finalize) that the helpers here hide from callers.
 
-import { request } from './client';
+import { request } from '../http/client';
 
 export type OwnerRef = {
   id: string;
@@ -28,9 +28,9 @@ export type Frame = {
 
 export type FramePage = {
   items: Frame[];
-  totalElements: number;
   page: number;
   size: number;
+  hasMore: boolean;
 };
 
 export type FrameSort = 'newest' | 'popular' | 'downloaded';
@@ -116,6 +116,6 @@ export function recordDownload(id: string): Promise<DownloadResponse> {
   return request<DownloadResponse>(`/api/frames/${id}/download`, { method: 'POST' });
 }
 
-// PUTs to the presigned URLs happen in src/api/uploadFrame.ts via
-// expo-file-system's uploadAsync — RN's fetch() rejects file:// URIs
-// in release builds, so Blob-based uploads don't work on-device.
+// PUTs to the presigned URLs happen in ./upload.ts via expo-file-system's
+// uploadAsync — RN's fetch() rejects file:// URIs in release builds, so
+// Blob-based uploads don't work on-device.

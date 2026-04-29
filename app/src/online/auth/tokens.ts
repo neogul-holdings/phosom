@@ -16,6 +16,18 @@ const REFRESH_KEY = 'phosom.refresh_token';
 let accessInMemory: string | null | undefined = undefined; // undefined = not yet read
 let refreshInFlight: Promise<string | null> | null = null;
 
+const tokensClearedListeners = new Set<() => void>();
+
+/**
+ * Subscribe to token-clear events. Fires both on explicit signOut and on
+ * automatic clears triggered by a failed refresh — so higher layers (the
+ * session module, screens) can drop cached user state in lockstep.
+ */
+export function onTokensCleared(fn: () => void): () => void {
+  tokensClearedListeners.add(fn);
+  return () => tokensClearedListeners.delete(fn);
+}
+
 type TokenPair = { accessToken: string; refreshToken: string };
 
 export async function saveTokens(pair: TokenPair): Promise<void> {
@@ -32,6 +44,13 @@ export async function clearTokens(): Promise<void> {
     SecureStore.deleteItemAsync(ACCESS_KEY),
     SecureStore.deleteItemAsync(REFRESH_KEY),
   ]);
+  for (const fn of tokensClearedListeners) {
+    try {
+      fn();
+    } catch (err) {
+      console.warn('onTokensCleared listener threw', err);
+    }
+  }
 }
 
 /** Returns the access token if present, or null. Does not trigger refresh. */

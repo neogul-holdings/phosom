@@ -1,13 +1,13 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PixelRatio, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
-import { CropModal } from '@/components/editor/CropModal';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import {
   DRAW_COLORS,
   DRAW_SIZES,
@@ -18,14 +18,16 @@ import {
 } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
+import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
+import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
+import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { TextModal } from '@/components/editor/TextModal';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
-import { EditorSession } from '@/lib/editorSession';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -33,7 +35,7 @@ import {
   Preset,
   uid,
 } from '@/lib/operations';
-import { loadPreset, packPreset } from '@/lib/preset';
+import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
@@ -120,7 +122,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
   const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
   const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
-  const [cropTargetId, setCropTargetId] = useState<string | null>(null);
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
@@ -143,22 +144,37 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     addOp: addOpAndSelect,
   });
 
-  const openCropForSelection = () => {
+  const stickerCreator = useStickerCreator({ addSticker });
+
+  // Pop the OS-level cropper for the currently selected drawImage op.
+  // We use react-native-image-crop-picker's openCropper instead of the
+  // old Reanimated CropModal because the custom crop math didn't line
+  // up with the manipulator output on this SDK build.
+  const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
-    setCropTargetId(selectedOp.id);
+    const targetId = selectedOp.id;
+    const sourceUri = (selectedOp as DrawImageOp).source;
+    if (!sourceUri) return;
+    try {
+      const result = await ImageCropPicker.openCropper({
+        path: sourceUri,
+        mediaType: 'photo',
+        freeStyleCropEnabled: true,
+        compressImageQuality: 0.95,
+        includeExif: false,
+        cropperToolbarTitle: '자르기',
+        cropperChooseText: '완료',
+        cropperCancelText: '취소',
+      });
+      if (result?.path) {
+        updateOp(targetId, { source: result.path } as Partial<Operation>);
+      }
+    } catch (e: any) {
+      if (e?.code !== 'E_PICKER_CANCELLED') {
+        Alert.alert('자르기 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      }
+    }
   };
-
-  const applyCrop = (newUri: string) => {
-    if (!cropTargetId) return;
-    updateOp(cropTargetId, { source: newUri } as Partial<Operation>);
-    setCropTargetId(null);
-  };
-
-  const cropTargetSource =
-    (cropTargetId &&
-      (preset.operations.find((o) => o.id === cropTargetId) as DrawImageOp | undefined)
-        ?.source) ||
-    undefined;
 
   const commitText = () => {
     if (!textDraft.trim()) {
@@ -185,55 +201,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     setTextModalOpen(false);
   };
 
-  const commitDrawing = async () => {
-    if (!drawRef.current?.hasStrokes()) return;
-    const bbox = drawRef.current.getBoundingBox();
-    if (!bbox) return;
+  const commitDrawing = useDrawingCommit({
+    drawRef,
+    canvasRef,
+    addOp: addOpAndSelect,
+  });
 
-    const fullUri = await drawRef.current.captureAsPng();
-    drawRef.current.clear();
-
-    const pr = PixelRatio.get();
-    const cropped = await ImageManipulator.manipulate(fullUri)
-      .crop({
-        originX: Math.round(bbox.x * pr),
-        originY: Math.round(bbox.y * pr),
-        width: Math.max(1, Math.round(bbox.width * pr)),
-        height: Math.max(1, Math.round(bbox.height * pr)),
-      })
-      .renderAsync()
-      .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
-
-    const scale = canvasRef.current?.getScale() ?? 1;
-    addOpAndSelect({
-      op: 'drawImage',
-      id: uid('draw'),
-      source: cropped.uri,
-      kind: 'drawing',
-      x: bbox.x / scale,
-      y: bbox.y / scale,
-      width: bbox.width / scale,
-      height: bbox.height / scale,
-      rotation: 0,
-    });
-  };
-
-  const save = async () => {
-    try {
-      const thumb = await canvasRef.current?.capture({ format: 'png' });
-      const updatedPreset = { ...preset, meta: { ...preset.meta, updatedAt: Date.now() } };
-
-      if (presetPath) {
-        const path = await packPreset({ preset: updatedPreset, thumbnailUri: thumb ?? undefined });
-        router.replace({ pathname: '/frame-detail', params: { presetPath: path } });
-      } else {
-        EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
-        router.push('/frame-register');
-      }
-    } catch (e) {
-      console.warn('save failed', e);
-    }
-  };
+  const save = useEditorSave({ preset, presetPath, canvasRef });
 
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}>
@@ -293,6 +267,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
               setTextModalOpen(true);
             }}
             onAddSticker={addSticker}
+            onRequestNewSticker={stickerCreator.onRequestOpen}
+            onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
+            userStickerRefreshKey={stickerCreator.refreshKey}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
@@ -322,11 +299,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onCommit={commitText}
       />
 
-      <CropModal
-        visible={!!cropTargetId}
-        source={cropTargetSource}
-        onClose={() => setCropTargetId(null)}
-        onConfirm={applyCrop}
+      <StickerCreatorModal
+        visible={stickerCreator.open}
+        onClose={stickerCreator.onClose}
+        onComplete={stickerCreator.onComplete}
       />
     </View>
   );

@@ -15,6 +15,7 @@ import {
   type Preset,
   type TakeCameraOp,
 } from './operations';
+import { resizeBlobForOp } from './resizeAsset';
 
 export type AssetMap = Map<string, Blob>;
 
@@ -80,16 +81,30 @@ export async function packPreset(input: PackInput): Promise<Blob> {
   const preset: Preset = JSON.parse(JSON.stringify(input.preset));
 
   // Rewrite drawImage/takeCamera sources: blob: URLs → assets/<name>.
+  // Each blob is downscaled to twice its display rectangle and the
+  // archive path's extension is updated to match the chosen format.
+  const usedNames = new Set<string>();
   for (const op of preset.operations) {
     if (op.op !== 'drawImage' && op.op !== 'takeCamera') continue;
-    const src = (op as DrawImageOp | TakeCameraOp).source;
+    const drawOp = op as DrawImageOp | TakeCameraOp;
+    const src = drawOp.source;
     if (!src) continue;
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
     const entry = input.assetsByBlobUrl.get(src);
     if (!entry) continue;
-    zip.file(entry.archivePath, entry.blob);
-    (op as DrawImageOp | TakeCameraOp).source = entry.archivePath;
+
+    const resized = await resizeBlobForOp(entry.blob, drawOp);
+    const baseName = entry.archivePath.replace(/^assets\//, '').replace(/\.[^./]+$/, '');
+    let archivePath = `assets/${baseName}.${resized.ext}`;
+    let suffix = 1;
+    while (usedNames.has(archivePath)) {
+      archivePath = `assets/${baseName}-${suffix}.${resized.ext}`;
+      suffix += 1;
+    }
+    usedNames.add(archivePath);
+    zip.file(archivePath, resized.blob);
+    drawOp.source = archivePath;
   }
 
   if (input.thumbnail) {

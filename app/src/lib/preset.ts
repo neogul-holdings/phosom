@@ -1,39 +1,45 @@
 // Preset file IO — reads/writes .frame.preset archives under documentDirectory
 // and extracts them into the cache directory for <Image> consumption. The
-// pure zip/base64 encoding lives in presetCodec.ts.
+// pure zip encoding lives in presetCodec.ts.
+//
+// Uses the new File/Directory API from expo-file-system so reads and writes
+// stream raw bytes instead of round-tripping through base64. The legacy
+// FileSystem namespace is still imported for downloadAsync/uploadAsync until
+// those have a one-to-one replacement.
 
-import * as FileSystem from 'expo-file-system/legacy';
+import { Directory, File, Paths } from 'expo-file-system';
 
-import { DrawImageOp, Operation, Preset } from './operations';
 import {
-  base64ToUint8,
-  bytesToBase64,
-  decodePresetMeta,
-  decodePresetZip,
-  encodePresetZip,
-} from './presetCodec';
-import { indexPreset, removeIndexEntry } from './presetIndex';
+  AssetRef,
+  ingestAsset,
+  isAssetRef,
+  pinAssets,
+  resolveAssetRef,
+  unpinPreset,
+  gcAssets,
+} from './assets/AssetStore';
+import { DrawImageOp, Operation, Preset } from './operations';
+import { decodePresetZip, encodePresetZip } from './presetCodec';
+import { indexPreset, indexPresetMeta, removeIndexEntry } from './presetIndex';
+import { resizeAssetForPack } from './resizeAsset';
 
-const PRESETS_DIR = FileSystem.documentDirectory + 'presets/';
-const EXTRACT_DIR = FileSystem.cacheDirectory + 'preset-extracts/';
+const PRESETS_DIR = Paths.document.uri + 'presets/';
+const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
 
-async function ensureDir(path: string) {
-  const info = await FileSystem.getInfoAsync(path);
-  if (!info.exists) await FileSystem.makeDirectoryAsync(path, { intermediates: true });
+function ensureDir(uri: string): void {
+  const dir = new Directory(uri);
+  if (!dir.exists) dir.create({ intermediates: true });
 }
 
 async function readFileBytes(uri: string): Promise<Uint8Array> {
-  const b64 = await FileSystem.readAsStringAsync(uri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  return base64ToUint8(b64);
+  return new File(uri).bytes();
 }
 
-async function writeFileBytes(uri: string, bytes: Uint8Array): Promise<void> {
-  const b64 = await bytesToBase64(bytes);
-  await FileSystem.writeAsStringAsync(uri, b64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+function writeFileBytes(uri: string, bytes: Uint8Array): void {
+  const file = new File(uri);
+  if (file.exists) file.delete();
+  file.create();
+  file.write(bytes);
 }
 
 export type PackInput = {
@@ -49,27 +55,44 @@ export type PackInput = {
 
 /** Write preset to documentDirectory/presets/<id>.frame.preset. Returns file URI. */
 export async function packPreset(input: PackInput): Promise<string> {
-  await ensureDir(PRESETS_DIR);
+  ensureDir(PRESETS_DIR);
   const preset = input.preset;
 
-  // Gather asset URIs: caller-supplied entries + any drawImage source that
-  // points at a local file. Rewrites each op's source to its archive key.
-  const assetUris: Record<string, string> = { ...(input.assetUris ?? {}) };
+  // Walk drawImage ops and route every local-file source through the
+  // asset store. After this loop every op.source is either an asset:
+  // ref, an http(s)/data URI, or a legacy "assets/..." key. The legacy
+  // path stays so older presets keep loading; new saves are uniformly
+  // content-addressed.
+  const referencedRefs: AssetRef[] = [];
   for (const op of preset.operations) {
     if (op.op !== 'drawImage') continue;
-    const src = (op as DrawImageOp).source;
+    const draw = op as DrawImageOp;
+    const src = draw.source;
     if (!src) continue;
+    if (isAssetRef(src)) {
+      referencedRefs.push(src);
+      continue;
+    }
     if (src.startsWith('assets/')) continue;
     if (/^(https?:|data:)/.test(src)) continue;
-    const fname = src.split('/').pop() ?? `img-${Date.now()}.png`;
-    const key = `assets/${fname}`;
-    assetUris[key] = src;
-    (op as DrawImageOp).source = key;
+    const optimized = await resizeAssetForPack(src, draw);
+    const ingested = await ingestAsset(optimized);
+    draw.source = ingested.ref;
+    referencedRefs.push(ingested.ref);
   }
 
+  // Caller-supplied raw assetUris stay byte-keyed for backwards compat
+  // (the editor doesn't use this path today, but keep it functional).
   const assets: Record<string, Uint8Array> = {};
-  for (const [key, uri] of Object.entries(assetUris)) {
+  for (const [key, uri] of Object.entries(input.assetUris ?? {})) {
     assets[key] = await readFileBytes(uri);
+  }
+  // Embed every referenced asset under a hash-based archive key so the
+  // archive is self-contained even if the local store gets pruned.
+  for (const ref of referencedRefs) {
+    const key = archiveKeyForRef(ref);
+    if (assets[key]) continue;
+    assets[key] = await readFileBytes(resolveAssetRef(ref));
   }
 
   const thumbnailBytes = input.thumbnailUri ? await readFileBytes(input.thumbnailUri) : undefined;
@@ -77,9 +100,18 @@ export async function packPreset(input: PackInput): Promise<string> {
   const zipBytes = await encodePresetZip({ preset, assets, thumbnailBytes });
 
   const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
-  await writeFileBytes(outPath, zipBytes);
-  await indexPreset(outPath).catch(() => {});
+  writeFileBytes(outPath, zipBytes);
+  await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
+  await pinAssets(outPath, referencedRefs).catch((err) => {
+    console.warn('packPreset: pinAssets failed', err);
+  });
   return outPath;
+}
+
+/** Archive-relative path for an asset ref: assets/<hash>.<ext>. */
+function archiveKeyForRef(ref: AssetRef): string {
+  const tail = ref.slice('asset:'.length);
+  return `assets/${tail}`;
 }
 
 export type LoadedPreset = {
@@ -94,32 +126,39 @@ export type LoadedPreset = {
 
 /** Read a .frame.preset, extract to cache, and rewrite operation sources. */
 export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
-  await ensureDir(EXTRACT_DIR);
+  ensureDir(EXTRACT_DIR);
   const zipBytes = await readFileBytes(presetFileUri);
   const { preset, entries } = await decodePresetZip(zipBytes);
 
   const extractId = preset.meta.id || 'preset';
   const extractDir = `${EXTRACT_DIR}${extractId}/`;
-  await ensureDir(extractDir);
-  await ensureDir(extractDir + 'assets/');
+  ensureDir(extractDir);
+  ensureDir(extractDir + 'assets/');
 
-  await Promise.all(
-    Object.entries(entries).map(async ([relPath, data]) => {
-      const dest = extractDir + relPath;
-      const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
-      await ensureDir(parent);
-      await writeFileBytes(dest, data);
-    }),
-  );
+  for (const [relPath, data] of Object.entries(entries)) {
+    const dest = extractDir + relPath;
+    const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
+    ensureDir(parent);
+    writeFileBytes(dest, data);
+  }
 
   const thumbnailUri =
-    preset.meta.thumbnail && (await FileSystem.getInfoAsync(extractDir + preset.meta.thumbnail)).exists
+    preset.meta.thumbnail && new File(extractDir + preset.meta.thumbnail).exists
       ? extractDir + preset.meta.thumbnail
       : undefined;
 
   const resolvedOperations: Operation[] = preset.operations.map((op) => {
     if (op.op === 'drawImage') {
       const src = (op as DrawImageOp).source;
+      if (isAssetRef(src)) {
+        // Hash-keyed: prefer the persistent store, fall back to the
+        // archive copy that was written next to it.
+        try {
+          return { ...op, source: resolveAssetRef(src) } as Operation;
+        } catch {
+          return { ...op, source: extractDir + archiveKeyForRef(src) } as Operation;
+        }
+      }
       if (src?.startsWith('assets/')) {
         return { ...op, source: extractDir + src } as Operation;
       }
@@ -131,16 +170,22 @@ export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
 }
 
 export async function listPresets(): Promise<string[]> {
-  await ensureDir(PRESETS_DIR);
-  const files = await FileSystem.readDirectoryAsync(PRESETS_DIR);
-  return files
-    .filter((f) => f.endsWith('.frame.preset'))
-    .map((f) => PRESETS_DIR + f);
+  ensureDir(PRESETS_DIR);
+  const dir = new Directory(PRESETS_DIR);
+  return dir
+    .list()
+    .filter((entry): entry is File => entry instanceof File && entry.uri.endsWith('.frame.preset'))
+    .map((f) => f.uri);
 }
 
 export async function deletePreset(presetFileUri: string): Promise<void> {
-  await FileSystem.deleteAsync(presetFileUri, { idempotent: true });
+  const file = new File(presetFileUri);
+  if (file.exists) file.delete();
   await removeIndexEntry(presetFileUri).catch(() => {});
+  // Drop this preset's asset pins, then collect any asset whose last
+  // pin just disappeared.
+  await unpinPreset(presetFileUri).catch(() => {});
+  await gcAssets().catch(() => {});
 }
 
 /**
@@ -150,18 +195,60 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
  * a new filename so the original isn't overwritten.
  */
 export async function importPreset(sourceUri: string): Promise<string> {
-  await ensureDir(PRESETS_DIR);
-  const bytes = await readFileBytes(sourceUri);
-  const preset = await decodePresetMeta(bytes);
+  ensureDir(PRESETS_DIR);
+  const sourceFile = new File(sourceUri);
+  // Open the zip exactly once: pull the preset metadata + thumbnail bytes
+  // out, then stream-copy the archive to its final location. Indexing
+  // reuses the in-memory preset so we never have to re-decode the file.
+  const bytes = await sourceFile.bytes();
+  const { preset, entries } = await decodePresetZip(bytes);
   const baseId = preset.meta.id || `imported-${Date.now()}`;
 
   let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
-  if ((await FileSystem.getInfoAsync(candidate)).exists) {
+  if (new File(candidate).exists) {
     candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
   }
-  await writeFileBytes(candidate, bytes);
-  await indexPreset(candidate).catch(() => {});
+  sourceFile.copy(new File(candidate));
+
+  const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
+  await indexPresetMeta(candidate, preset, thumbnailBytes).catch(() => {});
+
+  // Pin any asset refs the imported preset declares so a future GC pass
+  // doesn't strip files referenced only by imported presets. Legacy
+  // (basename-keyed) sources stay archive-only and are not pinned —
+  // they live inside the .frame.preset itself anyway.
+  const refs: AssetRef[] = [];
+  for (const op of preset.operations) {
+    if (op.op !== 'drawImage') continue;
+    const src = (op as DrawImageOp).source;
+    if (isAssetRef(src)) refs.push(src);
+  }
+  if (refs.length > 0) {
+    await pinAssets(candidate, refs).catch((err) => {
+      console.warn('importPreset: pinAssets failed', err);
+    });
+  }
   return candidate;
+}
+
+/**
+ * Write just the thumbnail.png for a preset to the same cache path
+ * loadPreset would extract it to. Used by indexPresetMeta to populate
+ * the mypage grid thumbnail without unpacking every asset.
+ */
+export function writeThumbnailToCache(
+  presetId: string,
+  thumbnailRel: string,
+  bytes: Uint8Array,
+): string {
+  ensureDir(EXTRACT_DIR);
+  const extractDir = `${EXTRACT_DIR}${presetId || 'preset'}/`;
+  ensureDir(extractDir);
+  const dest = extractDir + thumbnailRel;
+  const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
+  ensureDir(parent);
+  writeFileBytes(dest, bytes);
+  return dest;
 }
 
 export { PRESETS_DIR, EXTRACT_DIR };

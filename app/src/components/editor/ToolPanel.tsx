@@ -8,6 +8,7 @@ import { CameraTool, PhotoTool } from '@/components/editor/tools/PhotoTool';
 import { StickerTool } from '@/components/editor/tools/StickerTool';
 import { TextTool } from '@/components/editor/tools/TextTool';
 import { Spacing, ThemeA } from '@/constants/theme';
+import type { UserSticker } from '@/lib/assets/UserStickerStore';
 
 type Props = {
   tool: Tool;
@@ -16,6 +17,9 @@ type Props = {
   onAddText: () => void;
   onCamera: () => void;
   onAddSticker: (uri: string) => void;
+  onRequestNewSticker: () => void;
+  onLongPressUserSticker?: (sticker: UserSticker) => void;
+  userStickerRefreshKey?: number;
   onCommitDraw: () => void;
   onClearDraw: () => void;
   onBg: (c: string) => void;
@@ -40,6 +44,9 @@ export function ToolPanel({
   onAddText,
   onCamera,
   onAddSticker,
+  onRequestNewSticker,
+  onLongPressUserSticker,
+  userStickerRefreshKey,
   onCommitDraw,
   onClearDraw,
   onBg,
@@ -73,7 +80,14 @@ export function ToolPanel({
           setTextStrokeColor={setTextStrokeColor}
         />
       )}
-      {tool === 'sticker' && <StickerTool onAddSticker={onAddSticker} />}
+      {tool === 'sticker' && (
+        <StickerTool
+          onAddSticker={onAddSticker}
+          onRequestNewSticker={onRequestNewSticker}
+          onLongPressUserSticker={onLongPressUserSticker}
+          refreshKey={userStickerRefreshKey}
+        />
+      )}
       {tool === 'draw' && (
         <DrawTool
           drawColor={drawColor}

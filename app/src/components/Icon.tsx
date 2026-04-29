@@ -3,7 +3,7 @@ import Svg, { Path, Circle, Rect } from 'react-native-svg';
 
 export type IconName =
   | 'home' | 'search' | 'plus' | 'camera' | 'user'
-  | 'heart' | 'heart-fill' | 'download' | 'share'
+  | 'heart' | 'heart-fill' | 'download' | 'upload' | 'share'
   | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-down'
   | 'close' | 'check' | 'bookmark' | 'bookmark-fill'
   | 'grid' | 'feed' | 'text' | 'image' | 'sticker' | 'pen'
@@ -75,6 +75,12 @@ export function Icon({ name, size = 22, color = '#000', stroke = 1.8 }: Props) {
       return (
         <Svg {...common}>
           <Path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />
+        </Svg>
+      );
+    case 'upload':
+      return (
+        <Svg {...common}>
+          <Path d="M12 21V9m0 0 4 4m-4-4-4 4M5 5h14" />
         </Svg>
       );
     case 'share':
