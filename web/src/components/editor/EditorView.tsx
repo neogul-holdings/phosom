@@ -19,7 +19,6 @@ import {
 } from "fabric";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  ChevronLeft,
   Type,
   Image as ImageIcon,
   Sticker,
@@ -33,24 +32,18 @@ import {
   X,
   Pencil,
   Eraser,
-  ArrowLeft,
-  Undo2,
-  Redo2,
-  Film,
   RotateCcw,
   RefreshCw,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
-import { Badge } from "../ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { Input } from "../ui/input";
 import { cn } from "@/lib/utils";
-import { removeBackground } from "@imgly/background-removal";
 import { STICKERS, FRAME_COLORS, FRAME_TYPES } from "./constants";
 import type { FrameType } from "./constants";
-
-
+import FrameTypeSelector from "./components/FrameTypeSelector";
+import FrameRegistrationModal from "./components/FrameRegistrationModal";
+import StickerBrowserModal from "./components/StickerBrowserModal";
+import AssetCreationModal from "./components/AssetCreationModal";
 
 export default function EditorView({
   onBack,
@@ -77,9 +70,6 @@ export default function EditorView({
   const bgImageInputRef = useRef<HTMLInputElement>(null);
   const [frameType, setFrameType] = useState(FRAME_TYPES[0]);
   const [showTypeSelector, setShowTypeSelector] = useState(!initialAction);
-  const [selectorStep, setSelectorStep] = useState<
-    "main" | "multishot" | "polaroid" | "none"
-  >("main");
   const [selectedStyle, setSelectedStyle] = useState<
     "blank" | "polaroid" | "multishot" | null
   >(null);
@@ -119,9 +109,6 @@ export default function EditorView({
   useEffect(() => {
     if (initialAction === "sticker-upload") {
       setShowTypeSelector(false);
-      setBgRemovalState("upload");
-      setOriginalImage(null);
-      setProcessedImage(null);
       setShowBgRemovalModal(true);
     }
   }, [initialAction]);
@@ -143,34 +130,8 @@ export default function EditorView({
       window.removeEventListener("orientationchange", updateOrientation);
     };
   }, []);
-  const handleBgRemovalClose = useCallback(() => {
-    setShowBgRemovalModal(false);
-    setBgRemovalStep("result");
-    setStickerName("");
-    setStickerDesc("");
-    setStickerKeywords([]);
-    setStickerVisibility("public");
-    if (initialAction === "sticker-upload") {
-      onBack();
-    }
-  }, [initialAction, onBack]);
 
-  const [bgRemovalState, setBgRemovalState] = useState<
-    "upload" | "processing" | "result"
-  >("upload");
-  const [originalImage, setOriginalImage] = useState<string | null>(null);
-  const [processedImage, setProcessedImage] = useState<string | null>(null);
   const [myStickers, setMyStickers] = useState<string[]>([]);
-  const [bgCompareMode, setBgCompareMode] = useState<"before" | "after">(
-    "after",
-  );
-  const [bgRemovalStep, setBgRemovalStep] = useState<"result" | "info">(
-    "result",
-  );
-  const [stickerName, setStickerName] = useState("");
-  const [stickerDesc, setStickerDesc] = useState("");
-  const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState("public");
   const [frameName, setFrameName] = useState("");
   const [frameDesc, setFrameDesc] = useState("");
   const [visibility, setVisibility] = useState("public");
@@ -240,68 +201,7 @@ export default function EditorView({
     });
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
 
-    // Show original immediately
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setOriginalImage(event.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-
-    setBgRemovalState("processing");
-
-    try {
-      // 1. Sanitize input: Convert to PNG using a canvas to handle complex formats like AVIF
-      const imageUrl = URL.createObjectURL(file);
-      const img = new Image();
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-        img.src = imageUrl;
-      });
-
-      const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Could not get canvas context");
-      ctx.drawImage(img, 0, 0);
-
-      const sanitizedBlob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Canvas toBlob failed"));
-        }, "image/png");
-      });
-      URL.revokeObjectURL(imageUrl);
-
-      // 2. Perform background removal with explicit PNG output
-      const blob = await removeBackground(sanitizedBlob, {
-        output: {
-          format: "image/png",
-          quality: 0.8,
-        },
-      });
-
-      const url = URL.createObjectURL(blob);
-      setProcessedImage(url);
-      setBgRemovalState("result");
-      setBgCompareMode("after");
-    } catch (error) {
-      console.error("Background removal failed:", error);
-      // Fallback: use original image if removal fails
-      const readerFallback = new FileReader();
-      readerFallback.onload = (event) => {
-        setProcessedImage(event.target?.result as string);
-        setBgRemovalState("result");
-        setBgCompareMode("after");
-      };
-      readerFallback.readAsDataURL(file);
-    }
-  };
 
   useEffect(() => {
     // Custom delete control
@@ -1573,9 +1473,6 @@ export default function EditorView({
                         <div className="flex gap-3 pb-2 items-center">
                           <button
                             onClick={() => {
-                              setBgRemovalState("upload");
-                              setOriginalImage(null);
-                              setProcessedImage(null);
                               setShowBgRemovalModal(true);
                             }}
                             className="w-16 h-16 bg-[#E55737]/10 rounded-2xl p-2 hover:bg-[#E55737]/20 transition-colors flex-shrink-0 border-2 border-dashed border-[#E55737]/30 flex flex-col items-center justify-center gap-1"
@@ -1837,754 +1734,46 @@ export default function EditorView({
         </div>
 
       {/* Registration Overlay */}
-      <AnimatePresence>
-        {showRegistration && (
-          <motion.div
-            key="registration"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="absolute inset-0 z-[100] flex flex-col bg-white text-raccoon-dark"
-          >
-            <header className="h-16 px-6 flex items-center gap-4 flex-shrink-0 bg-white/50 backdrop-blur-sm z-20">
-              <button
-                onClick={() => setShowRegistration(false)}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-              >
-                <ChevronLeft size={24} />
-              </button>
-              <h2 className="text-xl font-display text-raccoon-dark">
-                프레임 등록
-              </h2>
-            </header>
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-8">
-              <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-400 ml-1">
-                  프레임 이름
-                </label>
-                <Input
-                  placeholder="예: 벚꽃 흩날리는 오후"
-                  value={frameName}
-                  onChange={(e) => setFrameName(e.target.value)}
-                  className="bg-white border-gray-100 h-16 rounded-2xl text-raccoon-dark placeholder:text-gray-300 focus-visible:ring-cotton-pink shadow-sm"
-                />
-              </div>
-
-              <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-400 ml-1">
-                  상세 설명
-                </label>
-                <textarea
-                  placeholder="프레임에 대한 설명을 적어주세요."
-                  value={frameDesc}
-                  onChange={(e) => setFrameDesc(e.target.value)}
-                  className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-40 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
-                />
-              </div>
-
-              <div className="space-y-4">
-                <label className="text-sm font-bold text-gray-400 ml-1">
-                  무드 태그
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {["러블리", "시크", "봄", "네컷", "감성", "빈티지"].map(
-                    (tag) => (
-                      <Badge
-                        key={tag}
-                        className={cn(
-                          "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
-                          keywords.includes(tag)
-                            ? "bg-cotton-pink text-white"
-                            : "bg-white text-gray-400 hover:bg-gray-50",
-                        )}
-                        onClick={() => {
-                          if (keywords.includes(tag))
-                            setKeywords(keywords.filter((k) => k !== tag));
-                          else setKeywords([...keywords, tag]);
-                        }}
-                      >
-                        #{tag}
-                      </Badge>
-                    ),
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <label className="text-sm font-bold text-gray-400 ml-1">
-                  공개 범위
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: "public", label: "전체 공개" },
-                    { id: "link", label: "링크 공개" },
-                    { id: "private", label: "비공개" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      onClick={() => setVisibility(opt.id)}
-                      className={cn(
-                        "py-4 rounded-2xl text-sm font-bold transition-all border-2 shadow-sm",
-                        visibility === opt.id
-                          ? "bg-cotton-pink/10 border-cotton-pink text-cotton-pink"
-                          : "bg-white border-transparent text-gray-400 hover:border-gray-100",
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 pb-8 safe-area-bottom bg-white border-t border-gray-100 flex-shrink-0 z-30">
-              <button
-                onClick={handleSave}
-                className="w-full bg-cotton-pink text-white rounded-3xl py-8 text-xl font-black shadow-[0_10px_30px_rgba(255,209,220,0.3)] transition-all"
-              >
-                최종 등록하기
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <FrameRegistrationModal
+        isOpen={showRegistration}
+        onClose={() => setShowRegistration(false)}
+        onRegister={handleSave}
+        frameName={frameName}
+        setFrameName={setFrameName}
+        frameDesc={frameDesc}
+        setFrameDesc={setFrameDesc}
+        keywords={keywords}
+        setKeywords={setKeywords}
+        visibility={visibility}
+        setVisibility={setVisibility}
+      />
 
       {/* Sticker Modal */}
-      <AnimatePresence>
-        {showStickerModal && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="absolute inset-0 z-[110] flex flex-col bg-white"
-          >
-            <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
-              <h2 className="text-lg font-bold text-raccoon-dark">
-                스티커 탐색
-              </h2>
-              <button
-                onClick={() => setShowStickerModal(false)}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-              >
-                <X size={24} />
-              </button>
-            </header>
-            <ScrollArea className="flex-1 p-6">
-              <div className="space-y-8 pb-32">
-                {myStickers.length > 0 && (
-                  <div className="space-y-4">
-                    <h3 className="text-sm font-bold text-gray-400 ml-1">
-                      내 스티커
-                    </h3>
-                    <div className="grid grid-cols-4 gap-4">
-                      {myStickers.map((src, i) => (
-                        <button
-                          key={`my-${i}`}
-                          onClick={() => {
-                            addSticker(src);
-                            setShowStickerModal(false);
-                          }}
-                          className="aspect-square bg-white rounded-2xl overflow-hidden transition-colors border border-gray-50 flex items-center justify-center shadow-sm p-1"
-                        >
-                          <img
-                            src={src}
-                            alt=""
-                            className="max-w-full max-h-full object-contain"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    기본 스티커
-                  </h3>
-                  <div className="grid grid-cols-4 gap-4">
-                    {STICKERS.map((emoji, i) => (
-                      <button
-                        key={i}
-                        onClick={() => {
-                          addSticker(emoji);
-                          setShowStickerModal(false);
-                        }}
-                        className="aspect-square bg-white rounded-2xl text-4xl transition-colors border border-gray-50 flex items-center justify-center shadow-sm"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </ScrollArea>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <StickerBrowserModal
+        isOpen={showStickerModal}
+        onClose={() => setShowStickerModal(false)}
+        myStickers={myStickers}
+        onSelectSticker={addSticker}
+      />
 
       {/* Background Removal Modal */}
-      <AnimatePresence>
-        {showBgRemovalModal && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="absolute inset-0 z-[120] flex flex-col bg-white"
-          >
-            <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
-              <div className="flex items-center gap-3">
-                {bgRemovalStep === "info" && (
-                  <button
-                    onClick={() => setBgRemovalStep("result")}
-                    className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-                  >
-                    <ArrowLeft size={24} />
-                  </button>
-                )}
-                <h2 className="text-lg font-bold text-raccoon-dark">
-                  {bgRemovalStep === "info" ? "스티커 정보 입력" : "나만의 스티커 만들기"}
-                </h2>
-              </div>
-              <button
-                onClick={handleBgRemovalClose}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
-              >
-                <X size={24} />
-              </button>
-            </header>
-
-            <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center">
-              {bgRemovalState === "upload" && (
-                <div className="w-full flex flex-col items-center justify-center flex-1">
-                  <div className="w-full max-w-sm aspect-square border-2 border-dashed border-cotton-pink/50 rounded-3xl bg-white flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileUpload}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="w-16 h-16 bg-cotton-pink/10 rounded-full flex items-center justify-center mb-4">
-                      <ImageIcon size={32} className="text-cotton-pink" />
-                    </div>
-                    <h3 className="text-lg font-bold text-raccoon-dark mb-2">
-                      이미지 업로드
-                    </h3>
-                    <p className="text-sm text-gray-400">
-                      앨범에서 사진을 선택하면
-                      <br />
-                      자동으로 배경이 제거됩니다.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {bgRemovalState === "processing" && (
-                <div className="flex-1 flex flex-col items-center justify-center space-y-6">
-                  <div className="relative w-24 h-24">
-                    <motion.div
-                      animate={{ rotate: 360 }}
-                      transition={{
-                        repeat: Infinity,
-                        duration: 2,
-                        ease: "linear",
-                      }}
-                      className="absolute inset-0 border-4 border-gray-100 border-t-cotton-pink rounded-full"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center text-2xl">
-                      ✨
-                    </div>
-                  </div>
-                  <p className="text-lg font-bold text-raccoon-dark animate-pulse">
-                    배경을 지우는 중...
-                  </p>
-                </div>
-              )}
-
-              {bgRemovalState === "result" &&
-                originalImage &&
-                processedImage && (
-                  <div className="w-full max-w-sm flex flex-col items-center pb-10">
-                    {bgRemovalStep === "result" ? (
-                      <div className="w-full flex flex-col items-center space-y-8 animate-in fade-in duration-300">
-                        <div className="w-full aspect-square rounded-3xl overflow-hidden bg-gray-100 relative shadow-inner flex-shrink-0">
-                          <div
-                            className="absolute inset-0 opacity-20"
-                            style={{
-                              backgroundImage:
-                                "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)",
-                              backgroundSize: "20px 20px",
-                              backgroundPosition:
-                                "0 0, 0 10px, 10px -10px, -10px 0px",
-                            }}
-                          />
-
-                          <AnimatePresence mode="wait">
-                            <motion.img
-                              key={bgCompareMode}
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              src={
-                                bgCompareMode === "before"
-                                  ? originalImage
-                                  : processedImage
-                              }
-                              alt="result"
-                              className="absolute inset-0 w-full h-full object-contain p-4 transition-all"
-                            />
-                          </AnimatePresence>
-
-                          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm rounded-full p-1 flex shadow-lg z-20">
-                            <button
-                              onClick={() => setBgCompareMode("before")}
-                              className={cn(
-                                "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
-                                bgCompareMode === "before"
-                                  ? "bg-raccoon-dark text-white"
-                                  : "text-gray-500 hover:text-raccoon-dark",
-                              )}
-                            >
-                              원본
-                            </button>
-                            <button
-                              onClick={() => setBgCompareMode("after")}
-                              className={cn(
-                                "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
-                                bgCompareMode === "after"
-                                  ? "bg-cotton-pink text-white"
-                                  : "text-gray-500 hover:text-cotton-pink",
-                              )}
-                            >
-                              누끼 제거
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="w-full flex gap-3 pt-4">
-                          {initialAction === "sticker-upload" ? (
-                            <>
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  setBgRemovalState("upload");
-                                  setOriginalImage(null);
-                                  setProcessedImage(null);
-                                }}
-                                className="flex-1 rounded-xl py-6 font-bold border-2 border-gray-200 text-gray-600 hover:bg-gray-50"
-                              >
-                                다시 하기
-                              </Button>
-                              <Button
-                                onClick={() => setBgRemovalStep("info")}
-                                className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
-                              >
-                                등록하기
-                              </Button>
-                            </>
-                          ) : (
-                            <>
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  setMyStickers((prev) => [
-                                    processedImage,
-                                    ...prev,
-                                  ]);
-                                  addSticker(processedImage);
-                                  handleBgRemovalClose();
-                                }}
-                                className="flex-1 rounded-xl py-6 font-bold border-2 border-cotton-pink text-cotton-pink hover:bg-cotton-pink/5"
-                              >
-                                바로 사용하기
-                              </Button>
-                              <Button
-                                onClick={() => setBgRemovalStep("info")}
-                                className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
-                              >
-                                등록하기
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-                        <div className="space-y-3">
-                          <label className="text-sm font-bold text-gray-400 ml-1">
-                            스티커 이름
-                          </label>
-                          <Input
-                            placeholder="예: 귀여운 너구리"
-                            value={stickerName}
-                            onChange={(e) => setStickerName(e.target.value)}
-                            className="bg-white border-gray-100 h-14 rounded-2xl text-raccoon-dark placeholder:text-gray-300 focus-visible:ring-cotton-pink shadow-sm"
-                          />
-                        </div>
-
-                        <div className="space-y-3">
-                          <label className="text-sm font-bold text-gray-400 ml-1">
-                            상세 설명
-                          </label>
-                          <textarea
-                            placeholder="스티커에 대한 설명을 적어주세요."
-                            value={stickerDesc}
-                            onChange={(e) => setStickerDesc(e.target.value)}
-                            className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-32 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
-                          />
-                        </div>
-
-                        <div className="space-y-4">
-                          <label className="text-sm font-bold text-gray-400 ml-1">
-                            무드 태그
-                          </label>
-                          <div className="flex flex-wrap gap-2">
-                            {[
-                              "러블리",
-                              "시크",
-                              "봄",
-                              "네컷",
-                              "감성",
-                              "빈티지",
-                            ].map((tag) => (
-                              <Badge
-                                key={tag}
-                                className={cn(
-                                  "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
-                                  stickerKeywords.includes(tag)
-                                    ? "bg-cotton-pink text-white"
-                                    : "bg-white text-gray-400 hover:bg-gray-50",
-                                )}
-                                onClick={() => {
-                                  if (stickerKeywords.includes(tag))
-                                    setStickerKeywords(
-                                      stickerKeywords.filter((k) => k !== tag),
-                                    );
-                                  else
-                                    setStickerKeywords([
-                                      ...stickerKeywords,
-                                      tag,
-                                    ]);
-                                }}
-                              >
-                                #{tag}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="space-y-4">
-                          <label className="text-sm font-bold text-gray-400 ml-1">
-                            공개 범위
-                          </label>
-                          <div className="grid grid-cols-3 gap-2">
-                            {[
-                              { id: "public", label: "전체 공개" },
-                              { id: "link", label: "링크 공개" },
-                              { id: "private", label: "비공개" },
-                            ].map((opt) => (
-                              <button
-                                key={opt.id}
-                                onClick={() => setStickerVisibility(opt.id)}
-                                className={cn(
-                                  "py-4 rounded-2xl text-sm font-bold transition-all border-2 shadow-sm",
-                                  stickerVisibility === opt.id
-                                    ? "bg-cotton-pink/10 border-cotton-pink text-cotton-pink"
-                                    : "bg-white border-transparent text-gray-400 hover:border-gray-100",
-                                )}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="flex gap-3 pt-4">
-                          <Button
-                            variant="ghost"
-                            onClick={() => setBgRemovalStep("result")}
-                            className="flex-1 rounded-xl py-6 font-bold text-gray-400"
-                          >
-                            취소
-                          </Button>
-                          <Button
-                            onClick={() => {
-                              setMyStickers((prev) => [
-                                processedImage,
-                                ...prev,
-                              ]);
-                              // If it wasn't a direct upload from explore, add it to canvas too
-                              if (initialAction !== "sticker-upload") {
-                                addSticker(processedImage);
-                              }
-                              handleBgRemovalClose();
-                            }}
-                            className="flex-2 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
-                          >
-                            등록 완료
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <AssetCreationModal
+        isOpen={showBgRemovalModal}
+        onClose={() => setShowBgRemovalModal(false)}
+        initialAction={initialAction}
+        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])}
+        onAddStickerToCanvas={addSticker}
+      />
 
       {/* Frame Type Selector Popup */}
-      <AnimatePresence>
-        {showTypeSelector && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-md z-[100] flex items-center justify-center p-6"
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-white rounded-[2rem] p-8 w-full max-w-sm shadow-2xl space-y-6 flex flex-col"
-            >
-              <div className="text-center space-y-2 flex-shrink-0">
-                <h3 className="text-2xl font-black text-[#1A1A1A]">
-                  {selectorStep === "main" && "스타일 선택"}
-                  {selectorStep === "multishot" && "네컷 스타일"}
-                  {selectorStep === "polaroid" && "폴라로이드 스타일"}
-                  {selectorStep === "none" && "비율 선택"}
-                </h3>
-                <p className="text-sm text-gray-400 font-medium">
-                  {selectorStep === "main" && "어떤 스타일로 제작할까요?"}
-                  {selectorStep === "multishot" &&
-                    "원하는 레이아웃을 골라보세요."}
-                  {selectorStep === "polaroid" && "원하는 사이즈를 골라보세요."}
-                  {selectorStep === "none" && "원하는 비율을 선택하세요."}
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                {selectorStep === "main" && (
-                  <div className="grid gap-3">
-                    <button
-                      onClick={() => setSelectorStep("multishot")}
-                      className="flex items-center gap-6 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent text-left group"
-                    >
-                      <div className="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
-                        🎞️
-                      </div>
-                      <div>
-                        <h4 className="font-black text-gray-900 text-lg">
-                          네컷
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                          Multi-shot Layout
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => setSelectorStep("polaroid")}
-                      className="flex items-center gap-6 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent text-left group"
-                    >
-                      <div className="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
-                        📸
-                      </div>
-                      <div>
-                        <h4 className="font-black text-gray-900 text-lg">
-                          폴라로이드
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                          Polaroid Style
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => setSelectorStep("none")}
-                      className="flex items-center gap-6 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent text-left group"
-                    >
-                      <div className="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl">
-                        ⏹️
-                      </div>
-                      <div>
-                        <h4 className="font-black text-gray-900 text-lg">
-                          프레임 없음
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                          Custom Ratio
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                )}
-
-                {selectorStep === "multishot" && (
-                  <div className="grid gap-3">
-                    <button
-                      onClick={() => {
-                        setFrameType(
-                          FRAME_TYPES.find((f) => f.id === "square-4")!,
-                        );
-                        setShowTypeSelector(false);
-                      }}
-                      className="flex items-center gap-5 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all text-left group"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl">
-                        ⏹️
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">
-                          정방형 (2x2)
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-tight">
-                          4 Shots Grid
-                        </p>
-                      </div>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setFrameType(
-                          FRAME_TYPES.find((f) => f.id === "classic-1-4")!,
-                        );
-                        setShowTypeSelector(false);
-                      }}
-                      className="flex items-center gap-5 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all text-left group"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl">
-                        🎞️
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">가로 (1x4)</h4>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-tight">
-                          4 Shots Strip
-                        </p>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => {
-                        setFrameType(
-                          FRAME_TYPES.find((f) => f.id === "classic-4-1")!,
-                        );
-                        setShowTypeSelector(false);
-                      }}
-                      className="flex items-center gap-5 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all text-left group"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl">
-                        🎞️
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">세로 (4x1)</h4>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-tight">
-                          4 Shots Vertical Strip
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                )}
-
-                {selectorStep === "polaroid" && (
-                  <div className="grid gap-3">
-                    <button
-                      onClick={() => {
-                        setFrameType(
-                          FRAME_TYPES.find(
-                            (f) => f.id === "polaroid-standard",
-                          )!,
-                        );
-                        setShowTypeSelector(false);
-                      }}
-                      className="flex items-center gap-5 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all text-left"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl">
-                        📱
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">
-                          직사각형 폴라로이드
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-tight">
-                          5.4 X 8.6cm
-                        </p>
-                      </div>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setFrameType(
-                          FRAME_TYPES.find((f) => f.id === "polaroid-square")!,
-                        );
-                        setShowTypeSelector(false);
-                      }}
-                      className="flex items-center gap-5 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all text-left"
-                    >
-                      <div className="w-12 h-12 rounded-xl bg-white shadow-sm flex items-center justify-center text-xl">
-                        ⏹️
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-900">
-                          정사각형 폴라로이드
-                        </h4>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-tight">
-                          7.6 x 7.6 cm
-                        </p>
-                      </div>
-                    </button>
-                  </div>
-                )}
-
-                {selectorStep === "none" && (
-                  <div className="grid grid-cols-2 gap-3">
-                    {FRAME_TYPES.filter((type) => type.category === "none").map(
-                      (type) => (
-                        <button
-                          key={type.id}
-                          onClick={() => {
-                            setFrameType(type);
-                            setShowTypeSelector(false);
-                          }}
-                          className="flex flex-col items-center gap-3 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all active:scale-95 text-center group"
-                        >
-                          <div className="text-3xl group-hover:scale-110 transition-transform">
-                            {type.icon}
-                          </div>
-                          <span className="font-black text-gray-900 text-sm whitespace-nowrap">
-                            {type.name}
-                          </span>
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-2">
-                {selectorStep !== "main" ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setSelectorStep("main")}
-                    className="w-full text-gray-400 font-bold rounded-full"
-                  >
-                    이전으로
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    onClick={onBack}
-                    className="w-full text-gray-400 font-bold rounded-full"
-                  >
-                    뒤로가기
-                  </Button>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <FrameTypeSelector
+        isOpen={showTypeSelector}
+        onSelect={(type) => {
+          setFrameType(type);
+          setShowTypeSelector(false);
+        }}
+        onBack={onBack}
+      />
     </div>
   );
 }

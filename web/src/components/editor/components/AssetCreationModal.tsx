@@ -1,0 +1,320 @@
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { X, ArrowLeft, Image as ImageIcon } from "lucide-react";
+import { Button } from "../../ui/button";
+import { Input } from "../../ui/input";
+import { Badge } from "../../ui/badge";
+import { cn } from "@/lib/utils";
+import { removeBackground } from "@imgly/background-removal";
+
+interface AssetCreationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  initialAction?: "sticker-upload" | null;
+  onStickerCreated: (url: string) => void;
+  onAddStickerToCanvas: (url: string) => void;
+}
+
+const MOOD_TAGS = ["러블리", "시크", "봄", "네컷", "감성", "빈티지"];
+
+export default function AssetCreationModal({
+  isOpen,
+  onClose,
+  initialAction,
+  onStickerCreated,
+  onAddStickerToCanvas,
+}: AssetCreationModalProps) {
+  const [bgRemovalState, setBgRemovalState] = useState<"upload" | "processing" | "result">("upload");
+  const [bgRemovalStep, setBgRemovalStep] = useState<"result" | "info">("result");
+  const [originalImage, setOriginalImage] = useState<string | null>(null);
+  const [processedImage, setProcessedImage] = useState<string | null>(null);
+  const [bgCompareMode, setBgCompareMode] = useState<"before" | "after">("after");
+
+  const [stickerName, setStickerName] = useState("");
+  const [stickerDesc, setStickerDesc] = useState("");
+  const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
+  const [stickerVisibility, setStickerVisibility] = useState("public");
+
+  useEffect(() => {
+    if (isOpen && initialAction === "sticker-upload") {
+      setBgRemovalState("upload");
+    }
+  }, [isOpen, initialAction]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setOriginalImage(event.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+
+    setBgRemovalState("processing");
+
+    try {
+      const imageUrl = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = imageUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not get canvas context");
+      ctx.drawImage(img, 0, 0);
+
+      const sanitizedBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error("Canvas toBlob failed"));
+        }, "image/png");
+      });
+      URL.revokeObjectURL(imageUrl);
+
+      const blob = await removeBackground(sanitizedBlob, {
+        output: { format: "image/png", quality: 0.8 },
+      });
+
+      const url = URL.createObjectURL(blob);
+      setProcessedImage(url);
+      setBgRemovalState("result");
+      setBgCompareMode("after");
+    } catch (error) {
+      console.error("Background removal failed:", error);
+      const readerFallback = new FileReader();
+      readerFallback.onload = (event) => {
+        setProcessedImage(event.target?.result as string);
+        setBgRemovalState("result");
+        setBgCompareMode("after");
+      };
+      readerFallback.readAsDataURL(file);
+    }
+  };
+
+  const handleModalClose = () => {
+    setBgRemovalState("upload");
+    setBgRemovalStep("result");
+    setOriginalImage(null);
+    setProcessedImage(null);
+    setStickerName("");
+    setStickerDesc("");
+    setStickerKeywords([]);
+    setStickerVisibility("public");
+    onClose();
+  };
+
+  const handleComplete = () => {
+    if (processedImage) {
+      onStickerCreated(processedImage);
+      if (initialAction !== "sticker-upload") {
+        onAddStickerToCanvas(processedImage);
+      }
+      handleModalClose();
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ y: "100%" }}
+          animate={{ y: 0 }}
+          exit={{ y: "100%" }}
+          transition={{ type: "spring", damping: 25, stiffness: 200 }}
+          className="absolute inset-0 z-[120] flex flex-col bg-white"
+        >
+          <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
+            <div className="flex items-center gap-3">
+              {bgRemovalStep === "info" && (
+                <button
+                  onClick={() => setBgRemovalStep("result")}
+                  className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
+                >
+                  <ArrowLeft size={24} />
+                </button>
+              )}
+              <h2 className="text-lg font-bold text-raccoon-dark">
+                {bgRemovalStep === "info" ? "스티커 정보 입력" : "나만의 스티커 만들기"}
+              </h2>
+            </div>
+            <button
+              onClick={handleModalClose}
+              className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
+            >
+              <X size={24} />
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center">
+            {bgRemovalState === "upload" && (
+              <div className="w-full flex flex-col items-center justify-center flex-1">
+                <div className="w-full max-w-sm aspect-square border-2 border-dashed border-cotton-pink/50 rounded-3xl bg-white flex flex-col items-center justify-center p-6 text-center relative overflow-hidden">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleFileUpload}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                  <div className="w-16 h-16 bg-cotton-pink/10 rounded-full flex items-center justify-center mb-4">
+                    <ImageIcon size={32} className="text-cotton-pink" />
+                  </div>
+                  <h3 className="text-lg font-bold text-raccoon-dark mb-2">이미지 업로드</h3>
+                  <p className="text-sm text-gray-400">
+                    앨범에서 사진을 선택하면<br />자동으로 배경이 제거됩니다.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {bgRemovalState === "processing" && (
+              <div className="flex-1 flex flex-col items-center justify-center space-y-6">
+                <div className="relative w-24 h-24">
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ repeat: Infinity, duration: 2, ease: "linear" }}
+                    className="absolute inset-0 border-4 border-gray-100 border-t-cotton-pink rounded-full"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center text-2xl">✨</div>
+                </div>
+                <p className="text-lg font-bold text-raccoon-dark animate-pulse">배경을 지우는 중...</p>
+              </div>
+            )}
+
+            {bgRemovalState === "result" && originalImage && processedImage && (
+              <div className="w-full max-w-sm flex flex-col items-center pb-10">
+                {bgRemovalStep === "result" ? (
+                  <div className="w-full flex flex-col items-center space-y-8 animate-in fade-in duration-300">
+                    <div className="w-full aspect-square rounded-3xl overflow-hidden bg-gray-100 relative shadow-inner flex-shrink-0">
+                      <div
+                        className="absolute inset-0 opacity-20"
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)",
+                          backgroundSize: "20px 20px",
+                          backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
+                        }}
+                      />
+                      <AnimatePresence mode="wait">
+                        <motion.img
+                          key={bgCompareMode}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          src={bgCompareMode === "before" ? originalImage : processedImage}
+                          alt="result"
+                          className="absolute inset-0 w-full h-full object-contain p-4 transition-all"
+                        />
+                      </AnimatePresence>
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm rounded-full p-1 flex shadow-lg z-20">
+                        <button
+                          onClick={() => setBgCompareMode("before")}
+                          className={cn(
+                            "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
+                            bgCompareMode === "before" ? "bg-raccoon-dark text-white" : "text-gray-500 hover:text-raccoon-dark"
+                          )}
+                        >원본</button>
+                        <button
+                          onClick={() => setBgCompareMode("after")}
+                          className={cn(
+                            "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
+                            bgCompareMode === "after" ? "bg-cotton-pink text-white" : "text-gray-500 hover:text-cotton-pink"
+                          )}
+                        >누끼 제거</button>
+                      </div>
+                    </div>
+                    <div className="w-full flex gap-3 pt-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setBgRemovalState("upload");
+                          setOriginalImage(null);
+                          setProcessedImage(null);
+                        }}
+                        className="flex-1 rounded-xl py-6 font-bold border-2 border-gray-200 text-gray-600 hover:bg-gray-50"
+                      >다시 하기</Button>
+                      <Button
+                        onClick={() => setBgRemovalStep("info")}
+                        className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
+                      >등록하기</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    <div className="space-y-3">
+                      <label className="text-sm font-bold text-gray-400 ml-1">스티커 이름</label>
+                      <Input
+                        placeholder="예: 귀여운 너구리"
+                        value={stickerName}
+                        onChange={(e) => setStickerName(e.target.value)}
+                        className="bg-white border-gray-100 h-14 rounded-2xl text-raccoon-dark placeholder:text-gray-300 focus-visible:ring-cotton-pink shadow-sm"
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      <label className="text-sm font-bold text-gray-400 ml-1">상세 설명</label>
+                      <textarea
+                        placeholder="스티커에 대한 설명을 적어주세요."
+                        value={stickerDesc}
+                        onChange={(e) => setStickerDesc(e.target.value)}
+                        className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-32 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
+                      />
+                    </div>
+                    <div className="space-y-4">
+                      <label className="text-sm font-bold text-gray-400 ml-1">무드 태그</label>
+                      <div className="flex flex-wrap gap-2">
+                        {MOOD_TAGS.map((tag) => (
+                          <Badge
+                            key={tag}
+                            className={cn(
+                              "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
+                              stickerKeywords.includes(tag) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
+                            )}
+                            onClick={() => {
+                              if (stickerKeywords.includes(tag)) setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
+                              else setStickerKeywords([...stickerKeywords, tag]);
+                            }}
+                          >#{tag}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <label className="text-sm font-bold text-gray-400 ml-1">공개 범위</label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {["public", "link", "private"].map((id) => (
+                          <button
+                            key={id}
+                            onClick={() => setStickerVisibility(id)}
+                            className={cn(
+                              "py-4 rounded-2xl text-sm font-bold transition-all border-2 shadow-sm",
+                              stickerVisibility === id ? "bg-cotton-pink/10 border-cotton-pink text-cotton-pink" : "bg-white border-transparent text-gray-400 hover:border-gray-100"
+                            )}
+                          >{id === "public" ? "전체 공개" : id === "link" ? "링크 공개" : "비공개"}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button
+                        variant="ghost"
+                        onClick={() => setBgRemovalStep("result")}
+                        className="flex-1 rounded-xl py-6 font-bold text-gray-400"
+                      >취소</Button>
+                      <Button
+                        onClick={handleComplete}
+                        className="flex-2 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
+                      >등록 완료</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
