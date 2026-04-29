@@ -2,7 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
-import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
@@ -127,6 +131,19 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const bottomPanelStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -keyboard.height.value }],
   }));
+  // While the user is mid-edit on a text element, slide the canvas upward
+  // by the amount the keyboard overlaps the canvas area. The keyboard
+  // already sits above the bottom panel (BOTTOM_PANEL_RESERVE worth of
+  // padding), so we only need to scroll for the residual overlap.
+  const editingActive = useSharedValue(0);
+  const canvasShiftStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          -editingActive.value * Math.max(0, keyboard.height.value - BOTTOM_PANEL_RESERVE),
+      },
+    ],
+  }));
   const { preset, setPreset, replacePreset, pushHistory, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -145,6 +162,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const canvasOp = preset.operations[0] as CreateCanvasOp;
+
+  useEffect(() => {
+    editingActive.value = editingId ? 1 : 0;
+  }, [editingId, editingActive]);
 
   // While the user is mid-edit on a text element, route mutations through
   // replacePreset so each keystroke (and any panel tweak made during the
@@ -309,13 +330,14 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   // canvas to nothing when the text input is focused.
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
-      <Pressable
-        style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
-        onPress={() => {
-          setEditingId(null);
-          setSelectedId(null);
-        }}>
-        <CanvasFitter
+      <Animated.View style={[{ flex: 1 }, canvasShiftStyle]}>
+        <Pressable
+          style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
+          onPress={() => {
+            setEditingId(null);
+            setSelectedId(null);
+          }}>
+          <CanvasFitter
           render={(w, h) => (
             <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
               <EditorCanvas
@@ -353,7 +375,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             </CanvasViewport>
           )}
         />
-      </Pressable>
+        </Pressable>
+      </Animated.View>
 
       <View style={{ position: 'absolute', top: insets.top + 4, left: 0, right: 0 }}>
         <EditorTopBar
