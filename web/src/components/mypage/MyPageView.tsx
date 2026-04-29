@@ -96,6 +96,7 @@ export default function MyPageView({
             className="w-32 h-32 rounded-full p-1 bg-white shadow-xl z-20 cursor-pointer relative group disabled:cursor-default"
           >
             <div className="w-full h-full rounded-full overflow-hidden bg-surface flex items-center justify-center relative">
+              {/* 외부 OAuth 이미지(k.kakaocdn 등) hotlink 차단 회피 */}
               <img
                 src={profileImage}
                 alt="profile"
@@ -427,6 +428,7 @@ function ProfileEditSheet({
                   disabled={isUploadingImage || updateMutation.isPending}
                   className="relative w-24 h-24 rounded-full overflow-hidden bg-surface border-4 border-white shadow-lg group disabled:cursor-default"
                 >
+                  {/* 외부 OAuth 이미지(k.kakaocdn 등) hotlink 차단 회피 */}
                   <img
                     src={previewImage}
                     alt="profile"
