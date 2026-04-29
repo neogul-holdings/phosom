@@ -253,7 +253,7 @@ export default function MyPageView({
                     <div className="flex flex-col items-center justify-center py-20 text-gray-300">
                         <p className="text-sm font-bold">불러오는 중...</p>
                     </div>
-                ) : activeTab === 'photos' && isMyPhotosError ? (
+                ) : activeTab === 'photos' && isMyPhotosError && myPhotos.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                         <p className="text-sm font-bold">사진을 불러오지 못했어요</p>
                     </div>
@@ -329,7 +329,7 @@ export default function MyPageView({
                                 </div>
                             )}
 
-                            {activeTab === 'photos' && hasNextPhotosPage && (
+                            {activeTab === 'photos' && hasNextPhotosPage && !isMyPhotosError && (
                                 <div
                                     ref={sentinelRef}
                                     className="col-span-full flex items-center justify-center py-6"
@@ -337,6 +337,20 @@ export default function MyPageView({
                                     {isFetchingNextPhotosPage ? (
                                         <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
                                     ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'photos' && isMyPhotosError && myPhotos.length > 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
+                                    <p className="text-sm font-bold">다음 사진을 불러오지 못했어요</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextPhotosPage()}
+                                        disabled={isFetchingNextPhotosPage}
+                                        className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
+                                    >
+                                        {isFetchingNextPhotosPage ? '다시 시도 중...' : '다시 시도'}
+                                    </button>
                                 </div>
                             )}
                         </motion.div>
