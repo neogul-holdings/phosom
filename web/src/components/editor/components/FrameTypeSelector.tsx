@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Button } from "../ui/button";
-import { FRAME_TYPES } from "./constants";
-import type { FrameType } from "./constants";
+import { Button } from "@/components/ui/button";
+import { FRAME_TYPES } from "../constants";
+import type { FrameType } from "../constants";
 
 interface FrameTypeSelectorProps {
   isOpen: boolean;

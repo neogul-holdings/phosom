@@ -13,6 +13,8 @@ interface DrawPanelProps {
   setBrushWidth: (width: number) => void;
   brushColor: string;
   setBrushColor: (color: string) => void;
+  eraserMode: "stroke" | "area";
+  setEraserMode: (mode: "stroke" | "area") => void;
 }
 
 const BRUSH_COLORS = [
@@ -37,26 +39,9 @@ export default function DrawPanel({
   setBrushWidth,
   brushColor,
   setBrushColor,
+  eraserMode,
+  setEraserMode,
 }: DrawPanelProps) {
-  // Update fabric brush when settings change
-  useEffect(() => {
-    if (fabricCanvas && isDrawing) {
-      if (brushType === "pen") {
-        fabricCanvas.isDrawingMode = true;
-        if (!fabricCanvas.freeDrawingBrush || !(fabricCanvas.freeDrawingBrush instanceof PencilBrush)) {
-          fabricCanvas.freeDrawingBrush = new PencilBrush(fabricCanvas);
-        }
-        fabricCanvas.freeDrawingBrush.width = brushWidth;
-        fabricCanvas.freeDrawingBrush.color = brushColor;
-      } else {
-        // Eraser logic is handled via isDrawing && brushType === "eraser" 
-        // in EditorView's internal fabric events or we can implement it here
-        // For now, mirroring the existing logic
-        fabricCanvas.isDrawingMode = true;
-      }
-    }
-  }, [fabricCanvas, isDrawing, brushType, brushWidth, brushColor]);
-
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
@@ -90,6 +75,29 @@ export default function DrawPanel({
           지우개
         </button>
       </div>
+
+      {brushType === "eraser" && isDrawing && (
+        <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+          <button
+            onClick={() => setEraserMode("stroke")}
+            className={cn(
+              "flex-1 py-2 rounded-lg text-[10px] font-black transition-all",
+              eraserMode === "stroke" ? "bg-white shadow-sm text-gray-900" : "text-gray-400"
+            )}
+          >
+            선 단위
+          </button>
+          <button
+            onClick={() => setEraserMode("area")}
+            className={cn(
+              "flex-1 py-2 rounded-lg text-[10px] font-black transition-all",
+              eraserMode === "area" ? "bg-white shadow-sm text-gray-900" : "text-gray-400"
+            )}
+          >
+            영역 선택
+          </button>
+        </div>
+      )}
 
       <div className="space-y-2">
         <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] ml-1">

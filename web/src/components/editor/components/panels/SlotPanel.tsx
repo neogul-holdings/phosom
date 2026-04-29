@@ -6,14 +6,14 @@ interface SlotPanelProps {
   fabricCanvas: Canvas | null;
   selectedObject: any | null;
   onAddSlot: () => void;
-  onUpdateOrder: (direction: "up" | "down") => void;
+  updateOrder: (direction: "up" | "down") => void;
 }
 
 export default function SlotPanel({
   fabricCanvas,
   selectedObject,
   onAddSlot,
-  onUpdateOrder,
+  updateOrder,
 }: SlotPanelProps) {
   const slotCount =
     fabricCanvas
@@ -50,14 +50,14 @@ export default function SlotPanel({
       {selectedObject && (
         <div className="grid grid-cols-2 gap-2 mt-2">
           <button
-            onClick={() => onUpdateOrder("up")}
+            onClick={() => updateOrder("up")}
             className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
           >
             <ArrowUp size={14} />
             앞으로 보내기
           </button>
           <button
-            onClick={() => onUpdateOrder("down")}
+            onClick={() => updateOrder("down")}
             className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
           >
             <ArrowDown size={14} />

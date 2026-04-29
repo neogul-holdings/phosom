@@ -1,8 +1,8 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ChevronLeft } from "lucide-react";
-import { Input } from "../../ui/input";
-import { Badge } from "../../ui/badge";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface FrameRegistrationModalProps {

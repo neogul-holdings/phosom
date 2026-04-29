@@ -7,7 +7,7 @@ interface ImagePanelProps {
   fabricCanvas: Canvas | null;
   frameType: FrameType;
   canvasSize: { width: number; height: number };
-  onCapture: () => void;
+  onCapture?: () => void;
 }
 
 export default function ImagePanel({
@@ -76,8 +76,9 @@ export default function ImagePanel({
           <span className="font-bold text-gray-800 text-sm">갤러리</span>
         </button>
         <button
-          onClick={onCapture}
-          className="flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent group active:scale-[0.98]"
+          onClick={onCapture || (() => {})}
+          className="flex flex-col items-center justify-center gap-2 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all border-2 border-transparent group active:scale-[0.98] disabled:opacity-50"
+          disabled={!onCapture}
         >
           <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
             <Camera className="text-gray-600" size={24} />
