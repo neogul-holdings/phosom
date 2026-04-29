@@ -257,17 +257,20 @@ export default function ExploreView({
     lastFetchedFilter.current = activeFilter;
     lastFetchedQuery.current = debouncedSearchQuery;
 
-    let isCancelled = false;
+    // AbortController 생성
+    const abortController = new AbortController();
+    const signal = abortController.signal;
+    const currentTab = activeMainTab;
 
     const fetchData = async () => {
-      const currentTab = activeMainTab;
       fetchingRef.current = true;
       const qs = new URLSearchParams();
       qs.append('page', page.toString());
       qs.append('size', '20');
 
+      let endpoint = '';
       if (activeMainTab === 'frames') {
-        let endpoint = '/frames';
+        endpoint = '/frames';
         if (debouncedSearchQuery) {
           endpoint = '/frames/search';
           qs.append('keyword', debouncedSearchQuery);
@@ -275,38 +278,8 @@ export default function ExploreView({
           endpoint = '/frames/tags';
           qs.append('name', activeFilter);
         }
-
-        try {
-          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
-          if (activeMainTab !== currentTab) return;
-
-          const data = response?.content || response;
-          const isLast = response?.last ?? true;
-
-          if (Array.isArray(data)) {
-            setFrames(prev => framePage === 0 ? data : [...prev, ...data]);
-            setFrameHasMore(!isLast);
-            lastFetchedFramePage.current = framePage; // 성공 시에만 기록
-            if (data.length > 0 && syncLikedFrames) {
-              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
-            }
-          } else {
-            if (framePage === 0) setFrames([]);
-            setFrameHasMore(false);
-          }
-        } catch (err) {
-          console.error("Failed to fetch frames:", err);
-          if (framePage === 0) setFrames([]);
-          setFrameHasMore(false);
-        } finally {
-          if (!isCancelled) {
-            fetchingRef.current = false;
-            setIsFrameLoading(false);
-          }
-        }
       } else {
-        let endpoint = '/assets';
+        endpoint = '/assets';
         if (debouncedSearchQuery) {
           endpoint = '/assets/search';
           qs.append('keyword', debouncedSearchQuery);
@@ -314,43 +287,66 @@ export default function ExploreView({
           endpoint = '/assets/tags';
           qs.append('name', activeFilter);
         }
+      }
 
-        try {
-          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
-          if (activeMainTab !== currentTab) return;
+      try {
+        const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`, { signal });
+        
+        // 탭이 바뀌었는지 한 번 더 체크
+        if (activeMainTab !== currentTab) return;
 
-          const data = response?.content || response;
-          const isLast = response?.last ?? true;
+        const data = response?.content || response;
+        const isLast = response?.last ?? true;
 
-          if (Array.isArray(data)) {
+        if (Array.isArray(data)) {
+          if (activeMainTab === 'frames') {
+            setFrames(prev => framePage === 0 ? data : [...prev, ...data]);
+            setFrameHasMore(!isLast);
+            lastFetchedFramePage.current = framePage;
+            if (data.length > 0 && syncLikedFrames) {
+              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+            }
+          } else {
             setAssets(prev => assetPage === 0 ? data : [...prev, ...data]);
             setAssetHasMore(!isLast);
-            lastFetchedAssetPage.current = assetPage; // 성공 시에만 기록
+            lastFetchedAssetPage.current = assetPage;
             if (data.length > 0 && syncLikedAssets) {
               syncLikedAssets(data.filter((a: any) => a.isLiked).map((a: any) => a.id), data.map((a: any) => a.id));
             }
+          }
+        } else {
+          if (activeMainTab === 'frames') {
+            if (framePage === 0) setFrames([]);
+            setFrameHasMore(false);
           } else {
             if (assetPage === 0) setAssets([]);
             setAssetHasMore(false);
           }
-        } catch (err) {
-          console.error("Failed to fetch assets:", err);
+        }
+      } catch (err: any) {
+        if (err.name === 'AbortError') {
+          console.log('API call aborted');
+          return;
+        }
+        console.error(`Failed to fetch ${activeMainTab}:`, err);
+        if (activeMainTab === 'frames') {
+          if (framePage === 0) setFrames([]);
+          setFrameHasMore(false);
+        } else {
           if (assetPage === 0) setAssets([]);
           setAssetHasMore(false);
-        } finally {
-          if (!isCancelled) {
-            fetchingRef.current = false;
-            setIsAssetLoading(false);
-          }
         }
+      } finally {
+        fetchingRef.current = false;
+        if (activeMainTab === 'frames') setIsFrameLoading(false);
+        else setIsAssetLoading(false);
       }
     };
 
     fetchData();
 
     return () => {
-      isCancelled = true;
+      abortController.abort();
       fetchingRef.current = false;
     };
   }, [activeMainTab, activeFilter, debouncedSearchQuery, framePage, assetPage, frameHasMore, assetHasMore, syncLikedFrames, syncLikedAssets]);
