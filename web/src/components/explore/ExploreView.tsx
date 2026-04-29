@@ -89,7 +89,7 @@ export default function ExploreView({
   }, [activeMainTab, activeFilter, searchQuery]);
 
   const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
-    router.push('/frames/' + frameId);
+    router.push('/frames/' + (shareId || frameId));
   };
 
   React.useEffect(() => {

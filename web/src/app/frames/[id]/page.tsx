@@ -21,21 +21,11 @@ export default function FrameDetailPage() {
   useEffect(() => {
     if (!id) return;
 
-    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id as string);
-    const fetchUrl = isUUID ? `/frames/shared/${id}` : `/frames/${id}`;
+    const fetchUrl = `/frames/${id}`;
 
-    // Fetch frame detail (handles both FrameDetailResponse and FrameShareResponse)
     fetchApi<any>(fetchUrl)
       .then(res => {
         const data = res?.data || res;
-        // Normalize FrameShareResponse to include creator object if missing
-        if (isUUID && !data.creator) {
-          data.creator = {
-            id: data.creatorId,
-            nickname: data.creatorNickname,
-            profileImageUrl: data.creatorProfileImageUrl || null
-          };
-        }
         setFrame(data);
         setLoading(false);
       })

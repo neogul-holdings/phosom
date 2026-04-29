@@ -7,8 +7,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = params.id;
-  const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-  const fetchUrl = isUUID ? `/frames/shared/${id}` : `/frames/${id}`;
+  const fetchUrl = `/frames/${id}`;
 
   try {
     const res = await fetchApi<any>(fetchUrl, { next: { revalidate: 60 } });
