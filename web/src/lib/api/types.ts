@@ -52,3 +52,10 @@ export type NicknameAvailabilityResponse = {
   available: boolean;
   reason: string | null;
 };
+
+export type ImagePrefix = 'PROFILES' | 'FRAMES' | 'ASSETS' | 'PHOTOS';
+
+export type PresignedUrlResponse = {
+  presignedUrl: string;
+  fileUrl: string;
+};

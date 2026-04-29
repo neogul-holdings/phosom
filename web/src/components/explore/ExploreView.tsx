@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { motion } from 'motion/react';
 import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-react';
 import { Input } from '../ui/input';
@@ -22,9 +22,9 @@ export interface ExploreViewProps {
   syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
 }
 
-export default function ExploreView({ 
-  savedAssetIds, 
-  onToggleSaveAsset, 
+export default function ExploreView({
+  savedAssetIds,
+  onToggleSaveAsset,
   onStartEditor,
   onUseFrame,
   likedFrames,
@@ -38,8 +38,22 @@ export default function ExploreView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
-  const router = useRouter();
   
+  // 무한 스크롤 상태
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const fetchingRef = React.useRef(false);
+  const observerRef = React.useRef<HTMLDivElement>(null);
+
+  const resetListState = useCallback(() => {
+    setPage(0);
+    setHasMore(true);
+    setFrames([]);
+    setAssets([]);
+  }, []);
+
+  const router = useRouter();
+
   const contentScrollRef = React.useRef<HTMLDivElement>(null);
   const isHydrated = React.useRef(false);
 
@@ -56,7 +70,7 @@ export default function ExploreView({
           console.error('Failed to parse explore state', e);
         }
       }
-      
+
       const savedScroll = sessionStorage.getItem('explore_scroll');
       if (savedScroll && contentScrollRef.current) {
         setTimeout(() => {
@@ -65,7 +79,7 @@ export default function ExploreView({
           }
         }, 50);
       }
-      
+
       isHydrated.current = true;
     }
   }, [initialCategory]);
@@ -97,20 +111,22 @@ export default function ExploreView({
   React.useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      resetListState();
     }, 400);
     return () => clearTimeout(handler);
-  }, [searchQuery]);
+  }, [searchQuery, resetListState]);
 
-  const filters = useMemo(() => activeMainTab === 'frames' 
+  const filters = useMemo(() => activeMainTab === 'frames'
     ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
     : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
-  , [activeMainTab]);
+    , [activeMainTab]);
 
   React.useEffect(() => {
     if (!filters.includes(activeFilter)) {
       setActiveFilter('전체');
+      resetListState();
     }
-  }, [filters, activeFilter]);
+  }, [filters, activeFilter, resetListState]);
 
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -136,67 +152,112 @@ export default function ExploreView({
   const [assets, setAssets] = useState<any[]>([]);
   const [frames, setFrames] = useState<any[]>([]);
 
-  React.useEffect(() => {
-    const qs = new URLSearchParams();
 
-    if (activeMainTab === 'frames') {
-      let endpoint = '/api/v1/frames';
-      if (debouncedSearchQuery) {
-        endpoint = '/api/v1/frames/search';
-        qs.append('keyword', debouncedSearchQuery);
-      } else if (activeFilter !== '전체') {
-        endpoint = '/api/v1/frames/tags';
-        qs.append('name', activeFilter);
-      }
-      
-      fetchApi<any>(`${endpoint}?${qs.toString()}`)
-        .then(response => {
-          const data = (response as any)?.content || response;
-          if (Array.isArray(data)) {
-            setFrames(data);
-            if (data.length > 0 && syncLikedFrames) {
-              syncLikedFrames(data.filter(f => f.isLiked).map(f => f.id), data.map(f => f.id));
-            }
-          }
-          else {
-            console.warn("Frames response is not an array:", response);
-            setFrames([]);
-          }
-        })
-        .catch(err => {
-          console.error("Failed to fetch frames:", err);
-          setFrames([]);
-        });
-    } else {
-      let endpoint = '/api/v1/assets';
-      if (debouncedSearchQuery) {
-        endpoint = '/api/v1/assets/search';
-        qs.append('keyword', debouncedSearchQuery);
-      } else if (activeFilter !== '전체') {
-        endpoint = '/api/v1/assets/tags';
-        qs.append('name', activeFilter);
-      }
 
-      fetchApi<any>(`${endpoint}?${qs.toString()}`)
-        .then(response => {
-          const data = (response as any)?.content || response;
-          if (Array.isArray(data)) {
-            setAssets(data);
-            if (data.length > 0 && syncLikedAssets) {
-              syncLikedAssets(data.filter(a => a.isLiked).map(a => a.id), data.map(a => a.id));
-            }
-          }
-          else {
-            console.warn("Assets response is not an array:", response);
-            setAssets([]);
-          }
-        })
-        .catch(err => {
-          console.error("Failed to fetch assets:", err);
-          setAssets([]);
-        });
+  // 무한 스크롤 옵저버
+  const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
+    const target = entries[0];
+    if (target.isIntersecting && hasMore && !fetchingRef.current) {
+      setPage(prev => prev + 1);
     }
-  }, [activeMainTab, activeFilter, debouncedSearchQuery]);
+  }, [hasMore]);
+
+  React.useEffect(() => {
+    const observer = new IntersectionObserver(handleObserver, { threshold: 0.1 });
+    if (observerRef.current) observer.observe(observerRef.current);
+    return () => observer.disconnect();
+  }, [handleObserver]);
+
+  // 데이터 패칭
+  React.useEffect(() => {
+    if (!hasMore || fetchingRef.current) return;
+
+    let isCancelled = false;
+
+    const fetchData = async () => {
+      fetchingRef.current = true;
+      const qs = new URLSearchParams();
+      qs.append('page', page.toString());
+      qs.append('size', '20');
+
+      if (activeMainTab === 'frames') {
+        let endpoint = '/frames';
+        if (debouncedSearchQuery) {
+          endpoint = '/frames/search';
+          qs.append('keyword', debouncedSearchQuery);
+        } else if (activeFilter !== '전체') {
+          endpoint = '/frames/tags';
+          qs.append('name', activeFilter);
+        }
+
+        try {
+          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
+          if (isCancelled) return;
+          
+          const data = response?.content || response;
+          const isLast = response?.last ?? true;
+          
+          if (Array.isArray(data)) {
+            setFrames(prev => page === 0 ? data : [...prev, ...data]);
+            setHasMore(!isLast);
+            if (data.length > 0 && syncLikedFrames) {
+              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+            }
+          } else {
+            if (page === 0) setFrames([]);
+            setHasMore(false);
+          }
+        } catch (err) {
+          console.error("Failed to fetch frames:", err);
+          if (page === 0) setFrames([]);
+          setHasMore(false);
+        } finally {
+          if (!isCancelled) fetchingRef.current = false;
+        }
+      } else {
+        let endpoint = '/assets';
+        if (debouncedSearchQuery) {
+          endpoint = '/assets/search';
+          qs.append('keyword', debouncedSearchQuery);
+        } else if (activeFilter !== '전체') {
+          endpoint = '/assets/tags';
+          qs.append('name', activeFilter);
+        }
+
+        try {
+          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
+          if (isCancelled) return;
+          
+          const data = response?.content || response;
+          const isLast = response?.last ?? true;
+          
+          if (Array.isArray(data)) {
+            setAssets(prev => page === 0 ? data : [...prev, ...data]);
+            setHasMore(!isLast);
+            if (data.length > 0 && syncLikedAssets) {
+              syncLikedAssets(data.filter((a: any) => a.isLiked).map((a: any) => a.id), data.map((a: any) => a.id));
+            }
+          } else {
+            if (page === 0) setAssets([]);
+            setHasMore(false);
+          }
+        } catch (err) {
+          console.error("Failed to fetch assets:", err);
+          if (page === 0) setAssets([]);
+          setHasMore(false);
+        } finally {
+          if (!isCancelled) fetchingRef.current = false;
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      isCancelled = true;
+      fetchingRef.current = false;
+    };
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, page, hasMore, syncLikedFrames, syncLikedAssets]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -209,14 +270,17 @@ export default function ExploreView({
             {/* Main Tab Toggle */}
             <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-6 shadow-inner">
               <button
-                onClick={() => setActiveMainTab('frames')}
+                onClick={() => {
+                  setActiveMainTab('frames');
+                  resetListState();
+                }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
                   activeMainTab === 'frames' ? "text-raccoon-dark" : "text-gray-400"
                 )}
               >
                 {activeMainTab === 'frames' && (
-                  <motion.div 
+                  <motion.div
                     layoutId="activeExploreTab"
                     className="absolute inset-0 bg-white rounded-xl shadow-sm -z-10"
                   />
@@ -225,14 +289,17 @@ export default function ExploreView({
                 프레임
               </button>
               <button
-                onClick={() => setActiveMainTab('assets')}
+                onClick={() => {
+                  setActiveMainTab('assets');
+                  resetListState();
+                }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
                   activeMainTab === 'assets' ? "text-cotton-pink" : "text-gray-400"
                 )}
               >
                 {activeMainTab === 'assets' && (
-                  <motion.div 
+                  <motion.div
                     layoutId="activeExploreTab"
                     className="absolute inset-0 bg-white rounded-xl shadow-sm -z-10"
                   />
@@ -245,7 +312,7 @@ export default function ExploreView({
             <div className="flex items-center gap-2 mb-6">
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <Input 
+                <Input
                   placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "에셋 이름이나 제작자 검색..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -253,7 +320,7 @@ export default function ExploreView({
                 />
               </div>
               {activeMainTab === 'assets' && (
-                <button 
+                <button
                   onClick={() => onStartEditor?.('sticker-upload')}
                   className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
                   aria-label="에셋 만들기"
@@ -263,8 +330,8 @@ export default function ExploreView({
               )}
             </div>
           </div>
-          
-          <div 
+
+          <div
             ref={scrollRef}
             onMouseDown={handleMouseDown}
             onMouseLeave={handleMouseLeave}
@@ -275,11 +342,14 @@ export default function ExploreView({
             {filters.map(filter => (
               <button
                 key={filter}
-                onClick={() => setActiveFilter(filter)}
+                onClick={() => {
+                  setActiveFilter(filter);
+                  resetListState();
+                }}
                 className={cn(
                   "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",
-                  activeFilter === filter 
-                    ? "bg-cotton-pink text-white shadow-cotton-pink/20" 
+                  activeFilter === filter
+                    ? "bg-cotton-pink text-white shadow-cotton-pink/20"
                     : "bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-100"
                 )}
               >
@@ -289,8 +359,8 @@ export default function ExploreView({
           </div>
         </div>
 
-        <ScrollArea 
-          ref={contentScrollRef} 
+        <ScrollArea
+          ref={contentScrollRef}
           onScroll={(e) => sessionStorage.setItem('explore_scroll', e.currentTarget.scrollTop.toString())}
           className="flex-1 px-6 pb-24"
         >
@@ -309,16 +379,16 @@ export default function ExploreView({
                           <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '에셋'}</h4>
                           <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
-                        <button 
+                        <button
                           onClick={() => onToggleSaveAsset(asset.id)}
                           className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
                         >
-                          <Heart 
-                            size={16} 
+                          <Heart
+                            size={16}
                             className={cn(
                               "transition-colors",
                               isSaved ? "fill-cotton-pink text-cotton-pink" : "text-gray-300"
-                            )} 
+                            )}
                           />
                         </button>
                       </div>
@@ -335,12 +405,12 @@ export default function ExploreView({
           ) : (
             <div className="grid grid-cols-2 gap-4 py-4">
               {frames.map((frame) => (
-                <FrameCard 
-                  key={frame.id} 
-                  frame={frame} 
-                  onClick={() => handleNavigateToFrame(frame.id, frame.shareId)} 
-                  liked={likedFrames.includes(frame.id)} 
-                  onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)} 
+                <FrameCard
+                  key={frame.id}
+                  frame={frame}
+                  onClick={() => handleNavigateToFrame(frame.id, frame.shareId)}
+                  liked={likedFrames.includes(frame.id)}
+                  onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)}
                 />
               ))}
               {frames.length === 0 && (
@@ -350,6 +420,11 @@ export default function ExploreView({
               )}
             </div>
           )}
+          
+          {/* 무한 스크롤 관찰 타겟 */}
+          <div ref={observerRef} className="h-10 w-full flex items-center justify-center mt-4 mb-8">
+            {hasMore && <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />}
+          </div>
         </ScrollArea>
       </div>
     </div>

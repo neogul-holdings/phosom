@@ -5,7 +5,7 @@
 
 import { useAuthStore } from '@/store/auth';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080/api/v1';
 
 export async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const defaultHeaders: Record<string, string> = {
@@ -14,7 +14,7 @@ export async function fetchApi<T>(endpoint: string, options?: RequestInit): Prom
 
   if (typeof window !== 'undefined') {
     const token = useAuthStore.getState().accessToken;
-    if (token) {
+    if (token && token !== 'undefined' && token !== 'null') {
       defaultHeaders['Authorization'] = `Bearer ${token}`;
     }
   }

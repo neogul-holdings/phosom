@@ -61,4 +61,7 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
     Page<Frame> searchByKeyword(@Param("keyword") String keyword,
                                 @Param("status") PublicStatus status,
                                 Pageable pageable);
+
+    @EntityGraph(attributePaths = {"creator", "frameCategories", "frameCategories.category"})
+    Optional<Frame> findWithCreatorByShareId(UUID shareId);
 }
