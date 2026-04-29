@@ -22,11 +22,18 @@ type Args = {
   preset: Preset;
   presetPath: string | undefined;
   canvasRef: React.RefObject<EditorCanvasHandle | null>;
+  /** Clear selection so SelectionFrame/handles/popover are not in the thumbnail. */
+  clearSelection: () => void;
 };
 
-export function useEditorSave({ preset, presetPath, canvasRef }: Args) {
+export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }: Args) {
   return useCallback(async () => {
     try {
+      // Drop the selection chrome before capturing — otherwise the bbox
+      // border, corner dots, rotation handle, and popover bake into the
+      // thumbnail. Wait one frame so React commits the unselect.
+      clearSelection();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const thumb = await canvasRef.current?.capture({ format: 'png' });
       const updatedPreset = {
         ...preset,
@@ -49,5 +56,5 @@ export function useEditorSave({ preset, presetPath, canvasRef }: Args) {
     } catch (e) {
       console.warn('save failed', e);
     }
-  }, [preset, presetPath, canvasRef]);
+  }, [preset, presetPath, canvasRef, clearSelection]);
 }

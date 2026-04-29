@@ -289,7 +289,12 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     addOp: addOpAndSelect,
   });
 
-  const save = useEditorSave({ preset, presetPath, canvasRef });
+  const save = useEditorSave({
+    preset,
+    presetPath,
+    canvasRef,
+    clearSelection: () => setSelectedId(null),
+  });
 
   // The canvas fills the entire screen as a static background layer; the
   // top bar and bottom panel float above it. This keeps the canvas size
