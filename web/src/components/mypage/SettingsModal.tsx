@@ -185,18 +185,27 @@ export function SettingsModal({
               <li><span className="font-semibold">처리 정지 요청:</span> 아래 연락처로 요청</li>
             </ul>
 
-            <p className="font-bold text-gray-800 mt-6">7. 개인정보의 안전성 확보 조치</p>
+            <p className="font-bold text-gray-800 mt-6">7. 쿠키 사용 안내</p>
+            <p className="mt-1">서비스는 로그인 상태 유지를 위해 쿠키를 사용합니다.</p>
+            <ul className="list-disc pl-4 mt-2 space-y-1">
+              <li><span className="font-semibold">사용 쿠키:</span> 리프레시 토큰 (HttpOnly, Secure 속성 적용)</li>
+              <li><span className="font-semibold">목적:</span> 로그인 세션 유지 및 액세스 토큰 자동 갱신</li>
+              <li><span className="font-semibold">보존 기간:</span> 최대 14일 (로그아웃 또는 탈퇴 시 즉시 삭제)</li>
+            </ul>
+            <p className="mt-2">브라우저 설정에서 쿠키를 차단할 수 있으나, 이 경우 로그인 기능이 정상 동작하지 않을 수 있습니다.</p>
+
+            <p className="font-bold text-gray-800 mt-6">8. 개인정보의 안전성 확보 조치</p>
             <ul className="list-disc pl-4 mt-2 space-y-1">
               <li>HTTPS(TLS) 암호화 통신</li>
-              <li>JWT 기반 인증 토큰, 디바이스 보안 저장소(Secure Store)에 보관</li>
+              <li>JWT 기반 인증 토큰 및 HttpOnly 쿠키로 보관, 탈취 위험 최소화</li>
               <li>데이터베이스 접근 권한 최소화</li>
               <li>정기적 보안 점검</li>
             </ul>
 
-            <p className="font-bold text-gray-800 mt-6">8. 만 14세 미만 사용자에 관한 사항</p>
+            <p className="font-bold text-gray-800 mt-6">9. 만 14세 미만 사용자에 관한 사항</p>
             <p className="mt-1">서비스는 만 14세 미만 아동의 가입을 제한합니다. 만약 만 14세 미만 아동의 개인정보가 수집된 사실이 확인될 경우, 즉시 해당 정보를 삭제합니다.</p>
 
-            <p className="font-bold text-gray-800 mt-6">9. 개인정보 보호 책임자 및 문의처</p>
+            <p className="font-bold text-gray-800 mt-6">10. 개인정보 보호 책임자 및 문의처</p>
             <div className="mt-2 border border-gray-200 rounded-lg overflow-hidden text-xs">
               <div className="flex bg-gray-50 font-semibold text-gray-700">
                 <div className="w-20 px-3 py-2 border-r border-gray-200 shrink-0">항목</div>
@@ -224,7 +233,7 @@ export function SettingsModal({
               <li>경찰청 사이버안전국 (cyberbureau.police.go.kr / 국번없이 182)</li>
             </ul>
 
-            <p className="font-bold text-gray-800 mt-6">10. 개인정보처리방침 변경</p>
+            <p className="font-bold text-gray-800 mt-6">11. 개인정보처리방침 변경</p>
             <p className="mt-1">본 방침은 법령·정책 또는 보안기술의 변경에 따라 내용 수정이 있을 수 있으며, 변경 시 시행일 7일 전에 공지합니다.</p>
             <p className="mt-2 text-xs text-gray-400">공고일: 2026년 4월 29일 · 시행일: 2026년 4월 29일</p>
           </SimpleDoc>
