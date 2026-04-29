@@ -18,6 +18,7 @@ type Props = {
   onAddText: () => void;
   textDraft: string;
   onChangeDraft: (s: string) => void;
+  isEditing: boolean;
   textColor: string;
   textFontId: string;
   textSizeMultiplier: number;
@@ -32,6 +33,7 @@ export function TextTool({
   onAddText,
   textDraft,
   onChangeDraft,
+  isEditing,
   textColor,
   textFontId,
   textSizeMultiplier,
@@ -95,8 +97,10 @@ export function TextTool({
             borderRadius: 10,
             backgroundColor: ThemeA.ink,
           }}>
-          <Icon name="plus" size={13} color="#fff" />
-          <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>추가</Text>
+          {!isEditing && <Icon name="plus" size={13} color="#fff" />}
+          <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>
+            {isEditing ? '완료' : '추가'}
+          </Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

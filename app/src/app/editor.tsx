@@ -208,25 +208,34 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     }
   };
 
+  const isEditingText = selectedOp?.op === 'drawText';
+
   const commitText = () => {
     if (!textDraft.trim()) return;
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
-    addOpAndSelect({
-      op: 'drawText',
-      id: uid('text'),
+    const patch = {
       text: textDraft,
       fontSize: Math.round(canvasOp.width * textSizeMultiplier),
       color: textColor,
       strokeColor: textStrokeColor ?? undefined,
       fontFamily: font.family === 'System' ? undefined : font.family,
-      align: 'center',
       weight: font.weight,
-      x: canvasOp.width * 0.1,
-      y: canvasOp.height * 0.45,
-      width: canvasOp.width * 0.8,
-      height: canvasOp.height * 0.1,
-      rotation: 0,
-    });
+    };
+    if (isEditingText) {
+      updateOp(selectedOp!.id, patch as Partial<Operation>);
+    } else {
+      addOpAndSelect({
+        op: 'drawText',
+        id: uid('text'),
+        ...patch,
+        align: 'center',
+        x: canvasOp.width * 0.1,
+        y: canvasOp.height * 0.45,
+        width: canvasOp.width * 0.8,
+        height: canvasOp.height * 0.1,
+        rotation: 0,
+      });
+    }
   };
 
   // When the user selects an existing drawText element, switch to the text
@@ -334,6 +343,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             setDrawSize={setDrawSize}
             textDraft={textDraft}
             onChangeDraft={setTextDraft}
+            isEditingText={isEditingText}
             textColor={textColor}
             textFontId={textFontId}
             textSizeMultiplier={textSizeMultiplier}
