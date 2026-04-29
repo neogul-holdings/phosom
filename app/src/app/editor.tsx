@@ -129,6 +129,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   }));
   const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
   const [textDraft, setTextDraft] = useState('');
@@ -304,7 +305,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
       <Pressable
         style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
-        onPress={() => setSelectedId(null)}>
+        onPress={() => {
+          setEditingId(null);
+          setSelectedId(null);
+        }}>
         <CanvasFitter
           render={(w, h) => (
             <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
@@ -312,8 +316,13 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                 ref={canvasRef}
                 preset={preset}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={(id) => {
+                  if (editingId && id !== editingId) setEditingId(null);
+                  setSelectedId(id);
+                }}
                 onChangeOp={updateOp}
+                editingId={editingId}
+                onEnterEdit={(id) => setEditingId(id)}
                 maxWidth={w}
                 maxHeight={h}
                 canCropSelected={selectedOp?.op === 'drawImage'}

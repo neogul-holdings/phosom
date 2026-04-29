@@ -3,7 +3,7 @@
 
 import { Image } from 'expo-image';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
@@ -13,6 +13,13 @@ import {
   Operation,
   TakeCameraOp,
 } from '@/lib/operations';
+
+export type TextEditingProps = {
+  /** Live value driven by the parent — same source of truth as op.text. */
+  onChangeText: (s: string) => void;
+  autoFocus?: boolean;
+  onBlur?: () => void;
+};
 
 type Props = {
   op: Operation;
@@ -24,11 +31,14 @@ type Props = {
    * apply the scale inside DrawText to keep text proportional to the canvas.
    */
   displayScale?: number;
+  /** When set on a drawText op, render an inline TextInput instead of Text. */
+  editing?: TextEditingProps;
 };
 
-export function OpRenderer({ op, capturedPhoto, displayScale = 1 }: Props) {
+export function OpRenderer({ op, capturedPhoto, displayScale = 1, editing }: Props) {
   if (op.op === 'drawImage') return <DrawImage op={op as DrawImageOp} />;
-  if (op.op === 'drawText') return <DrawText op={op as DrawTextOp} displayScale={displayScale} />;
+  if (op.op === 'drawText')
+    return <DrawText op={op as DrawTextOp} displayScale={displayScale} editing={editing} />;
   if (op.op === 'takeCamera') return <TakeCamera op={op as TakeCameraOp} capturedPhoto={capturedPhoto} />;
   return null;
 }
@@ -51,7 +61,15 @@ function DrawImage({ op }: { op: DrawImageOp }) {
   );
 }
 
-function DrawText({ op, displayScale }: { op: DrawTextOp; displayScale: number }) {
+function DrawText({
+  op,
+  displayScale,
+  editing,
+}: {
+  op: DrawTextOp;
+  displayScale: number;
+  editing?: TextEditingProps;
+}) {
   // RN Text has no native stroke; we approximate with a zero-offset
   // textShadow which produces an outline-like halo in the stroke color.
   // This preserves auto-wrap (numberOfLines) that an SVG rewrite would
@@ -61,6 +79,20 @@ function DrawText({ op, displayScale }: { op: DrawTextOp; displayScale: number }
   const baseStrokeW = op.strokeWidth ?? Math.max(1, Math.round(baseFontSize * 0.06));
   const fontSize = baseFontSize * displayScale;
   const strokeW = baseStrokeW * displayScale;
+  const textStyle = {
+    color: op.color ?? ThemeA.ink,
+    fontSize,
+    fontWeight: (op.weight as any) ?? '500',
+    fontFamily: op.fontFamily,
+    textAlign: (op.align ?? 'center') as 'left' | 'center' | 'right',
+    ...(stroke
+      ? {
+          textShadowColor: stroke,
+          textShadowOffset: { width: 0, height: 0 },
+          textShadowRadius: strokeW,
+        }
+      : null),
+  };
   return (
     <View
       style={{
@@ -71,24 +103,21 @@ function DrawText({ op, displayScale }: { op: DrawTextOp; displayScale: number }
           op.align === 'right' ? 'flex-end' : op.align === 'left' ? 'flex-start' : 'center',
         justifyContent: 'center',
       }}>
-      <Text
-        numberOfLines={3}
-        style={{
-          color: op.color ?? ThemeA.ink,
-          fontSize,
-          fontWeight: (op.weight as any) ?? '500',
-          fontFamily: op.fontFamily,
-          textAlign: op.align ?? 'center',
-          ...(stroke
-            ? {
-                textShadowColor: stroke,
-                textShadowOffset: { width: 0, height: 0 },
-                textShadowRadius: strokeW,
-              }
-            : null),
-        }}>
-        {op.text}
-      </Text>
+      {editing ? (
+        <TextInput
+          value={op.text}
+          onChangeText={editing.onChangeText}
+          onBlur={editing.onBlur}
+          autoFocus={editing.autoFocus}
+          multiline
+          scrollEnabled={false}
+          style={[textStyle, { width: '100%', padding: 0, margin: 0 }]}
+        />
+      ) : (
+        <Text numberOfLines={3} style={textStyle}>
+          {op.text}
+        </Text>
+      )}
     </View>
   );
 }

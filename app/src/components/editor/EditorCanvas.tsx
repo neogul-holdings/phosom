@@ -40,6 +40,10 @@ type Props = {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   onChangeOp?: (id: string, patch: Partial<Operation>) => void;
+  /** Id of the drawText op currently being edited inline. */
+  editingId?: string | null;
+  /** Tap on an already-selected drawText op enters edit mode. */
+  onEnterEdit?: (id: string) => void;
   /** Screen width/height budget for the canvas. */
   maxWidth: number;
   maxHeight: number;
@@ -61,6 +65,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     selectedId,
     onSelect,
     onChangeOp,
+    editingId,
+    onEnterEdit,
     maxWidth,
     maxHeight,
     capturedPhotos,
@@ -145,17 +151,28 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         if (!isTransformable(op)) return null;
         const t = toDisplay(op);
         const isSelected = selectedId === op.id;
+        const isEditingThis = op.op === 'drawText' && editingId === op.id;
         return (
           <EditableElement
             key={op.id}
             transform={t}
             selected={isSelected}
             onSelect={() => onSelect?.(op.id)}
+            onEnterEdit={op.op === 'drawText' ? () => onEnterEdit?.(op.id) : undefined}
             onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}>
             <OpRenderer
               op={op}
               capturedPhoto={op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined}
               displayScale={scale}
+              editing={
+                isEditingThis
+                  ? {
+                      autoFocus: true,
+                      onChangeText: (s) =>
+                        onChangeOp?.(op.id, { text: s } as Partial<Operation>),
+                    }
+                  : undefined
+              }
             />
           </EditableElement>
         );
