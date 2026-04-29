@@ -150,7 +150,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
-  const [textDraft, setTextDraft] = useState('');
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
   const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
@@ -264,34 +263,31 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     }
   };
 
-  const isEditingText = selectedOp?.op === 'drawText';
-
-  const commitText = () => {
-    if (!textDraft.trim()) return;
+  // Add a new empty text op and immediately enter inline edit mode so the
+  // user types directly on the canvas. The keyboard shows up via the
+  // autoFocus on the inline TextInput.
+  const addText = () => {
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
-    const patch = {
-      text: textDraft,
+    const id = uid('text');
+    addOp({
+      op: 'drawText',
+      id,
+      text: '',
       fontSize: Math.round(canvasOp.width * textSizeMultiplier),
       color: textColor,
       strokeColor: textStrokeColor ?? undefined,
       fontFamily: font.family === 'System' ? undefined : font.family,
       weight: font.weight,
-    };
-    if (isEditingText) {
-      updateOp(selectedOp!.id, patch as Partial<Operation>);
-    } else {
-      addOpAndSelect({
-        op: 'drawText',
-        id: uid('text'),
-        ...patch,
-        align: 'center',
-        x: canvasOp.width * 0.1,
-        y: canvasOp.height * 0.45,
-        width: canvasOp.width * 0.8,
-        height: canvasOp.height * 0.1,
-        rotation: 0,
-      });
-    }
+      align: 'center',
+      x: canvasOp.width * 0.1,
+      y: canvasOp.height * 0.45,
+      width: canvasOp.width * 0.8,
+      height: canvasOp.height * 0.1,
+      rotation: 0,
+    });
+    setSelectedId(id);
+    pushHistory();
+    setEditingId(id);
   };
 
   // When the user selects an existing drawText element, switch to the text
@@ -302,7 +298,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     if (!op || op.op !== 'drawText') return;
     const textOp = op as DrawTextOp;
     setTool('text');
-    setTextDraft(textOp.text);
     setTextColor(textOp.color);
     setTextStrokeColor(textOp.strokeColor ?? null);
     if (canvasOp.width > 0) {
@@ -410,7 +405,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={commitText}
+            onAddText={addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
@@ -422,9 +417,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             drawSize={drawSize}
             setDrawColor={setDrawColor}
             setDrawSize={setDrawSize}
-            textDraft={textDraft}
-            onChangeDraft={setTextDraft}
-            isEditingText={isEditingText}
             textColor={textColor}
             textFontId={textFontId}
             textSizeMultiplier={textSizeMultiplier}
