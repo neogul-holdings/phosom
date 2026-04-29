@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
 import { framesApi } from '@/lib/api/frames';
+import { assetsApi } from '@/lib/api/assets';
 import { photosApi } from '@/lib/api/photos';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { SettingsModal } from './SettingsModal';
@@ -16,6 +17,7 @@ import { SettingsModal } from './SettingsModal';
 const MY_FRAMES_PAGE_SIZE = 20;
 const MY_PHOTOS_PAGE_SIZE = 20;
 const MY_LIKED_FRAMES_PAGE_SIZE = 20;
+const MY_LIKED_ASSETS_PAGE_SIZE = 20;
 
 export default function MyPageView({
                                        onUseFrame,
@@ -88,6 +90,23 @@ export default function MyPageView({
         enabled: activeTab === 'likes' && likesSubTab === 'frames',
     });
 
+    const {
+        data: myLikedAssetsData,
+        isLoading: isMyLikedAssetsLoading,
+        isError: isMyLikedAssetsError,
+        fetchNextPage: fetchNextLikedAssetsPage,
+        hasNextPage: hasNextLikedAssetsPage,
+        isFetchingNextPage: isFetchingNextLikedAssetsPage,
+    } = useInfiniteQuery({
+        queryKey: ['users', 'me', 'likes', 'assets', { size: MY_LIKED_ASSETS_PAGE_SIZE }],
+        queryFn: ({ pageParam }) =>
+            assetsApi.getLikedAssets({ page: pageParam, size: MY_LIKED_ASSETS_PAGE_SIZE }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.number + 1,
+        enabled: activeTab === 'likes' && likesSubTab === 'stickers',
+    });
+
     const sentinelRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -129,6 +148,18 @@ export default function MyPageView({
             observer.observe(el);
             return () => observer.disconnect();
         }
+
+        if (activeTab === 'likes' && likesSubTab === 'stickers') {
+            if (!hasNextLikedAssetsPage || isFetchingNextLikedAssetsPage) return;
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    if (entries[0].isIntersecting) fetchNextLikedAssetsPage();
+                },
+                { threshold: 0.1 },
+            );
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
     }, [
         activeTab,
         likesSubTab,
@@ -141,6 +172,9 @@ export default function MyPageView({
         hasNextLikedFramesPage,
         isFetchingNextLikedFramesPage,
         fetchNextLikedFramesPage,
+        hasNextLikedAssetsPage,
+        isFetchingNextLikedAssetsPage,
+        fetchNextLikedAssetsPage,
     ]);
 
     const profileName = me?.nickname ?? '';
@@ -169,11 +203,13 @@ export default function MyPageView({
             image: f.imageUrl,
             shareId: f.shareId,
         }));
-    const myLikedStickers = [
-        { id: 's1', image: '⭐', isSticker: true },
-        { id: 's2', image: '💖', isSticker: true },
-        { id: 's3', image: '🔥', isSticker: true },
-    ];
+    const myLikedStickers = (myLikedAssetsData?.pages ?? [])
+        .flatMap((p) => p.content)
+        .map((a) => ({
+            id: a.id,
+            image: a.imageUrl,
+            isSticker: true as const,
+        }));
 
     const displayItems =
         activeTab === 'photos'
@@ -300,6 +336,14 @@ export default function MyPageView({
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                         <p className="text-sm font-bold">좋아요한 프레임을 불러오지 못했어요</p>
                     </div>
+                ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                        <p className="text-sm font-bold">불러오는 중...</p>
+                    </div>
+                ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                        <p className="text-sm font-bold">좋아요한 스티커를 불러오지 못했어요</p>
+                    </div>
                 ) : (
                     <AnimatePresence mode="wait">
                         <motion.div
@@ -328,8 +372,13 @@ export default function MyPageView({
                                         )}
                                     >
                                         {item.isSticker ? (
-                                            <div className="w-full h-full bg-surface flex items-center justify-center text-4xl">
-                                                {item.image}
+                                            <div className="w-full h-full bg-surface flex items-center justify-center p-2">
+                                                <img
+                                                    src={item.image}
+                                                    alt="sticker"
+                                                    className="w-full h-full object-contain"
+                                                    referrerPolicy="no-referrer"
+                                                />
                                             </div>
                                         ) : (
                                             <img
@@ -404,6 +453,31 @@ export default function MyPageView({
                                         className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
                                     >
                                         {isFetchingNextLikedFramesPage ? '다시 시도 중...' : '다시 시도'}
+                                    </button>
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'stickers' && hasNextLikedAssetsPage && !isMyLikedAssetsError && (
+                                <div
+                                    ref={sentinelRef}
+                                    className="col-span-full flex items-center justify-center py-6"
+                                >
+                                    {isFetchingNextLikedAssetsPage ? (
+                                        <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
+                                    ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length > 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
+                                    <p className="text-sm font-bold">다음 스티커를 불러오지 못했어요</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextLikedAssetsPage()}
+                                        disabled={isFetchingNextLikedAssetsPage}
+                                        className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
+                                    >
+                                        {isFetchingNextLikedAssetsPage ? '다시 시도 중...' : '다시 시도'}
                                     </button>
                                 </div>
                             )}
