@@ -1,6 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -277,7 +285,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const save = useEditorSave({ preset, presetPath, canvasRef });
 
   return (
-    <View style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <EditorTopBar
         canUndo={canUndo}
         canRedo={canRedo}
@@ -363,6 +373,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         onClose={stickerCreator.onClose}
         onComplete={stickerCreator.onComplete}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
