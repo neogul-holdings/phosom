@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/auth/useAuth';
 import { getErrorMessage } from '@/lib/api/errorMessages';
 import { cn } from '@/lib/utils';
+import { PrivacyPolicyContent } from '@/components/common/PrivacyPolicyContent';
 
 type View = 'menu' | 'terms' | 'privacy' | 'support' | 'delete';
 
@@ -59,8 +60,7 @@ export function SettingsModal({
       case 'privacy':
         return (
           <SimpleDoc onBack={() => setCurrentView('menu')} title="개인정보 처리 방침">
-            <p className="font-bold text-gray-800">1. 수집하는 개인정보 항목</p>
-            <p>회사는 회원가입, 원활한 고객상담, 각종 서비스의 제공을 위해 아래와 같은 개인정보를 수집하고 있습니다.</p>
+            <PrivacyPolicyContent />
           </SimpleDoc>
         );
       case 'support':
