@@ -150,11 +150,21 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   // We use react-native-image-crop-picker's openCropper instead of the
   // old Reanimated CropModal because the custom crop math didn't line
   // up with the manipulator output on this SDK build.
+  //
+  // After cropping we also resize the bbox to the new image's aspect
+  // ratio. DrawImage uses contentFit: 'fill' so a cropped tall slice
+  // dropped into the original square bbox would visibly squish — keep
+  // the bbox centred and shrink the off-axis side to match the new
+  // aspect, fitting inside the previous footprint.
   const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
     const targetId = selectedOp.id;
     const sourceUri = (selectedOp as DrawImageOp).source;
     if (!sourceUri) return;
+    const prevW = (selectedOp as DrawImageOp).width;
+    const prevH = (selectedOp as DrawImageOp).height;
+    const prevX = (selectedOp as DrawImageOp).x;
+    const prevY = (selectedOp as DrawImageOp).y;
     try {
       const result = await ImageCropPicker.openCropper({
         path: sourceUri,
@@ -167,7 +177,28 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         cropperCancelText: '취소',
       });
       if (result?.path) {
-        updateOp(targetId, { source: result.path } as Partial<Operation>);
+        const newAspect =
+          result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
+        // Largest box with newAspect that fits inside the previous bbox.
+        const prevAspect = prevW / prevH;
+        let nextW: number;
+        let nextH: number;
+        if (newAspect > prevAspect) {
+          nextW = prevW;
+          nextH = prevW / newAspect;
+        } else {
+          nextH = prevH;
+          nextW = prevH * newAspect;
+        }
+        const nextX = prevX + (prevW - nextW) / 2;
+        const nextY = prevY + (prevH - nextH) / 2;
+        updateOp(targetId, {
+          source: result.path,
+          x: nextX,
+          y: nextY,
+          width: nextW,
+          height: nextH,
+        } as Partial<Operation>);
       }
     } catch (e: any) {
       if (e?.code !== 'E_PICKER_CANCELLED') {
