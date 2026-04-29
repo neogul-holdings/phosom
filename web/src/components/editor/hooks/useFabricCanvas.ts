@@ -6,7 +6,8 @@ import {
   Object as FabricObject, 
   Control, 
   controlsUtils,
-  PencilBrush
+  PencilBrush,
+  FabricImage
 } from "fabric";
 
 interface UseFabricCanvasProps {
@@ -233,20 +234,43 @@ export function useFabricCanvas({
     fabricCanvas.renderAll();
   }, [fabricCanvas, canvasSize]);
 
-  const addSticker = useCallback((emoji: string) => {
+  const addSticker = useCallback((input: string) => {
     if (!fabricCanvas) return;
-    const text = new IText(emoji, {
-      left: canvasSize.width / 2,
-      top: canvasSize.height / 2,
-      fontSize: 100,
-      originX: "center",
-      originY: "center",
-      name: "sticker",
-    });
-    fabricCanvas.add(text);
-    fabricCanvas.setActiveObject(text);
-    fabricCanvas.renderAll();
-  }, [fabricCanvas, canvasSize]);
+    
+    const isUrl = input.startsWith("data:") || input.startsWith("blob:") || input.startsWith("http");
+    
+    if (isUrl) {
+      FabricImage.fromURL(input, { crossOrigin: "anonymous" }).then((img) => {
+        img.scaleToWidth(canvasSize.width * 0.4);
+        img.set({
+          left: canvasSize.width / 2,
+          top: canvasSize.height / 2,
+          originX: "center",
+          originY: "center",
+          name: "sticker",
+        });
+        fabricCanvas.add(img);
+        fabricCanvas.setActiveObject(img);
+        fabricCanvas.renderAll();
+        saveToHistory(fabricCanvas);
+      }).catch((err) => {
+        console.error("Failed to load sticker image:", err);
+      });
+    } else {
+      const text = new IText(input, {
+        left: canvasSize.width / 2,
+        top: canvasSize.height / 2,
+        fontSize: 100,
+        originX: "center",
+        originY: "center",
+        name: "sticker",
+      });
+      fabricCanvas.add(text);
+      fabricCanvas.setActiveObject(text);
+      fabricCanvas.renderAll();
+      saveToHistory(fabricCanvas);
+    }
+  }, [fabricCanvas, canvasSize, saveToHistory]);
 
   const updateOrder = useCallback((direction: "up" | "down") => {
     if (!fabricCanvas) return;

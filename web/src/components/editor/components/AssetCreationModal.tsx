@@ -79,6 +79,9 @@ export default function AssetCreationModal({
 
       const blob = await removeBackground(sanitizedBlob, {
         output: { format: "image/png", quality: 0.8 },
+        progress: (key, current, total) => {
+          console.log(`Downloading ${key}: ${current} of ${total}`);
+        }
       });
 
       const url = URL.createObjectURL(blob);
