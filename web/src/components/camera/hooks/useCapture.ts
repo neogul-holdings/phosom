@@ -61,6 +61,11 @@ export function useCapture({
 
     // Trigger shutter flash
     setShowFlash(true);
+    
+    // Play shutter sound
+    const audio = new Audio("/shutter.mp3");
+    audio.play().catch(err => console.warn("Shutter sound play failed:", err));
+
     setTimeout(() => setShowFlash(false), 150);
     setIsCapturing(true);
 
