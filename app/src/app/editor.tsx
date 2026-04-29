@@ -270,7 +270,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const addText = () => {
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
     const id = uid('text');
-    addOp({
+    addOpAndSelect({
       op: 'drawText',
       id,
       text: '',
@@ -286,7 +286,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       height: canvasOp.height * 0.1,
       rotation: 0,
     });
-    setSelectedId(id);
     pushHistory();
     setEditingId(id);
   };
