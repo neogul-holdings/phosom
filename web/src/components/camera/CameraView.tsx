@@ -14,6 +14,7 @@ import { FRAME_TYPES, SCENES } from "./constants";
 import { useCamera } from "./hooks/useCamera";
 import { useCapture } from "./hooks/useCapture";
 import { useSegmentation } from "./hooks/useSegmentation";
+import { getSlotRect } from "./utils/slotUtils";
 
 import { TopControls } from "./ui/TopControls";
 import { CaptureButtonControls } from "./ui/CaptureButtonControls";
@@ -307,6 +308,11 @@ export default function CameraView({
         const isCustom = !!selectedFrameType.slotData;
         const totalSlots = isCustom ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
 
+        const totalW = selectedFrameType.canvasSize?.width || 1080;
+        const totalH = selectedFrameType.canvasSize?.height || Math.round(1080 * (selectedFrameType.ratio || 1.4));
+        const scaleX = outputWidth / totalW;
+        const scaleY = outputHeight / totalH;
+
         for (let i = 0; i < totalSlots; i++) {
           const shotDataURL = shots[i];
           if (!shotDataURL) continue;
@@ -315,91 +321,53 @@ export default function CameraView({
           img.src = shotDataURL;
           await new Promise((resolve) => (img.onload = resolve));
 
-          if (isCustom && selectedFrameType.slotData?.[i] && selectedFrameType.canvasSize) {
-            const slot = selectedFrameType.slotData[i];
-            const scaleX = outputWidth / selectedFrameType.canvasSize.width;
-            const scaleY = outputHeight / selectedFrameType.canvasSize.height;
+          const slotRect = getSlotRect(selectedFrameType, i);
+          if (!slotRect) continue;
 
-            ctx.save();
-            ctx.translate(slot.left * scaleX, slot.top * scaleY);
-            ctx.rotate(((slot.angle || 0) * Math.PI) / 180);
+          ctx.save();
+          ctx.translate(slotRect.centerX * scaleX, slotRect.centerY * scaleY);
+          ctx.rotate((slotRect.angle * Math.PI) / 180);
 
-            const w = slot.width * scaleX;
-            const h = slot.height * scaleY;
-            const x = -w / 2;
-            const y = -h / 2;
+          const w = slotRect.width * scaleX;
+          const h = slotRect.height * scaleY;
+          const x = -w / 2;
+          const y = -h / 2;
 
-            ctx.beginPath();
-            if (slot.rx > 0) {
-              const r = Math.min(slot.rx * scaleX, w / 2, h / 2);
-              if (ctx.roundRect) {
-                ctx.roundRect(x, y, w, h, r);
-              } else {
-                ctx.moveTo(x + r, y);
-                ctx.arcTo(x + w, y, x + w, y + h, r);
-                ctx.arcTo(x + w, y + h, x, y + h, r);
-                ctx.arcTo(x, y + h, x, y, r);
-                ctx.arcTo(x, y, x + w, y, r);
-                ctx.closePath();
-              }
+          // Clip for border radius (rx)
+          ctx.beginPath();
+          if (slotRect.rx > 0) {
+            const r = Math.min(slotRect.rx * scaleX, w / 2, h / 2);
+            if (ctx.roundRect) {
+              ctx.roundRect(x, y, w, h, r);
             } else {
               ctx.rect(x, y, w, h);
             }
-            ctx.clip();
-
-            const imgRatio = img.width / img.height;
-            const slotRatio = w / h;
-            let sx, sy, sw, sh;
-            if (imgRatio > slotRatio) {
-              sh = img.height;
-              sw = img.height * slotRatio;
-              sx = (img.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = img.width;
-              sh = img.width / slotRatio;
-              sx = 0;
-              sy = (img.height - sh) / 2;
-            }
-
-            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-            ctx.restore();
-          } else if (!isCustom) {
-            const slots = Math.max(1, selectedFrameType.slots);
-            const px = selectedFrameType.paddingX ?? 0.06;
-            const py = selectedFrameType.paddingY ?? 0.06;
-            const gap = selectedFrameType.gap ?? 0.06;
-            const footer = selectedFrameType.footer ?? 0.15;
-
-            const slotWidth = outputWidth * (1 - 2 * px);
-            const slotHeight = (outputHeight * (1 - py - footer - (slots - 1) * gap)) / slots;
-
-            const imgRatio = img.width / img.height;
-            const slotRatio = slotWidth / slotHeight;
-            let sx, sy, sw, sh;
-            if (imgRatio > slotRatio) {
-              sh = img.height;
-              sw = img.height * slotRatio;
-              sx = (img.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = img.width;
-              sh = img.width / slotRatio;
-              sx = 0;
-              sy = (img.height - sh) / 2;
-            }
-
-            ctx.drawImage(
-              img,
-              sx, sy, sw, sh,
-              outputWidth * px,
-              outputHeight * (py + i * (slotHeight / outputHeight + gap)),
-              slotWidth,
-              slotHeight,
-            );
+          } else {
+            ctx.rect(x, y, w, h);
           }
+          ctx.clip();
+
+          // Draw image with object-cover logic
+          const imgRatio = img.width / img.height;
+          const slotRatio = w / h;
+          let sx, sy, sw, sh;
+          if (imgRatio > slotRatio) {
+            sh = img.height;
+            sw = img.height * slotRatio;
+            sx = (img.width - sw) / 2;
+            sy = 0;
+          } else {
+            sw = img.width;
+            sh = img.width / slotRatio;
+            sx = 0;
+            sy = (img.height - sh) / 2;
+          }
+
+          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+          ctx.restore();
         }
 
+        // 4. Draw Overlay or Frame Lines
         if (frameOverlay) {
           const frameImg = new Image();
           if (frameOverlay && !frameOverlay.startsWith("data:")) {
@@ -409,24 +377,19 @@ export default function CameraView({
           await new Promise((resolve) => (frameImg.onload = resolve));
           ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
         } else if (!isCustom && !selectedFrameType.id.startsWith("none")) {
+          // Default frame lines if no image
           ctx.strokeStyle = "#E5E5E5";
           ctx.lineWidth = 2;
-          const slots = Math.max(1, selectedFrameType.slots);
-          const px = selectedFrameType.paddingX ?? 0.06;
-          const py = selectedFrameType.paddingY ?? 0.06;
-          const gap = selectedFrameType.gap ?? 0.06;
-          const footer = selectedFrameType.footer ?? 0.15;
-
-          const slotWidth = outputWidth * (1 - 2 * px);
-          const slotHeight = (outputHeight * (1 - py - footer - (slots - 1) * gap)) / slots;
-
-          for (let i = 0; i < selectedFrameType.slots; i++) {
-            ctx.strokeRect(
-              outputWidth * px,
-              outputHeight * (py + i * (slotHeight / outputHeight + gap)),
-              slotWidth,
-              slotHeight,
-            );
+          for (let i = 0; i < totalSlots; i++) {
+            const slotRect = getSlotRect(selectedFrameType, i);
+            if (slotRect) {
+              ctx.strokeRect(
+                (slotRect.centerX - slotRect.width / 2) * scaleX,
+                (slotRect.centerY - slotRect.height / 2) * scaleY,
+                slotRect.width * scaleX,
+                slotRect.height * scaleY,
+              );
+            }
           }
         }
       };
