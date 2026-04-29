@@ -1,12 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Settings, MoreVertical, ChevronLeft, Grid, Heart, ImageIcon, X, ChevronRight, Bookmark, Settings2, Pencil, Camera, Check } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Settings, MoreVertical, ChevronLeft, Grid, Heart, ImageIcon, X, ChevronRight, Bookmark, Settings2, Pencil, Camera, Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ALL_FRAMES } from '../home/HomeView';
 import { useRouter } from 'next/navigation';
 import { ScrollArea } from '../ui/scroll-area';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { usersApi } from '@/lib/api/users';
+import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
+import { compressProfileImage } from '@/lib/image/compress';
+import {
+  getErrorMessage,
+  getNicknameReasonMessage,
+} from '@/lib/api/errorMessages';
+import type { User } from '@/lib/api/types';
+import { useDebouncedValue } from '@/hooks/common/useDebouncedValue';
+
+const PROFILE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PROFILE_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
+const PROFILE_IMAGE_ALLOWED_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 
 export default function MyPageView({ 
   likedFrames, 
@@ -25,11 +43,15 @@ export default function MyPageView({
   const [likesSubTab, setLikesSubTab] = useState<'frames' | 'stickers'>('frames');
   const router = useRouter();
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [isProfileEditMode, setIsProfileEditMode] = useState(false);
   const [isProfileEditSheetOpen, setIsProfileEditSheetOpen] = useState(false);
-  const [profileName, setProfileName] = useState('Mai Gohara');
-  const [profileBio, setProfileBio] = useState('Y2K vibes & Cotton Candy 🌸');
-  const [profileImage, setProfileImage] = useState('/logo.png');
+
+  const { data: me, isPending: isMePending, isError: isMeError } = useQuery({
+    queryKey: ['user', 'me'],
+    queryFn: usersApi.getMe,
+  });
+
+  const profileName = me?.nickname ?? '';
+  const profileImage = me?.imageUrl || '/logo.png';
 
   // Use real data where possible
   const myPhotos = Array.from({ length: 9 }).map((_, i) => ({
@@ -67,52 +89,47 @@ export default function MyPageView({
 
         {/* Profile Info */}
         <div className="relative flex flex-col items-center px-6">
-          <div 
-            className="w-32 h-32 rounded-full p-1 bg-white shadow-xl z-20 cursor-pointer relative group"
-            onClick={() => {
-              if (!isProfileEditMode) {
-                setIsProfileEditMode(true);
-              } else {
-                setIsProfileEditSheetOpen(true);
-              }
-            }}
+          <button
+            type="button"
+            onClick={() => setIsProfileEditSheetOpen(true)}
+            disabled={isMePending || isMeError}
+            className="w-32 h-32 rounded-full p-1 bg-white shadow-xl z-20 cursor-pointer relative group disabled:cursor-default"
           >
             <div className="w-full h-full rounded-full overflow-hidden bg-surface flex items-center justify-center relative">
-              <img 
-                src={profileImage} 
-                alt="profile" 
-                className="w-full h-full object-contain p-4" 
+              {/* 외부 OAuth 이미지(k.kakaocdn 등) hotlink 차단 회피 */}
+              <img
+                src={profileImage}
+                alt="profile"
+                className="w-full h-full object-contain p-4"
+                referrerPolicy="no-referrer"
               />
-              
-              {/* Edit Overlay */}
-              <AnimatePresence>
-                {isProfileEditMode && (
-                  <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="absolute inset-0 bg-black/40 flex items-center justify-center text-white"
-                  >
-                    <Pencil size={24} />
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
-            
-            {/* Reset Edit Mode when clicking outside - handled by a transparent overlay if needed, 
-                but for now let's keep it simple. We can add a global click listener later if desired. */}
+          </button>
+
+          <div className="mt-4 flex items-center gap-2">
+            {isMePending ? (
+              <div className="h-7 w-32 rounded-md bg-gray-100 animate-pulse" />
+            ) : isMeError ? (
+              <h2 className="text-2xl font-black text-gray-300">불러오기 실패</h2>
+            ) : (
+              <>
+                <h2 className="text-2xl font-black text-raccoon-dark">{profileName}</h2>
+                <button
+                  type="button"
+                  onClick={() => setIsProfileEditSheetOpen(true)}
+                  className="p-1.5 text-gray-400 hover:text-raccoon-dark hover:bg-gray-100 rounded-full transition-colors"
+                  aria-label="프로필 수정"
+                >
+                  <Pencil size={16} />
+                </button>
+              </>
+            )}
           </div>
-          
-          <h2 className="mt-4 text-2xl font-black text-raccoon-dark">{profileName}</h2>
-          
-          {profileBio && (
-            <p className="mt-1 text-sm font-medium text-gray-400">{profileBio}</p>
-          )}
-          
+
           {/* Manage Frames Button */}
           <div className="w-full px-4 mt-6">
-            <Button 
-              onClick={onManageFrames} 
+            <Button
+              onClick={onManageFrames}
               className="w-full bg-gray-50 text-[#1A1A1A] font-bold rounded-2xl py-6 shadow-sm border border-gray-100 transition-colors"
             >
               <Settings2 size={18} className="mr-2" />
@@ -239,63 +256,148 @@ export default function MyPageView({
         onManageFrames={onManageFrames}
       />
 
-      <ProfileEditSheet 
-        isOpen={isProfileEditSheetOpen}
-        onClose={() => {
-          setIsProfileEditSheetOpen(false);
-          setIsProfileEditMode(false);
-        }}
-        name={profileName}
-        setName={setProfileName}
-        bio={profileBio}
-        setBio={setProfileBio}
-        image={profileImage}
-        setImage={setProfileImage}
-      />
+      {me && (
+        <ProfileEditSheet
+          isOpen={isProfileEditSheetOpen}
+          onClose={() => setIsProfileEditSheetOpen(false)}
+          user={me}
+        />
+      )}
     </div>
   );
 }
 
-function ProfileEditSheet({ 
-  isOpen, 
-  onClose, 
-  name, 
-  setName, 
-  bio,
-  setBio,
-  image, 
-  setImage 
-}: { 
-  isOpen: boolean, 
-  onClose: () => void, 
-  name: string, 
-  setName: (name: string) => void,
-  bio: string,
-  setBio: (bio: string) => void,
-  image: string,
-  setImage: (image: string) => void
+function ProfileEditSheet({
+  isOpen,
+  onClose,
+  user,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  user: User;
 }) {
-  const [tempName, setTempName] = useState(name);
-  const [tempBio, setTempBio] = useState(bio);
+  const queryClient = useQueryClient();
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [tempName, setTempName] = useState(user.nickname);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const debouncedName = useDebouncedValue(tempName.trim(), 400);
+  const isNameUnchanged = debouncedName === user.nickname;
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
-      setTempName(name);
-      setTempBio(bio);
+      setTempName(user.nickname);
+      setSubmitError(null);
+      setImageError(null);
+      setPendingImageUrl(null);
     }
-  }, [isOpen, name, bio]);
+  }, [isOpen, user.nickname]);
+
+  const checkQuery = useQuery({
+    queryKey: ['user', 'check-nickname', debouncedName],
+    queryFn: () => usersApi.checkNickname(debouncedName),
+    enabled: isOpen && debouncedName.length > 0 && !isNameUnchanged,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (req: { nickname?: string; imageUrl?: string }) =>
+      usersApi.updateMe(req),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['user', 'me'], updated);
+      queryClient.invalidateQueries({ queryKey: ['user', 'me'] });
+      onClose();
+    },
+    onError: (err) => {
+      setSubmitError(getErrorMessage(err));
+    },
+  });
+
+  const handleImagePick = () => {
+    if (isUploadingImage || updateMutation.isPending) return;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImageError(null);
+
+    if (!PROFILE_IMAGE_ALLOWED_TYPES.has(file.type)) {
+      setImageError('JPG, PNG, WebP 형식의 이미지만 업로드할 수 있어요.');
+      return;
+    }
+    if (file.size > PROFILE_IMAGE_MAX_BYTES) {
+      setImageError('이미지 용량은 5MB 이하여야 해요.');
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const compressed = await compressProfileImage(file);
+      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl(
+        'PROFILES',
+        compressed.type,
+      );
+      await uploadToPresignedUrl(presignedUrl, compressed);
+      setPendingImageUrl(fileUrl);
+    } catch (err) {
+      setImageError(getErrorMessage(err));
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
+  const isPendingDebounce = tempName.trim() !== debouncedName;
+  const reasonMessage = checkQuery.data
+    ? getNicknameReasonMessage(checkQuery.data.reason)
+    : null;
+  const showAvailable =
+    !isNameUnchanged &&
+    !isPendingDebounce &&
+    checkQuery.data?.available === true;
+  const showUnavailable =
+    !isNameUnchanged &&
+    !isPendingDebounce &&
+    checkQuery.data?.available === false;
+  const checkErrorMessage = checkQuery.isError
+    ? getErrorMessage(checkQuery.error)
+    : null;
+
+  const previewImage =
+    pendingImageUrl ?? user.imageUrl ?? '/logo.png';
+  const hasImageChange = pendingImageUrl !== null;
+  const isNameValid =
+    !isNameUnchanged &&
+    !isPendingDebounce &&
+    !checkQuery.isFetching &&
+    checkQuery.data?.available === true;
+
+  const canSubmit =
+    !updateMutation.isPending &&
+    !isUploadingImage &&
+    (hasImageChange || isNameValid) &&
+    (isNameUnchanged || isNameValid);
 
   const handleSave = () => {
-    setName(tempName);
-    setBio(tempBio);
-    onClose();
+    if (!canSubmit) return;
+    setSubmitError(null);
+    const payload: { nickname?: string; imageUrl?: string } = {};
+    if (!isNameUnchanged) payload.nickname = debouncedName;
+    if (hasImageChange && pendingImageUrl) payload.imageUrl = pendingImageUrl;
+    updateMutation.mutate(payload);
   };
 
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="absolute inset-0 z-[100] pointer-events-none">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -310,7 +412,7 @@ function ProfileEditSheet({
             className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[32px] shadow-2xl pointer-events-auto flex flex-col overflow-hidden max-h-[90vh]"
           >
             <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mt-4 mb-2" />
-            
+
             <header className="px-6 py-4 flex items-center justify-between border-b border-gray-50">
               <h2 className="text-xl font-black text-raccoon-dark">프로필 수정</h2>
               <button onClick={onClose} className="p-2 -mr-2 text-gray-400">
@@ -319,64 +421,110 @@ function ProfileEditSheet({
             </header>
 
             <div className="p-8 space-y-8 overflow-y-auto">
-              {/* Profile Image Edit */}
-              <div className="flex flex-col items-center gap-4">
-                <div className="relative">
-                  <div className="w-24 h-24 rounded-full overflow-hidden bg-surface border-4 border-white shadow-lg">
-                    <img src={image} alt="profile" className="w-full h-full object-contain p-3" />
+              <div className="flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleImagePick}
+                  disabled={isUploadingImage || updateMutation.isPending}
+                  className="relative w-24 h-24 rounded-full overflow-hidden bg-surface border-4 border-white shadow-lg group disabled:cursor-default"
+                >
+                  {/* 외부 OAuth 이미지(k.kakaocdn 등) hotlink 차단 회피 */}
+                  <img
+                    src={previewImage}
+                    alt="profile"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="absolute inset-0 bg-black/30 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                    {isUploadingImage ? (
+                      <Loader2 size={24} className="animate-spin" />
+                    ) : (
+                      <Camera size={20} />
+                    )}
                   </div>
-                  <button className="absolute bottom-0 right-0 w-8 h-8 bg-cotton-pink text-white rounded-full flex items-center justify-center shadow-lg border-2 border-white">
-                    <Camera size={16} />
-                  </button>
-                </div>
-                <p className="text-xs font-bold text-cotton-pink">프로필 사진 변경</p>
+                  {isUploadingImage && (
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                      <Loader2 size={24} className="animate-spin" />
+                    </div>
+                  )}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={PROFILE_IMAGE_ACCEPT}
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={handleImagePick}
+                  disabled={isUploadingImage || updateMutation.isPending}
+                  className="text-xs font-bold text-cotton-pink disabled:text-gray-300"
+                >
+                  프로필 사진 변경
+                </button>
+                {imageError && (
+                  <p className="text-xs font-medium text-red-500">{imageError}</p>
+                )}
               </div>
 
-              {/* Name Edit */}
               <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-400 ml-1">이름</label>
+                <label className="text-sm font-bold text-gray-400 ml-1">닉네임</label>
                 <div className="relative">
-                  <Input 
+                  <Input
                     value={tempName}
                     onChange={(e) => setTempName(e.target.value)}
-                    className="h-14 bg-gray-50 border-none rounded-2xl px-5 font-bold text-raccoon-dark focus-visible:ring-cotton-pink"
-                    placeholder="이름을 입력하세요"
+                    className="h-14 bg-gray-50 border-none rounded-2xl px-5 pr-12 font-bold text-raccoon-dark focus-visible:ring-cotton-pink"
+                    placeholder="닉네임을 입력하세요"
+                    maxLength={12}
                   />
-                  {tempName !== name && (
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-cotton-pink">
-                      <Check size={20} />
-                    </div>
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                    {(isPendingDebounce || checkQuery.isFetching) && !isNameUnchanged && (
+                      <Loader2 size={20} className="text-gray-300 animate-spin" />
+                    )}
+                    {showAvailable && (
+                      <Check size={20} className="text-cotton-pink" />
+                    )}
+                    {showUnavailable && (
+                      <X size={20} className="text-red-500" />
+                    )}
+                  </div>
+                </div>
+                <div className="ml-1 min-h-[18px] text-xs font-medium">
+                  {showAvailable && (
+                    <span className="text-cotton-pink">사용 가능한 닉네임이에요</span>
+                  )}
+                  {showUnavailable && reasonMessage && (
+                    <span className="text-red-500">{reasonMessage}</span>
+                  )}
+                  {showUnavailable && !reasonMessage && (
+                    <span className="text-red-500">사용할 수 없는 닉네임이에요</span>
+                  )}
+                  {checkErrorMessage && !isNameUnchanged && (
+                    <span className="text-red-500">{checkErrorMessage}</span>
                   )}
                 </div>
               </div>
 
-              {/* Bio Edit */}
-              <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-400 ml-1">소개</label>
-                <div className="relative">
-                  <Input 
-                    value={tempBio}
-                    onChange={(e) => setTempBio(e.target.value)}
-                    className="h-14 bg-gray-50 border-none rounded-2xl px-5 font-bold text-raccoon-dark focus-visible:ring-cotton-pink"
-                    placeholder="한 줄 소개를 입력하세요 (예: @instagram)"
-                  />
-                  {tempBio !== bio && (
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-cotton-pink">
-                      <Check size={20} />
-                    </div>
-                  )}
+              {submitError && (
+                <div className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-500">
+                  {submitError}
                 </div>
-              </div>
+              )}
 
-              {/* Save Button */}
-              <Button 
+              <Button
                 onClick={handleSave}
-                className="w-full h-14 cotton-gradient text-white font-bold rounded-2xl shadow-lg shadow-cotton-pink/20 mt-4"
+                disabled={!canSubmit}
+                className="w-full h-14 cotton-gradient text-white font-bold rounded-2xl shadow-lg shadow-cotton-pink/20 mt-4 disabled:opacity-50 disabled:shadow-none"
               >
-                저장하기
+                {updateMutation.isPending ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  '저장하기'
+                )}
               </Button>
             </div>
-            
+
             <div className="h-10" />
           </motion.div>
         </div>
