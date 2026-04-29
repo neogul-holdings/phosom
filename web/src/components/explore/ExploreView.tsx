@@ -55,11 +55,13 @@ export default function ExploreView({
   const resetListState = useCallback(() => {
     if (activeMainTab === 'frames') {
       setFramePage(0);
+      frameTargetPage.current = 0;
       setFrameHasMore(true);
       setFrames([]);
       setIsFrameLoading(true);
     } else {
       setAssetPage(0);
+      assetTargetPage.current = 0;
       setAssetHasMore(true);
       setAssets([]);
       setIsAssetLoading(true);
@@ -71,11 +73,15 @@ export default function ExploreView({
   const contentScrollRef = React.useRef<HTMLDivElement>(null);
   const isHydrated = React.useRef(false);
   
-  // 이미 불러온 페이지를 추적하여 중복 호출 방지
   const lastFetchedFramePage = React.useRef<number>(-1);
   const lastFetchedAssetPage = React.useRef<number>(-1);
   const lastFetchedFilter = React.useRef<string>('');
   const lastFetchedQuery = React.useRef<string>('');
+  
+  // 복구 시 목표 페이지를 추적
+  const frameTargetPage = React.useRef<number>(0);
+  const assetTargetPage = React.useRef<number>(0);
+  const isRestoring = React.useRef<boolean>(false);
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -84,14 +90,14 @@ export default function ExploreView({
         try {
           const state = JSON.parse(saved);
           if (state.query !== undefined) setSearchQuery(state.query);
-          if (state.frames) setFrames(state.frames);
-          if (state.assets) setAssets(state.assets);
-          if (state.frameHasMore !== undefined) setFrameHasMore(state.frameHasMore);
-          if (state.assetHasMore !== undefined) setAssetHasMore(state.assetHasMore);
+          if (state.tab !== undefined) setActiveMainTab(state.tab);
+          if (state.filter !== undefined) setActiveFilter(state.filter);
           
-          // 복구된 상태를 기록에 동기화하여 중복 호출 방지
-          lastFetchedFramePage.current = state.framePage ?? 0;
-          lastFetchedAssetPage.current = state.assetPage ?? 0;
+          // 페이지 정보를 상태에 직접 넣지 않고 기록만 해둡니다. (페칭 로직에서 사용)
+          if (state.framePage !== undefined) frameTargetPage.current = state.framePage;
+          if (state.assetPage !== undefined) assetTargetPage.current = state.assetPage;
+          
+          // 복구된 상태를 기록에 동기화
           lastFetchedFilter.current = state.filter ?? '전체';
           lastFetchedQuery.current = state.query ?? '';
         } catch (e) {
@@ -114,21 +120,17 @@ export default function ExploreView({
 
   React.useEffect(() => {
     if (isHydrated.current) {
-      // 대량의 데이터를 저장할 때 발생하는 렉을 방지하기 위해 1초 디바운싱 적용
       const handler = setTimeout(() => {
         const state = {
           tab: activeMainTab,
           filter: activeFilter,
           query: searchQuery,
-          frames,
-          assets,
           framePage,
           assetPage,
-          frameHasMore,
-          assetHasMore
+          // 대량의 데이터(frames, assets)는 저장하지 않음
         };
         sessionStorage.setItem('explore_state', JSON.stringify(state));
-      }, 1000);
+      }, 500); // 데이터가 빠졌으므로 디바운스 시간을 줄여도 무방
 
       return () => clearTimeout(handler);
     }
@@ -224,14 +226,17 @@ export default function ExploreView({
       ? (!isNewFilterOrQuery && page === lastFetchedFramePage.current && frames.length > 0)
       : (!isNewFilterOrQuery && page === lastFetchedAssetPage.current && assets.length > 0);
 
-    // 더 불러올 게 없거나, 이미 불러오는 중이거나, 이미 불러온 데이터인 경우 종료
-    if (!hasMore || fetchingRef.current || isAlreadyFetched) {
+    // 복구 중이 아닐 때만 이미 불러온 데이터인지 체크
+    if (!isRestoring.current && isAlreadyFetched) {
       if (!fetchingRef.current) {
         if (isFrameLoading) setIsFrameLoading(false);
         if (isAssetLoading) setIsAssetLoading(false);
       }
       return;
     }
+    
+    // 더 불러올 게 없는 경우 종료 (단, 페이지가 0인 경우는 최초 로드이므로 예외)
+    if (!hasMore && page > 0) return;
     
     if (activeMainTab === 'frames') {
       setIsFrameLoading(true);
@@ -242,89 +247,88 @@ export default function ExploreView({
     lastFetchedFilter.current = activeFilter;
     lastFetchedQuery.current = debouncedSearchQuery;
 
+    // Ref 상태 업데이트 (순환 호출 방지)
+    if (activeMainTab === 'frames') lastFetchedFramePage.current = framePage;
+    else lastFetchedAssetPage.current = assetPage;
+
     let isCancelled = false;
 
     const fetchData = async () => {
+      if (fetchingRef.current) return;
       fetchingRef.current = true;
-      const qs = new URLSearchParams();
-      qs.append('page', page.toString());
-      qs.append('size', '20');
+      isRestoring.current = true;
 
-      if (activeMainTab === 'frames') {
-        let endpoint = '/frames';
-        if (debouncedSearchQuery) {
-          endpoint = '/frames/search';
-          qs.append('keyword', debouncedSearchQuery);
-        } else if (activeFilter !== '전체') {
-          endpoint = '/frames/tags';
-          qs.append('name', activeFilter);
-        }
+      try {
+        const targetPage = activeMainTab === 'frames' ? frameTargetPage.current : assetTargetPage.current;
+        const results: any[] = [];
+        let finalHasMore = true;
 
-        try {
-          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
+        // 0페이지부터 목표 페이지까지 순차적으로(또는 한 번에) 가져오기
+        // 여기서는 안전하게 0부터 목표 페이지까지 루프를 돕니다.
+        for (let p = 0; p <= targetPage; p++) {
+          if (isCancelled) break;
           
-          const data = response?.content || response;
-          const isLast = response?.last ?? true;
-          
-          if (Array.isArray(data)) {
-            setFrames(prev => framePage === 0 ? data : [...prev, ...data]);
-            setFrameHasMore(!isLast);
-            lastFetchedFramePage.current = framePage; // 성공 시에만 기록
-            if (data.length > 0 && syncLikedFrames) {
-              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+          const qs = new URLSearchParams();
+          qs.append('page', p.toString());
+          qs.append('size', '20');
+
+          let endpoint = '';
+          if (activeMainTab === 'frames') {
+            endpoint = '/frames';
+            if (debouncedSearchQuery) {
+              endpoint = '/frames/search';
+              qs.append('keyword', debouncedSearchQuery);
+            } else if (activeFilter !== '전체') {
+              endpoint = '/frames/tags';
+              qs.append('name', activeFilter);
             }
           } else {
-            if (framePage === 0) setFrames([]);
-            setFrameHasMore(false);
+            endpoint = '/assets';
+            if (debouncedSearchQuery) {
+              endpoint = '/assets/search';
+              qs.append('keyword', debouncedSearchQuery);
+            } else if (activeFilter !== '전체') {
+              endpoint = '/assets/tags';
+              qs.append('name', activeFilter);
+            }
           }
-        } catch (err) {
-          console.error("Failed to fetch frames:", err);
-          if (framePage === 0) setFrames([]);
-          setFrameHasMore(false);
-        } finally {
-          if (!isCancelled) {
-            fetchingRef.current = false;
-            setIsFrameLoading(false);
-          }
-        }
-      } else {
-        let endpoint = '/assets';
-        if (debouncedSearchQuery) {
-          endpoint = '/assets/search';
-          qs.append('keyword', debouncedSearchQuery);
-        } else if (activeFilter !== '전체') {
-          endpoint = '/assets/tags';
-          qs.append('name', activeFilter);
-        }
 
-        try {
           const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-          if (isCancelled) return;
-          
           const data = response?.content || response;
           const isLast = response?.last ?? true;
-          
+
           if (Array.isArray(data)) {
-            setAssets(prev => assetPage === 0 ? data : [...prev, ...data]);
-            setAssetHasMore(!isLast);
-            lastFetchedAssetPage.current = assetPage; // 성공 시에만 기록
-            if (data.length > 0 && syncLikedAssets) {
+            results.push(...data);
+            finalHasMore = !isLast;
+            if (activeMainTab === 'frames' && syncLikedFrames && data.length > 0) {
+              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+            } else if (activeMainTab === 'assets' && syncLikedAssets && data.length > 0) {
               syncLikedAssets(data.filter((a: any) => a.isLiked).map((a: any) => a.id), data.map((a: any) => a.id));
             }
+          }
+          if (isLast) break; // 더 이상 데이터가 없으면 중단
+        }
+
+        if (!isCancelled) {
+          if (activeMainTab === 'frames') {
+            setFrames(results);
+            setFrameHasMore(finalHasMore);
+            // 목표 페이지 달성 후 초기화
+            frameTargetPage.current = framePage; 
           } else {
-            if (assetPage === 0) setAssets([]);
-            setAssetHasMore(false);
+            setAssets(results);
+            setAssetHasMore(finalHasMore);
+            assetTargetPage.current = assetPage;
           }
-        } catch (err) {
-          console.error("Failed to fetch assets:", err);
-          if (assetPage === 0) setAssets([]);
-          setAssetHasMore(false);
-        } finally {
-          if (!isCancelled) {
-            fetchingRef.current = false;
-            setIsAssetLoading(false);
-          }
+        }
+      } catch (err) {
+        console.error(`Failed to fetch ${activeMainTab}:`, err);
+      } finally {
+        if (!isCancelled) {
+          fetchingRef.current = false;
+          isRestoring.current = false;
+          setIsFrameLoading(false);
+          setIsAssetLoading(false);
         }
       }
     };
