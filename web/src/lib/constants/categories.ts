@@ -8,24 +8,24 @@ export type CategoryOption = {
 };
 
 export const FRAME_CATEGORIES: readonly CategoryOption[] = [
-  { id: 1, name: '이벤트' },
-  { id: 2, name: '밈' },
-  { id: 3, name: '감성' },
-  { id: 4, name: '귀여움' },
-  { id: 5, name: '개그' },
-  { id: 6, name: '기타' },
+  { id: 4, name: '이벤트' },
+  { id: 11, name: '밈' },
+  { id: 8, name: '감성' },
+  { id: 2, name: '귀여움' },
+  { id: 13, name: '개그' },
+  { id: 7, name: '기타' },
 ];
 
 export const ASSET_CATEGORIES: readonly CategoryOption[] = [
-  { id: 7, name: '밈' },
-  { id: 8, name: '텍스트' },
-  { id: 9, name: '말풍선' },
-  { id: 10, name: '꽃' },
-  { id: 11, name: '하트' },
-  { id: 12, name: '별' },
-  { id: 13, name: '음식' },
-  { id: 14, name: '리본' },
-  { id: 15, name: '기타' },
+  { id: 11, name: '밈' },
+  { id: 9, name: '텍스트' },
+  { id: 3, name: '말풍선' },
+  { id: 6, name: '꽃' },
+  { id: 1, name: '하트' },
+  { id: 5, name: '별' },
+  { id: 10, name: '음식' },
+  { id: 12, name: '리본' },
+  { id: 7, name: '기타' },
 ];
 
 // 한 번에 선택 가능한 최대 카테고리 수. 정책 변경 시 여기만 수정한다.
