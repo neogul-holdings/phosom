@@ -112,53 +112,28 @@ export function useCapture({
     ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (source instanceof HTMLCanvasElement) {
-      let srcX = slotX,
-        srcY = slotY,
-        srcW = slotW,
-        srcH = slotH;
-      if (slotRect && selectedFrameType?.canvasSize) {
-        const sx2 = source.width / selectedFrameType.canvasSize.width;
-        const sy2 = source.height / selectedFrameType.canvasSize.height;
-        srcX = slotX * sx2;
-        srcY = slotY * sy2;
-        srcW = slotW * sx2;
-        srcH = slotH * sy2;
-      }
-      ctx.drawImage(
-        source,
-        srcX,
-        srcY,
-        srcW,
-        srcH,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
+    // Calculate crop area from source to match targetRatio
+    const inputRatio = vw / vh;
+    let sw, sh, sx, sy;
+
+    if (inputRatio > targetRatio) {
+      sh = vh;
+      sw = vh * targetRatio;
+      sx = (vw - sw) / 2;
+      sy = 0;
     } else {
-      const inputRatio = vw / vh;
-      let sw, sh, sx, sy;
-
-      if (inputRatio > targetRatio) {
-        sh = vh;
-        sw = vh * targetRatio;
-        sx = (vw - sw) / 2;
-        sy = 0;
-      } else {
-        sw = vw;
-        sh = vw / targetRatio;
-        sx = 0;
-        sy = (vh - sh) / 2;
-      }
-
-      if (isMirror) {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
-
-      ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      sw = vw;
+      sh = vw / targetRatio;
+      sx = 0;
+      sy = (vh - sh) / 2;
     }
+
+    if (isMirror) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     try {
       const data = canvas.toDataURL("image/jpeg", 0.9);

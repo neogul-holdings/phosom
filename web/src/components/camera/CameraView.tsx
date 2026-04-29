@@ -116,7 +116,15 @@ export default function CameraView({
     if (frameData) {
       setFrameOverlay(frameData.url); // ERD의 image_url
       
-      const customType = { ...frameData.type }; // ERD의 recipe_json
+      let customType = frameData.type;
+      if (typeof customType === "string") {
+        try {
+          customType = JSON.parse(customType);
+        } catch (e) {
+          console.error("Failed to parse frameData.type:", e);
+        }
+      }
+      customType = { ...customType }; // 불변성 유지
       
       // PRESET_DSL 규격인 경우 (operations 배열이 존재함)
       if (customType.operations) {
@@ -145,7 +153,8 @@ export default function CameraView({
       else if (customType.slotData) {
         customType.slots = customType.slotData.length;
       } else {
-        customType.slots = customType.slots || 1;
+        customType.slots = customType.slots || 4; // 기본 4컷 기준
+        customType.ratio = customType.ratio || 1.4; // 기본 비율
       }
       
       setSelectedFrameType(customType);
@@ -494,7 +503,7 @@ export default function CameraView({
       )}
 
       {/* Camera Preview Area */}
-      <div className="absolute inset-0 z-0 bg-raccoon-dark flex items-center justify-center overflow-hidden">
+      <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
         {!stream && !cameraError && (
           <div className="flex flex-col items-center gap-4 animate-pulse">
             <div className="w-16 h-16 rounded-full border-4 border-t-cotton-pink border-white/20 animate-spin" />
@@ -502,32 +511,43 @@ export default function CameraView({
           </div>
         )}
 
-        {stream && !selectedFrameType && (
-          <div className="absolute inset-0 z-0 bg-raccoon-dark flex items-center justify-center overflow-hidden">
-            {isNukkiMode ? (
-              <div className="w-full h-full">
+        {stream && (
+          <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
+            {/* 촬영 영역 (중앙 집중식 구조) */}
+            <div 
+              className="relative flex items-center justify-center overflow-hidden shadow-2xl"
+              style={{
+                aspectRatio: (() => {
+                  const type = selectedFrameType || { ratio: 1.4, slots: 4 };
+                  const rect = getSlotRect(type, 0);
+                  const r = rect ? rect.width / rect.height : (type.ratio || 1.4);
+                  return `${r}`;
+                })(),
+                width: "auto",
+                height: "auto",
+                maxWidth: "100%",
+                maxHeight: "100%",
+              }}
+            >
+              {/* 실제 카메라 피드 */}
+              {isNukkiMode ? (
                 <NukkiPreview virtualCanvasRef={virtualCanvasRef} isFull={true} />
-              </div>
-            ) : (
-              <video
-                ref={(el) => {
-                  if (el && stream) {
-                    if (el.srcObject !== stream) el.srcObject = stream;
-                    el.play().catch((e) => {
-                      if (e.name !== "AbortError") console.error("Background video play error:", e);
-                    });
-                  }
-                }}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-                style={{
-                  transform: cameraFacing === "user" ? "scaleX(-1)" : "none",
-                  filter: "brightness(1.1) contrast(1.05)",
-                }}
-              />
-            )}
+              ) : (
+                <video
+                  ref={(el) => {
+                    if (el && stream) {
+                      if (el.srcObject !== stream) el.srcObject = stream;
+                      el.play().catch((e) => {
+                        if (e.name !== "AbortError") console.error("Video play error:", e);
+                      });
+                    }
+                  }}
+                  autoPlay playsInline muted
+                  className="w-full h-full object-cover"
+                  style={{ transform: isMirror ? "scaleX(-1)" : "none" }}
+                />
+              )}
+            </div>
           </div>
         )}
 
@@ -561,19 +581,32 @@ export default function CameraView({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center overflow-hidden"
+            className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center overflow-hidden bg-black"
           >
             <div
               ref={frameContainerRef}
-              className={cn("relative shadow-2xl overflow-hidden max-w-full max-h-full")}
+              className={cn("relative shadow-2xl overflow-hidden")}
               style={{
-                aspectRatio: selectedFrameType.canvasSize
-                  ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-                  : selectedFrameType.ratio
-                    ? `1 / ${selectedFrameType.ratio}`
-                    : "1 / 1.4",
-                width: isFrameLandscape ? "100%" : "auto",
-                height: isFrameLandscape ? "auto" : "100%",
+                aspectRatio: (() => {
+                  if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
+                  return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
+                })(),
+                width: (() => {
+                  const r = selectedFrameType.canvasSize 
+                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                    : (1 / (selectedFrameType.ratio || 1.4));
+                  const screenR = window.innerWidth / window.innerHeight;
+                  return r < screenR ? "auto" : "100%";
+                })(),
+                height: (() => {
+                  const r = selectedFrameType.canvasSize 
+                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                    : (1 / (selectedFrameType.ratio || 1.4));
+                  const screenR = window.innerWidth / window.innerHeight;
+                  return r > screenR ? "auto" : "100%";
+                })(),
+                maxWidth: "100%",
+                maxHeight: "100%",
                 backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               }}
             >

@@ -36,11 +36,28 @@ export function ShotReviewOverlay({
       >
         <div className="flex-1 w-full flex items-center justify-center py-10">
           <div
-            className="relative shadow-2xl overflow-hidden max-w-full max-h-[65vh] rounded-lg"
+            className="relative shadow-2xl overflow-hidden flex items-center justify-center rounded-lg"
             style={{
-              aspectRatio: `1 / ${selectedFrameType.ratio || 1}`,
-              width: isFrameLandscape ? "100%" : "auto",
-              height: isFrameLandscape ? "auto" : "100%",
+              aspectRatio: (() => {
+                if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
+                return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
+              })(),
+              width: (() => {
+                const r = selectedFrameType.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r < screenR ? "auto" : "100%";
+              })(),
+              height: (() => {
+                const r = selectedFrameType.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r > screenR ? "auto" : "100%";
+              })(),
+              maxWidth: "95vw",
+              maxHeight: "70vh",
               backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               ...(frameData?.backgroundImage
                 ? {
