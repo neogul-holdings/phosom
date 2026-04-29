@@ -167,6 +167,19 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     editingActive.value = editingId ? 1 : 0;
   }, [editingId, editingActive]);
 
+  // Helper that ends an in-flight edit session and drops the op if the
+  // user left it with no visible text. Use this everywhere the editor
+  // exits edit mode (background tap, switch to another op, tool change).
+  const exitEditing = () => {
+    if (!editingId) return;
+    const op = preset.operations.find((o) => o.id === editingId);
+    if (op?.op === 'drawText' && !op.text.trim()) {
+      deleteOp(editingId);
+      if (selectedId === editingId) setSelectedId(null);
+    }
+    setEditingId(null);
+  };
+
   // While the user is mid-edit on a text element, route mutations through
   // replacePreset so each keystroke (and any panel tweak made during the
   // edit) does not push its own undo entry. The single anchor entry was
@@ -334,7 +347,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         <Pressable
           style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
           onPress={() => {
-            setEditingId(null);
+            exitEditing();
             setSelectedId(null);
           }}>
           <CanvasFitter
@@ -345,7 +358,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                 preset={preset}
                 selectedId={selectedId}
                 onSelect={(id) => {
-                  if (editingId && id !== editingId) setEditingId(null);
+                  if (editingId && id !== editingId) exitEditing();
                   setSelectedId(id);
                 }}
                 onChangeOp={updateOp}
@@ -423,7 +436,14 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
           />
         </View>
 
-        <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
+        <ToolRail
+          tool={tool}
+          onSelect={(t) => {
+            exitEditing();
+            setTool(t);
+          }}
+          bottomInset={Math.max(insets.bottom, 10)}
+        />
       </Animated.View>
 
       <StickerCreatorModal
