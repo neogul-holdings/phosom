@@ -14,6 +14,7 @@ import java.util.Optional;
 
 public interface AssetRepository extends JpaRepository<Asset, Long> {
 
+    @EntityGraph(attributePaths = "creator")
     Optional<Asset> findByIdAndCreatorId(Long id, Long creatorId);
 
     @EntityGraph(attributePaths = "creator")
