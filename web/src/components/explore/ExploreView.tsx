@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { motion } from 'motion/react';
 import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-react';
 import { Input } from '../ui/input';
@@ -44,6 +44,13 @@ export default function ExploreView({
   const [hasMore, setHasMore] = useState(true);
   const fetchingRef = React.useRef(false);
   const observerRef = React.useRef<HTMLDivElement>(null);
+
+  const resetListState = useCallback(() => {
+    setPage(0);
+    setHasMore(true);
+    setFrames([]);
+    setAssets([]);
+  }, []);
 
   const router = useRouter();
 
@@ -104,13 +111,10 @@ export default function ExploreView({
   React.useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
-      setPage(0);
-      setHasMore(true);
-      setFrames([]);
-      setAssets([]);
+      resetListState();
     }, 400);
     return () => clearTimeout(handler);
-  }, [searchQuery]);
+  }, [searchQuery, resetListState]);
 
   const filters = useMemo(() => activeMainTab === 'frames'
     ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
@@ -120,12 +124,9 @@ export default function ExploreView({
   React.useEffect(() => {
     if (!filters.includes(activeFilter)) {
       setActiveFilter('전체');
-      setPage(0);
-      setHasMore(true);
-      setFrames([]);
-      setAssets([]);
+      resetListState();
     }
-  }, [filters, activeFilter]);
+  }, [filters, activeFilter, resetListState]);
 
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -256,8 +257,7 @@ export default function ExploreView({
       isCancelled = true;
       fetchingRef.current = false;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMainTab, activeFilter, debouncedSearchQuery, page, hasMore]);
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, page, hasMore, syncLikedFrames, syncLikedAssets]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -272,10 +272,7 @@ export default function ExploreView({
               <button
                 onClick={() => {
                   setActiveMainTab('frames');
-                  setPage(0);
-                  setHasMore(true);
-                  setFrames([]);
-                  setAssets([]);
+                  resetListState();
                 }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
@@ -294,10 +291,7 @@ export default function ExploreView({
               <button
                 onClick={() => {
                   setActiveMainTab('assets');
-                  setPage(0);
-                  setHasMore(true);
-                  setFrames([]);
-                  setAssets([]);
+                  resetListState();
                 }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
@@ -350,10 +344,7 @@ export default function ExploreView({
                 key={filter}
                 onClick={() => {
                   setActiveFilter(filter);
-                  setPage(0);
-                  setHasMore(true);
-                  setFrames([]);
-                  setAssets([]);
+                  resetListState();
                 }}
                 className={cn(
                   "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",

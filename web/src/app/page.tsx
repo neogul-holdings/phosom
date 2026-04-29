@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
@@ -223,7 +223,7 @@ export default function App() {
     }
   };
 
-  const syncLikedFrames = (likedIds: number[], allIds: number[]) => {
+  const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
     setLikedFrames(prev => {
       const set = new Set(prev);
       allIds.forEach(id => {
@@ -232,9 +232,9 @@ export default function App() {
       });
       return Array.from(set);
     });
-  };
+  }, []);
 
-  const syncLikedAssets = (likedIds: number[], allIds: number[]) => {
+  const syncLikedAssets = useCallback((likedIds: number[], allIds: number[]) => {
     setSavedAssetIds(prev => {
       const set = new Set(prev);
       allIds.forEach(id => {
@@ -243,7 +243,7 @@ export default function App() {
       });
       return Array.from(set);
     });
-  };
+  }, []);
 
   const [lastShots, setLastShots] = useState<string[]>([]);
 
