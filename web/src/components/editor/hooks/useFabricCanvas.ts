@@ -105,7 +105,7 @@ export function useFabricCanvas({
       height: displayHeight,
       selection: true,
       preserveObjectStacking: true,
-      backgroundColor: bgImage ? "" : frameColor,
+      backgroundColor: "#FFFFFF", // Initial default
       perPixelTargeting: true,
       targetFindTolerance: 4,
     });
@@ -196,7 +196,28 @@ export function useFabricCanvas({
     return () => {
       canvas.dispose();
     };
-  }, [canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory]);
+  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory]);
+
+  // 배경(색상/이미지) 업데이트 전용 useEffect (데이터 보존)
+  useEffect(() => {
+    if (!fabricCanvas) return;
+
+    if (bgImage) {
+      FabricImage.fromURL(bgImage, { crossOrigin: "anonymous" }).then((img) => {
+        img.set({
+          scaleX: fabricCanvas.width! / img.width!,
+          scaleY: fabricCanvas.height! / img.height!,
+          originX: "left",
+          originY: "top",
+        });
+        fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
+        fabricCanvas.renderAll();
+      });
+    } else {
+      fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      fabricCanvas.renderAll();
+    }
+  }, [fabricCanvas, frameColor, bgImage]);
 
   const addSlot = useCallback(() => {
     if (!fabricCanvas) return;
@@ -294,13 +315,22 @@ export function useFabricCanvas({
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
 
-  const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number) => {
+  const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number, type: "pen" | "pencil" | "eraser" = "pencil", currentFrameColor: string = "#FFFFFF") => {
     if (!fabricCanvas) return;
     fabricCanvas.isDrawingMode = isDrawing;
     if (isDrawing) {
-      fabricCanvas.freeDrawingBrush = new PencilBrush(fabricCanvas);
-      fabricCanvas.freeDrawingBrush.color = color;
-      fabricCanvas.freeDrawingBrush.width = width;
+      const brush = new PencilBrush(fabricCanvas);
+      brush.width = width;
+      
+      if (type === "eraser") {
+        brush.color = currentFrameColor; 
+        (brush as any).globalCompositeOperation = 'destination-out';
+      } else {
+        brush.color = color;
+        (brush as any).globalCompositeOperation = 'source-over';
+      }
+      
+      fabricCanvas.freeDrawingBrush = brush;
     }
     fabricCanvas.renderAll();
   }, [fabricCanvas]);

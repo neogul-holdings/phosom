@@ -136,7 +136,7 @@ export default function EditorView({
 
   const handleToggleDrawing = (newDrawingMode: boolean) => {
     setIsDrawing(newDrawingMode);
-    toggleDrawing(newDrawingMode, brushColor, brushWidth);
+    toggleDrawing(newDrawingMode, brushColor, brushWidth, brushType, frameColor);
     if (newDrawingMode) {
       setActiveTab("draw");
     } else {
@@ -144,15 +144,15 @@ export default function EditorView({
     }
   };
 
-  // 그리기 모드 및 설정 실시간 동기화
+  // 드로잉 모드 실시간 동기화 및 탭 변경 시 클린업
   useEffect(() => {
     if (activeTab === "draw" && isDrawing) {
-      toggleDrawing(true, brushColor, brushWidth);
+      toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
     } else if (activeTab !== "draw" && isDrawing) {
       setIsDrawing(false);
-      toggleDrawing(false, brushColor, brushWidth);
+      toggleDrawing(false, brushColor, brushWidth, brushType, frameColor);
     }
-  }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth]);
+  }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth, brushType, frameColor]);
 
   const handleSave = () => {
     if (!fabricCanvas) return;

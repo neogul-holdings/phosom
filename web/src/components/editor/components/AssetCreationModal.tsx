@@ -79,6 +79,7 @@ export default function AssetCreationModal({
 
       const blob = await removeBackground(sanitizedBlob, {
         output: { format: "image/png", quality: 0.8 },
+        model: "isnet",
         progress: (key, current, total) => {
           console.log(`Downloading ${key}: ${current} of ${total}`);
         }
