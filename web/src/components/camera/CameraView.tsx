@@ -6,7 +6,7 @@ import React, {
   useCallback,
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Camera, ExternalLink } from "lucide-react";
+import { Camera, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -759,6 +759,21 @@ export default function CameraView({
         resetCapture={resetCapture}
         setIsSaved={setIsSaved}
       />
+
+      {/* 가로 모드 유도 오버레이 */}
+      {needsLandscape && (
+        <div className="absolute inset-0 bg-black/90 z-[100] flex flex-col items-center justify-center p-8 text-center backdrop-blur-md">
+          <motion.div
+            animate={{ rotate: [0, 90, 0] }}
+            transition={{ duration: 2, repeat: Infinity }}
+            className="text-cotton-pink mb-6"
+          >
+            <RefreshCw size={64} />
+          </motion.div>
+          <h2 className="text-2xl font-black text-white mb-4">가로로 돌려주세요!</h2>
+          <p className="text-gray-400 font-medium">이 프레임은 가로 모드에서만<br/>촬영할 수 있습니다.</p>
+        </div>
+      )}
     </div>
   );
 }
