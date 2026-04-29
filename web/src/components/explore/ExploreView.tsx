@@ -38,6 +38,13 @@ export default function ExploreView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
+  
+  // 무한 스크롤 상태
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const fetchingRef = React.useRef(false);
+  const observerRef = React.useRef<HTMLDivElement>(null);
+
   const router = useRouter();
 
   const contentScrollRef = React.useRef<HTMLDivElement>(null);
@@ -82,7 +89,7 @@ export default function ExploreView({
   }, [activeMainTab, activeFilter, searchQuery]);
 
   const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
-    router.push('/frames/' + (shareId || frameId));
+    router.push('/frames/' + frameId);
   };
 
   React.useEffect(() => {
@@ -97,6 +104,10 @@ export default function ExploreView({
   React.useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      setPage(0);
+      setHasMore(true);
+      setFrames([]);
+      setAssets([]);
     }, 400);
     return () => clearTimeout(handler);
   }, [searchQuery]);
@@ -109,6 +120,10 @@ export default function ExploreView({
   React.useEffect(() => {
     if (!filters.includes(activeFilter)) {
       setActiveFilter('전체');
+      setPage(0);
+      setHasMore(true);
+      setFrames([]);
+      setAssets([]);
     }
   }, [filters, activeFilter]);
 
@@ -136,67 +151,113 @@ export default function ExploreView({
   const [assets, setAssets] = useState<any[]>([]);
   const [frames, setFrames] = useState<any[]>([]);
 
-  React.useEffect(() => {
-    const qs = new URLSearchParams();
 
-    if (activeMainTab === 'frames') {
-      let endpoint = '/frames';
-      if (debouncedSearchQuery) {
-        endpoint = '/frames/search';
-        qs.append('keyword', debouncedSearchQuery);
-      } else if (activeFilter !== '전체') {
-        endpoint = '/frames/tags';
-        qs.append('name', activeFilter);
-      }
 
-      fetchApi<any>(`${endpoint}?${qs.toString()}`)
-        .then(response => {
-          const data = (response as any)?.content || response;
-          if (Array.isArray(data)) {
-            setFrames(data);
-            if (data.length > 0 && syncLikedFrames) {
-              syncLikedFrames(data.filter(f => f.isLiked).map(f => f.id), data.map(f => f.id));
-            }
-          }
-          else {
-            console.warn("Frames response is not an array:", response);
-            setFrames([]);
-          }
-        })
-        .catch(err => {
-          console.error("Failed to fetch frames:", err);
-          setFrames([]);
-        });
-    } else {
-      let endpoint = '/assets';
-      if (debouncedSearchQuery) {
-        endpoint = '/assets/search';
-        qs.append('keyword', debouncedSearchQuery);
-      } else if (activeFilter !== '전체') {
-        endpoint = '/assets/tags';
-        qs.append('name', activeFilter);
-      }
-
-      fetchApi<any>(`${endpoint}?${qs.toString()}`)
-        .then(response => {
-          const data = (response as any)?.content || response;
-          if (Array.isArray(data)) {
-            setAssets(data);
-            if (data.length > 0 && syncLikedAssets) {
-              syncLikedAssets(data.filter(a => a.isLiked).map(a => a.id), data.map(a => a.id));
-            }
-          }
-          else {
-            console.warn("Assets response is not an array:", response);
-            setAssets([]);
-          }
-        })
-        .catch(err => {
-          console.error("Failed to fetch assets:", err);
-          setAssets([]);
-        });
+  // 무한 스크롤 옵저버
+  const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
+    const target = entries[0];
+    if (target.isIntersecting && hasMore && !fetchingRef.current) {
+      setPage(prev => prev + 1);
     }
-  }, [activeMainTab, activeFilter, debouncedSearchQuery]);
+  }, [hasMore]);
+
+  React.useEffect(() => {
+    const observer = new IntersectionObserver(handleObserver, { threshold: 0.1 });
+    if (observerRef.current) observer.observe(observerRef.current);
+    return () => observer.disconnect();
+  }, [handleObserver]);
+
+  // 데이터 패칭
+  React.useEffect(() => {
+    if (!hasMore || fetchingRef.current) return;
+
+    let isCancelled = false;
+
+    const fetchData = async () => {
+      fetchingRef.current = true;
+      const qs = new URLSearchParams();
+      qs.append('page', page.toString());
+      qs.append('size', '20');
+
+      if (activeMainTab === 'frames') {
+        let endpoint = '/frames';
+        if (debouncedSearchQuery) {
+          endpoint = '/frames/search';
+          qs.append('keyword', debouncedSearchQuery);
+        } else if (activeFilter !== '전체') {
+          endpoint = '/frames/tags';
+          qs.append('name', activeFilter);
+        }
+
+        try {
+          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
+          if (isCancelled) return;
+          
+          const data = response?.content || response;
+          const isLast = response?.last ?? true;
+          
+          if (Array.isArray(data)) {
+            setFrames(prev => page === 0 ? data : [...prev, ...data]);
+            setHasMore(!isLast);
+            if (data.length > 0 && syncLikedFrames) {
+              syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
+            }
+          } else {
+            if (page === 0) setFrames([]);
+            setHasMore(false);
+          }
+        } catch (err) {
+          console.error("Failed to fetch frames:", err);
+          if (page === 0) setFrames([]);
+          setHasMore(false);
+        } finally {
+          if (!isCancelled) fetchingRef.current = false;
+        }
+      } else {
+        let endpoint = '/assets';
+        if (debouncedSearchQuery) {
+          endpoint = '/assets/search';
+          qs.append('keyword', debouncedSearchQuery);
+        } else if (activeFilter !== '전체') {
+          endpoint = '/assets/tags';
+          qs.append('name', activeFilter);
+        }
+
+        try {
+          const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
+          if (isCancelled) return;
+          
+          const data = response?.content || response;
+          const isLast = response?.last ?? true;
+          
+          if (Array.isArray(data)) {
+            setAssets(prev => page === 0 ? data : [...prev, ...data]);
+            setHasMore(!isLast);
+            if (data.length > 0 && syncLikedAssets) {
+              syncLikedAssets(data.filter((a: any) => a.isLiked).map((a: any) => a.id), data.map((a: any) => a.id));
+            }
+          } else {
+            if (page === 0) setAssets([]);
+            setHasMore(false);
+          }
+        } catch (err) {
+          console.error("Failed to fetch assets:", err);
+          if (page === 0) setAssets([]);
+          setHasMore(false);
+        } finally {
+          if (!isCancelled) fetchingRef.current = false;
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      isCancelled = true;
+      fetchingRef.current = false;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, page, hasMore]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -209,7 +270,13 @@ export default function ExploreView({
             {/* Main Tab Toggle */}
             <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-6 shadow-inner">
               <button
-                onClick={() => setActiveMainTab('frames')}
+                onClick={() => {
+                  setActiveMainTab('frames');
+                  setPage(0);
+                  setHasMore(true);
+                  setFrames([]);
+                  setAssets([]);
+                }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
                   activeMainTab === 'frames' ? "text-raccoon-dark" : "text-gray-400"
@@ -225,7 +292,13 @@ export default function ExploreView({
                 프레임
               </button>
               <button
-                onClick={() => setActiveMainTab('assets')}
+                onClick={() => {
+                  setActiveMainTab('assets');
+                  setPage(0);
+                  setHasMore(true);
+                  setFrames([]);
+                  setAssets([]);
+                }}
                 className={cn(
                   "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative z-10",
                   activeMainTab === 'assets' ? "text-cotton-pink" : "text-gray-400"
@@ -275,7 +348,13 @@ export default function ExploreView({
             {filters.map(filter => (
               <button
                 key={filter}
-                onClick={() => setActiveFilter(filter)}
+                onClick={() => {
+                  setActiveFilter(filter);
+                  setPage(0);
+                  setHasMore(true);
+                  setFrames([]);
+                  setAssets([]);
+                }}
                 className={cn(
                   "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",
                   activeFilter === filter
@@ -350,6 +429,11 @@ export default function ExploreView({
               )}
             </div>
           )}
+          
+          {/* 무한 스크롤 관찰 타겟 */}
+          <div ref={observerRef} className="h-10 w-full flex items-center justify-center mt-4 mb-8">
+            {hasMore && <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />}
+          </div>
         </ScrollArea>
       </div>
     </div>
