@@ -42,6 +42,7 @@ export default function ExploreView({
   // 무한 스크롤 상태
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const fetchingRef = React.useRef(false);
   const observerRef = React.useRef<HTMLDivElement>(null);
 
@@ -50,6 +51,7 @@ export default function ExploreView({
     setHasMore(true);
     setFrames([]);
     setAssets([]);
+    setIsLoading(true);
   }, []);
 
   const router = useRouter();
@@ -171,7 +173,7 @@ export default function ExploreView({
   // 데이터 패칭
   React.useEffect(() => {
     if (!hasMore || fetchingRef.current) return;
-
+    setIsLoading(true);
     let isCancelled = false;
 
     const fetchData = async () => {
@@ -246,7 +248,10 @@ export default function ExploreView({
           if (page === 0) setAssets([]);
           setHasMore(false);
         } finally {
-          if (!isCancelled) fetchingRef.current = false;
+          if (!isCancelled) {
+            fetchingRef.current = false;
+            setIsLoading(false);
+          }
         }
       }
     };
@@ -396,7 +401,7 @@ export default function ExploreView({
                   </div>
                 );
               })}
-              {assets.length === 0 && (
+              {assets.length === 0 && !isLoading && (
                 <div className="col-span-3 py-20 text-center text-gray-400 font-bold">
                   에셋을 찾을 수 없어요.
                 </div>
@@ -413,7 +418,7 @@ export default function ExploreView({
                   onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)}
                 />
               ))}
-              {frames.length === 0 && (
+              {frames.length === 0 && !isLoading && (
                 <div className="col-span-2 py-20 text-center text-gray-400 font-bold">
                   프레임을 찾을 수 없어요.
                 </div>
@@ -421,9 +426,14 @@ export default function ExploreView({
             </div>
           )}
           
-          {/* 무한 스크롤 관찰 타겟 */}
-          <div ref={observerRef} className="h-10 w-full flex items-center justify-center mt-4 mb-8">
-            {hasMore && <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />}
+          {/* 무한 스크롤 관찰 타겟 및 로딩 인디케이터 */}
+          <div ref={observerRef} className="h-20 w-full flex items-center justify-center mt-4 mb-8">
+            {isLoading && (
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-10 h-10 border-4 border-cotton-pink border-t-transparent rounded-full animate-spin" />
+                <p className="text-xs font-bold text-cotton-pink animate-pulse">불러오는 중...</p>
+              </div>
+            )}
           </div>
         </ScrollArea>
       </div>
