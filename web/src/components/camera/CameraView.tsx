@@ -80,12 +80,12 @@ export default function CameraView({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const isLandscapeUI = isFrameLandscape && deviceOrientation === "landscape";
+  const isLandscapeUI = deviceOrientation === "landscape";
 
   // 거울 모드 상태 일원화
+  const [timer, setTimer] = useState<number>(0); // 0(Off), 2, 5, 10 (초)
   const isMirror = cameraFacing === "user";
 
-  // 활성 슬롯 계산 로직
   const {
     shots,
     pendingShot,
@@ -104,9 +104,10 @@ export default function CameraView({
     frameData,
     isMirror,
     isNukkiMode,
-    segmentationReady: true, // will be updated
+    segmentationReady: true,
     virtualCanvasRef,
     sourceVideoRef,
+    timerDuration: timer,
   });
 
 
@@ -459,12 +460,7 @@ export default function CameraView({
         )}
       </AnimatePresence>
 
-      <TopControls
-        onBack={onBack}
-        isNukkiMode={isNukkiMode}
-        setIsNukkiMode={setIsNukkiMode}
-        toggleCamera={toggleCamera}
-      />
+
 
       {isNukkiMode && !frameOverlay && (
         <div className="absolute top-24 left-0 right-0 z-50 pointer-events-none flex flex-col gap-4 px-6">
@@ -520,7 +516,7 @@ export default function CameraView({
                 aspectRatio: (() => {
                   const type = selectedFrameType || { ratio: 1.4, slots: 4 };
                   const rect = getSlotRect(type, 0);
-                  const r = rect ? rect.width / rect.height : (type.ratio || 1.4);
+                  const r = rect ? rect.width / rect.height : (1 / (type.ratio || 1.4));
                   return `${r}`;
                 })(),
                 width: "auto",
@@ -723,13 +719,27 @@ export default function CameraView({
         )}
       </AnimatePresence>
 
+      {/* UI Controls */}
+      <TopControls
+        onBack={onBack}
+        isNukkiMode={isNukkiMode}
+        setIsNukkiMode={setIsNukkiMode}
+        toggleCamera={toggleCamera}
+        deviceOrientation={deviceOrientation}
+        isLandscapeUI={isLandscapeUI}
+        timer={timer}
+        setTimer={setTimer}
+      />
+
       <CaptureButtonControls
         isLandscapeUI={isLandscapeUI}
+        deviceOrientation={deviceOrientation}
         onBack={onBack}
         handleCaptureClick={handleCaptureClick}
         isDisabled={(selectedFrameType && shots.length >= (selectedFrameType.slots || 1))}
         countdown={countdown}
         needsLandscape={needsLandscape}
+        timerDuration={timer}
       />
 
 

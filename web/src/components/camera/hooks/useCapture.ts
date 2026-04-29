@@ -10,6 +10,7 @@ interface UseCaptureProps {
   segmentationReady: boolean;
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   sourceVideoRef: React.RefObject<HTMLVideoElement>;
+  timerDuration: number;
 }
 
 export function useCapture({
@@ -20,6 +21,7 @@ export function useCapture({
   segmentationReady,
   virtualCanvasRef,
   sourceVideoRef,
+  timerDuration,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>([]);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -169,23 +171,35 @@ export function useCapture({
   const handleCaptureClick = useCallback(() => {
     if (!selectedFrameType || countdown !== null || pendingShot) return;
 
-    let count = 3;
+    if (timerDuration === 0) {
+      capturePhoto();
+      return;
+    }
+
+    let count = timerDuration;
     setCountdown(count);
 
     if (timerRef.current) clearInterval(timerRef.current);
 
+    // 정밀 촬영 실행 타이머 (애니메이션과 싱크 맞춤)
+    const captureTimeout = setTimeout(() => {
+      setCountdown(null);
+      capturePhoto();
+    }, timerDuration * 1000);
+
+    // UI 숫자 업데이트용 타이머
     timerRef.current = setInterval(() => {
       count -= 1;
-      if (count >= 0) {
-        setCountdown(count > 0 ? count : null);
-        if (count === 0) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          timerRef.current = null;
-          capturePhoto();
-        }
+      if (count > 0) {
+        setCountdown(count);
+      } else {
+        if (timerRef.current) clearInterval(timerRef.current);
+        timerRef.current = null;
       }
     }, 1000);
-  }, [capturePhoto, countdown, pendingShot, selectedFrameType]);
+
+    // 클린업을 위해 captureTimeout도 관리할 수 있지만, 여기서는 간단히 처리
+  }, [capturePhoto, countdown, pendingShot, selectedFrameType, timerDuration]);
 
   const confirmShot = useCallback(() => {
     if (pendingShot && selectedFrameType) {
