@@ -25,8 +25,8 @@ public class FileService {
     @Value("${cloud.aws.s3.bucket}")
     private String bucket;
 
-    @Value("${cloud.aws.region.static}")
-    private String region;
+    @Value("${cloud.aws.cloudfront.domain}")
+    private String cloudfrontDomain;
 
     private final S3Presigner s3Presigner;
 
@@ -35,7 +35,7 @@ public class FileService {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
         }
 
-        String extension = contentType.split("/")[1]; // image/jpeg → jpeg
+        String extension = contentType.split("/")[1];
         String key = prefix.getPath() + "/user_" + userId + "/" + UUID.randomUUID() + "." + extension;
 
         PutObjectRequest objectRequest = PutObjectRequest.builder()
@@ -53,7 +53,7 @@ public class FileService {
                 .url()
                 .toString();
 
-        String fileUrl = String.format("https://%s.s3.%s.amazonaws.com/%s", bucket, region, key);
+        String fileUrl = String.format("https://%s/%s", cloudfrontDomain, key);
 
         return new PresignedUrlResponse(presignedUrl, fileUrl);
     }

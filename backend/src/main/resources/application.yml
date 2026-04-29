@@ -58,6 +58,8 @@ cloud:
       static: ${AWS_REGION}
     s3:
       bucket: ${AWS_S3_BUCKET}
+    cloudfront:
+      domain: d38o49xe5rnrnk.cloudfront.net
 
 jwt:
   secret: ${JWT_SECRET}
