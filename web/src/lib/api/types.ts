@@ -76,3 +76,11 @@ export type FrameResponse = {
   price: number | null;
   isLiked: boolean;
 };
+
+export type PhotoResponse = {
+  id: number;
+  imageUrl: string;
+  frameId: number;
+  frameTitle: string;
+  createdAt: string;
+};
