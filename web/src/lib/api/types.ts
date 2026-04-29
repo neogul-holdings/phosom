@@ -84,6 +84,14 @@ export type FrameResponse = {
   isLiked: boolean;
 };
 
+export type PhotoResponse = {
+  id: number;
+  imageUrl: string;
+  frameId: number;
+  frameTitle: string;
+  createdAt: string;
+};
+
 export type AssetResponse = {
   id: number;
   creatorId: number;
