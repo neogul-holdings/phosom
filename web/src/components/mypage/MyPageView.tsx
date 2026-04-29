@@ -9,16 +9,17 @@ import { ALL_FRAMES } from '../home/HomeView';
 import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
+import { framesApi } from '@/lib/api/frames';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { SettingsModal } from './SettingsModal';
 
 export default function MyPageView({
-  likedFrames,
-  toggleLike,
-  onUseFrame,
-  onManageFrames,
-  onLogout,
-}: {
+                                     likedFrames,
+                                     toggleLike,
+                                     onUseFrame,
+                                     onManageFrames,
+                                     onLogout,
+                                   }: {
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onUseFrame: (frame: any) => void;
@@ -36,6 +37,16 @@ export default function MyPageView({
     queryFn: usersApi.getMe,
   });
 
+  const {
+    data: myFramesPage,
+    isLoading: isMyFramesLoading,
+    isError: isMyFramesError,
+  } = useQuery({
+    queryKey: ['users', 'me', 'frames', { page: 0, size: 20 }],
+    queryFn: () => framesApi.getMyFrames({ page: 0, size: 20 }),
+    enabled: activeTab === 'frames',
+  });
+
   const profileName = me?.nickname ?? '';
   const profileImage = me?.imageUrl || '/logo.png';
 
@@ -44,7 +55,13 @@ export default function MyPageView({
     image: `https://picsum.photos/seed/photo${i + 50}/400/600`,
     isPhoto: true,
   }));
-  const myFrames = ALL_FRAMES.slice(0, 9);
+
+  const myFrames = (myFramesPage?.content ?? []).map((f) => ({
+    id: f.id,
+    image: f.imageUrl,
+    shareId: f.shareId,
+  }));
+
   const myLikedFrames = ALL_FRAMES.filter((f) => likedFrames.includes(f.id));
   const myLikedStickers = [
     { id: 's1', image: '⭐', isSticker: true },
@@ -53,206 +70,215 @@ export default function MyPageView({
   ];
 
   const displayItems =
-    activeTab === 'photos'
-      ? myPhotos
-      : activeTab === 'frames'
-        ? myFrames
-        : likesSubTab === 'frames'
-          ? myLikedFrames
-          : myLikedStickers;
+      activeTab === 'photos'
+          ? myPhotos
+          : activeTab === 'frames'
+              ? myFrames
+              : likesSubTab === 'frames'
+                  ? myLikedFrames
+                  : myLikedStickers;
 
   return (
-    <div className="h-full flex flex-col bg-white overflow-y-auto scrollbar-hide">
-      <div className="relative pb-8 pt-10">
-        <div className="absolute top-0 left-0 right-0 p-5 flex justify-end items-center z-10">
-          <button
-            onClick={() => setIsSettingsModalOpen(true)}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 transition-colors"
-          >
-            <MoreVertical size={24} />
-          </button>
-        </div>
-
-        <div className="relative flex flex-col items-center px-6">
-          <button
-            type="button"
-            onClick={() => setIsProfileEditSheetOpen(true)}
-            disabled={isMePending || isMeError}
-            className="w-32 h-32 rounded-full p-1 bg-white shadow-xl z-20 cursor-pointer relative group disabled:cursor-default"
-          >
-            <div className="w-full h-full rounded-full overflow-hidden bg-surface flex items-center justify-center relative">
-              {/* 외부 OAuth 이미지(k.kakaocdn 등) hotlink 차단 회피 */}
-              <img
-                src={profileImage}
-                alt="profile"
-                className="w-full h-full object-contain p-4"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          </button>
-
-          <div className="mt-4 flex items-center gap-2">
-            {isMePending ? (
-              <div className="h-7 w-32 rounded-md bg-gray-100 animate-pulse" />
-            ) : isMeError ? (
-              <h2 className="text-2xl font-black text-gray-300">불러오기 실패</h2>
-            ) : (
-              <>
-                <h2 className="text-2xl font-black text-raccoon-dark">{profileName}</h2>
-                <button
-                  type="button"
-                  onClick={() => setIsProfileEditSheetOpen(true)}
-                  className="p-1.5 text-gray-400 hover:text-raccoon-dark hover:bg-gray-100 rounded-full transition-colors"
-                  aria-label="프로필 수정"
-                >
-                  <Pencil size={16} />
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="w-full px-4 mt-6">
-            <Button
-              onClick={onManageFrames}
-              className="w-full bg-gray-50 text-[#1A1A1A] font-bold rounded-2xl py-6 shadow-sm border border-gray-100 transition-colors"
+      <div className="h-full flex flex-col bg-white overflow-y-auto scrollbar-hide">
+        <div className="relative pb-8 pt-10">
+          <div className="absolute top-0 left-0 right-0 p-5 flex justify-end items-center z-10">
+            <button
+                onClick={() => setIsSettingsModalOpen(true)}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 transition-colors"
             >
-              <Settings2 size={18} className="mr-2" />
-              내 제작소 관리
-            </Button>
+              <MoreVertical size={24} />
+            </button>
+          </div>
+
+          <div className="relative flex flex-col items-center px-6">
+            <button
+                type="button"
+                onClick={() => setIsProfileEditSheetOpen(true)}
+                disabled={isMePending || isMeError}
+                className="w-32 h-32 rounded-full p-1 bg-white shadow-xl z-20 cursor-pointer relative group disabled:cursor-default"
+            >
+              <div className="w-full h-full rounded-full overflow-hidden bg-surface flex items-center justify-center relative">
+                <img
+                    src={profileImage}
+                    alt="profile"
+                    className="w-full h-full object-contain p-4"
+                    referrerPolicy="no-referrer"
+                />
+              </div>
+            </button>
+
+            <div className="mt-4 flex items-center gap-2">
+              {isMePending ? (
+                  <div className="h-7 w-32 rounded-md bg-gray-100 animate-pulse" />
+              ) : isMeError ? (
+                  <h2 className="text-2xl font-black text-gray-300">불러오기 실패</h2>
+              ) : (
+                  <>
+                    <h2 className="text-2xl font-black text-raccoon-dark">{profileName}</h2>
+                    <button
+                        type="button"
+                        onClick={() => setIsProfileEditSheetOpen(true)}
+                        className="p-1.5 text-gray-400 hover:text-raccoon-dark hover:bg-gray-100 rounded-full transition-colors"
+                        aria-label="프로필 수정"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  </>
+              )}
+            </div>
+
+            <div className="w-full px-4 mt-6">
+              <Button
+                  onClick={onManageFrames}
+                  className="w-full bg-gray-50 text-[#1A1A1A] font-bold rounded-2xl py-6 shadow-sm border border-gray-100 transition-colors"
+              >
+                <Settings2 size={18} className="mr-2" />
+                내 제작소 관리
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="sticky top-0 bg-white z-30 border-t border-gray-100">
-        <div className="flex px-6">
-          <TabButton label="내 사진" isActive={activeTab === 'photos'} onClick={() => setActiveTab('photos')} />
-          <TabButton label="내 프레임" isActive={activeTab === 'frames'} onClick={() => setActiveTab('frames')} />
-          <TabButton label="좋아요" isActive={activeTab === 'likes'} onClick={() => setActiveTab('likes')} />
+        <div className="sticky top-0 bg-white z-30 border-t border-gray-100">
+          <div className="flex px-6">
+            <TabButton label="내 사진" isActive={activeTab === 'photos'} onClick={() => setActiveTab('photos')} />
+            <TabButton label="내 프레임" isActive={activeTab === 'frames'} onClick={() => setActiveTab('frames')} />
+            <TabButton label="좋아요" isActive={activeTab === 'likes'} onClick={() => setActiveTab('likes')} />
+          </div>
         </div>
-      </div>
 
-      {activeTab === 'likes' && (
-        <div className="bg-white px-6 pb-2 border-b border-gray-50 flex gap-2">
-          <button
-            onClick={() => setLikesSubTab('frames')}
-            className={cn(
-              'px-4 py-2 rounded-full text-xs font-bold transition-all',
-              likesSubTab === 'frames' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
-            )}
-          >
-            프레임
-          </button>
-          <button
-            onClick={() => setLikesSubTab('stickers')}
-            className={cn(
-              'px-4 py-2 rounded-full text-xs font-bold transition-all',
-              likesSubTab === 'stickers' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
-            )}
-          >
-            스티커
-          </button>
-        </div>
-      )}
-      <div className="p-1 min-h-[400px]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className={cn('grid gap-1', displayItems.length > 0 ? 'grid-cols-3' : 'grid-cols-1')}
-          >
-            {displayItems.length > 0 ? (
-              displayItems.map((item, i) => (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: i * 0.03 }}
-                  onClick={() => {
-                    if (!item.isPhoto && !item.isSticker) {
-                      router.push('/frames/' + ((item as any).shareId || item.id));
-                    }
-                  }}
+        {activeTab === 'likes' && (
+            <div className="bg-white px-6 pb-2 border-b border-gray-50 flex gap-2">
+              <button
+                  onClick={() => setLikesSubTab('frames')}
                   className={cn(
-                    'aspect-[3/4] bg-gray-100 overflow-hidden relative group rounded-lg',
-                    !item.isPhoto && !item.isSticker && 'cursor-pointer',
+                      'px-4 py-2 rounded-full text-xs font-bold transition-all',
+                      likesSubTab === 'frames' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
                   )}
-                >
-                  {item.isSticker ? (
-                    <div className="w-full h-full bg-surface flex items-center justify-center text-4xl">
-                      {item.image}
-                    </div>
-                  ) : (
-                    <img
-                      src={item.image}
-                      alt="content"
-                      className="w-full h-full object-cover transition-transform duration-500"
-                      referrerPolicy="no-referrer"
-                    />
+              >
+                프레임
+              </button>
+              <button
+                  onClick={() => setLikesSubTab('stickers')}
+                  className={cn(
+                      'px-4 py-2 rounded-full text-xs font-bold transition-all',
+                      likesSubTab === 'stickers' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
                   )}
-                  <div className="absolute inset-0 bg-black/0 transition-colors" />
-                </motion.div>
-              ))
-            ) : (
-              <div className="flex flex-col items-center justify-center py-20 text-gray-300 space-y-3">
-                <div className="p-6 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-100">
-                  <Bookmark size={48} />
-                </div>
-                <p className="text-sm font-bold">
-                  아직{' '}
-                  {activeTab === 'photos'
-                    ? '촬영한 사진이'
-                    : activeTab === 'frames'
-                      ? '제작한 프레임이'
-                      : likesSubTab === 'frames'
-                        ? '좋아요한 프레임이'
-                        : '좋아요한 스티커가'}{' '}
-                  없어요
-                </p>
+              >
+                스티커
+              </button>
+            </div>
+        )}
+        <div className="p-1 min-h-[400px]">
+          {activeTab === 'frames' && isMyFramesLoading ? (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                <p className="text-sm font-bold">불러오는 중...</p>
               </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+          ) : activeTab === 'frames' && isMyFramesError ? (
+              <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                <p className="text-sm font-bold">프레임을 불러오지 못했어요</p>
+              </div>
+          ) : (
+              <AnimatePresence mode="wait">
+                <motion.div
+                    key={activeTab}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.2 }}
+                    className={cn('grid gap-1', displayItems.length > 0 ? 'grid-cols-3' : 'grid-cols-1')}
+                >
+                  {displayItems.length > 0 ? (
+                      displayItems.map((item, i) => (
+                          <motion.div
+                              key={item.id}
+                              initial={{ opacity: 0, scale: 0.9 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ delay: i * 0.03 }}
+                              onClick={() => {
+                                if (!item.isPhoto && !item.isSticker) {
+                                  router.push('/frames/' + ((item as any).shareId || item.id));
+                                }
+                              }}
+                              className={cn(
+                                  'aspect-[3/4] bg-gray-100 overflow-hidden relative group rounded-lg',
+                                  !item.isPhoto && !item.isSticker && 'cursor-pointer',
+                              )}
+                          >
+                            {item.isSticker ? (
+                                <div className="w-full h-full bg-surface flex items-center justify-center text-4xl">
+                                  {item.image}
+                                </div>
+                            ) : (
+                                <img
+                                    src={item.image}
+                                    alt="content"
+                                    className="w-full h-full object-cover transition-transform duration-500"
+                                    referrerPolicy="no-referrer"
+                                />
+                            )}
+                            <div className="absolute inset-0 bg-black/0 transition-colors" />
+                          </motion.div>
+                      ))
+                  ) : (
+                      <div className="flex flex-col items-center justify-center py-20 text-gray-300 space-y-3">
+                        <div className="p-6 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-100">
+                          <Bookmark size={48} />
+                        </div>
+                        <p className="text-sm font-bold">
+                          아직{' '}
+                          {activeTab === 'photos'
+                              ? '촬영한 사진이'
+                              : activeTab === 'frames'
+                                  ? '제작한 프레임이'
+                                  : likesSubTab === 'frames'
+                                      ? '좋아요한 프레임이'
+                                      : '좋아요한 스티커가'}{' '}
+                          없어요
+                        </p>
+                      </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+          )}
+        </div>
 
-      <div className="h-32" />
+        <div className="h-32" />
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-        onLogout={onLogout}
-        onManageFrames={onManageFrames}
-      />
-
-      {me && (
-        <ProfileEditSheet
-          isOpen={isProfileEditSheetOpen}
-          onClose={() => setIsProfileEditSheetOpen(false)}
-          user={me}
+        <SettingsModal
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            onLogout={onLogout}
+            onManageFrames={onManageFrames}
         />
-      )}
-    </div>
+
+        {me && (
+            <ProfileEditSheet
+                isOpen={isProfileEditSheetOpen}
+                onClose={() => setIsProfileEditSheetOpen(false)}
+                user={me}
+            />
+        )}
+      </div>
   );
 }
 
 function TabButton({ label, isActive, onClick }: { label: string; isActive: boolean; onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'flex-1 py-4 text-sm font-black transition-colors relative',
-        isActive ? 'text-raccoon-dark' : 'text-gray-400',
-      )}
-    >
-      {label}
-      {isActive && (
-        <motion.div
-          layoutId="activeTab"
-          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-cotton-pink rounded-full"
-        />
-      )}
-    </button>
+      <button
+          onClick={onClick}
+          className={cn(
+              'flex-1 py-4 text-sm font-black transition-colors relative',
+              isActive ? 'text-raccoon-dark' : 'text-gray-400',
+          )}
+      >
+        {label}
+        {isActive && (
+            <motion.div
+                layoutId="activeTab"
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-1 bg-cotton-pink rounded-full"
+            />
+        )}
+      </button>
   );
 }
