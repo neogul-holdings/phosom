@@ -16,7 +16,7 @@ oauth:
     redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/oauth/callback/kakao}
 
 cookie:
-  secure: false
+  secure: true
   same-site: None
 
 cors:
