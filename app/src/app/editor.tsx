@@ -1,15 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
@@ -127,6 +120,13 @@ const BOTTOM_PANEL_RESERVE = 220;
 
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
+  // Reanimated tracks keyboard height on the UI thread, which is smoother
+  // and cheaper than JS-side Keyboard listeners and works correctly with
+  // the absolutely-positioned bottom panel.
+  const keyboard = useAnimatedKeyboard();
+  const bottomPanelStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -keyboard.height.value }],
+  }));
   const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
@@ -343,9 +343,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         />
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+      <Animated.View
+        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, bottomPanelStyle]}>
         <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
           <ToolPanel
             tool={tool}
@@ -379,7 +378,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         </View>
 
         <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
-      </KeyboardAvoidingView>
+      </Animated.View>
 
       <StickerCreatorModal
         visible={stickerCreator.open}
