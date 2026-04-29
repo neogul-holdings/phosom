@@ -144,6 +144,16 @@ export default function EditorView({
     }
   };
 
+  // 그리기 모드 및 설정 실시간 동기화
+  useEffect(() => {
+    if (activeTab === "draw" && isDrawing) {
+      toggleDrawing(true, brushColor, brushWidth);
+    } else if (activeTab !== "draw" && isDrawing) {
+      setIsDrawing(false);
+      toggleDrawing(false, brushColor, brushWidth);
+    }
+  }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth]);
+
   const handleSave = () => {
     if (!fabricCanvas) return;
     fabricCanvas.discardActiveObject();
