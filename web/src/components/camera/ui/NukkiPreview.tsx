@@ -3,14 +3,12 @@ import React, { useEffect, useRef } from "react";
 export const NukkiPreview = ({
   virtualCanvasRef,
   slot,
-  facingMode,
   isMirror,
   isFull,
 }: {
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   slot?: any;
   frameType?: any;
-  facingMode?: "user" | "environment";
   isMirror?: boolean;
   width?: number;
   height?: number;
@@ -40,7 +38,7 @@ export const NukkiPreview = ({
     };
     render();
     return () => cancelAnimationFrame(animationFrame);
-  }, [virtualCanvasRef, facingMode]);
+  }, [virtualCanvasRef]);
 
   return (
     <div className="w-full h-full relative overflow-hidden">
@@ -51,7 +49,7 @@ export const NukkiPreview = ({
           filter: isFull ? "brightness(1.1) contrast(1.05)" : "none",
           imageRendering: "auto",
           transform:
-            isMirror || facingMode === "user"
+            isMirror
               ? `rotate(${slot?.angle || 0}deg) scaleX(-1)`
               : `rotate(${slot?.angle || 0}deg)`,
         }}

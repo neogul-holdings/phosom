@@ -10,10 +10,12 @@ import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
 import { framesApi } from '@/lib/api/frames';
+import { photosApi } from '@/lib/api/photos';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { SettingsModal } from './SettingsModal';
 
 const MY_FRAMES_PAGE_SIZE = 20;
+const MY_PHOTOS_PAGE_SIZE = 20;
 
 export default function MyPageView({
                                        likedFrames,
@@ -56,34 +58,72 @@ export default function MyPageView({
         enabled: activeTab === 'frames',
     });
 
+    const {
+        data: myPhotosData,
+        isLoading: isMyPhotosLoading,
+        isError: isMyPhotosError,
+        fetchNextPage: fetchNextPhotosPage,
+        hasNextPage: hasNextPhotosPage,
+        isFetchingNextPage: isFetchingNextPhotosPage,
+    } = useInfiniteQuery({
+        queryKey: ['users', 'me', 'photos', { size: MY_PHOTOS_PAGE_SIZE }],
+        queryFn: ({ pageParam }) =>
+            photosApi.getMyPhotos({ page: pageParam, size: MY_PHOTOS_PAGE_SIZE }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.number + 1,
+        enabled: activeTab === 'photos',
+    });
+
     const sentinelRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
         const el = sentinelRef.current;
         if (!el) return;
-        if (activeTab !== 'frames') return;
-        if (!hasNextPage || isFetchingNextPage) return;
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                if (entries[0].isIntersecting) {
-                    fetchNextPage();
-                }
-            },
-            { threshold: 0.1 },
-        );
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [activeTab, hasNextPage, isFetchingNextPage, fetchNextPage]);
+        if (activeTab === 'frames') {
+            if (!hasNextPage || isFetchingNextPage) return;
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    if (entries[0].isIntersecting) fetchNextPage();
+                },
+                { threshold: 0.1 },
+            );
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
+
+        if (activeTab === 'photos') {
+            if (!hasNextPhotosPage || isFetchingNextPhotosPage) return;
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    if (entries[0].isIntersecting) fetchNextPhotosPage();
+                },
+                { threshold: 0.1 },
+            );
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
+    }, [
+        activeTab,
+        hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage,
+        hasNextPhotosPage,
+        isFetchingNextPhotosPage,
+        fetchNextPhotosPage,
+    ]);
 
     const profileName = me?.nickname ?? '';
     const profileImage = me?.imageUrl || '/logo.png';
 
-    const myPhotos = Array.from({ length: 9 }).map((_, i) => ({
-        id: `p${i}`,
-        image: `https://picsum.photos/seed/photo${i + 50}/400/600`,
-        isPhoto: true,
-    }));
+    const myPhotos = (myPhotosData?.pages ?? [])
+        .flatMap((p) => p.content)
+        .map((p) => ({
+            id: p.id,
+            image: p.imageUrl,
+            isPhoto: true,
+        }));
 
     const myFrames = (myFramesData?.pages ?? [])
         .flatMap((p) => p.content)
@@ -209,6 +249,14 @@ export default function MyPageView({
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                         <p className="text-sm font-bold">프레임을 불러오지 못했어요</p>
                     </div>
+                ) : activeTab === 'photos' && isMyPhotosLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                        <p className="text-sm font-bold">불러오는 중...</p>
+                    </div>
+                ) : activeTab === 'photos' && isMyPhotosError && myPhotos.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                        <p className="text-sm font-bold">사진을 불러오지 못했어요</p>
+                    </div>
                 ) : (
                     <AnimatePresence mode="wait">
                         <motion.div
@@ -278,6 +326,31 @@ export default function MyPageView({
                                     {isFetchingNextPage ? (
                                         <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
                                     ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'photos' && hasNextPhotosPage && !isMyPhotosError && (
+                                <div
+                                    ref={sentinelRef}
+                                    className="col-span-full flex items-center justify-center py-6"
+                                >
+                                    {isFetchingNextPhotosPage ? (
+                                        <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
+                                    ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'photos' && isMyPhotosError && myPhotos.length > 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
+                                    <p className="text-sm font-bold">다음 사진을 불러오지 못했어요</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextPhotosPage()}
+                                        disabled={isFetchingNextPhotosPage}
+                                        className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
+                                    >
+                                        {isFetchingNextPhotosPage ? '다시 시도 중...' : '다시 시도'}
+                                    </button>
                                 </div>
                             )}
                         </motion.div>

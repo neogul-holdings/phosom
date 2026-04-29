@@ -1,75 +1,83 @@
-import React, { useState } from 'react';
+'use client';
+
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronLeft, Heart, Lock, Globe, Link as LinkIcon, X, Tag, Trash2 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import {
+  ChevronLeft,
+  Globe,
+  Link as LinkIcon,
+  Loader2,
+  Lock,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
-import { Badge } from '../ui/badge';
 import { cn } from '@/lib/utils';
+import { framesApi } from '@/lib/api/frames';
+import { assetsApi } from '@/lib/api/assets';
+import { getErrorMessage } from '@/lib/api/errorMessages';
+import {
+  ASSET_CATEGORIES,
+  FRAME_CATEGORIES,
+  MAX_CATEGORY_SELECT,
+  findFrameCategoryByName,
+  type CategoryOption,
+} from '@/lib/constants/categories';
+import type {
+  AssetResponse,
+  FrameResponse,
+  PublicStatus,
+} from '@/lib/api/types';
 
-type Visibility = 'public' | 'unlisted' | 'private';
-type ContentType = 'frames' | 'stickers';
+const FRAME_QUERY_KEY = ['user', 'me', 'frames'] as const;
+const ASSET_QUERY_KEY = ['user', 'me', 'assets'] as const;
 
-interface FrameData {
-  id: number;
-  name: string;
-  description: string;
-  tags: string[];
-  visibility: Visibility;
-  likes: number;
-  image: string;
-  type: 'frame';
-}
-
-interface StickerData {
-  id: number;
-  name: string;
-  author: string;
-  description: string;
-  tags: string[];
-  visibility: Visibility;
-  image: string;
-  type: 'sticker';
-}
-
-const INITIAL_FRAMES: FrameData[] = [
-  { id: 1, name: '오렌지 팝', description: '상큼한 오렌지 컬러 프레임', tags: ['오렌지', '상큼'], visibility: 'public', likes: 128, image: 'https://picsum.photos/seed/f1/400/600', type: 'frame' },
-  { id: 2, name: '시크 블랙', description: '모던하고 시크한 블랙', tags: ['블랙', '모던'], visibility: 'public', likes: 56, image: 'https://picsum.photos/seed/f2/400/600', type: 'frame' },
-  { id: 3, name: '친구들 모임', description: '링크 있는 사람만 볼 수 있어요', tags: ['모임', '우정'], visibility: 'unlisted', likes: 0, image: 'https://picsum.photos/seed/f3/400/600', type: 'frame' },
-  { id: 4, name: '개인 테스트', description: '나만 보는 테스트용', tags: ['테스트'], visibility: 'private', likes: 0, image: 'https://picsum.photos/seed/f4/400/600', type: 'frame' },
-];
-
-const INITIAL_STICKERS: StickerData[] = [
-  { id: 101, name: '너굴이 하트', author: '너굴대장', description: '사랑스러운 너굴이 하트 스티커입니다.', tags: ['하트', '귀여운'], visibility: 'public', image: '/phosom_mascot.png', type: 'sticker' },
-  { id: 102, name: '포솜 별', author: '솜사탕킬러', description: '반짝반짝 포솜 별 모양 로고 디자인입니다.', tags: ['별', '반짝'], visibility: 'public', image: '/logo.png', type: 'sticker' },
-];
+type Tab = 'frames' | 'stickers';
 
 export default function ManageFramesView({ onBack }: { onBack: () => void }) {
-  const [frames, setFrames] = useState<FrameData[]>(INITIAL_FRAMES);
-  const [stickers, setStickers] = useState<StickerData[]>(INITIAL_STICKERS);
-  const [activeTab, setActiveTab] = useState<ContentType>('frames');
-  const [editingItem, setEditingItem] = useState<FrameData | StickerData | null>(null);
-  const [deletingFrame, setDeletingFrame] = useState<FrameData | null>(null);
-  const [deletingSticker, setDeletingSticker] = useState<StickerData | null>(null);
+  const [activeTab, setActiveTab] = useState<Tab>('frames');
+  const [editingFrame, setEditingFrame] = useState<FrameResponse | null>(null);
+  const [editingAsset, setEditingAsset] = useState<AssetResponse | null>(null);
+  const [deletingFrame, setDeletingFrame] = useState<FrameResponse | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState<AssetResponse | null>(null);
 
-  const handleSave = (updatedItem: FrameData | StickerData) => {
-    if (updatedItem.type === 'frame') {
-      setFrames(frames.map(f => f.id === updatedItem.id ? updatedItem as FrameData : f));
-    } else {
-      setStickers(stickers.map(s => s.id === updatedItem.id ? updatedItem as StickerData : s));
-    }
-    setEditingItem(null);
-  };
+  const framesQuery = useQuery({
+    queryKey: FRAME_QUERY_KEY,
+    queryFn: () => framesApi.getMyFrames(),
+  });
+  const assetsQuery = useQuery({
+    queryKey: ASSET_QUERY_KEY,
+    queryFn: () => assetsApi.getMyAssets(),
+  });
 
-  const handleDeleteFrame = (id: number) => {
-    setFrames(frames.filter(f => f.id !== id));
-    setDeletingFrame(null);
-  };
+  const queryClient = useQueryClient();
 
-  const handleDeleteSticker = (id: number) => {
-    setStickers(stickers.filter(s => s.id !== id));
-    setDeletingSticker(null);
-  };
+  const deleteFrame = useMutation({
+    mutationFn: (id: number) => framesApi.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: FRAME_QUERY_KEY });
+      toast.success('프레임이 삭제되었어요');
+      setDeletingFrame(null);
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const deleteAsset = useMutation({
+    mutationFn: (id: number) => assetsApi.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
+      toast.success('스티커가 삭제되었어요');
+      setDeletingAsset(null);
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const frames = framesQuery.data?.content ?? [];
+  const assets = assetsQuery.data?.content ?? [];
 
   return (
     <div className="flex flex-col h-full bg-white relative">
@@ -82,13 +90,13 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
       </header>
 
       <div className="flex px-4 pt-4 gap-2 shrink-0">
-        {(['frames', 'stickers'] as ContentType[]).map(tab => (
+        {(['frames', 'stickers'] as Tab[]).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-1.5",
-              activeTab === tab ? "bg-[#1A1A1A] text-white shadow-md" : "bg-gray-50 text-gray-400 hover:bg-gray-100"
+              'flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-1.5',
+              activeTab === tab ? 'bg-[#1A1A1A] text-white shadow-md' : 'bg-gray-50 text-gray-400 hover:bg-gray-100',
             )}
           >
             {tab === 'frames' ? '프레임' : '스티커'}
@@ -98,166 +106,410 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
 
       <ScrollArea className="flex-1 mt-4">
         {activeTab === 'frames' ? (
-          <div className="p-4 grid grid-cols-2 gap-4">
-            {frames.map(frame => (
-              <div key={frame.id} className="group relative aspect-[3/4] rounded-2xl overflow-hidden shadow-sm border border-gray-100 bg-gray-50">
-                <img src={frame.image} alt={frame.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-100 transition-opacity flex flex-col justify-end p-4">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    {frame.visibility === 'public' && <Globe size={12} className="text-white/70" />}
-                    {frame.visibility === 'unlisted' && <LinkIcon size={12} className="text-white/70" />}
-                    {frame.visibility === 'private' && <Lock size={12} className="text-white/70" />}
-                    <span className="text-[10px] text-white/70 font-bold">
-                      {frame.visibility === 'public' ? '공개' : frame.visibility === 'unlisted' ? '일부공개' : '비공개'}
-                    </span>
-                  </div>
-                  <h3 className="text-white font-bold truncate">{frame.name}</h3>
-                  <div className="flex gap-2 mt-3">
-                    <Button 
-                      onClick={() => setEditingItem(frame)}
-                      className="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white border-none h-8 text-xs font-bold rounded-lg"
-                    >
-                      수정
-                    </Button>
-                    <Button
-                      onClick={() => setDeletingFrame(frame)}
-                      className="w-8 bg-red-500/80 hover:bg-red-500 backdrop-blur-md text-white border-none h-8 p-0 flex items-center justify-center rounded-lg shrink-0"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {frames.length === 0 && (
-              <div className="col-span-2 py-20 text-center text-gray-400 font-medium">
-                제작한 프레임이 없습니다.
-              </div>
+          <ItemGrid
+            isLoading={framesQuery.isPending}
+            isError={framesQuery.isError}
+            emptyMessage="제작한 프레임이 없습니다."
+            items={frames}
+            renderCard={(frame) => (
+              <FrameCard
+                key={frame.id}
+                frame={frame}
+                onEdit={() => setEditingFrame(frame)}
+                onDelete={() => setDeletingFrame(frame)}
+              />
             )}
-          </div>
+          />
         ) : (
-          <div className="p-4 grid grid-cols-2 gap-4">
-            {stickers.map(sticker => (
-              <div key={sticker.id} className="group relative aspect-square rounded-2xl overflow-hidden shadow-sm border border-gray-100 bg-gray-50 flex items-center justify-center p-6">
-                <img src={sticker.image} alt={sticker.name} className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-100 transition-opacity flex flex-col justify-end p-4">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    {sticker.visibility === 'public' && <Globe size={12} className="text-white/70" />}
-                    {sticker.visibility === 'unlisted' && <LinkIcon size={12} className="text-white/70" />}
-                    {sticker.visibility === 'private' && <Lock size={12} className="text-white/70" />}
-                    <span className="text-[10px] text-white/70 font-bold">
-                      {sticker.visibility === 'public' ? '공개' : sticker.visibility === 'unlisted' ? '일부공개' : '비공개'}
-                    </span>
-                  </div>
-                  <h3 className="text-white font-bold truncate text-sm">{sticker.name}</h3>
-                  <div className="flex gap-2 mt-3">
-                    <Button 
-                      onClick={() => setEditingItem(sticker)}
-                      className="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white border-none h-8 text-xs font-bold rounded-lg"
-                    >
-                      수정
-                    </Button>
-                    <Button
-                      onClick={() => setDeletingSticker(sticker)}
-                      className="w-8 bg-red-500/80 hover:bg-red-500 backdrop-blur-md text-white border-none h-8 p-0 flex items-center justify-center rounded-lg shrink-0"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-            {stickers.length === 0 && (
-              <div className="col-span-2 py-20 text-center text-gray-400 font-medium">
-                제작한 스티커가 없습니다.
-              </div>
+          <ItemGrid
+            isLoading={assetsQuery.isPending}
+            isError={assetsQuery.isError}
+            emptyMessage="제작한 스티커가 없습니다."
+            items={assets}
+            renderCard={(asset) => (
+              <AssetCard
+                key={asset.id}
+                asset={asset}
+                onEdit={() => setEditingAsset(asset)}
+                onDelete={() => setDeletingAsset(asset)}
+              />
             )}
-          </div>
+          />
         )}
       </ScrollArea>
 
-      <EditModal 
-        item={editingItem} 
-        isOpen={!!editingItem}
-        onClose={() => setEditingItem(null)} 
-        onSave={handleSave} 
+      <FrameEditModal
+        frame={editingFrame}
+        onClose={() => setEditingFrame(null)}
       />
 
-      <AnimatePresence>
-        {(deletingFrame || deletingSticker) && (
-          <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => { setDeletingFrame(null); setDeletingSticker(null); }}
-              className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
-            />
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10"
-            >
-              <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">{deletingFrame ? '프레임' : '스티커'} 삭제</h3>
-              <p className="text-sm text-gray-500 mb-6">정말 삭제하시겠습니까?<br/>이 작업은 되돌릴 수 없습니다.</p>
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => { setDeletingFrame(null); setDeletingSticker(null); }}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl h-12 border-none"
-                >
-                  취소
-                </Button>
-                <Button
-                  onClick={() => {
-                    if (deletingFrame) handleDeleteFrame(deletingFrame.id);
-                    else if (deletingSticker) handleDeleteSticker(deletingSticker.id);
-                  }}
-                  className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl h-12 border-none"
-                >
-                  삭제하기
-                </Button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <AssetEditModal
+        asset={editingAsset}
+        onClose={() => setEditingAsset(null)}
+      />
+
+      <DeleteConfirmDialog
+        target={
+          deletingFrame
+            ? { kind: 'frame', name: deletingFrame.title }
+            : deletingAsset
+              ? { kind: 'asset', name: deletingAsset.title }
+              : null
+        }
+        isPending={deleteFrame.isPending || deleteAsset.isPending}
+        onCancel={() => {
+          setDeletingFrame(null);
+          setDeletingAsset(null);
+        }}
+        onConfirm={() => {
+          if (deletingFrame) deleteFrame.mutate(deletingFrame.id);
+          else if (deletingAsset) deleteAsset.mutate(deletingAsset.id);
+        }}
+      />
     </div>
   );
 }
 
-function EditModal({ item, isOpen, onClose, onSave }: { item: FrameData | StickerData | null, isOpen: boolean, onClose: () => void, onSave: (f: any) => void }) {
-  const [formData, setFormData] = useState<FrameData | StickerData | null>(item);
-  const [tagInput, setTagInput] = useState('');
+function ItemGrid<T>({
+  isLoading,
+  isError,
+  emptyMessage,
+  items,
+  renderCard,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  emptyMessage: string;
+  items: T[];
+  renderCard: (item: T) => React.ReactNode;
+}) {
+  if (isLoading) {
+    return (
+      <div className="py-20 flex items-center justify-center text-gray-300">
+        <Loader2 size={28} className="animate-spin" />
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="py-20 text-center text-gray-400 font-medium">
+        목록을 불러오지 못했어요.
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="py-20 text-center text-gray-400 font-medium">
+        {emptyMessage}
+      </div>
+    );
+  }
+  return <div className="p-4 grid grid-cols-2 gap-4">{items.map(renderCard)}</div>;
+}
 
-  React.useEffect(() => {
-    if (isOpen && item) {
-      setFormData(item);
-      setTagInput('');
-    }
-  }, [isOpen, item]);
+function FrameCard({
+  frame,
+  onEdit,
+  onDelete,
+}: {
+  frame: FrameResponse;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="group relative aspect-[3/4] rounded-2xl overflow-hidden shadow-sm border border-gray-100 bg-gray-50">
+      <img
+        src={frame.imageUrl}
+        alt={frame.title}
+        className="w-full h-full object-cover"
+        referrerPolicy="no-referrer"
+      />
+      <CardOverlay
+        title={frame.title}
+        visibility={frame.isPublic as PublicStatus}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+    </div>
+  );
+}
 
-  const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && tagInput.trim() && formData) {
-      e.preventDefault();
-      if (!formData.tags.includes(tagInput.trim())) {
-        setFormData({ ...formData, tags: [...formData.tags, tagInput.trim()] });
-      }
-      setTagInput('');
-    }
-  };
+function AssetCard({
+  asset,
+  onEdit,
+  onDelete,
+}: {
+  asset: AssetResponse;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="group relative aspect-square rounded-2xl overflow-hidden shadow-sm border border-gray-100 bg-gray-50 flex items-center justify-center p-6">
+      <img
+        src={asset.imageUrl}
+        alt={asset.title}
+        className="w-full h-full object-contain drop-shadow-sm"
+        referrerPolicy="no-referrer"
+      />
+      <CardOverlay
+        title={asset.title}
+        visibility={asset.isPublic as PublicStatus}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+    </div>
+  );
+}
 
-  const removeTag = (tagToRemove: string) => {
-    if (formData) {
-      setFormData({ ...formData, tags: formData.tags.filter(t => t !== tagToRemove) });
-    }
-  };
+function CardOverlay({
+  title,
+  visibility,
+  onEdit,
+  onDelete,
+}: {
+  title: string;
+  visibility: PublicStatus;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex flex-col justify-end p-4">
+      <div className="flex items-center gap-1.5 mb-1">
+        <VisibilityIcon visibility={visibility} className="text-white/70" />
+        <span className="text-[10px] text-white/70 font-bold">
+          {VISIBILITY_LABEL[visibility]}
+        </span>
+      </div>
+      <h3 className="text-white font-bold truncate text-sm">{title}</h3>
+      <div className="flex gap-2 mt-3">
+        <Button
+          onClick={onEdit}
+          className="flex-1 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white border-none h-8 text-xs font-bold rounded-lg"
+        >
+          수정
+        </Button>
+        <Button
+          onClick={onDelete}
+          className="w-8 bg-red-500/80 hover:bg-red-500 backdrop-blur-md text-white border-none h-8 p-0 flex items-center justify-center rounded-lg shrink-0"
+        >
+          <Trash2 size={14} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function VisibilityIcon({
+  visibility,
+  className,
+}: {
+  visibility: PublicStatus;
+  className?: string;
+}) {
+  const size = 12;
+  if (visibility === 'PUBLIC') return <Globe size={size} className={className} />;
+  if (visibility === 'LINK_ONLY') return <LinkIcon size={size} className={className} />;
+  return <Lock size={size} className={className} />;
+}
+
+const VISIBILITY_LABEL: Record<PublicStatus, string> = {
+  PUBLIC: '공개',
+  LINK_ONLY: '일부공개',
+  PRIVATE: '비공개',
+};
+
+const FRAME_VISIBILITY_HINT: Record<PublicStatus, string> = {
+  PUBLIC: '탐색 페이지에 노출되며 누구나 사용할 수 있습니다.',
+  LINK_ONLY: '링크를 가진 사람만 사용할 수 있습니다.',
+  PRIVATE: '나만 볼 수 있고 사용할 수 있습니다.',
+};
+
+const ASSET_VISIBILITY_HINT: Record<Exclude<PublicStatus, 'LINK_ONLY'>, string> = {
+  PUBLIC: '스티커 선택 시 누구나 사용할 수 있습니다.',
+  PRIVATE: '나만 볼 수 있고 사용할 수 있습니다.',
+};
+
+function FrameEditModal({
+  frame,
+  onClose,
+}: {
+  frame: FrameResponse | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const detailQuery = useQuery({
+    queryKey: ['frame', 'detail', frame?.shareId],
+    queryFn: () => framesApi.getByShareId(frame!.shareId),
+    enabled: !!frame,
+  });
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<PublicStatus>('PRIVATE');
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const detail = detailQuery.data;
+    if (!detail) return;
+    setTitle(detail.title);
+    setDescription(detail.description ?? '');
+    setVisibility(detail.isPublic);
+    setCategoryIds(
+      detail.categories
+        .map((name) => findFrameCategoryByName(name)?.id)
+        .filter((id): id is number => typeof id === 'number'),
+    );
+  }, [detailQuery.data]);
+
+  const updateMutation = useMutation({
+    mutationFn: (id: number) =>
+      framesApi.update(id, {
+        title,
+        description,
+        isPublic: visibility,
+        categoryIds,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: FRAME_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['frame', 'detail', frame?.shareId] });
+      toast.success('프레임이 수정되었어요');
+      onClose();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
 
   return (
+    <EditModalShell
+      isOpen={!!frame}
+      isLoadingDetail={detailQuery.isPending}
+      isErrorDetail={detailQuery.isError}
+      isSaving={updateMutation.isPending}
+      title="프레임 수정"
+      onClose={onClose}
+      onSave={() => frame && updateMutation.mutate(frame.id)}
+    >
+      <NameField label="프레임 이름" value={title} onChange={setTitle} />
+      <DescriptionField value={description} onChange={setDescription} />
+      <CategoryChipField
+        categories={FRAME_CATEGORIES}
+        selectedIds={categoryIds}
+        onToggle={(id) => setCategoryIds(toggleSingleSelect(categoryIds, id))}
+      />
+      <VisibilityField
+        options={['PUBLIC', 'LINK_ONLY', 'PRIVATE']}
+        value={visibility}
+        onChange={setVisibility}
+        hintMap={FRAME_VISIBILITY_HINT}
+      />
+    </EditModalShell>
+  );
+}
+
+function AssetEditModal({
+  asset,
+  onClose,
+}: {
+  asset: AssetResponse | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const detailQuery = useQuery({
+    queryKey: ['asset', 'detail', asset?.id],
+    queryFn: () => assetsApi.getById(asset!.id),
+    enabled: !!asset,
+  });
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<Exclude<PublicStatus, 'LINK_ONLY'>>('PRIVATE');
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const detail = detailQuery.data;
+    if (!detail) return;
+    setTitle(detail.title);
+    setDescription(detail.description ?? '');
+    setVisibility(detail.isPublic === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
+    setCategoryIds(detail.categories.map((c) => c.id));
+  }, [detailQuery.data]);
+
+  const updateMutation = useMutation({
+    mutationFn: (id: number) =>
+      assetsApi.update(id, {
+        title,
+        description,
+        isPublic: visibility,
+        categoryIds,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['asset', 'detail', asset?.id] });
+      toast.success('스티커가 수정되었어요');
+      onClose();
+    },
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  return (
+    <EditModalShell
+      isOpen={!!asset}
+      isLoadingDetail={detailQuery.isPending}
+      isErrorDetail={detailQuery.isError}
+      isSaving={updateMutation.isPending}
+      title="스티커 수정"
+      onClose={onClose}
+      onSave={() => asset && updateMutation.mutate(asset.id)}
+    >
+      <NameField label="스티커 이름" value={title} onChange={setTitle} />
+      <DescriptionField value={description} onChange={setDescription} />
+      <CategoryChipField
+        categories={ASSET_CATEGORIES}
+        selectedIds={categoryIds}
+        onToggle={(id) => setCategoryIds(toggleSingleSelect(categoryIds, id))}
+      />
+      <VisibilityField
+        options={['PUBLIC', 'PRIVATE']}
+        value={visibility}
+        onChange={setVisibility as (v: PublicStatus) => void}
+        hintMap={ASSET_VISIBILITY_HINT as Record<PublicStatus, string>}
+      />
+    </EditModalShell>
+  );
+}
+
+// MAX_CATEGORY_SELECT 가 1 일 때는 라디오처럼 동작 — 같은 칩 다시 누르면 해제, 다른 칩을 누르면 교체.
+// 추후 정책이 바뀌어 2 이상이 되면 여기 로직만 분기하면 된다.
+function toggleSingleSelect(current: number[], id: number): number[] {
+  if (current.includes(id)) return current.filter((x) => x !== id);
+  if (MAX_CATEGORY_SELECT === 1) return [id];
+  if (current.length >= MAX_CATEGORY_SELECT) return current;
+  return [...current, id];
+}
+
+function EditModalShell({
+  isOpen,
+  isLoadingDetail,
+  isErrorDetail,
+  isSaving,
+  title,
+  onClose,
+  onSave,
+  children,
+}: {
+  isOpen: boolean;
+  isLoadingDetail: boolean;
+  isErrorDetail: boolean;
+  isSaving: boolean;
+  title: string;
+  onClose: () => void;
+  onSave: () => void;
+  children: React.ReactNode;
+}) {
+  return (
     <AnimatePresence>
-      {isOpen && formData && (
+      {isOpen && (
         <motion.div key="edit-modal" className="absolute inset-0 z-[60] pointer-events-none">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -273,93 +525,222 @@ function EditModal({ item, isOpen, onClose, onSave }: { item: FrameData | Sticke
               className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-md pointer-events-auto flex flex-col overflow-hidden max-h-[90vh]"
             >
               <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 shrink-0">
-                <h2 className="text-lg font-bold text-raccoon-dark">{formData.type === 'frame' ? '프레임' : '스티커'} 수정</h2>
-                <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500">
+                <h2 className="text-lg font-bold text-raccoon-dark">{title}</h2>
+                <button
+                  onClick={onClose}
+                  disabled={isSaving}
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500 disabled:opacity-50"
+                >
                   <X size={20} />
                 </button>
               </header>
 
               <ScrollArea className="flex-1 px-6 py-4">
-                <div className="space-y-6 pb-6">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">{formData.type === 'frame' ? '프레임' : '스티커'} 이름</label>
-                    <Input 
-                      value={formData.name}
-                      onChange={e => setFormData({...formData, name: e.target.value})}
-                      className="bg-gray-50 border-none h-12 rounded-xl font-bold focus-visible:ring-[#FF7A00]"
-                    />
+                {isLoadingDetail ? (
+                  <div className="py-20 flex items-center justify-center text-gray-300">
+                    <Loader2 size={28} className="animate-spin" />
                   </div>
-
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">설명</label>
-                    <textarea 
-                      value={formData.description}
-                      onChange={e => setFormData({...formData, description: e.target.value})}
-                      className="w-full bg-gray-50 border-none rounded-xl p-4 font-medium text-sm resize-none h-24 focus:ring-2 focus:ring-[#FF7A00] outline-none"
-                    />
+                ) : isErrorDetail ? (
+                  <div className="py-20 text-center text-gray-400 font-medium">
+                    상세 정보를 불러오지 못했어요.
                   </div>
-
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">태그</label>
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {formData.tags.map(tag => (
-                        <Badge key={tag} variant="secondary" className="bg-[#FF7A00]/10 text-[#FF7A00] hover:bg-[#FF7A00]/20 px-3 py-1 rounded-lg flex items-center gap-1">
-                          #{tag}
-                          <button onClick={() => removeTag(tag)} className="ml-1 hover:text-red-500"><X size={12} /></button>
-                        </Badge>
-                      ))}
-                    </div>
-                    <div className="relative">
-                      <Tag className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
-                      <Input 
-                        value={tagInput}
-                        onChange={e => setTagInput(e.target.value)}
-                        onKeyDown={handleAddTag}
-                        placeholder="태그 입력 후 Enter"
-                        className="pl-10 bg-gray-50 border-none h-12 rounded-xl text-sm focus-visible:ring-[#FF7A00]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">공개 설정</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['public', 'unlisted', 'private'] as Visibility[]).map(vis => (
-                        <button
-                          key={vis}
-                          onClick={() => setFormData({...formData, visibility: vis})}
-                          className={cn(
-                            "py-3 rounded-xl font-bold text-xs transition-all flex flex-col items-center gap-2 border-2",
-                            formData.visibility === vis ? "border-[#FF7A00] bg-[#FF7A00]/5 text-[#FF7A00]" : "border-gray-100 text-gray-400 hover:bg-gray-50"
-                          )}
-                        >
-                          {vis === 'public' && <Globe size={20} />}
-                          {vis === 'unlisted' && <LinkIcon size={20} />}
-                          {vis === 'private' && <Lock size={20} />}
-                          {vis === 'public' ? '공개' : vis === 'unlisted' ? '일부공개' : '비공개'}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-gray-400 text-center mt-2">
-                      {formData.visibility === 'public' && (formData.type === 'frame' ? '탐색 페이지에 노출되며 누구나 사용할 수 있습니다.' : '스티커 선택 시 누구나 사용할 수 있습니다.')}
-                      {formData.visibility === 'unlisted' && (formData.type === 'frame' ? '링크를 가진 사람만 사용할 수 있습니다.' : '직접 공유한 경우에만 다른 곳에서 사용할 수 있습니다.')}
-                      {formData.visibility === 'private' && '나만 볼 수 있고 사용할 수 있습니다.'}
-                    </p>
-                  </div>
-                </div>
+                ) : (
+                  <div className="space-y-6 pb-6">{children}</div>
+                )}
               </ScrollArea>
 
               <div className="p-6 border-t border-gray-100 shrink-0">
-                <Button 
-                  onClick={() => onSave(formData)}
-                  className="w-full bg-[#1A1A1A] hover:bg-black text-white rounded-xl h-14 text-lg font-bold shadow-xl"
+                <Button
+                  onClick={onSave}
+                  disabled={isLoadingDetail || isErrorDetail || isSaving}
+                  className="w-full bg-[#1A1A1A] hover:bg-black text-white rounded-xl h-14 text-lg font-bold shadow-xl disabled:opacity-60"
                 >
-                  저장하기
+                  {isSaving ? <Loader2 size={20} className="animate-spin" /> : '저장하기'}
                 </Button>
               </div>
             </motion.div>
           </div>
         </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function NameField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+        {label}
+      </label>
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-gray-50 border-none h-12 rounded-xl font-bold focus-visible:ring-[#FF7A00]"
+      />
+    </div>
+  );
+}
+
+function DescriptionField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">설명</label>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full bg-gray-50 border-none rounded-xl p-4 font-medium text-sm resize-none h-24 focus:ring-2 focus:ring-[#FF7A00] outline-none"
+      />
+    </div>
+  );
+}
+
+function CategoryChipField({
+  categories,
+  selectedIds,
+  onToggle,
+}: {
+  categories: readonly CategoryOption[];
+  selectedIds: number[];
+  onToggle: (id: number) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+        카테고리
+        {MAX_CATEGORY_SELECT > 1 && (
+          <span className="ml-2 text-gray-300 normal-case tracking-normal">
+            최대 {MAX_CATEGORY_SELECT}개
+          </span>
+        )}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {categories.map((c) => {
+          const selected = selectedIds.includes(c.id);
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onToggle(c.id)}
+              className={cn(
+                'px-3 py-1.5 rounded-full text-xs font-bold border transition-colors',
+                selected
+                  ? 'bg-[#FF7A00] border-[#FF7A00] text-white'
+                  : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50',
+              )}
+            >
+              {c.name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function VisibilityField({
+  options,
+  value,
+  onChange,
+  hintMap,
+}: {
+  options: PublicStatus[];
+  value: PublicStatus;
+  onChange: (v: PublicStatus) => void;
+  hintMap: Record<PublicStatus, string>;
+}) {
+  return (
+    <div className="space-y-3">
+      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">공개 설정</label>
+      <div className={cn('grid gap-2', options.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+        {options.map((opt) => (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => onChange(opt)}
+            className={cn(
+              'py-3 rounded-xl font-bold text-xs transition-all flex flex-col items-center gap-2 border-2',
+              value === opt
+                ? 'border-[#FF7A00] bg-[#FF7A00]/5 text-[#FF7A00]'
+                : 'border-gray-100 text-gray-400 hover:bg-gray-50',
+            )}
+          >
+            <VisibilityIcon visibility={opt} />
+            {VISIBILITY_LABEL[opt]}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-400 text-center mt-2">{hintMap[value]}</p>
+    </div>
+  );
+}
+
+function DeleteConfirmDialog({
+  target,
+  isPending,
+  onCancel,
+  onConfirm,
+}: {
+  target: { kind: 'frame' | 'asset'; name: string } | null;
+  isPending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <AnimatePresence>
+      {target && (
+        <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={isPending ? undefined : onCancel}
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
+          />
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10"
+          >
+            <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">
+              {target.kind === 'frame' ? '프레임' : '스티커'} 삭제
+            </h3>
+            <p className="text-sm text-gray-500 mb-6">
+              정말 삭제하시겠습니까?
+              <br />이 작업은 되돌릴 수 없습니다.
+            </p>
+            <div className="flex gap-3">
+              <Button
+                onClick={onCancel}
+                disabled={isPending}
+                className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl h-12 border-none"
+              >
+                취소
+              </Button>
+              <Button
+                onClick={onConfirm}
+                disabled={isPending}
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl h-12 border-none disabled:opacity-60"
+              >
+                {isPending ? <Loader2 size={18} className="animate-spin" /> : '삭제하기'}
+              </Button>
+            </div>
+          </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );

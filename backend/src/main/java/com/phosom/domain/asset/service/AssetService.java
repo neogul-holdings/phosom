@@ -1,5 +1,6 @@
 package com.phosom.domain.asset.service;
 
+import com.phosom.domain.asset.dto.AssetDetailResponse;
 import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
 import com.phosom.domain.asset.entity.LikedAsset;
@@ -190,6 +191,14 @@ public class AssetService {
         return assetRepository
                 .findAllByCreatorId(userId, pageable)
                 .map(asset -> AssetResponse.from(asset, false));
+    }
+
+    public AssetDetailResponse getAssetDetail(Long userId, Long assetId) {
+        Asset asset = assetRepository.findByIdAndCreatorId(assetId, userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND,
+                        "에셋을 찾을 수 없거나 권한이 없습니다."));
+
+        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(assetId));
     }
 
     public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {
