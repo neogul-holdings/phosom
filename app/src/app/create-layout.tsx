@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { LayoutThumb } from '@/components/LayoutThumb';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
 type Render =
@@ -78,9 +79,7 @@ export default function CreateLayoutScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top + 4 }}>
       <View style={styles.topBar}>
-        <Pressable style={styles.iconBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={20} color={ThemeA.ink} />
-        </Pressable>
+        <RoundIconButton icon="chevron-left" iconSize={20} onPress={() => router.back()} />
         <Text style={styles.topTitle}>{NAMES[type]}</Text>
         <Text style={styles.stepCount}>2 / 2</Text>
       </View>
@@ -196,16 +195,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-  },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   topTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: ThemeA.ink },
   stepCount: { fontSize: 12, color: ThemeA.ink2 },

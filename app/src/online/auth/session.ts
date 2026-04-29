@@ -1,7 +1,7 @@
 // High-level session glue: exchange a Google ID token for Phosom tokens,
 // fetch the signed-in user, and surface both through a hook.
 //
-// Tokens persist in expo-secure-store via ./auth.ts. This module adds:
+// Tokens persist in expo-secure-store via ./tokens.ts. This module adds:
 //  - `loginWithGoogle(idToken)` — the /api/auth/google round-trip
 //  - `signOut()` — wipes tokens and user cache
 //  - `useCurrentUser()` — subscribes screens to the signed-in user
@@ -12,8 +12,9 @@
 
 import { useEffect, useState } from 'react';
 
-import { request } from './client';
-import { clearTokens, getAccessToken, saveTokens } from './auth';
+import { request } from '../http/client';
+import { isNetworkError, OnlineStatus } from '../status/OnlineStatus';
+import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './tokens';
 
 export type SessionUser = {
   id: string;
@@ -36,6 +37,12 @@ function broadcast(user: SessionUser | null) {
   for (const fn of listeners) fn(user);
 }
 
+// Auto-clears (e.g. failed refresh in tokens.ts) need to drop cached user
+// state too, otherwise screens still think we're signed in.
+onTokensCleared(() => {
+  if (currentUser !== null) broadcast(null);
+});
+
 /** Exchange a Google ID token for a server session. */
 export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
   const res = await request<LoginResponse>('/api/auth/google', {
@@ -53,19 +60,24 @@ export async function signOut(): Promise<void> {
 }
 
 /**
- * Fetch /api/me if we have a token. Returns null if unauthenticated or
- * the request fails — screens treat that as "signed out".
+ * Fetch /api/me if we have a token. Returns null if we have no token at
+ * all, or if the server actively rejects us (401/403, etc). Network
+ * failures preserve the cached user — being offline is not the same as
+ * being signed out, and clearing state would force the UI to flash
+ * back to a signed-out shell whenever the wifi blips.
  */
 export async function fetchCurrentUser(): Promise<SessionUser | null> {
   if (!(await getAccessToken())) {
     broadcast(null);
     return null;
   }
+  if (OnlineStatus.isOffline()) return currentUser;
   try {
     const user = await request<SessionUser>('/api/me', { requireAuth: true });
     broadcast(user);
     return user;
-  } catch {
+  } catch (e) {
+    if (isNetworkError(e)) return currentUser;
     broadcast(null);
     return null;
   }

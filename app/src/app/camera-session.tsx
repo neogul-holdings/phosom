@@ -12,7 +12,7 @@ import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
 import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
-import { Preset, TakeCameraOp, getRenderOps } from '@/lib/operations';
+import { Preset, getCameraSlots } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 
@@ -73,10 +73,7 @@ export default function CameraSession() {
     };
   }, [p.presetPath]);
 
-  const slots = useMemo(
-    () => (preset ? (getRenderOps(preset).filter((o) => o.op === 'takeCamera') as TakeCameraOp[]) : []),
-    [preset],
-  );
+  const slots = useMemo(() => (preset ? getCameraSlots(preset) : []), [preset]);
 
   const { captured, activeSlot, state, countdown, handleShutter } = useCameraShutter({
     cameraRef,

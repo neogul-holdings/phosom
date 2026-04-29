@@ -13,25 +13,6 @@ import JSZip from 'jszip';
 
 import { Preset, SCHEMA_VERSION, ensureCanvas } from './operations';
 
-export async function bytesToBase64(bytes: Uint8Array): Promise<string> {
-  // React Native btoa exists via the polyfill, but chunking avoids stack overflow.
-  let bin = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  // eslint-disable-next-line no-undef
-  return global.btoa ? global.btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
-}
-
-export async function base64ToUint8(b64: string): Promise<Uint8Array> {
-  // eslint-disable-next-line no-undef
-  const bin = global.atob ? global.atob(b64) : Buffer.from(b64, 'base64').toString('binary');
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 export type EncodeInput = {
   preset: Preset;
   /** Asset bytes keyed by archive-relative name (e.g. "assets/foo.png"). */

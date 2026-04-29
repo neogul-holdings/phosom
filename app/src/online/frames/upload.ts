@@ -13,7 +13,7 @@
 
 import * as FileSystem from 'expo-file-system/legacy';
 
-import { createFrame, requestUploadUrls, type Frame } from './frames';
+import { createFrame, requestUploadUrls, type Frame } from './api';
 
 async function putFile(url: string, fileUri: string, contentType: string): Promise<void> {
   const res = await FileSystem.uploadAsync(url, fileUri, {

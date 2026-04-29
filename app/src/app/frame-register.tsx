@@ -14,12 +14,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isSignedIn } from '@/api/auth';
-import { uploadFrame } from '@/api/uploadFrame';
 import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
-import { CreateCanvasOp } from '@/lib/operations';
+import { getCanvasOp } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
@@ -42,19 +41,10 @@ export default function FrameRegister() {
       Alert.alert('썸네일이 없어요', '에디터에서 썸네일을 먼저 만들어 주세요.');
       return;
     }
-    if (!(await isSignedIn())) {
-      Alert.alert('로그인이 필요해요', '프레임을 등록하려면 먼저 로그인해 주세요.', [
-        { text: '취소', style: 'cancel' },
-        { text: '로그인', onPress: () => router.push('/login') },
-      ]);
-      return;
-    }
 
-    const canvas = session.preset.operations.find((o) => o.op === 'createCanvas') as
-      | CreateCanvasOp
-      | undefined;
+    const canvas = getCanvasOp(session.preset);
     if (!canvas) {
-      Alert.alert('등록 실패', '프레임 크기를 확인할 수 없어요.');
+      Alert.alert('저장 실패', '프레임 크기를 확인할 수 없어요.');
       return;
     }
 
@@ -70,25 +60,20 @@ export default function FrameRegister() {
           description: trimmedDesc || undefined,
         },
       };
-      // Pack locally first so the "내 프레임" grid still has a copy, and
-      // so the upload just PUTs the same archive the user sees on disk.
+      // Save locally first; frame-detail handles the upload prompt so
+      // users who decide "나중에" still keep a usable on-device copy.
       const path = await packPreset({
         preset,
         thumbnailUri: session.thumbnailUri,
       });
-      const frame = await uploadFrame({
-        presetUri: path,
-        thumbnailUri: session.thumbnailUri,
-        name: trimmedName,
-        description: trimmedDesc || undefined,
-        width: canvas.width,
-        height: canvas.height,
-      });
       EditorSession.clear();
-      router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
+      router.replace({
+        pathname: '/frame-detail',
+        params: { presetPath: path, promptUpload: '1' },
+      });
     } catch (e: any) {
       console.warn('register failed', e);
-      Alert.alert('등록 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      Alert.alert('저장 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
     } finally {
       setBusy(false);
     }
@@ -100,9 +85,7 @@ export default function FrameRegister() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
         <View style={styles.topBar}>
-          <Pressable style={styles.iconBtn} onPress={() => router.back()}>
-            <Icon name="close" size={18} color={ThemeA.ink} />
-          </Pressable>
+          <RoundIconButton icon="close" iconSize={18} onPress={() => router.back()} />
           <Text style={styles.title}>프레임 등록</Text>
           <View style={{ width: 38 }} />
         </View>
@@ -152,7 +135,7 @@ export default function FrameRegister() {
             onPress={register}
             disabled={busy || !name.trim()}
             style={[styles.registerBtn, { opacity: busy || !name.trim() ? 0.5 : 1 }]}>
-            <Text style={styles.registerBtnText}>{busy ? '등록 중…' : '등록하기'}</Text>
+            <Text style={styles.registerBtnText}>{busy ? '저장 중…' : '저장하기'}</Text>
           </Pressable>
         </ScrollView>
       </View>
@@ -171,16 +154,6 @@ const styles = StyleSheet.create({
     borderBottomColor: ThemeA.line,
   },
   title: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: ThemeA.ink },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   thumbPlaceholder: {
     width: 200,
     height: 200,

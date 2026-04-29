@@ -1,8 +1,8 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { File, Paths } from 'expo-file-system';
 import { Image as ExpoImage } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,22 +14,32 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isSignedIn } from '@/api/auth';
-import { deleteFrame, toggleLike } from '@/api/frames';
-import { useCurrentUser } from '@/api/session';
+import {
+  deleteFrame,
+  isSignedIn,
+  OfflineBanner,
+  toggleLike,
+  uploadFrame,
+  useCurrentUser,
+  useFrameDetail,
+  useOnlineStatus,
+} from '@/online';
 import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
+import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
-import { useFrameDetail } from '@/hooks/useFrameDetail';
 import { toggleBookmark } from '@/lib/bookmarks';
-import { CreateCanvasOp } from '@/lib/operations';
+import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { getCanvasOp } from '@/lib/operations';
+import { deletePreset, PRESETS_DIR } from '@/lib/preset';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetPath, presetId } = useLocalSearchParams<{
+  const { presetPath, presetId, promptUpload } = useLocalSearchParams<{
     presetPath?: string;
     presetId?: string;
+    promptUpload?: string;
   }>();
   const {
     loaded,
@@ -41,17 +51,33 @@ export default function FrameDetail() {
     setBookmarked,
   } = useFrameDetail({ presetId, presetPath });
   const [deleting, setDeleting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [askedUpload, setAskedUpload] = useState(false);
   const user = useCurrentUser();
+  const online = useOnlineStatus();
 
-  const canDelete = !!serverFrame && !!user && serverFrame.owner.id === user.id;
+  // Local-only preset: we have a pack on disk and the server has nothing
+  // for it. presetPath that lives under the app's PRESETS_DIR is a user-
+  // owned local frame (saved from the editor or imported). Bundled
+  // presets resolve to a path under the app bundle and are read-only —
+  // those should not be deletable.
+  const isLocalUserPreset =
+    !serverFrame && !!resolvedPath && resolvedPath.startsWith(PRESETS_DIR);
+  // A server-owned delete needs the network; a local-preset delete is
+  // pure filesystem work and stays available offline.
+  const canDelete =
+    (!!serverFrame && !!user && serverFrame.owner.id === user.id && online) ||
+    isLocalUserPreset;
+  const canUpload = !!resolvedPath && !!loaded && !serverFrame && !!user && online;
 
   const handleToggleLike = async () => {
     if (!serverFrame) return;
+    if (!online) {
+      Alert.alert('오프라인', '연결되면 좋아요를 누를 수 있어요.');
+      return;
+    }
     if (!(await isSignedIn())) {
-      Alert.alert('로그인이 필요해요', '좋아요를 누르려면 먼저 로그인해 주세요.', [
-        { text: '취소', style: 'cancel' },
-        { text: '로그인', onPress: () => router.push('/login') },
-      ]);
+      promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
       return;
     }
     // Optimistic flip — reconcile with the server's authoritative count.
@@ -67,11 +93,65 @@ export default function FrameDetail() {
       setServerFrame((curr) =>
         curr ? { ...curr, likedByMe: res.liked, likeCount: res.likeCount } : curr,
       );
-    } catch (e: any) {
+    } catch (e) {
       setServerFrame(prev);
-      Alert.alert('좋아요 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      alertActionFailed('좋아요 실패', e);
     }
   };
+
+  const handleUpload = async () => {
+    if (!loaded || !resolvedPath || uploading) return;
+    if (!(await isSignedIn())) {
+      promptLogin('게시하려면 먼저 로그인해 주세요.');
+      return;
+    }
+    const canvasOp = getCanvasOp(loaded.preset);
+    if (!canvasOp) {
+      Alert.alert('게시 실패', '프레임 크기를 확인할 수 없어요.');
+      return;
+    }
+    if (!loaded.thumbnailUri) {
+      Alert.alert('게시 실패', '썸네일이 없어요. 에디터에서 다시 저장해 주세요.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const frame = await uploadFrame({
+        presetUri: resolvedPath,
+        thumbnailUri: loaded.thumbnailUri,
+        name: loaded.preset.meta.name,
+        description: loaded.preset.meta.description,
+        width: canvasOp.width,
+        height: canvasOp.height,
+      });
+      // The server now hosts the frame — drop the local copy so 내 프레임
+      // doesn't show duplicate tiles.
+      await deletePreset(resolvedPath).catch(() => {});
+      router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
+    } catch (e) {
+      alertActionFailed('게시 실패', e);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // After saving from the editor/register flow we land here with
+  // promptUpload=1. Ask once whether to publish; "지금 게시" is listed
+  // first so platforms that bold the leading button highlight it.
+  useEffect(() => {
+    if (askedUpload) return;
+    if (promptUpload !== '1') return;
+    if (!canUpload) return;
+    setAskedUpload(true);
+    Alert.alert(
+      '온라인에 게시할까요?',
+      `"${loaded!.preset.meta.name}" 프레임을 모두에게 공개합니다.`,
+      [
+        { text: '지금 게시', onPress: () => handleUpload() },
+        { text: '나중에', style: 'cancel' },
+      ],
+    );
+  }, [promptUpload, canUpload, askedUpload]);
 
   const handleToggleBookmark = async () => {
     const target = presetId
@@ -106,7 +186,7 @@ export default function FrameDetail() {
   }
 
   const { preset, thumbnailUri } = loaded;
-  const canvas = preset.operations.find((o) => o.op === 'createCanvas') as CreateCanvasOp | undefined;
+  const canvas = getCanvasOp(preset);
   const aspectRatio = canvas ? canvas.width / canvas.height : 1;
 
   const editFrame = () => {
@@ -123,37 +203,37 @@ export default function FrameDetail() {
   };
 
   const handleDelete = () => {
-    if (!serverFrame || deleting) return;
-    Alert.alert(
-      '프레임 삭제',
-      `"${serverFrame.name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '삭제',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            try {
-              await deleteFrame(serverFrame.id);
-              router.back();
-            } catch (e: any) {
-              Alert.alert('삭제 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
-            } finally {
-              setDeleting(false);
-            }
-          },
-        },
-      ],
-    );
+    if (deleting) return;
+    if (!serverFrame && !isLocalUserPreset) return;
+    const targetName = serverFrame?.name ?? preset.meta.name;
+    confirmDeleteFrame({
+      name: targetName,
+      onDelete: async () => {
+        setDeleting(true);
+        try {
+          if (serverFrame) {
+            await deleteFrame(serverFrame.id);
+          } else if (resolvedPath) {
+            await deletePreset(resolvedPath);
+          }
+          router.back();
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
   };
 
   const exportFrame = async () => {
     if (!resolvedPath) return;
     try {
       const safeName = preset.meta.name.replace(/[^\p{L}\p{N} _-]+/gu, '_').trim() || 'frame';
-      const dest = `${FileSystem.cacheDirectory}${safeName}.frame.preset`;
-      await FileSystem.copyAsync({ from: resolvedPath, to: dest });
+      const destFile = new File(Paths.cache, `${safeName}.frame.preset`);
+      if (destFile.exists) destFile.delete();
+      new File(resolvedPath).copy(destFile);
+      const dest = destFile.uri;
       if (!(await Sharing.isAvailableAsync())) {
         Alert.alert('공유 불가', '이 기기에서는 파일 공유를 지원하지 않아요.');
         return;
@@ -177,20 +257,15 @@ export default function FrameDetail() {
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <View style={styles.topBar}>
-        <Pressable style={styles.iconBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={18} color={ThemeA.ink} />
-        </Pressable>
+        <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
         <Text style={styles.topTitle} numberOfLines={1}>{preset.meta.name}</Text>
-        <Pressable
-          style={styles.iconBtn}
+        <RoundIconButton
+          icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
           onPress={handleToggleBookmark}
-          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}>
-          <Icon
-            name={bookmarked ? 'bookmark-fill' : 'bookmark'}
-            size={18}
-            color={bookmarked ? ThemeA.accent : ThemeA.ink}
-          />
-        </Pressable>
+          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}
+          color={bookmarked ? ThemeA.accent : ThemeA.ink}
+          iconSize={18}
+        />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -224,6 +299,9 @@ export default function FrameDetail() {
             <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
           )}
           <Text style={styles.frameDate}>{updatedDate} 수정</Text>
+          {!online && (serverFrame || (presetId && !resolvedPath)) ? (
+            <OfflineBanner message="오프라인이라 좋아요와 게시는 잠시 쉬어가요." />
+          ) : null}
           {serverFrame && <FrameStatsRow frame={serverFrame} onToggleLike={handleToggleLike} />}
         </View>
 
@@ -234,6 +312,9 @@ export default function FrameDetail() {
           onDelete={handleDelete}
           canDelete={canDelete}
           deleting={deleting}
+          onUpload={handleUpload}
+          canUpload={canUpload}
+          uploading={uploading}
         />
       </ScrollView>
     </View>
@@ -251,16 +332,6 @@ const styles = StyleSheet.create({
     borderBottomColor: ThemeA.line,
   },
   topTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: ThemeA.ink },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   frameName: { fontSize: 22, fontWeight: '700', color: ThemeA.ink },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },

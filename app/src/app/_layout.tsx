@@ -1,12 +1,44 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeA } from '@/constants/theme';
+import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
+import { OnlineStatus, prefetchBookmarkedServerFrames, probeOnline } from '@/online';
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Wipe any editor scratch left over from a previous run and gc
+    // unreferenced assets in the background. Failures are logged
+    // inside the helper.
+    runStartupAssetSweep();
+
+    // Seed OnlineStatus on launch and re-probe whenever the app comes
+    // back to the foreground — that's when network conditions are most
+    // likely to have changed. Failures are silent; the controller logs
+    // its own state transitions.
+    probeOnline().then(() => {
+      if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
+    });
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        probeOnline().then(() => {
+          if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
+        });
+      }
+    });
+    // Also try when we transition online from offline mid-session.
+    const onlineSub = OnlineStatus.subscribe((s) => {
+      if (s === 'online') prefetchBookmarkedServerFrames();
+    });
+    return () => {
+      appStateSub.remove();
+      onlineSub();
+    };
+  }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: ThemeA.bg }}>
       <SafeAreaProvider>

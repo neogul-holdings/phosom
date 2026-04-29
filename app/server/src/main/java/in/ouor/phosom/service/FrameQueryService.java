@@ -5,8 +5,8 @@ import in.ouor.phosom.domain.Frame;
 import in.ouor.phosom.repository.FrameLikeRepository;
 import in.ouor.phosom.repository.FrameRepository;
 import in.ouor.phosom.storage.R2Storage;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,12 +34,12 @@ public class FrameQueryService {
     }
 
     @Transactional(readOnly = true)
-    public Page<FrameResponse> listActive(Pageable pageable, UUID viewerId) {
+    public Slice<FrameResponse> listActive(Pageable pageable, UUID viewerId) {
         return hydrate(frames.findAllActive(pageable), viewerId);
     }
 
     @Transactional(readOnly = true)
-    public Page<FrameResponse> listByOwner(UUID ownerId, Pageable pageable, UUID viewerId) {
+    public Slice<FrameResponse> listByOwner(UUID ownerId, Pageable pageable, UUID viewerId) {
         return hydrate(frames.findActiveByOwner(ownerId, pageable), viewerId);
     }
 
@@ -49,9 +49,9 @@ public class FrameQueryService {
                 .map(f -> toResponse(f, viewerId, likedSet(viewerId, List.of(f))));
     }
 
-    private Page<FrameResponse> hydrate(Page<Frame> page, UUID viewerId) {
-        Set<UUID> liked = likedSet(viewerId, page.getContent());
-        return page.map(f -> toResponse(f, viewerId, liked));
+    private Slice<FrameResponse> hydrate(Slice<Frame> slice, UUID viewerId) {
+        Set<UUID> liked = likedSet(viewerId, slice.getContent());
+        return slice.map(f -> toResponse(f, viewerId, liked));
     }
 
     private Set<UUID> likedSet(UUID viewerId, List<Frame> content) {

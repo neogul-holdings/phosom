@@ -40,6 +40,36 @@ async function initialize(db: SQLite.SQLiteDatabase): Promise<void> {
       updated_at INTEGER NOT NULL,
       indexed_at INTEGER NOT NULL
     );
+
+    -- Content-addressed asset store. The hash uniquely identifies a
+    -- byte sequence; path points at documentDirectory/assets/<hash>.<ext>.
+    CREATE TABLE IF NOT EXISTS assets (
+      hash TEXT PRIMARY KEY NOT NULL,
+      ext TEXT NOT NULL,
+      path TEXT NOT NULL,
+      byte_length INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    -- Many-to-many between asset hashes and the presets that reference them.
+    -- A row's existence is the refcount: if no rows survive for a hash, the
+    -- file under assets/<hash>.<ext> can be reclaimed.
+    CREATE TABLE IF NOT EXISTS asset_refs (
+      hash TEXT NOT NULL,
+      preset_path TEXT NOT NULL,
+      PRIMARY KEY (hash, preset_path)
+    );
+    CREATE INDEX IF NOT EXISTS idx_asset_refs_preset ON asset_refs(preset_path);
+
+    -- User-curated stickers. asset_ref points at the AssetStore copy of
+    -- the cropped (and optionally background-removed) image so the GC
+    -- treats every sticker as a live reference.
+    CREATE TABLE IF NOT EXISTS user_stickers (
+      id TEXT PRIMARY KEY NOT NULL,
+      asset_ref TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
   `);
 }
 
