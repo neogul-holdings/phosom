@@ -100,13 +100,13 @@ public class FrameController {
     }
 
     @Operation(summary = "특정 프레임 상세 조회", description = "비로그인 시 찜 여부는 false로 반환된다.")
-    @GetMapping("/{id}")
+    @GetMapping("/{shareId}")
     public ApiResponse<FrameDetailResponse> getFrame(
-            @PathVariable Long id,
+            @PathVariable UUID shareId,
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
-        return ApiResponse.success(frameService.getFrame(id, userId));
+        return ApiResponse.success(frameService.getFrame(shareId, userId));
     }
 
     @Operation(summary = "프레임 정보 수정", description = "본인 프레임만 수정 가능하다.")

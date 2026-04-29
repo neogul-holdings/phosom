@@ -144,12 +144,12 @@ public class FrameService {
         return FrameCreateResponse.from(frame);
     }
 
-    public FrameDetailResponse getFrame(Long frameId, Long userId) {
-        Frame frame = frameRepository.findWithCreatorById(frameId)
+    public FrameDetailResponse getFrame(UUID shareId, Long userId) {
+        Frame frame = frameRepository.findWithCreatorByShareId(shareId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.FRAME_NOT_FOUND));
 
         if (frame.getIsPublic() == PublicStatus.PRIVATE) {
-            if (!frame.getCreator().getId().equals(userId)) {
+            if (userId == null || !frame.getCreator().getId().equals(userId)) {
                 throw new BusinessException(ErrorCode.FORBIDDEN);
             }
         }
