@@ -1,6 +1,8 @@
 // Shared constants for editor tool panels. Keeping them out of the screen
 // file lets panels be iterated on in isolation.
 
+import type { DrawTextOp } from '@/lib/operations';
+
 export type Tool = 'photo' | 'camera' | 'text' | 'sticker' | 'draw' | 'bg';
 
 export const TEXT_FONTS = [
@@ -28,6 +30,26 @@ export const TEXT_STROKE_COLORS: (string | null)[] = [
   '#e06b4b',
   '#9fb58a',
 ];
+
+/**
+ * Resolve a TEXT_FONTS entry from a drawText op's fontFamily + weight.
+ * Falls back to a family-only match, then to the first font, so the
+ * panel always has a concrete selection to highlight.
+ */
+export function matchTextFontId(op: Pick<DrawTextOp, 'fontFamily' | 'weight'>): string {
+  const targetFam = op.fontFamily ?? undefined;
+  const targetWeight = String(op.weight ?? '600');
+  const exact = TEXT_FONTS.find((f) => {
+    const fam = f.family === 'System' ? undefined : f.family;
+    return fam === targetFam && f.weight === targetWeight;
+  });
+  if (exact) return exact.id;
+  const byFamily = TEXT_FONTS.find((f) => {
+    const fam = f.family === 'System' ? undefined : f.family;
+    return fam === targetFam;
+  });
+  return (byFamily ?? TEXT_FONTS[0]).id;
+}
 
 export const BG_COLORS = ['#ffffff', '#faf3e8', '#f6bfa0', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2b2418'];
 export const DRAW_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#d5c7e0'];

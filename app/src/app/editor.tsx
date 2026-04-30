@@ -16,6 +16,7 @@ import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import {
   DRAW_COLORS,
   DRAW_SIZES,
+  matchTextFontId,
   TEXT_COLORS,
   TEXT_FONTS,
   TEXT_SIZE_DEFAULT_MULTIPLIER,
@@ -150,7 +151,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
 
-  const [textDraft, setTextDraft] = useState('');
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
   const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
@@ -264,34 +264,30 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     }
   };
 
-  const isEditingText = selectedOp?.op === 'drawText';
-
-  const commitText = () => {
-    if (!textDraft.trim()) return;
+  // Add a new empty text op and immediately enter inline edit mode so the
+  // user types directly on the canvas. The keyboard shows up via the
+  // autoFocus on the inline TextInput.
+  const addText = () => {
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
-    const patch = {
-      text: textDraft,
+    const id = uid('text');
+    addOpAndSelect({
+      op: 'drawText',
+      id,
+      text: '',
       fontSize: Math.round(canvasOp.width * textSizeMultiplier),
       color: textColor,
       strokeColor: textStrokeColor ?? undefined,
       fontFamily: font.family === 'System' ? undefined : font.family,
       weight: font.weight,
-    };
-    if (isEditingText) {
-      updateOp(selectedOp!.id, patch as Partial<Operation>);
-    } else {
-      addOpAndSelect({
-        op: 'drawText',
-        id: uid('text'),
-        ...patch,
-        align: 'center',
-        x: canvasOp.width * 0.1,
-        y: canvasOp.height * 0.45,
-        width: canvasOp.width * 0.8,
-        height: canvasOp.height * 0.1,
-        rotation: 0,
-      });
-    }
+      align: 'center',
+      x: canvasOp.width * 0.1,
+      y: canvasOp.height * 0.45,
+      width: canvasOp.width * 0.8,
+      height: canvasOp.height * 0.1,
+      rotation: 0,
+    });
+    pushHistory();
+    setEditingId(id);
   };
 
   // When the user selects an existing drawText element, switch to the text
@@ -302,7 +298,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     if (!op || op.op !== 'drawText') return;
     const textOp = op as DrawTextOp;
     setTool('text');
-    setTextDraft(textOp.text);
     setTextColor(textOp.color);
     setTextStrokeColor(textOp.strokeColor ?? null);
     if (canvasOp.width > 0) {
@@ -311,17 +306,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         Math.min(TEXT_SIZE_MAX_MULTIPLIER, Math.max(TEXT_SIZE_MIN_MULTIPLIER, multiplier)),
       );
     }
-    const matchedFont =
-      TEXT_FONTS.find((f) => {
-        const fam = f.family === 'System' ? undefined : f.family;
-        return fam === textOp.fontFamily && f.weight === String(textOp.weight ?? '600');
-      }) ??
-      TEXT_FONTS.find((f) => {
-        const fam = f.family === 'System' ? undefined : f.family;
-        return fam === textOp.fontFamily;
-      }) ??
-      TEXT_FONTS[0];
-    setTextFontId(matchedFont.id);
+    setTextFontId(matchTextFontId(textOp));
   }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const commitDrawing = useDrawingCommit({
@@ -410,7 +395,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={commitText}
+            onAddText={addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
@@ -422,9 +407,6 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             drawSize={drawSize}
             setDrawColor={setDrawColor}
             setDrawSize={setDrawSize}
-            textDraft={textDraft}
-            onChangeDraft={setTextDraft}
-            isEditingText={isEditingText}
             textColor={textColor}
             textFontId={textFontId}
             textSizeMultiplier={textSizeMultiplier}
