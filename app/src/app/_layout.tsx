@@ -5,11 +5,14 @@ import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PermissionConsent, usePermissionConsent } from '@/components/PermissionConsent';
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
 import { OnlineStatus, prefetchBookmarkedServerFrames, probeOnline } from '@/online';
 
 export default function RootLayout() {
+  const consent = usePermissionConsent();
+
   useEffect(() => {
     // Wipe any editor scratch left over from a previous run and gc
     // unreferenced assets in the background. Failures are logged
@@ -57,6 +60,17 @@ export default function RootLayout() {
           <Stack.Screen name="frame-detail" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="login" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
         </Stack>
+        {/*
+          KCC pre-permission notice. Renders on top of every route until
+          acknowledged so contextual OS permission dialogs (camera,
+          gallery) only appear after the user has seen what will be
+          asked. The modal blocks back-navigation and itself does not
+          trigger any runtime permission request.
+        */}
+        <PermissionConsent
+          visible={consent.status === 'show'}
+          onAcknowledge={consent.acknowledge}
+        />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
