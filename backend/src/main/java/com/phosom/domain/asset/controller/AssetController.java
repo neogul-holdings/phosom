@@ -36,7 +36,7 @@ public class AssetController {
     @Operation(summary = "전체 공개 에셋 목록 조회")
     @GetMapping
     public ApiResponse<Slice<AssetResponse>> getPublicAssets(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(assetService.getPublicAssets(userId, pageable));
@@ -49,7 +49,7 @@ public class AssetController {
     @GetMapping("/tags")
     public ApiResponse<Slice<AssetResponse>> getAssetsByTag(
             @RequestParam String name,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(assetService.getAssetsByTag(name, userId, pageable));
@@ -63,7 +63,7 @@ public class AssetController {
     public ApiResponse<Slice<AssetResponse>> searchAssets(
             @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
             @RequestParam String keyword,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         if (keyword == null || keyword.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
