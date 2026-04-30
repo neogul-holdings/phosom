@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { removeBackground } from "@imgly/background-removal";
+import { apiClient } from "@/lib/api/client";
+import { toast } from "sonner";
+import type { ApiResponse } from "@/lib/api/types";
 
 interface AssetCreationModalProps {
   isOpen: boolean;
@@ -30,6 +32,10 @@ export default function AssetCreationModal({
   const [processedImage, setProcessedImage] = useState<string | null>(null);
   const [bgCompareMode, setBgCompareMode] = useState<"before" | "after">("after");
 
+  // API 연동을 위한 추가 상태
+  const [rawFile, setRawFile] = useState<File | null>(null);
+  const [apiResponse, setApiResponse] = useState<any>(null);
+
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
@@ -45,6 +51,13 @@ export default function AssetCreationModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // 1. 파일 크기 제한 체크 (20MB)
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("파일 크기가 너무 큽니다. 20MB 이하의 이미지를 선택해주세요.");
+      return;
+    }
+
+    // 원본 미리보기 설정
     const reader = new FileReader();
     reader.onload = (event) => {
       setOriginalImage(event.target?.result as string);
@@ -52,52 +65,47 @@ export default function AssetCreationModal({
     reader.readAsDataURL(file);
 
     setBgRemovalState("processing");
+    setRawFile(file);
 
     try {
-      const imageUrl = URL.createObjectURL(file);
-      const img = new Image();
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-        img.src = imageUrl;
-      });
+      // 2. FormData 준비
+      const formData = new FormData();
+      formData.append("image", file);
 
-      const canvas = document.createElement("canvas");
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Could not get canvas context");
-      ctx.drawImage(img, 0, 0);
-
-      const sanitizedBlob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Canvas toBlob failed"));
-        }, "image/png");
-      });
-      URL.revokeObjectURL(imageUrl);
-
-      const blob = await removeBackground(sanitizedBlob, {
-        output: { format: "image/png", quality: 0.8 },
-        model: "isnet",
-        progress: (key, current, total) => {
-          console.log(`Downloading ${key}: ${current} of ${total}`);
+      // 3. AI 배경 제거 API 호출 (Timeout 30초)
+      const response = await apiClient.post<ApiResponse<{ imageDataUri: string }>>(
+        "/assets/ai-remove",
+        formData,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          timeout: 30000,
         }
-      });
+      );
 
-      const url = URL.createObjectURL(blob);
-      setProcessedImage(url);
-      setBgRemovalState("result");
-      setBgCompareMode("after");
-    } catch (error) {
-      console.error("Background removal failed:", error);
-      const readerFallback = new FileReader();
-      readerFallback.onload = (event) => {
-        setProcessedImage(event.target?.result as string);
+      if (response.data.success) {
+        const resultUri = response.data.data.imageDataUri;
+        setProcessedImage(resultUri);
+        setApiResponse(response.data.data);
         setBgRemovalState("result");
         setBgCompareMode("after");
-      };
-      readerFallback.readAsDataURL(file);
+        toast.success("배경이 성공적으로 제거되었습니다!");
+      } else {
+        throw new Error(response.data.message || "배경 제거 실패");
+      }
+    } catch (error: any) {
+      console.error("Background removal failed:", error);
+      
+      const status = error.response?.status;
+      if (status === 401) {
+        toast.error("인증이 만료되었습니다. 다시 로그인해주세요.");
+      } else if (status === 504) {
+        toast.error("처리 시간이 초과되었습니다. 다시 시도해주세요.");
+      } else {
+        toast.error(error.message || "AI 배경 제거 중 오류가 발생했습니다.");
+      }
+      
+      setBgRemovalState("upload");
+      setRawFile(null);
     }
   };
 
@@ -110,6 +118,8 @@ export default function AssetCreationModal({
     setStickerDesc("");
     setStickerKeywords([]);
     setStickerVisibility("public");
+    setRawFile(null);
+    setApiResponse(null);
     onClose();
   };
 
