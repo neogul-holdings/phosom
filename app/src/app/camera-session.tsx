@@ -1,8 +1,8 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraFrameView } from '@/components/camera/CameraFrameView';
@@ -32,7 +32,23 @@ export default function CameraSession() {
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
   const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
+  // Per-shoot drawText overrides. Lives only in component state so leaving
+  // the screen wipes the edits — the underlying preset file is never
+  // touched.
+  const [textOverrides, setTextOverrides] = useState<Record<string, string>>({});
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const cameraRef = useRef<CameraView | null>(null);
+
+  const onChangeTextOverride = useCallback((id: string, value: string) => {
+    setTextOverrides((prev) => ({ ...prev, [id]: value }));
+  }, []);
+  const onCommitTextEdit = useCallback(() => setEditingTextId(null), []);
+  const dismissTextEdit = useCallback(() => {
+    if (editingTextId !== null) {
+      setEditingTextId(null);
+      Keyboard.dismiss();
+    }
+  }, [editingTextId]);
 
   // Ensure permission
   useEffect(() => {
@@ -91,7 +107,7 @@ export default function CameraSession() {
       // Off-screen Skia composite at canvas-native resolution. Source
       // photos are sampled from their full resolution into the final PNG,
       // unlike the previous view-shot path which was bound to display size.
-      const uri = await composeFrame(preset, captured);
+      const uri = await composeFrame(preset, captured, textOverrides);
       await saveCapturedPhoto({
         sourceUri: uri,
         presetId: preset.meta.id,
@@ -132,7 +148,7 @@ export default function CameraSession() {
         onChangeFlash={setFlash}
       />
 
-      <View style={styles.frameArea}>
+      <Pressable style={styles.frameArea} onPress={dismissTextEdit}>
         <FrameFitter
           render={(w, h) =>
             preset ? (
@@ -145,6 +161,11 @@ export default function CameraSession() {
                 maxWidth={w}
                 maxHeight={h}
                 cameraRef={cameraRef}
+                textOverrides={textOverrides}
+                editingTextId={editingTextId}
+                onStartTextEdit={setEditingTextId}
+                onChangeTextOverride={onChangeTextOverride}
+                onCommitTextEdit={onCommitTextEdit}
               />
             ) : null
           }
@@ -154,7 +175,7 @@ export default function CameraSession() {
             <Text style={styles.countdownText}>{countdown}</Text>
           </View>
         )}
-      </View>
+      </Pressable>
 
       <View style={{ alignItems: 'center', padding: 12 }}>
         <View style={styles.hintPill}>

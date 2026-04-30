@@ -8,13 +8,14 @@
 import { CameraView } from 'expo-camera';
 import { Image } from 'expo-image';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { OpRenderer } from '@/components/editor/OpRenderer';
 import { ThemeA } from '@/constants/theme';
 import {
   CreateCanvasOp,
+  DrawTextOp,
   Operation,
   Preset,
   TakeCameraOp,
@@ -36,6 +37,19 @@ type Props = {
   maxHeight: number;
   /** Receives the CameraView so the parent can drive the shutter. */
   cameraRef?: React.MutableRefObject<CameraView | null>;
+  /**
+   * Per-shoot text overrides keyed by drawText op id. Applied at render
+   * time only — the preset itself is never mutated.
+   */
+  textOverrides?: Record<string, string>;
+  /** Op id whose text is currently being edited; null when not editing. */
+  editingTextId?: string | null;
+  /** Tap on a drawText element fires this with the op id. */
+  onStartTextEdit?: (id: string) => void;
+  /** TextInput onChangeText for the actively-edited drawText. */
+  onChangeTextOverride?: (id: string, value: string) => void;
+  /** TextInput onBlur — clears the editing state. */
+  onCommitTextEdit?: () => void;
 };
 
 export function CameraFrameView({
@@ -47,6 +61,11 @@ export function CameraFrameView({
   maxWidth,
   maxHeight,
   cameraRef,
+  textOverrides,
+  editingTextId,
+  onStartTextEdit,
+  onChangeTextOverride,
+  onCommitTextEdit,
 }: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
@@ -127,7 +146,39 @@ export function CameraFrameView({
             </View>
           );
         }
-        // drawImage / drawText — render normally.
+        if (op.op === 'drawText') {
+          const tx = op as DrawTextOp;
+          // Show the override text (if any) so the user sees their edits
+          // immediately. Empty-string override is honored — clearing the
+          // text intentionally hides it.
+          const override = textOverrides?.[tx.id];
+          const effective: DrawTextOp =
+            override !== undefined ? { ...tx, text: override } : tx;
+          const editable = !tx.locked && !!onStartTextEdit;
+          const isEditing = editingTextId === tx.id;
+          return (
+            <Pressable
+              key={op.id}
+              style={layerStyle}
+              onPress={editable && !isEditing ? () => onStartTextEdit!(tx.id) : undefined}
+              disabled={!editable}>
+              <OpRenderer
+                op={effective as Operation}
+                displayScale={scale}
+                editing={
+                  isEditing
+                    ? {
+                        autoFocus: true,
+                        onChangeText: (s) => onChangeTextOverride?.(tx.id, s),
+                        onBlur: () => onCommitTextEdit?.(),
+                      }
+                    : undefined
+                }
+              />
+            </Pressable>
+          );
+        }
+        // drawImage — render normally.
         return (
           <View key={op.id} style={layerStyle}>
             <OpRenderer op={op as Operation} displayScale={scale} />
