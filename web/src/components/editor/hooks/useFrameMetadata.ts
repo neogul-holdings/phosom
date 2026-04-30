@@ -1,0 +1,35 @@
+import { useState } from "react";
+import { FRAME_TYPES } from "../constants";
+import type { FrameType } from "../constants";
+
+export function useFrameMetadata(initialAction: any) {
+  const [frameColor, setFrameColor] = useState("#FFFFFF");
+  const [bgImage, setBgImage] = useState<string | null>(null);
+  const [frameType, setFrameType] = useState<FrameType>(FRAME_TYPES[0]);
+  const [frameName, setFrameName] = useState("");
+  const [frameDesc, setFrameDesc] = useState("");
+  const [visibility, setVisibility] = useState("public");
+  
+  // Registration modal state
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [showTypeSelector, setShowTypeSelector] = useState(!initialAction);
+
+  return {
+    frameColor,
+    setFrameColor,
+    bgImage,
+    setBgImage,
+    frameType,
+    setFrameType,
+    frameName,
+    setFrameName,
+    frameDesc,
+    setFrameDesc,
+    visibility,
+    setVisibility,
+    showRegistration,
+    setShowRegistration,
+    showTypeSelector,
+    setShowTypeSelector,
+  };
+}
