@@ -4,23 +4,17 @@ import React, {
   useState,
 } from "react";
 import {
-  Canvas,
   Rect,
-  IText,
-  Object as FabricObject,
 } from "fabric";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Type,
   Image as ImageIcon,
   Sticker,
-  Layers,
   Square,
-  RotateCcw,
-  RefreshCw,
-  X,
   Pencil,
   Plus,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FRAME_TYPES } from "./constants";
@@ -34,6 +28,8 @@ import TextPanel from "./components/panels/TextPanel";
 import StickerPanel from "./components/panels/StickerPanel";
 import DrawPanel from "./components/panels/DrawPanel";
 import BackgroundPanel from "./components/panels/BackgroundPanel";
+import EditorHeader from "./components/EditorHeader";
+import FrameCanvas from "./components/FrameCanvas";
 import { useEditorHistory } from "./hooks/useEditorHistory";
 import { useFrameMetadata } from "./hooks/useFrameMetadata";
 import { useFabricCanvas } from "./hooks/useFabricCanvas";
@@ -213,26 +209,30 @@ export default function EditorView({
   return (
     <div className={cn("flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans", deviceOrientation === "landscape" && "flex-row")} ref={containerRef}>
       <div className={cn("flex-1 flex flex-col relative h-full", initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none")}>
-        <header className={cn("flex items-center justify-between z-40 shrink-0 transition-all", deviceOrientation === "landscape" ? "absolute top-6 left-6 right-6 pointer-events-none p-0" : "h-16 px-4")}>
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button onClick={onBack} className={cn("rounded-full bg-white flex items-center justify-center shadow-lg active:scale-95 transition-transform", deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10")}>
-              <X size={deviceOrientation === "landscape" ? 24 : 20} className="text-gray-900" strokeWidth={2.5} />
-            </button>
-            <button onClick={() => undo(fabricCanvas)} disabled={!canUndo} className={cn("rounded-full bg-white flex items-center justify-center shadow-lg active:scale-95 transition-transform disabled:opacity-30", deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10")}>
-              <RotateCcw size={deviceOrientation === "landscape" ? 22 : 18} className="text-gray-900" strokeWidth={2.5} />
-            </button>
-            <button onClick={() => redo(fabricCanvas)} disabled={!canRedo} className={cn("rounded-full bg-white flex items-center justify-center shadow-lg active:scale-95 transition-transform disabled:opacity-30", deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10")}>
-              <RefreshCw size={deviceOrientation === "landscape" ? 22 : 18} className="text-gray-900" strokeWidth={2.5} />
-            </button>
-          </div>
-          <button onClick={() => setShowRegistration(true)} className={cn("bg-[#2B2621] text-white rounded-full font-black shadow-lg active:scale-95 transition-transform pointer-events-auto shrink-0", deviceOrientation === "landscape" ? "hidden" : "px-6 py-2 text-sm")}>저장</button>
-        </header>
+        <EditorHeader
+          onBack={onBack}
+          onUndo={() => undo(fabricCanvas)}
+          onRedo={() => redo(fabricCanvas)}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onSave={() => setShowRegistration(true)}
+          deviceOrientation={deviceOrientation}
+        />
 
-        <div className={cn("flex-1 relative flex items-center justify-center overflow-hidden", deviceOrientation === "landscape" ? "p-12" : "p-6")} style={{ touchAction: isDrawing ? "none" : "auto" }} onClick={(e) => { if (e.target === e.currentTarget) { if (isDrawing) { handleToggleDrawing(false); } setActiveTab(null); }}}>
-          <div className="relative shadow-[0_20px_50px_rgba(0,0,0,0.2)] bg-white transition-all duration-500" style={{ width: canvasSize.width, height: canvasSize.height }}>
-            <canvas ref={canvasRef} />
-          </div>
-        </div>
+        <FrameCanvas
+          canvasRef={canvasRef}
+          canvasSize={canvasSize}
+          deviceOrientation={deviceOrientation}
+          isDrawing={isDrawing}
+          onCanvasClick={(e) => {
+            if (e.target === e.currentTarget) {
+              if (isDrawing) {
+                handleToggleDrawing(false);
+              }
+              setActiveTab(null);
+            }
+          }}
+        />
 
         <AnimatePresence>
           {activeTab && (
