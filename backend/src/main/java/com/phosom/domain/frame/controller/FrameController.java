@@ -11,7 +11,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
@@ -33,7 +32,7 @@ public class FrameController {
     @Operation(summary = "전체 공개 프레임 목록 조회")
     @GetMapping
     public ApiResponse<Slice<FrameResponse>> getFrames(
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(frameService.getPublicFrames(userId, pageable));
@@ -43,7 +42,7 @@ public class FrameController {
     @GetMapping("/tags")
     public ApiResponse<Slice<FrameResponse>> getFramesByTag(
             @RequestParam String name,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         Long userId = authUser != null ? authUser.userId() : null;
         return ApiResponse.success(frameService.getFramesByTag(name, userId, pageable));
@@ -55,7 +54,7 @@ public class FrameController {
     @GetMapping("/search")
     public ApiResponse<Slice<FrameResponse>> searchFrames(
             @RequestParam String keyword,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         if (keyword == null || keyword.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
