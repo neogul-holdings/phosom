@@ -51,7 +51,7 @@ export default function App() {
       sessionStorage.setItem('phosom_current_view', currentView);
     }
   }, [currentView]);
-  const [savedFrame, setSavedFrame] = useState<{ url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
+  const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
@@ -129,6 +129,7 @@ export default function App() {
             .then(res => {
               const frame = res?.data || res || {};
               setSavedFrame({
+                id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                 backgroundColor: '#FFFFFF',
                 type: {
@@ -263,6 +264,7 @@ export default function App() {
               onStartEditor={() => handleViewChange('editor')}
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {
@@ -300,6 +302,7 @@ export default function App() {
               syncLikedAssets={syncLikedAssets}
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {
@@ -326,7 +329,7 @@ export default function App() {
                 setCurrentView(returnView);
               }}
               onSaveFrame={(frameData) => {
-                setSavedFrame(frameData);
+                setSavedFrame({ id: null, ...frameData });
                 setEditorInitialAction(null);
                 setCurrentView('camera');
               }}
@@ -348,6 +351,7 @@ export default function App() {
           <MyPageView
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {

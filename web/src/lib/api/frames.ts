@@ -2,6 +2,7 @@ import { apiClient, unwrap } from './client';
 import type {
   ApiResponse,
   FrameDetail,
+  FrameCreateRequest,
   FrameResponse,
   FrameUpdateRequest,
   Page,
@@ -37,4 +38,7 @@ export const framesApi = {
 
   remove: (id: number) =>
       unwrap(apiClient.delete<ApiResponse<null>>(`/frames/${id}`)),
+
+  create: (req: FrameCreateRequest) =>
+      unwrap(apiClient.post<ApiResponse<FrameResponse>>('/frames', req)),
 };

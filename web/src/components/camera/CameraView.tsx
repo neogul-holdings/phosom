@@ -32,6 +32,7 @@ export default function CameraView({
   onBack: () => void;
   onComplete?: (shots: string[]) => void;
   frameData: {
+    id: number | null;
     url: string;
     type: any;
     backgroundColor?: string;
@@ -760,6 +761,7 @@ export default function CameraView({
         isFrameLandscape={isFrameLandscape}
         selectedFrameType={selectedFrameType}
         resultCanvasRef={resultCanvasRef}
+        frameData={frameData}
         isSaved={isSaved}
         onBack={onBack}
         resetCapture={resetCapture}

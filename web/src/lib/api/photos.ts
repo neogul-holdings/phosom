@@ -6,6 +6,11 @@ export type GetMyPhotosParams = {
     size?: number;
 };
 
+export type CreatePhotoRequest = {
+    frameId: number;
+    imageUrl: string;
+};
+
 export const photosApi = {
     getMyPhotos: (params: GetMyPhotosParams = {}) =>
         unwrap(
@@ -13,4 +18,6 @@ export const photosApi = {
                 params,
             }),
         ),
+    createPhoto: (req: CreatePhotoRequest) =>
+        unwrap(apiClient.post<ApiResponse<PhotoResponse>>('/photos', req)),
 };
