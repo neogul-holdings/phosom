@@ -1,12 +1,14 @@
 // Renders the preset frame during a camera session. Each takeCamera slot
 // progresses through three states: empty → live (active slot, shows camera
 // preview) → captured (shows the photo). Other op types render normally.
+//
+// Preview-only: the saved composite is generated off-screen by composeFrame
+// at canvas-native resolution rather than by capturing this view.
 
 import { CameraView } from 'expo-camera';
 import { Image } from 'expo-image';
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
 
 import { Icon } from '@/components/Icon';
 import { OpRenderer } from '@/components/editor/OpRenderer';
@@ -20,11 +22,6 @@ import {
   getRenderOps,
 } from '@/lib/operations';
 
-export type CameraFrameHandle = {
-  /** Capture the visible frame (including captured photos + decorations). */
-  capture: () => Promise<string>;
-};
-
 type Props = {
   preset: Preset;
   /** Currently active slot index for the live preview. */
@@ -37,15 +34,20 @@ type Props = {
   flash?: 'off' | 'auto' | 'on';
   maxWidth: number;
   maxHeight: number;
-  /** Pass the ref to allow the parent to drive shutter via capture(). */
+  /** Receives the CameraView so the parent can drive the shutter. */
   cameraRef?: React.MutableRefObject<CameraView | null>;
 };
 
-export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function CameraFrameView(
-  { preset, activeSlot, captured, facing, flash, maxWidth, maxHeight, cameraRef },
-  ref,
-) {
-  const frameRef = useRef<View>(null);
+export function CameraFrameView({
+  preset,
+  activeSlot,
+  captured,
+  facing,
+  flash,
+  maxWidth,
+  maxHeight,
+  cameraRef,
+}: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
 
@@ -62,17 +64,8 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
   }
   const scale = w / canvas.width;
 
-  useImperativeHandle(ref, () => ({
-    capture: async () => {
-      if (!frameRef.current) throw new Error('Frame not ready');
-      return await captureRef(frameRef.current, { format: 'png', quality: 1 });
-    },
-  }));
-
   return (
     <View
-      ref={frameRef}
-      collapsable={false}
       style={{
         width: w,
         height: h,
@@ -143,7 +136,7 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
       })}
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   emptySlot: {

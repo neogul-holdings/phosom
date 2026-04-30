@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
+import { CameraFrameView } from '@/components/camera/CameraFrameView';
 import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
@@ -15,6 +15,7 @@ import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, getCameraSlots } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
+import { composeFrame } from '@/lib/skia/composeFrame';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -31,7 +32,6 @@ export default function CameraSession() {
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
   const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
-  const frameRef = useRef<CameraFrameHandle>(null);
   const cameraRef = useRef<CameraView | null>(null);
 
   // Ensure permission
@@ -87,12 +87,15 @@ export default function CameraSession() {
 
   const handleSave = async () => {
     try {
-      const uri = await frameRef.current?.capture();
-      if (!uri) return;
+      if (!preset) return;
+      // Off-screen Skia composite at canvas-native resolution. Source
+      // photos are sampled from their full resolution into the final PNG,
+      // unlike the previous view-shot path which was bound to display size.
+      const uri = await composeFrame(preset, captured);
       await saveCapturedPhoto({
         sourceUri: uri,
-        presetId: preset?.meta.id,
-        presetName: preset?.meta.name,
+        presetId: preset.meta.id,
+        presetName: preset.meta.name,
       });
       const perm = await MediaLibrary.requestPermissionsAsync();
       if (perm.granted) await MediaLibrary.saveToLibraryAsync(uri);
@@ -134,7 +137,6 @@ export default function CameraSession() {
           render={(w, h) =>
             preset ? (
               <CameraFrameView
-                ref={frameRef}
                 preset={preset}
                 activeSlot={activeSlot}
                 captured={captured}
