@@ -1,21 +1,25 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Bookmark, MoreVertical, Pencil, Settings2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
 import { framesApi } from '@/lib/api/frames';
+import { assetsApi } from '@/lib/api/assets';
 import { photosApi } from '@/lib/api/photos';
+import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
+import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { SettingsModal } from './SettingsModal';
 
 const MY_FRAMES_PAGE_SIZE = 20;
 const MY_PHOTOS_PAGE_SIZE = 20;
 const MY_LIKED_FRAMES_PAGE_SIZE = 20;
+const MY_LIKED_ASSETS_PAGE_SIZE = 20;
 
 export default function MyPageView({
                                        onUseFrame,
@@ -38,142 +42,118 @@ export default function MyPageView({
     });
 
     const {
-        data: myFramesData,
+        items: framesContent,
         isLoading: isMyFramesLoading,
         isError: isMyFramesError,
-        fetchNextPage,
-        hasNextPage,
-        isFetchingNextPage,
-    } = useInfiniteQuery({
+        fetchNextPage: fetchNextFramesPage,
+        hasNextPage: hasNextFramesPage,
+        isFetchingNextPage: isFetchingNextFramesPage,
+    } = usePagedInfiniteQuery({
         queryKey: ['users', 'me', 'frames', { size: MY_FRAMES_PAGE_SIZE }],
-        queryFn: ({ pageParam }) =>
-            framesApi.getMyFrames({ page: pageParam, size: MY_FRAMES_PAGE_SIZE }),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) =>
-            lastPage.last ? undefined : lastPage.number + 1,
+        queryFn: ({ page, size }) => framesApi.getMyFrames({ page, size }),
+        size: MY_FRAMES_PAGE_SIZE,
         enabled: activeTab === 'frames',
     });
 
     const {
-        data: myPhotosData,
+        items: photosContent,
         isLoading: isMyPhotosLoading,
         isError: isMyPhotosError,
         fetchNextPage: fetchNextPhotosPage,
         hasNextPage: hasNextPhotosPage,
         isFetchingNextPage: isFetchingNextPhotosPage,
-    } = useInfiniteQuery({
+    } = usePagedInfiniteQuery({
         queryKey: ['users', 'me', 'photos', { size: MY_PHOTOS_PAGE_SIZE }],
-        queryFn: ({ pageParam }) =>
-            photosApi.getMyPhotos({ page: pageParam, size: MY_PHOTOS_PAGE_SIZE }),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) =>
-            lastPage.last ? undefined : lastPage.number + 1,
+        queryFn: ({ page, size }) => photosApi.getMyPhotos({ page, size }),
+        size: MY_PHOTOS_PAGE_SIZE,
         enabled: activeTab === 'photos',
     });
 
     const {
-        data: myLikedFramesData,
+        items: likedFramesContent,
         isLoading: isMyLikedFramesLoading,
         isError: isMyLikedFramesError,
         fetchNextPage: fetchNextLikedFramesPage,
         hasNextPage: hasNextLikedFramesPage,
         isFetchingNextPage: isFetchingNextLikedFramesPage,
-    } = useInfiniteQuery({
+    } = usePagedInfiniteQuery({
         queryKey: ['users', 'me', 'likes', 'frames', { size: MY_LIKED_FRAMES_PAGE_SIZE }],
-        queryFn: ({ pageParam }) =>
-            framesApi.getLikedFrames({ page: pageParam, size: MY_LIKED_FRAMES_PAGE_SIZE }),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) =>
-            lastPage.last ? undefined : lastPage.number + 1,
+        queryFn: ({ page, size }) => framesApi.getLikedFrames({ page, size }),
+        size: MY_LIKED_FRAMES_PAGE_SIZE,
         enabled: activeTab === 'likes' && likesSubTab === 'frames',
+    });
+
+    const {
+        items: likedAssetsContent,
+        isLoading: isMyLikedAssetsLoading,
+        isError: isMyLikedAssetsError,
+        fetchNextPage: fetchNextLikedAssetsPage,
+        hasNextPage: hasNextLikedAssetsPage,
+        isFetchingNextPage: isFetchingNextLikedAssetsPage,
+    } = usePagedInfiniteQuery({
+        queryKey: ['users', 'me', 'likes', 'assets', { size: MY_LIKED_ASSETS_PAGE_SIZE }],
+        queryFn: ({ page, size }) => assetsApi.getLikedAssets({ page, size }),
+        size: MY_LIKED_ASSETS_PAGE_SIZE,
+        enabled: activeTab === 'likes' && likesSubTab === 'stickers',
     });
 
     const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-    useEffect(() => {
-        const el = sentinelRef.current;
-        if (!el) return;
-
-        if (activeTab === 'frames') {
-            if (!hasNextPage || isFetchingNextPage) return;
-            const observer = new IntersectionObserver(
-                (entries) => {
-                    if (entries[0].isIntersecting) fetchNextPage();
-                },
-                { threshold: 0.1 },
-            );
-            observer.observe(el);
-            return () => observer.disconnect();
-        }
-
-        if (activeTab === 'photos') {
-            if (!hasNextPhotosPage || isFetchingNextPhotosPage) return;
-            const observer = new IntersectionObserver(
-                (entries) => {
-                    if (entries[0].isIntersecting) fetchNextPhotosPage();
-                },
-                { threshold: 0.1 },
-            );
-            observer.observe(el);
-            return () => observer.disconnect();
-        }
-
-        if (activeTab === 'likes' && likesSubTab === 'frames') {
-            if (!hasNextLikedFramesPage || isFetchingNextLikedFramesPage) return;
-            const observer = new IntersectionObserver(
-                (entries) => {
-                    if (entries[0].isIntersecting) fetchNextLikedFramesPage();
-                },
-                { threshold: 0.1 },
-            );
-            observer.observe(el);
-            return () => observer.disconnect();
-        }
-    }, [
-        activeTab,
-        likesSubTab,
-        hasNextPage,
-        isFetchingNextPage,
-        fetchNextPage,
-        hasNextPhotosPage,
-        isFetchingNextPhotosPage,
-        fetchNextPhotosPage,
-        hasNextLikedFramesPage,
-        isFetchingNextLikedFramesPage,
-        fetchNextLikedFramesPage,
-    ]);
+    useInfiniteScrollSentinel({
+        ref: sentinelRef,
+        hasNextPage: hasNextFramesPage,
+        isFetchingNextPage: isFetchingNextFramesPage,
+        fetchNextPage: fetchNextFramesPage,
+        enabled: activeTab === 'frames',
+    });
+    useInfiniteScrollSentinel({
+        ref: sentinelRef,
+        hasNextPage: hasNextPhotosPage,
+        isFetchingNextPage: isFetchingNextPhotosPage,
+        fetchNextPage: fetchNextPhotosPage,
+        enabled: activeTab === 'photos',
+    });
+    useInfiniteScrollSentinel({
+        ref: sentinelRef,
+        hasNextPage: hasNextLikedFramesPage,
+        isFetchingNextPage: isFetchingNextLikedFramesPage,
+        fetchNextPage: fetchNextLikedFramesPage,
+        enabled: activeTab === 'likes' && likesSubTab === 'frames',
+    });
+    useInfiniteScrollSentinel({
+        ref: sentinelRef,
+        hasNextPage: hasNextLikedAssetsPage,
+        isFetchingNextPage: isFetchingNextLikedAssetsPage,
+        fetchNextPage: fetchNextLikedAssetsPage,
+        enabled: activeTab === 'likes' && likesSubTab === 'stickers',
+    });
 
     const profileName = me?.nickname ?? '';
     const profileImage = me?.imageUrl || '/logo.png';
 
-    const myPhotos = (myPhotosData?.pages ?? [])
-        .flatMap((p) => p.content)
-        .map((p) => ({
-            id: p.id,
-            image: p.imageUrl,
-            isPhoto: true,
-        }));
+    const myPhotos = photosContent.map((p) => ({
+        id: p.id,
+        image: p.imageUrl,
+        isPhoto: true,
+    }));
 
-    const myFrames = (myFramesData?.pages ?? [])
-        .flatMap((p) => p.content)
-        .map((f) => ({
-            id: f.id,
-            image: f.imageUrl,
-            shareId: f.shareId,
-        }));
+    const myFrames = framesContent.map((f) => ({
+        id: f.id,
+        image: f.imageUrl,
+        shareId: f.shareId,
+    }));
 
-    const myLikedFrames = (myLikedFramesData?.pages ?? [])
-        .flatMap((p) => p.content)
-        .map((f) => ({
-            id: f.id,
-            image: f.imageUrl,
-            shareId: f.shareId,
-        }));
-    const myLikedStickers = [
-        { id: 's1', image: '⭐', isSticker: true },
-        { id: 's2', image: '💖', isSticker: true },
-        { id: 's3', image: '🔥', isSticker: true },
-    ];
+    const myLikedFrames = likedFramesContent.map((f) => ({
+        id: f.id,
+        image: f.imageUrl,
+        shareId: f.shareId,
+    }));
+
+    const myLikedStickers = likedAssetsContent.map((a) => ({
+        id: a.id,
+        image: a.imageUrl,
+        isSticker: true as const,
+    }));
 
     const displayItems =
         activeTab === 'photos'
@@ -300,6 +280,14 @@ export default function MyPageView({
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                         <p className="text-sm font-bold">좋아요한 프레임을 불러오지 못했어요</p>
                     </div>
+                ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                        <p className="text-sm font-bold">불러오는 중...</p>
+                    </div>
+                ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                        <p className="text-sm font-bold">좋아요한 스티커를 불러오지 못했어요</p>
+                    </div>
                 ) : (
                     <AnimatePresence mode="wait">
                         <motion.div
@@ -328,8 +316,13 @@ export default function MyPageView({
                                         )}
                                     >
                                         {item.isSticker ? (
-                                            <div className="w-full h-full bg-surface flex items-center justify-center text-4xl">
-                                                {item.image}
+                                            <div className="w-full h-full bg-surface flex items-center justify-center p-2">
+                                                <img
+                                                    src={item.image}
+                                                    alt="sticker"
+                                                    className="w-full h-full object-contain"
+                                                    referrerPolicy="no-referrer"
+                                                />
                                             </div>
                                         ) : (
                                             <img
@@ -361,12 +354,12 @@ export default function MyPageView({
                                 </div>
                             )}
 
-                            {activeTab === 'frames' && hasNextPage && (
+                            {activeTab === 'frames' && hasNextFramesPage && (
                                 <div
                                     ref={sentinelRef}
                                     className="col-span-full flex items-center justify-center py-6"
                                 >
-                                    {isFetchingNextPage ? (
+                                    {isFetchingNextFramesPage ? (
                                         <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
                                     ) : null}
                                 </div>
@@ -404,6 +397,31 @@ export default function MyPageView({
                                         className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
                                     >
                                         {isFetchingNextLikedFramesPage ? '다시 시도 중...' : '다시 시도'}
+                                    </button>
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'stickers' && hasNextLikedAssetsPage && !isMyLikedAssetsError && (
+                                <div
+                                    ref={sentinelRef}
+                                    className="col-span-full flex items-center justify-center py-6"
+                                >
+                                    {isFetchingNextLikedAssetsPage ? (
+                                        <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
+                                    ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length > 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
+                                    <p className="text-sm font-bold">다음 스티커를 불러오지 못했어요</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextLikedAssetsPage()}
+                                        disabled={isFetchingNextLikedAssetsPage}
+                                        className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
+                                    >
+                                        {isFetchingNextLikedAssetsPage ? '다시 시도 중...' : '다시 시도'}
                                     </button>
                                 </div>
                             )}
