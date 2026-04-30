@@ -151,6 +151,7 @@ export type FrameCreateRequest = {
   description?: string;
   imageUrl: string;
   recipeJson: string;
+  price?: number;
   isPublic: PublicStatus;
   categoryIds?: number[];
 };
@@ -160,6 +161,7 @@ export type FrameUpdateRequest = {
   description?: string;
   imageUrl?: string;
   recipeJson?: string;
+  price?: number;
   isPublic?: PublicStatus;
   categoryIds?: number[];
 };
