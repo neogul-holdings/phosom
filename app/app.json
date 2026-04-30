@@ -49,7 +49,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "프레임에 이미지를 넣으려면 갤러리 접근이 필요해요."
+          "photosPermission": "프레임에 이미지를 넣으려면 갤러리 접근이 필요해요.",
+          "microphonePermission": false
         }
       ],
       [
@@ -57,7 +58,8 @@
         {
           "photosPermission": "촬영한 사진을 저장할 수 있도록 갤러리 접근 권한이 필요해요.",
           "savePhotosPermission": "촬영한 사진을 저장할 수 있도록 허용해주세요.",
-          "isAccessMediaLocationEnabled": false
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
         }
       ],
       "expo-asset",
