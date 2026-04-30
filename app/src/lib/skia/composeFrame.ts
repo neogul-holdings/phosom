@@ -45,6 +45,19 @@ function ensureCompositesDir() {
   if (!dir.exists) dir.create({ intermediates: true });
 }
 
+/**
+ * Local timestamp formatted for filenames: YYYY-MM-DD-HHmmss. Used as the
+ * gallery-visible filename suffix so saved composites read cleanly when
+ * sorted alphabetically.
+ */
+function formatTimestamp(d: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
+  );
+}
+
 function resolveFontFamilies(family: string | undefined): string[] {
   if (!family || family === 'System') {
     return Platform.OS === 'ios' ? ['Helvetica Neue', 'Helvetica'] : ['sans-serif'];
@@ -269,10 +282,13 @@ export async function composeFrame(
 
   surface.flush();
   const snapshot = surface.makeImageSnapshot();
-  const bytes = snapshot.encodeToBytes(ImageFormat.PNG, 100);
+  // JPEG (q=95) keeps file size in the 2-3MB range and lands the asset in
+  // DCIM/ on Android's MediaStore (PNG would route to Pictures/). Source
+  // camera photos are already JPEG so there is effectively no quality loss.
+  const bytes = snapshot.encodeToBytes(ImageFormat.JPEG, 95);
 
   ensureCompositesDir();
-  const outPath = `${COMPOSITES_DIR}composite-${Date.now()}.png`;
+  const outPath = `${COMPOSITES_DIR}Phosom-${formatTimestamp()}.jpg`;
   const outFile = new File(outPath);
   if (outFile.exists) outFile.delete();
   outFile.create();

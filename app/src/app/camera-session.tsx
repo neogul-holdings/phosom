@@ -98,7 +98,7 @@ export default function CameraSession() {
         presetName: preset.meta.name,
       });
       const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.granted) await MediaLibrary.saveToLibraryAsync(uri);
+      if (perm.granted) await saveToPhosomAlbum(uri);
       router.replace('/(tabs)/mypage');
     } catch (e) {
       console.warn('save composite failed', e);
@@ -173,6 +173,25 @@ export default function CameraSession() {
       />
     </View>
   );
+}
+
+const PHOSOM_ALBUM = 'Phosom';
+
+/**
+ * Save a composite into the gallery's `Phosom` album so saved photos land at
+ * `DCIM/Phosom/` instead of the gallery root. createAssetAsync first imports
+ * the file at DCIM/, then addAssetsToAlbumAsync moves it (copy=false) into
+ * the album. If the album doesn't exist yet, createAlbumAsync makes it and
+ * uses the asset as the seed.
+ */
+async function saveToPhosomAlbum(fileUri: string): Promise<void> {
+  const asset = await MediaLibrary.createAssetAsync(fileUri);
+  const album = await MediaLibrary.getAlbumAsync(PHOSOM_ALBUM);
+  if (album) {
+    await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+  } else {
+    await MediaLibrary.createAlbumAsync(PHOSOM_ALBUM, asset, false);
+  }
 }
 
 function FrameFitter({ render }: { render: (w: number, h: number) => React.ReactNode }) {
