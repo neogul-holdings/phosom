@@ -31,6 +31,25 @@ export function usePresetHistory(initial: Preset) {
     });
   }, []);
 
+  // Update without recording a history entry. Used for in-flight edits
+  // (e.g. inline text typing) where many small updates should collapse
+  // into a single undo step. The caller is responsible for calling
+  // setPreset once at the start of the edit session to anchor history.
+  const replacePreset = useCallback((updater: Updater) => {
+    setPresetRaw((prev) => {
+      const next = typeof updater === 'function' ? (updater as (p: Preset) => Preset)(prev) : updater;
+      return next;
+    });
+  }, []);
+
+  // Snapshot the current preset to the undo stack without changing state.
+  // Use this to anchor the start of a batched edit session (e.g. inline
+  // text typing) so the entire session collapses into a single undo step.
+  const pushHistory = useCallback(() => {
+    setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), currentRef.current]);
+    setFuture([]);
+  }, []);
+
   const undo = useCallback(() => {
     setPast((p) => {
       if (p.length === 0) return p;
@@ -54,6 +73,8 @@ export function usePresetHistory(initial: Preset) {
   return {
     preset,
     setPreset,
+    replacePreset,
+    pushHistory,
     undo,
     redo,
     canUndo: past.length > 0,

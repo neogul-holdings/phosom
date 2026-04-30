@@ -34,6 +34,8 @@ type Props = {
   selected?: boolean;
   locked?: boolean;
   onSelect?: () => void;
+  /** Tapping a selected element invokes this; non-selected taps select first. */
+  onEnterEdit?: () => void;
   onChange?: (t: EditableTransform) => void;
   children: React.ReactNode;
 };
@@ -43,6 +45,7 @@ export function EditableElement({
   selected = false,
   locked = false,
   onSelect,
+  onEnterEdit,
   onChange,
   children,
 }: Props) {
@@ -86,7 +89,11 @@ export function EditableElement({
             { transform: [{ rotate: `${transform.rotation}deg` }] },
           ]}>
           <Pressable
-            onPress={() => !locked && onSelect?.()}
+            onPress={() => {
+              if (locked) return;
+              if (selected && onEnterEdit) onEnterEdit();
+              else onSelect?.();
+            }}
             style={StyleSheet.absoluteFill}>
             {children}
             {selected && <SelectionFrame />}
