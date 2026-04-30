@@ -8,6 +8,7 @@
     "scheme": "phosom",
     "userInterfaceStyle": "light",
     "android": {
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#fdfbf3",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
