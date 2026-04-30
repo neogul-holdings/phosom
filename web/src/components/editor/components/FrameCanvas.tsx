@@ -20,14 +20,17 @@ export default function FrameCanvas({
     <div
       className={cn(
         "flex-1 relative flex items-center justify-center overflow-hidden",
-        deviceOrientation === "landscape" ? "p-12" : "p-6"
+        deviceOrientation === "landscape" ? "p-4" : "p-2"
       )}
       style={{ touchAction: isDrawing ? "none" : "auto" }}
       onClick={onCanvasClick}
     >
       <div
-        className="relative shadow-[0_20px_50px_rgba(0,0,0,0.2)] bg-white transition-all duration-500"
-        style={{ width: canvasSize.width, height: canvasSize.height }}
+        className="relative shadow-[0_30px_60px_-12px_rgba(0,0,0,0.3)] bg-white transition-all duration-500 ease-out"
+        style={{ 
+          width: canvasSize.width, 
+          height: canvasSize.height,
+        }}
       >
         <canvas ref={canvasRef} />
       </div>

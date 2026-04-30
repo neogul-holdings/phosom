@@ -81,20 +81,23 @@ export function useFabricCanvas({
     if (!canvasRef.current || !containerRef.current) return;
 
     const isLandscape = deviceOrientation === "landscape";
-    const padding = isLandscape ? 60 : 40;
+    const padding = isLandscape ? 30 : 20; // 패널 여백 축소
     const headerHeight = isLandscape ? 0 : 64;
-    const footerHeight = isLandscape ? 0 : 320;
-    const activeMenuWidth = isLandscape ? 480 : 0;
+    const footerHeight = isLandscape ? 0 : 120; // 하단 네비 높이 고려 (기존 320은 너무 큼)
+    const activeMenuWidth = isLandscape ? 420 : 0;
 
     const availableWidth = containerRef.current.clientWidth - activeMenuWidth - padding * 2;
     const availableHeight = window.innerHeight - headerHeight - footerHeight - padding * 2;
 
     const ratio = frameType.ratio;
-    let displayWidth = Math.min(availableWidth, frameType.id === "classic-4" ? 240 : 380);
+    
+    // 화면 너비의 90%를 목표로 하되 가용 너비를 넘지 않음
+    let displayWidth = availableWidth * 0.95; 
     let displayHeight = displayWidth * ratio;
 
+    // 만약 계산된 높이가 가용 높이를 초과하면 높이에 맞춤
     if (displayHeight > availableHeight) {
-      displayHeight = availableHeight;
+      displayHeight = availableHeight * 0.95;
       displayWidth = displayHeight / ratio;
     }
 
