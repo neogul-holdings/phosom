@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect } from 'react';
+import type { RefObject } from 'react';
 
 export type UseInfiniteScrollSentinelOptions = {
   ref: RefObject<HTMLElement | null>;
