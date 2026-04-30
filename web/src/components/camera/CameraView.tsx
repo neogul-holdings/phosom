@@ -6,7 +6,7 @@ import React, {
   useCallback,
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Camera, ExternalLink } from "lucide-react";
+import { Camera, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,7 @@ import { FRAME_TYPES, SCENES } from "./constants";
 import { useCamera } from "./hooks/useCamera";
 import { useCapture } from "./hooks/useCapture";
 import { useSegmentation } from "./hooks/useSegmentation";
+import { getSlotRect } from "./utils/slotUtils";
 
 import { TopControls } from "./ui/TopControls";
 import { CaptureButtonControls } from "./ui/CaptureButtonControls";
@@ -79,9 +80,12 @@ export default function CameraView({
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const isLandscapeUI = isFrameLandscape && deviceOrientation === "landscape";
+  const isLandscapeUI = deviceOrientation === "landscape";
 
-  // 활성 슬롯 계산 로직
+  // 거울 모드 상태 일원화
+  const [timer, setTimer] = useState<number>(0); // 0(Off), 2, 5, 10 (초)
+  const isMirror = cameraFacing === "user";
+
   const {
     shots,
     pendingShot,
@@ -98,48 +102,30 @@ export default function CameraView({
   } = useCapture({
     selectedFrameType,
     frameData,
-    cameraFacing,
+    isMirror,
     isNukkiMode,
-    segmentationReady: true, // will be updated
+    segmentationReady: true,
     virtualCanvasRef,
     sourceVideoRef,
-    activeSlot: null, // will be updated below
+    timerDuration: timer,
   });
 
-  const activeSlot = useMemo(() => {
-    if (!selectedFrameType) return null;
-    const hasSlotData = selectedFrameType.slotData && selectedFrameType.slotData.length > 0;
-    const totalSlots = hasSlotData ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
-    const index = shots.length;
 
-    if (index >= totalSlots) return null;
-
-    if (hasSlotData) return selectedFrameType.slotData[index];
-
-    const slots = Math.max(1, selectedFrameType.slots);
-    const px = selectedFrameType.paddingX ?? 0;
-    const py = selectedFrameType.paddingY ?? 0;
-    const gap = selectedFrameType.gap ?? 0;
-    const footer = selectedFrameType.footer ?? 0;
-
-    const slotHeight = (1 - py - footer - (slots - 1) * gap) / slots;
-    const slotWidth = 1 - 2 * px;
-
-    return {
-      left: 0.5,
-      top: py + index * (slotHeight + gap) + slotHeight / 2,
-      width: slotWidth,
-      height: slotHeight,
-      isDefault: true,
-    };
-  }, [selectedFrameType, shots.length]);
 
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {
     if (frameData) {
       setFrameOverlay(frameData.url); // ERD의 image_url
       
-      const customType = { ...frameData.type }; // ERD의 recipe_json
+      let customType = frameData.type;
+      if (typeof customType === "string") {
+        try {
+          customType = JSON.parse(customType);
+        } catch (e) {
+          console.error("Failed to parse frameData.type:", e);
+        }
+      }
+      customType = { ...customType }; // 불변성 유지
       
       // PRESET_DSL 규격인 경우 (operations 배열이 존재함)
       if (customType.operations) {
@@ -168,7 +154,8 @@ export default function CameraView({
       else if (customType.slotData) {
         customType.slots = customType.slotData.length;
       } else {
-        customType.slots = customType.slots || 1;
+        customType.slots = customType.slots || 4; // 기본 4컷 기준
+        customType.ratio = customType.ratio || 1.4; // 기본 비율
       }
       
       setSelectedFrameType(customType);
@@ -331,6 +318,11 @@ export default function CameraView({
         const isCustom = !!selectedFrameType.slotData;
         const totalSlots = isCustom ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
 
+        const totalW = selectedFrameType.canvasSize?.width || 1080;
+        const totalH = selectedFrameType.canvasSize?.height || Math.round(1080 * (selectedFrameType.ratio || 1.4));
+        const scaleX = outputWidth / totalW;
+        const scaleY = outputHeight / totalH;
+
         for (let i = 0; i < totalSlots; i++) {
           const shotDataURL = shots[i];
           if (!shotDataURL) continue;
@@ -339,91 +331,53 @@ export default function CameraView({
           img.src = shotDataURL;
           await new Promise((resolve) => (img.onload = resolve));
 
-          if (isCustom && selectedFrameType.slotData?.[i] && selectedFrameType.canvasSize) {
-            const slot = selectedFrameType.slotData[i];
-            const scaleX = outputWidth / selectedFrameType.canvasSize.width;
-            const scaleY = outputHeight / selectedFrameType.canvasSize.height;
+          const slotRect = getSlotRect(selectedFrameType, i);
+          if (!slotRect) continue;
 
-            ctx.save();
-            ctx.translate(slot.left * scaleX, slot.top * scaleY);
-            ctx.rotate(((slot.angle || 0) * Math.PI) / 180);
+          ctx.save();
+          ctx.translate(slotRect.centerX * scaleX, slotRect.centerY * scaleY);
+          ctx.rotate((slotRect.angle * Math.PI) / 180);
 
-            const w = slot.width * scaleX;
-            const h = slot.height * scaleY;
-            const x = -w / 2;
-            const y = -h / 2;
+          const w = slotRect.width * scaleX;
+          const h = slotRect.height * scaleY;
+          const x = -w / 2;
+          const y = -h / 2;
 
-            ctx.beginPath();
-            if (slot.rx > 0) {
-              const r = Math.min(slot.rx * scaleX, w / 2, h / 2);
-              if (ctx.roundRect) {
-                ctx.roundRect(x, y, w, h, r);
-              } else {
-                ctx.moveTo(x + r, y);
-                ctx.arcTo(x + w, y, x + w, y + h, r);
-                ctx.arcTo(x + w, y + h, x, y + h, r);
-                ctx.arcTo(x, y + h, x, y, r);
-                ctx.arcTo(x, y, x + w, y, r);
-                ctx.closePath();
-              }
+          // Clip for border radius (rx)
+          ctx.beginPath();
+          if (slotRect.rx > 0) {
+            const r = Math.min(slotRect.rx * scaleX, w / 2, h / 2);
+            if (ctx.roundRect) {
+              ctx.roundRect(x, y, w, h, r);
             } else {
               ctx.rect(x, y, w, h);
             }
-            ctx.clip();
-
-            const imgRatio = img.width / img.height;
-            const slotRatio = w / h;
-            let sx, sy, sw, sh;
-            if (imgRatio > slotRatio) {
-              sh = img.height;
-              sw = img.height * slotRatio;
-              sx = (img.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = img.width;
-              sh = img.width / slotRatio;
-              sx = 0;
-              sy = (img.height - sh) / 2;
-            }
-
-            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-            ctx.restore();
-          } else if (!isCustom) {
-            const slots = Math.max(1, selectedFrameType.slots);
-            const px = selectedFrameType.paddingX ?? 0.06;
-            const py = selectedFrameType.paddingY ?? 0.06;
-            const gap = selectedFrameType.gap ?? 0.06;
-            const footer = selectedFrameType.footer ?? 0.15;
-
-            const slotWidth = outputWidth * (1 - 2 * px);
-            const slotHeight = (outputHeight * (1 - py - footer - (slots - 1) * gap)) / slots;
-
-            const imgRatio = img.width / img.height;
-            const slotRatio = slotWidth / slotHeight;
-            let sx, sy, sw, sh;
-            if (imgRatio > slotRatio) {
-              sh = img.height;
-              sw = img.height * slotRatio;
-              sx = (img.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = img.width;
-              sh = img.width / slotRatio;
-              sx = 0;
-              sy = (img.height - sh) / 2;
-            }
-
-            ctx.drawImage(
-              img,
-              sx, sy, sw, sh,
-              outputWidth * px,
-              outputHeight * (py + i * (slotHeight / outputHeight + gap)),
-              slotWidth,
-              slotHeight,
-            );
+          } else {
+            ctx.rect(x, y, w, h);
           }
+          ctx.clip();
+
+          // Draw image with object-cover logic
+          const imgRatio = img.width / img.height;
+          const slotRatio = w / h;
+          let sx, sy, sw, sh;
+          if (imgRatio > slotRatio) {
+            sh = img.height;
+            sw = img.height * slotRatio;
+            sx = (img.width - sw) / 2;
+            sy = 0;
+          } else {
+            sw = img.width;
+            sh = img.width / slotRatio;
+            sx = 0;
+            sy = (img.height - sh) / 2;
+          }
+
+          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+          ctx.restore();
         }
 
+        // 4. Draw Overlay or Frame Lines
         if (frameOverlay) {
           const frameImg = new Image();
           if (frameOverlay && !frameOverlay.startsWith("data:")) {
@@ -433,24 +387,19 @@ export default function CameraView({
           await new Promise((resolve) => (frameImg.onload = resolve));
           ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
         } else if (!isCustom && !selectedFrameType.id.startsWith("none")) {
+          // Default frame lines if no image
           ctx.strokeStyle = "#E5E5E5";
           ctx.lineWidth = 2;
-          const slots = Math.max(1, selectedFrameType.slots);
-          const px = selectedFrameType.paddingX ?? 0.06;
-          const py = selectedFrameType.paddingY ?? 0.06;
-          const gap = selectedFrameType.gap ?? 0.06;
-          const footer = selectedFrameType.footer ?? 0.15;
-
-          const slotWidth = outputWidth * (1 - 2 * px);
-          const slotHeight = (outputHeight * (1 - py - footer - (slots - 1) * gap)) / slots;
-
-          for (let i = 0; i < selectedFrameType.slots; i++) {
-            ctx.strokeRect(
-              outputWidth * px,
-              outputHeight * (py + i * (slotHeight / outputHeight + gap)),
-              slotWidth,
-              slotHeight,
-            );
+          for (let i = 0; i < totalSlots; i++) {
+            const slotRect = getSlotRect(selectedFrameType, i);
+            if (slotRect) {
+              ctx.strokeRect(
+                (slotRect.centerX - slotRect.width / 2) * scaleX,
+                (slotRect.centerY - slotRect.height / 2) * scaleY,
+                slotRect.width * scaleX,
+                slotRect.height * scaleY,
+              );
+            }
           }
         }
       };
@@ -511,12 +460,7 @@ export default function CameraView({
         )}
       </AnimatePresence>
 
-      <TopControls
-        onBack={onBack}
-        isNukkiMode={isNukkiMode}
-        setIsNukkiMode={setIsNukkiMode}
-        toggleCamera={toggleCamera}
-      />
+
 
       {isNukkiMode && !frameOverlay && (
         <div className="absolute top-24 left-0 right-0 z-50 pointer-events-none flex flex-col gap-4 px-6">
@@ -555,7 +499,7 @@ export default function CameraView({
       )}
 
       {/* Camera Preview Area */}
-      <div className="absolute inset-0 z-0 bg-raccoon-dark flex items-center justify-center overflow-hidden">
+      <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
         {!stream && !cameraError && (
           <div className="flex flex-col items-center gap-4 animate-pulse">
             <div className="w-16 h-16 rounded-full border-4 border-t-cotton-pink border-white/20 animate-spin" />
@@ -563,32 +507,43 @@ export default function CameraView({
           </div>
         )}
 
-        {stream && !selectedFrameType && (
-          <div className="absolute inset-0 z-0 bg-raccoon-dark flex items-center justify-center overflow-hidden">
-            {isNukkiMode ? (
-              <div className="w-full h-full">
+        {stream && (
+          <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
+            {/* 촬영 영역 (중앙 집중식 구조) */}
+            <div 
+              className="relative flex items-center justify-center overflow-hidden shadow-2xl"
+              style={{
+                aspectRatio: (() => {
+                  const type = selectedFrameType || { ratio: 1.4, slots: 4 };
+                  const rect = getSlotRect(type, 0);
+                  const r = rect ? rect.width / rect.height : (1 / (type.ratio || 1.4));
+                  return `${r}`;
+                })(),
+                width: "auto",
+                height: "auto",
+                maxWidth: "100%",
+                maxHeight: "100%",
+              }}
+            >
+              {/* 실제 카메라 피드 */}
+              {isNukkiMode ? (
                 <NukkiPreview virtualCanvasRef={virtualCanvasRef} isFull={true} />
-              </div>
-            ) : (
-              <video
-                ref={(el) => {
-                  if (el && stream) {
-                    if (el.srcObject !== stream) el.srcObject = stream;
-                    el.play().catch((e) => {
-                      if (e.name !== "AbortError") console.error("Background video play error:", e);
-                    });
-                  }
-                }}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-                style={{
-                  transform: cameraFacing === "user" ? "scaleX(-1)" : "none",
-                  filter: "brightness(1.1) contrast(1.05)",
-                }}
-              />
-            )}
+              ) : (
+                <video
+                  ref={(el) => {
+                    if (el && stream) {
+                      if (el.srcObject !== stream) el.srcObject = stream;
+                      el.play().catch((e) => {
+                        if (e.name !== "AbortError") console.error("Video play error:", e);
+                      });
+                    }
+                  }}
+                  autoPlay playsInline muted
+                  className="w-full h-full object-cover"
+                  style={{ transform: isMirror ? "scaleX(-1)" : "none" }}
+                />
+              )}
+            </div>
           </div>
         )}
 
@@ -622,19 +577,32 @@ export default function CameraView({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center overflow-hidden"
+            className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center overflow-hidden bg-black"
           >
             <div
               ref={frameContainerRef}
-              className={cn("relative shadow-2xl overflow-hidden max-w-full max-h-full")}
+              className={cn("relative shadow-2xl overflow-hidden")}
               style={{
-                aspectRatio: selectedFrameType.canvasSize
-                  ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-                  : selectedFrameType.ratio
-                    ? `1 / ${selectedFrameType.ratio}`
-                    : "1 / 1.4",
-                width: isFrameLandscape ? "100%" : "auto",
-                height: isFrameLandscape ? "auto" : "100%",
+                aspectRatio: (() => {
+                  if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
+                  return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
+                })(),
+                width: (() => {
+                  const r = selectedFrameType.canvasSize 
+                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                    : (1 / (selectedFrameType.ratio || 1.4));
+                  const screenR = window.innerWidth / window.innerHeight;
+                  return r < screenR ? "auto" : "100%";
+                })(),
+                height: (() => {
+                  const r = selectedFrameType.canvasSize 
+                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                    : (1 / (selectedFrameType.ratio || 1.4));
+                  const screenR = window.innerWidth / window.innerHeight;
+                  return r > screenR ? "auto" : "100%";
+                })(),
+                maxWidth: "100%",
+                maxHeight: "100%",
                 backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               }}
             >
@@ -675,7 +643,7 @@ export default function CameraView({
                           <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
                             <SlotVideo
                               stream={stream}
-                              isMirror={cameraFacing === "user"}
+                              isMirror={isMirror}
                               isNukkiMode={isNukkiMode}
                               virtualCanvasRef={virtualCanvasRef}
                               slot={slot}
@@ -723,7 +691,7 @@ export default function CameraView({
                             <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
                               <SlotVideo
                                 stream={stream}
-                                isMirror={cameraFacing === "user"}
+                                isMirror={isMirror}
                                 isNukkiMode={isNukkiMode}
                                 virtualCanvasRef={virtualCanvasRef}
                                 slot={{ left: 0.5, top: py + i * (slotHeight + gap) + slotHeight / 2, width: 1 - 2 * px, height: slotHeight, isDefault: true }}
@@ -751,13 +719,27 @@ export default function CameraView({
         )}
       </AnimatePresence>
 
+      {/* UI Controls */}
+      <TopControls
+        onBack={onBack}
+        isNukkiMode={isNukkiMode}
+        setIsNukkiMode={setIsNukkiMode}
+        toggleCamera={toggleCamera}
+        deviceOrientation={deviceOrientation}
+        isLandscapeUI={isLandscapeUI}
+        timer={timer}
+        setTimer={setTimer}
+      />
+
       <CaptureButtonControls
         isLandscapeUI={isLandscapeUI}
+        deviceOrientation={deviceOrientation}
         onBack={onBack}
         handleCaptureClick={handleCaptureClick}
         isDisabled={(selectedFrameType && shots.length >= (selectedFrameType.slots || 1))}
         countdown={countdown}
         needsLandscape={needsLandscape}
+        timerDuration={timer}
       />
 
 
@@ -783,6 +765,21 @@ export default function CameraView({
         resetCapture={resetCapture}
         setIsSaved={setIsSaved}
       />
+
+      {/* 가로 모드 유도 오버레이 */}
+      {needsLandscape && (
+        <div className="absolute inset-0 bg-black/90 z-[100] flex flex-col items-center justify-center p-8 text-center backdrop-blur-md">
+          <motion.div
+            animate={{ rotate: [0, 90, 0] }}
+            transition={{ duration: 2, repeat: Infinity }}
+            className="text-cotton-pink mb-6"
+          >
+            <RefreshCw size={64} />
+          </motion.div>
+          <h2 className="text-2xl font-black text-white mb-4">가로로 돌려주세요!</h2>
+          <p className="text-gray-400 font-medium">이 프레임은 가로 모드에서만<br/>촬영할 수 있습니다.</p>
+        </div>
+      )}
     </div>
   );
 }

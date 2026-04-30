@@ -20,10 +20,13 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
         : false
     : false;
 
-  const isMobile = typeof window !== "undefined" && window.innerWidth <= 768;
+  const isMobile = typeof window !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   const isPortrait =
     typeof window !== "undefined" && window.innerHeight > window.innerWidth;
-  const needsLandscape = isFrameLandscape && isMobile && isPortrait;
+  
+  // 기기를 돌리지 않아도 가로 프레임이면 UI는 가로로 보여줄 것이므로, 
+  // 화면을 가리는 강제 오버레이(needsLandscape)는 이제 사용하지 않습니다.
+  const needsLandscape = false; 
 
   const startCamera = useCallback(async () => {
     try {

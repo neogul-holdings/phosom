@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
+import { getSlotRect } from "../utils/slotUtils";
 
 interface ShotReviewOverlayProps {
   pendingShot: string | null;
@@ -35,11 +36,28 @@ export function ShotReviewOverlay({
       >
         <div className="flex-1 w-full flex items-center justify-center py-10">
           <div
-            className="relative shadow-2xl overflow-hidden max-w-full max-h-[65vh] rounded-lg"
+            className="relative shadow-2xl overflow-hidden flex items-center justify-center rounded-lg"
             style={{
-              aspectRatio: `1 / ${selectedFrameType.ratio || 1}`,
-              width: isFrameLandscape ? "100%" : "auto",
-              height: isFrameLandscape ? "auto" : "100%",
+              aspectRatio: (() => {
+                if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
+                return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
+              })(),
+              width: (() => {
+                const r = selectedFrameType.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r < screenR ? "auto" : "100%";
+              })(),
+              height: (() => {
+                const r = selectedFrameType.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r > screenR ? "auto" : "100%";
+              })(),
+              maxWidth: "95vw",
+              maxHeight: "70vh",
               backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               ...(frameData?.backgroundImage
                 ? {
@@ -52,107 +70,62 @@ export function ShotReviewOverlay({
           >
             {/* Show current shot in its correct slot */}
             <div className="absolute inset-0 z-10 overflow-hidden rounded-lg">
-              {selectedFrameType.slotData ? (
-                selectedFrameType.slotData.map((slot: any, i: number) => {
-                  const currentSlotIndex = shots.length;
-                  const shotIndexForSlot = i;
+              {Array.from({
+                length:
+                  selectedFrameType.slotData && selectedFrameType.slotData.length > 0
+                    ? selectedFrameType.slotData.length
+                    : Math.max(1, selectedFrameType.slots),
+              }).map((_, i) => {
+                const slotRect = getSlotRect(selectedFrameType, i);
+                if (!slotRect) return null;
 
-                  const left =
-                    (slot.left / (selectedFrameType.canvasSize?.width || 1080)) * 100;
-                  const top =
-                    (slot.top / (selectedFrameType.canvasSize?.height || 1080)) * 100;
-                  const width =
-                    (slot.width / (selectedFrameType.canvasSize?.width || 1080)) * 100;
-                  const height =
-                    (slot.height / (selectedFrameType.canvasSize?.height || 1080)) *
-                    100;
+                const totalW = selectedFrameType.canvasSize?.width || 1080;
+                const totalH =
+                  selectedFrameType.canvasSize?.height ||
+                  Math.round(1080 * (selectedFrameType.ratio || 1.4));
 
-                  return (
-                    <div
-                      key={i}
-                      className="absolute overflow-hidden"
-                      style={{
-                        left: `${left}%`,
-                        top: `${top}%`,
-                        width: `${width}%`,
-                        height: `${height}%`,
-                        transform: `translate(-50%, -50%) rotate(${slot.angle || 0}deg)`,
-                        borderRadius:
-                          slot.rx > 4 || slot.rx > slot.width / 4
-                            ? "9999px"
-                            : "4px",
-                      }}
-                    >
-                      {shots[shotIndexForSlot] && (
-                        <img
-                          src={shots[shotIndexForSlot]}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                      {currentSlotIndex === i && pendingShot && (
-                        <img
-                          src={pendingShot}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="absolute inset-0">
-                  {Array.from({
-                    length: Math.max(1, selectedFrameType.slots),
-                  }).map((_, i) => {
-                    const totalSlots = Math.max(1, selectedFrameType.slots);
-                    const shotIndexForSlot = i;
+                const left = (slotRect.centerX / totalW) * 100;
+                const top = (slotRect.centerY / totalH) * 100;
+                const width = (slotRect.width / totalW) * 100;
+                const height = (slotRect.height / totalH) * 100;
 
-                    const px = selectedFrameType.paddingX ?? 0.06;
-                    const py = selectedFrameType.paddingY ?? 0.06;
-                    const gap = selectedFrameType.gap ?? 0.06;
-                    const footer = selectedFrameType.footer ?? 0.15;
-                    const slotHeight =
-                      (1 - py - footer - (totalSlots - 1) * gap) / totalSlots;
+                const currentSlotIndex = shots.length;
+                const shotIndexForSlot = i;
 
-                    const left = 50;
-                    const top =
-                      (py + i * (slotHeight + gap) + slotHeight / 2) * 100;
-                    const width = (1 - 2 * px) * 100;
-                    const height = slotHeight * 100;
-
-                    return (
-                      <div
-                        key={i}
-                        className="absolute overflow-hidden"
-                        style={{
-                          left: `${left}%`,
-                          top: `${top}%`,
-                          width: `${width}%`,
-                          height: `${height}%`,
-                          transform: "translate(-50%, -50%)",
-                          borderRadius:
-                            selectedFrameType.category === "polaroid" ||
+                return (
+                  <div
+                    key={i}
+                    className="absolute overflow-hidden"
+                    style={{
+                      left: `${left}%`,
+                      top: `${top}%`,
+                      width: `${width}%`,
+                      height: `${height}%`,
+                      transform: `translate(-50%, -50%) rotate(${slotRect.angle || 0}deg)`,
+                      borderRadius:
+                        slotRect.rx > 4 || slotRect.rx > slotRect.width / 4
+                          ? "9999px"
+                          : selectedFrameType.category === "polaroid" ||
                             selectedFrameType.category === "none"
-                              ? "0"
-                              : "4px",
-                        }}
-                      >
-                        {shots[shotIndexForSlot] && (
-                          <img
-                            src={shots[shotIndexForSlot]}
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                        {shots.length === i && pendingShot && (
-                          <img
-                            src={pendingShot}
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                            ? "0"
+                            : "4px",
+                    }}
+                  >
+                    {shots[shotIndexForSlot] && (
+                      <img
+                        src={shots[shotIndexForSlot]}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                    {currentSlotIndex === i && pendingShot && (
+                      <img
+                        src={pendingShot}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Background Frame Review on top of shots */}

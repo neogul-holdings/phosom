@@ -33,30 +33,40 @@ export function FinalResultOverlay({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/95 z-[100] flex flex-col items-center justify-center p-6"
+        className="absolute inset-0 bg-black z-[100] flex flex-col items-center justify-center p-6"
       >
-        <div className="flex-1 w-full overflow-y-auto flex flex-col items-center py-8">
-          <h2 className="text-white text-2xl font-bold mb-6 font-jua tracking-wider">
+        <div className="flex-1 w-full flex flex-col items-center justify-center min-h-0">
+          <h2 className="text-white text-xl font-bold mb-4 font-jua tracking-wider shrink-0">
             인생네컷 완성! ✨
           </h2>
           <div
-            className={cn(
-              "bg-white p-3 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] w-full transform rotate-1 transition-all",
-              isFrameLandscape ? "max-w-[600px]" : "max-w-[300px]",
-            )}
+            className="bg-white p-2 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all flex items-center justify-center overflow-hidden"
+            style={{
+              aspectRatio: (() => {
+                if (selectedFrameType?.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
+                return selectedFrameType?.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
+              })(),
+              width: (() => {
+                const r = selectedFrameType?.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType?.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r < screenR ? "auto" : "100%";
+              })(),
+              height: (() => {
+                const r = selectedFrameType?.canvasSize 
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                  : (1 / (selectedFrameType?.ratio || 1.4));
+                const screenR = window.innerWidth / window.innerHeight;
+                return r > screenR ? "auto" : "100%";
+              })(),
+              maxWidth: "95vw",
+              maxHeight: "70vh",
+            }}
           >
             <canvas
               ref={resultCanvasRef}
-              className="rounded-xl shadow-inner bg-gray-50"
-              style={{
-                width: "100%",
-                height: "auto",
-                aspectRatio: selectedFrameType.canvasSize
-                  ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-                  : selectedFrameType.ratio
-                    ? `1 / ${selectedFrameType.ratio}`
-                    : "1 / 1.4",
-              }}
+              className="rounded-lg shadow-inner bg-gray-50 object-contain w-full h-full"
             />
           </div>
         </div>

@@ -1,6 +1,7 @@
 package com.phosom.domain.asset.controller;
 
 import com.phosom.domain.asset.dto.AssetCreateRequest;
+import com.phosom.domain.asset.dto.AssetDetailResponse;
 import com.phosom.domain.asset.dto.AssetRemoveBgResponse;
 import com.phosom.domain.asset.dto.AssetResponse;
 import com.phosom.domain.asset.dto.AssetUpdateRequest;
@@ -83,7 +84,17 @@ public class AssetController {
         return ApiResponse.success(assetService.createAsset(authUser.userId(), request));
     }
 
-    @Operation(summary = "에셋 삭제", description = "본인 에셋만 삭제 가능하다.")
+    @Operation(summary = "에셋 상세 조회")
+    @GetMapping("/{id}")
+    public ApiResponse<AssetDetailResponse> getAsset(
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal AuthUser authUser,
+            @PathVariable Long id
+    ) {
+        return ApiResponse.success(assetService.getAssetDetail(authUser.userId(), id));
+    }
+
+    @Operation(summary = "에셋 삭제")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteAsset(
             @Parameter(hidden = true)
@@ -94,7 +105,7 @@ public class AssetController {
         return ApiResponse.success();
     }
 
-    @Operation(summary = "에셋 정보 수정", description = "본인 에셋만 수정 가능하다.")
+    @Operation(summary = "에셋 정보 수정")
     @PatchMapping("/{id}")
     public ApiResponse<AssetResponse> updateAsset(
             @Parameter(hidden = true)
