@@ -17,12 +17,9 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO"
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "package": "com.ouor.phosom"
     },
@@ -45,7 +42,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Phosom이 프레임 안에 사진을 담으려면 카메라에 접근해야 해요."
+          "cameraPermission": "Phosom이 프레임 안에 사진을 담으려면 카메라에 접근해야 해요.",
+          "recordAudioAndroid": false
         }
       ],
       [
