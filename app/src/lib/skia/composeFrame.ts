@@ -228,16 +228,21 @@ function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
 }
 
 /**
- * Render the preset to a PNG at canvas-native resolution and write it to
+ * Render the preset to a JPEG at canvas-native resolution and write it to
  * cache. Returns the file:// URI of the written image.
  *
  * @param preset Resolved preset (drawImage sources should already be file://
  *               URIs after loadPreset()).
  * @param captured Map of takeCamera op id -> captured photo URI.
+ * @param textOverrides Optional per-op text overrides applied at render
+ *               time only — never written back to the preset. Lets the
+ *               camera session swap a frame's text per-shoot (e.g. caption
+ *               of the day) without mutating the source preset file.
  */
 export async function composeFrame(
   preset: Preset,
   captured: Record<string, string>,
+  textOverrides?: Record<string, string>,
 ): Promise<string> {
   const canvasOp = getCanvas(preset);
   if (!canvasOp) throw new Error('composeFrame: preset has no createCanvas op');
@@ -270,7 +275,10 @@ export async function composeFrame(
         const image = await loadSkiaImage(uri);
         drawTakeCameraOp(skCanvas, tk, image);
       } else if (op.op === 'drawText') {
-        drawDrawTextOp(skCanvas, op as DrawTextOp);
+        const tx = op as DrawTextOp;
+        const override = textOverrides?.[tx.id];
+        const effective = override !== undefined ? { ...tx, text: override } : tx;
+        drawDrawTextOp(skCanvas, effective);
       }
     } catch (e) {
       // Skip operations that fail to load rather than aborting the whole
