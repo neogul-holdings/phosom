@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/api/client";
 import { toast } from "sonner";
 import type { ApiResponse } from "@/lib/api/types";
+import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
+import { assetsApi } from "@/lib/api/assets";
 
 interface AssetCreationModalProps {
   isOpen: boolean;
@@ -123,13 +125,68 @@ export default function AssetCreationModal({
     onClose();
   };
 
-  const handleComplete = () => {
-    if (processedImage) {
+  const handleComplete = async () => {
+    if (!processedImage) return;
+
+    // 1. 유효성 검사
+    const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : stickerVisibility === "link" ? "LINK_ONLY" : "PRIVATE";
+    
+    if (mappedStatus === "PUBLIC" && !stickerName.trim()) {
+      toast.error("전체 공개 시 에셋 제목은 필수입니다.");
+      return;
+    }
+
+    try {
+      toast.loading("에셋을 서버에 저장 중입니다...", { id: "asset-upload" });
+
+      // 2. Data URL을 Blob으로 변환 (더 안정적인 방식)
+      const res = await fetch(processedImage);
+      const blob = await res.blob();
+      const fileType = blob.type || "image/png";
+      const file = new File([blob], `asset_${Date.now()}.png`, { type: fileType });
+
+      // 3. S3 업로드를 위한 Presigned URL 발급 (Prefix: ASSETS)
+      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("ASSETS", fileType);
+      
+      console.log(`[주소 체크] 업로드용(S3): ${presignedUrl.substring(0, 50)}...`);
+      console.log(`[주소 체크] 등록용(CloudFront): ${fileUrl}`);
+
+      // 4. S3에 실제 파일 업로드 (PUT 요청) - presignedUrl 사용
+      console.log(`[Step 1] S3 창고 입고 시도: ${file.name}`);
+      await uploadToPresignedUrl(presignedUrl, file);
+      console.log("[Step 1] S3 창고 입고 성공! (200 OK)");
+
+      // 5. 에셋 등록 API 호출 - fileUrl(CloudFront) 사용
+      const assetRequest = {
+        title: stickerName || "이름 없는 에셋",
+        description: stickerDesc,
+        imageUrl: fileUrl,
+        isPublic: mappedStatus,
+      };
+      
+      // CloudFront 주소인지 최종 검증 로그
+      if (fileUrl.includes("cloudfront.net")) {
+        console.log("[검증 완료] 주소가 CloudFront 고속도로 주소(cloudfront.net)로 확인되었습니다. ✅");
+      } else {
+        console.warn("[주의] 주소가 S3 원본 주소로 보입니다. 백엔드 설정을 확인해주세요. ⚠️");
+      }
+      
+      console.log("[Step 2] DB 장부 기록 요청 (imageUrl = CloudFront 주소):", assetRequest);
+
+      const response = await assetsApi.create(assetRequest);
+      console.log("[Step 3] 최종 장부 기록 완료 (Server Response):", response);
+
+      toast.success("에셋이 안전하게 보관되었습니다!", { id: "asset-upload" });
+      
+      // 6. 성공 후 처리
       onStickerCreated(processedImage);
       if (initialAction !== "sticker-upload") {
         onAddStickerToCanvas(processedImage);
       }
       handleModalClose();
+    } catch (error: any) {
+      console.error("Asset registration failed:", error);
+      toast.error(error.message || "에셋 등록 중 오류가 발생했습니다.", { id: "asset-upload" });
     }
   };
 

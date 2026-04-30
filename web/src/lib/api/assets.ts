@@ -37,4 +37,13 @@ export const assetsApi = {
 
   remove: (id: number) =>
       unwrap(apiClient.delete<ApiResponse<null>>(`/assets/${id}`)),
+
+  create: (req: { 
+    title: string; 
+    description?: string; 
+    imageUrl: string; 
+    isPublic: string;
+    categoryIds?: number[];
+  }) =>
+      unwrap(apiClient.post<ApiResponse<AssetResponse>>('/assets', req)),
 };
