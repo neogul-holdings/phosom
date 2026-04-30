@@ -1,21 +1,17 @@
 {
   "expo": {
     "name": "Phosom",
-    "slug": "phosom-react-v2",
+    "slug": "phosom",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "phosom",
     "userInterfaceStyle": "light",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#faf3e8",
+        "backgroundColor": "#fdfbf3",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundImage": "./assets/images/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -28,7 +24,7 @@
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO"
       ],
-      "package": "com.ouor.phosomreactv2"
+      "package": "com.ouor.phosom"
     },
     "web": {
       "output": "static",
@@ -39,7 +35,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#faf3e8",
+          "backgroundColor": "#fdfbf3",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
@@ -75,6 +71,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d17ebe10-e7e3-4868-ac61-68243fa84f13"
+      }
+    },
+    "owner": "ouor"
   }
 }
