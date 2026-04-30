@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Bookmark, MoreVertical, Pencil, Settings2 } from 'lucide-react';
-import { ALL_FRAMES } from '../home/HomeView';
 import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
@@ -16,16 +15,13 @@ import { SettingsModal } from './SettingsModal';
 
 const MY_FRAMES_PAGE_SIZE = 20;
 const MY_PHOTOS_PAGE_SIZE = 20;
+const MY_LIKED_FRAMES_PAGE_SIZE = 20;
 
 export default function MyPageView({
-                                       likedFrames,
-                                       toggleLike,
                                        onUseFrame,
                                        onManageFrames,
                                        onLogout,
                                    }: {
-    likedFrames: number[];
-    toggleLike: (id: number, e?: React.MouseEvent) => void;
     onUseFrame: (frame: any) => void;
     onManageFrames?: () => void;
     onLogout?: () => void;
@@ -75,6 +71,23 @@ export default function MyPageView({
         enabled: activeTab === 'photos',
     });
 
+    const {
+        data: myLikedFramesData,
+        isLoading: isMyLikedFramesLoading,
+        isError: isMyLikedFramesError,
+        fetchNextPage: fetchNextLikedFramesPage,
+        hasNextPage: hasNextLikedFramesPage,
+        isFetchingNextPage: isFetchingNextLikedFramesPage,
+    } = useInfiniteQuery({
+        queryKey: ['users', 'me', 'likes', 'frames', { size: MY_LIKED_FRAMES_PAGE_SIZE }],
+        queryFn: ({ pageParam }) =>
+            framesApi.getLikedFrames({ page: pageParam, size: MY_LIKED_FRAMES_PAGE_SIZE }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage) =>
+            lastPage.last ? undefined : lastPage.number + 1,
+        enabled: activeTab === 'likes' && likesSubTab === 'frames',
+    });
+
     const sentinelRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -104,14 +117,30 @@ export default function MyPageView({
             observer.observe(el);
             return () => observer.disconnect();
         }
+
+        if (activeTab === 'likes' && likesSubTab === 'frames') {
+            if (!hasNextLikedFramesPage || isFetchingNextLikedFramesPage) return;
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    if (entries[0].isIntersecting) fetchNextLikedFramesPage();
+                },
+                { threshold: 0.1 },
+            );
+            observer.observe(el);
+            return () => observer.disconnect();
+        }
     }, [
         activeTab,
+        likesSubTab,
         hasNextPage,
         isFetchingNextPage,
         fetchNextPage,
         hasNextPhotosPage,
         isFetchingNextPhotosPage,
         fetchNextPhotosPage,
+        hasNextLikedFramesPage,
+        isFetchingNextLikedFramesPage,
+        fetchNextLikedFramesPage,
     ]);
 
     const profileName = me?.nickname ?? '';
@@ -133,7 +162,13 @@ export default function MyPageView({
             shareId: f.shareId,
         }));
 
-    const myLikedFrames = ALL_FRAMES.filter((f) => likedFrames.includes(f.id));
+    const myLikedFrames = (myLikedFramesData?.pages ?? [])
+        .flatMap((p) => p.content)
+        .map((f) => ({
+            id: f.id,
+            image: f.imageUrl,
+            shareId: f.shareId,
+        }));
     const myLikedStickers = [
         { id: 's1', image: '⭐', isSticker: true },
         { id: 's2', image: '💖', isSticker: true },
@@ -257,6 +292,14 @@ export default function MyPageView({
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                         <p className="text-sm font-bold">사진을 불러오지 못했어요</p>
                     </div>
+                ) : activeTab === 'likes' && likesSubTab === 'frames' && isMyLikedFramesLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-300">
+                        <p className="text-sm font-bold">불러오는 중...</p>
+                    </div>
+                ) : activeTab === 'likes' && likesSubTab === 'frames' && isMyLikedFramesError && myLikedFrames.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-gray-400">
+                        <p className="text-sm font-bold">좋아요한 프레임을 불러오지 못했어요</p>
+                    </div>
                 ) : (
                     <AnimatePresence mode="wait">
                         <motion.div
@@ -337,6 +380,31 @@ export default function MyPageView({
                                     {isFetchingNextPhotosPage ? (
                                         <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
                                     ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'frames' && hasNextLikedFramesPage && !isMyLikedFramesError && (
+                                <div
+                                    ref={sentinelRef}
+                                    className="col-span-full flex items-center justify-center py-6"
+                                >
+                                    {isFetchingNextLikedFramesPage ? (
+                                        <p className="text-xs font-bold text-gray-400">더 불러오는 중...</p>
+                                    ) : null}
+                                </div>
+                            )}
+
+                            {activeTab === 'likes' && likesSubTab === 'frames' && isMyLikedFramesError && myLikedFrames.length > 0 && (
+                                <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
+                                    <p className="text-sm font-bold">다음 프레임을 불러오지 못했어요</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => fetchNextLikedFramesPage()}
+                                        disabled={isFetchingNextLikedFramesPage}
+                                        className="px-4 py-2 rounded-full text-xs font-bold bg-cotton-pink text-white shadow-sm disabled:opacity-50"
+                                    >
+                                        {isFetchingNextLikedFramesPage ? '다시 시도 중...' : '다시 시도'}
+                                    </button>
                                 </div>
                             )}
 
