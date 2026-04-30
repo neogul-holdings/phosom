@@ -33,6 +33,7 @@ import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
+import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import {
@@ -186,6 +187,43 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   // already recorded when the edit session started.
   const activeSetter = editingId ? replacePreset : setPreset;
   const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(activeSetter);
+
+  // Wrap each text-tool setter so that picking a value from the panel also
+  // applies it to the currently selected drawText element, instead of only
+  // affecting the next "텍스트 추가" press. The opposite direction
+  // (selection → panel) is still handled by the mirror useEffect below.
+  const selectedTextId = selectedOp?.op === 'drawText' ? selectedOp.id : null;
+  const onTextColorChange = (c: string) => {
+    setTextColor(c);
+    if (selectedTextId) updateOp(selectedTextId, { color: c });
+  };
+  const onTextFontIdChange = (id: string) => {
+    setTextFontId(id);
+    const font = TEXT_FONTS.find((f) => f.id === id) ?? TEXT_FONTS[0];
+    // Kick off the lazy download for this font; RN and Skia will fall
+    // back to system glyphs until the bytes land. Fire-and-forget — the
+    // panel subscribes to font state separately for the spinner.
+    ensureFont(id).catch(() => {});
+    if (selectedTextId) {
+      updateOp(selectedTextId, {
+        fontFamily: font.family,
+        weight: font.weight,
+      });
+    }
+  };
+  const onTextSizeMultiplierChange = (v: number) => {
+    setTextSizeMultiplier(v);
+    if (selectedTextId) {
+      updateOp(selectedTextId, { fontSize: Math.round(canvasOp.width * v) });
+    }
+  };
+  const onTextStrokeColorChange = (c: string | null) => {
+    setTextStrokeColor(c);
+    if (selectedTextId) {
+      updateOp(selectedTextId, { strokeColor: c ?? undefined });
+    }
+  };
+
   const addOpAndSelect = (op: Operation) => {
     addOp(op);
     setSelectedId(op.id);
@@ -269,6 +307,9 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   // autoFocus on the inline TextInput.
   const addText = () => {
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
+    // Make sure the catalog font for the current chip is on its way to
+    // the cache; rendering will fall back to system glyphs until ready.
+    ensureFont(font.id).catch(() => {});
     const id = uid('text');
     addOpAndSelect({
       op: 'drawText',
@@ -277,7 +318,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       fontSize: Math.round(canvasOp.width * textSizeMultiplier),
       color: textColor,
       strokeColor: textStrokeColor ?? undefined,
-      fontFamily: font.family === 'System' ? undefined : font.family,
+      fontFamily: font.family,
       weight: font.weight,
       align: 'center',
       x: canvasOp.width * 0.1,
@@ -411,10 +452,10 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             textFontId={textFontId}
             textSizeMultiplier={textSizeMultiplier}
             textStrokeColor={textStrokeColor}
-            setTextColor={setTextColor}
-            setTextFontId={setTextFontId}
-            setTextSizeMultiplier={setTextSizeMultiplier}
-            setTextStrokeColor={setTextStrokeColor}
+            setTextColor={onTextColorChange}
+            setTextFontId={onTextFontIdChange}
+            setTextSizeMultiplier={onTextSizeMultiplierChange}
+            setTextStrokeColor={onTextStrokeColorChange}
           />
         </View>
 

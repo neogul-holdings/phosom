@@ -1,6 +1,7 @@
 // Canvas API 기반 프리뷰 이미지 내보내기.
 // 모든 레이어를 fullres canvas에 합성한 뒤 PNG Blob을 반환한다.
 
+import { ensureFontsByFamily } from './fonts/fontLoader';
 import { getCanvas, type DrawImageOp, type DrawTextOp, type Preset, type TakeCameraOp } from './operations';
 
 function loadImg(src: string): Promise<HTMLImageElement> {
@@ -46,6 +47,26 @@ export async function exportPreviewImage(
   // 배경색
   ctx.fillStyle = cv.background ?? '#ffffff';
   ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // drawText 가 참조하는 카탈로그 폰트가 document.fonts 에 등록되어 있어야
+  // canvas.fillText 가 시스템 기본 폰트로 폴백하지 않는다.
+  const families = new Set<string>();
+  for (const op of preset.operations) {
+    if (op.op === 'drawText') {
+      const fam = (op as DrawTextOp).fontFamily;
+      if (fam) families.add(fam);
+    }
+  }
+  if (families.size > 0) {
+    await ensureFontsByFamily(families);
+    // Browser may still be parsing the typeface; explicitly await each
+    // family being ready before any drawText pass.
+    await Promise.all(
+      Array.from(families).map((fam) =>
+        document.fonts.load(`16px "${fam}"`).catch(() => {}),
+      ),
+    );
+  }
 
   for (const op of preset.operations) {
     if (op.op === 'createCanvas') continue;
@@ -96,7 +117,10 @@ export async function exportPreviewImage(
       const textOp = op as DrawTextOp;
       const fontSize = textOp.fontSize;
       const weight = textOp.weight ?? 500;
-      ctx.font = `${weight} ${fontSize}px ${textOp.fontFamily ?? '-apple-system, BlinkMacSystemFont, sans-serif'}`;
+      const family = textOp.fontFamily
+        ? `"${textOp.fontFamily}", -apple-system, BlinkMacSystemFont, sans-serif`
+        : '-apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = `${weight} ${fontSize}px ${family}`;
       ctx.fillStyle = textOp.color;
       ctx.globalAlpha = textOp.opacity ?? 1;
       ctx.textBaseline = 'middle';
