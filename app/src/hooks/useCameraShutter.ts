@@ -1,6 +1,6 @@
 import type { CameraView } from 'expo-camera';
 import { FlipType, ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { TakeCameraOp } from '@/lib/operations';
 
@@ -19,6 +19,14 @@ export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
   const [state, setState] = useState<CamState>('live');
   const [countdown, setCountdown] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Frames with no takeCamera ops (e.g. ticket / certificate templates that
+  // only need text edits) are treated as already shot — the save button
+  // activates immediately and the shutter stays disabled, all without a
+  // separate code path on the camera screen.
+  useEffect(() => {
+    setState(slots.length === 0 ? 'done' : 'live');
+  }, [slots.length]);
 
   const captureActive = async () => {
     try {

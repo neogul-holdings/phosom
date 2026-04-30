@@ -1,11 +1,11 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CameraFrameHandle, CameraFrameView } from '@/components/camera/CameraFrameView';
+import { CameraFrameView } from '@/components/camera/CameraFrameView';
 import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
@@ -15,6 +15,7 @@ import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, getCameraSlots } from '@/lib/operations';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
+import { composeFrame } from '@/lib/skia/composeFrame';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -31,8 +32,23 @@ export default function CameraSession() {
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
   const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
-  const frameRef = useRef<CameraFrameHandle>(null);
+  // Per-shoot drawText overrides. Lives only in component state so leaving
+  // the screen wipes the edits — the underlying preset file is never
+  // touched.
+  const [textOverrides, setTextOverrides] = useState<Record<string, string>>({});
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const cameraRef = useRef<CameraView | null>(null);
+
+  const onChangeTextOverride = useCallback((id: string, value: string) => {
+    setTextOverrides((prev) => ({ ...prev, [id]: value }));
+  }, []);
+  const onCommitTextEdit = useCallback(() => setEditingTextId(null), []);
+  const dismissTextEdit = useCallback(() => {
+    if (editingTextId !== null) {
+      setEditingTextId(null);
+      Keyboard.dismiss();
+    }
+  }, [editingTextId]);
 
   // Ensure permission
   useEffect(() => {
@@ -87,15 +103,18 @@ export default function CameraSession() {
 
   const handleSave = async () => {
     try {
-      const uri = await frameRef.current?.capture();
-      if (!uri) return;
+      if (!preset) return;
+      // Off-screen Skia composite at canvas-native resolution. Source
+      // photos are sampled from their full resolution into the final PNG,
+      // unlike the previous view-shot path which was bound to display size.
+      const uri = await composeFrame(preset, captured, textOverrides);
       await saveCapturedPhoto({
         sourceUri: uri,
-        presetId: preset?.meta.id,
-        presetName: preset?.meta.name,
+        presetId: preset.meta.id,
+        presetName: preset.meta.name,
       });
       const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.granted) await MediaLibrary.saveToLibraryAsync(uri);
+      if (perm.granted) await saveToPhosomAlbum(uri);
       router.replace('/(tabs)/mypage');
     } catch (e) {
       console.warn('save composite failed', e);
@@ -129,12 +148,11 @@ export default function CameraSession() {
         onChangeFlash={setFlash}
       />
 
-      <View style={styles.frameArea}>
+      <Pressable style={styles.frameArea} onPress={dismissTextEdit}>
         <FrameFitter
           render={(w, h) =>
             preset ? (
               <CameraFrameView
-                ref={frameRef}
                 preset={preset}
                 activeSlot={activeSlot}
                 captured={captured}
@@ -143,6 +161,11 @@ export default function CameraSession() {
                 maxWidth={w}
                 maxHeight={h}
                 cameraRef={cameraRef}
+                textOverrides={textOverrides}
+                editingTextId={editingTextId}
+                onStartTextEdit={setEditingTextId}
+                onChangeTextOverride={onChangeTextOverride}
+                onCommitTextEdit={onCommitTextEdit}
               />
             ) : null
           }
@@ -152,7 +175,7 @@ export default function CameraSession() {
             <Text style={styles.countdownText}>{countdown}</Text>
           </View>
         )}
-      </View>
+      </Pressable>
 
       <View style={{ alignItems: 'center', padding: 12 }}>
         <View style={styles.hintPill}>
@@ -171,6 +194,25 @@ export default function CameraSession() {
       />
     </View>
   );
+}
+
+const PHOSOM_ALBUM = 'Phosom';
+
+/**
+ * Save a composite into the gallery's `Phosom` album so saved photos land at
+ * `DCIM/Phosom/` instead of the gallery root. createAssetAsync first imports
+ * the file at DCIM/, then addAssetsToAlbumAsync moves it (copy=false) into
+ * the album. If the album doesn't exist yet, createAlbumAsync makes it and
+ * uses the asset as the seed.
+ */
+async function saveToPhosomAlbum(fileUri: string): Promise<void> {
+  const asset = await MediaLibrary.createAssetAsync(fileUri);
+  const album = await MediaLibrary.getAlbumAsync(PHOSOM_ALBUM);
+  if (album) {
+    await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+  } else {
+    await MediaLibrary.createAlbumAsync(PHOSOM_ALBUM, asset, false);
+  }
 }
 
 function FrameFitter({ render }: { render: (w: number, h: number) => React.ReactNode }) {
