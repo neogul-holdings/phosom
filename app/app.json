@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Phosom",
-    "slug": "phosom-react-v2",
+    "slug": "phosom",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -71,6 +71,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d17ebe10-e7e3-4868-ac61-68243fa84f13"
+      }
+    },
+    "owner": "ouor"
   }
 }
