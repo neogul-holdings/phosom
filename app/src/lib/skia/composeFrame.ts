@@ -35,6 +35,8 @@ import {
   getCanvas,
   getRenderOps,
 } from '@/lib/operations';
+import { ensureFontsByFamily } from '@/lib/fonts/fontLoader';
+import { getSkiaFontProvider, isSkiaFontRegistered } from '@/lib/fonts/skiaFontProvider';
 
 import { loadSkiaImage } from './loadSkiaImage';
 
@@ -64,6 +66,11 @@ function resolveFontFamilies(family: string | undefined): string[] {
   }
   if (family === 'serif') return ['serif', 'Times New Roman'];
   if (family === 'monospace') return ['monospace', 'Courier'];
+  // Catalog font that wasn't loaded in time falls back to the system
+  // typeface — same look the user saw in the live preview.
+  if (!isSkiaFontRegistered(family)) {
+    return [family, Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif'];
+  }
   return [family];
 }
 
@@ -202,7 +209,7 @@ function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
       strokePaint.setColor(Skia.Color(strokeColor));
       strokePaint.setAlphaf(opacity);
 
-      const strokeBuilder = Skia.ParagraphBuilder.Make(paragraphStyle);
+      const strokeBuilder = Skia.ParagraphBuilder.Make(paragraphStyle, getSkiaFontProvider());
       strokeBuilder.pushStyle(baseTextStyle, strokePaint);
       strokeBuilder.addText(text);
       strokeBuilder.pop();
@@ -213,7 +220,7 @@ function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
     }
 
     // Fill pass on top.
-    const fillBuilder = Skia.ParagraphBuilder.Make(paragraphStyle);
+    const fillBuilder = Skia.ParagraphBuilder.Make(paragraphStyle, getSkiaFontProvider());
     const fillPaint = Skia.Paint();
     fillPaint.setColor(Skia.Color(op.color ?? '#000000'));
     fillPaint.setAlphaf(opacity);
@@ -257,6 +264,21 @@ export async function composeFrame(
   skCanvas.drawColor(Skia.Color(canvasOp.background ?? '#ffffff'));
 
   const ops = getRenderOps(preset);
+
+  // Pre-load every catalog font referenced by drawText ops so the Skia
+  // typeface provider has registered glyphs before the Paragraph builder
+  // queries it. Falls back gracefully (system font) if a download fails;
+  // the resolveFontFamilies helper appends a system fallback in that case.
+  const families = new Set<string>();
+  for (const op of ops) {
+    if (op.op === 'drawText') {
+      const fam = (op as DrawTextOp).fontFamily;
+      if (fam) families.add(fam);
+    }
+  }
+  if (families.size > 0) {
+    await ensureFontsByFamily(families);
+  }
 
   // Render ops sequentially. Image decode is async (file read + native
   // decode); doing it inline keeps z-order trivial and bounds peak memory
