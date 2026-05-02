@@ -56,30 +56,41 @@ export type PackInput = {
 /** Write preset to documentDirectory/presets/<id>.frame.preset. Returns file URI. */
 export async function packPreset(input: PackInput): Promise<string> {
   ensureDir(PRESETS_DIR);
-  const preset = input.preset;
 
   // Walk drawImage ops and route every local-file source through the
-  // asset store. After this loop every op.source is either an asset:
-  // ref, an http(s)/data URI, or a legacy "assets/..." key. The legacy
+  // asset store. The output is a fresh operations array — never mutate
+  // the caller's preset, since it may also be the editor's React
+  // state. After this loop every op.source is either an asset: ref,
+  // an http(s)/data URI, or a legacy "assets/..." key. The legacy
   // path stays so older presets keep loading; new saves are uniformly
   // content-addressed.
   const referencedRefs: AssetRef[] = [];
-  for (const op of preset.operations) {
-    if (op.op !== 'drawImage') continue;
-    const draw = op as DrawImageOp;
-    const src = draw.source;
-    if (!src) continue;
-    if (isAssetRef(src)) {
-      referencedRefs.push(src);
+  const normalizedOps: Operation[] = [];
+  for (const op of input.preset.operations) {
+    if (op.op !== 'drawImage') {
+      normalizedOps.push(op);
       continue;
     }
-    if (src.startsWith('assets/')) continue;
-    if (/^(https?:|data:)/.test(src)) continue;
-    const optimized = await resizeAssetForPack(src, draw);
+    const src = op.source;
+    if (!src) {
+      normalizedOps.push(op);
+      continue;
+    }
+    if (isAssetRef(src)) {
+      referencedRefs.push(src);
+      normalizedOps.push(op);
+      continue;
+    }
+    if (src.startsWith('assets/') || /^(https?:|data:)/.test(src)) {
+      normalizedOps.push(op);
+      continue;
+    }
+    const optimized = await resizeAssetForPack(src, op);
     const ingested = await ingestAsset(optimized);
-    draw.source = ingested.ref;
+    normalizedOps.push({ ...op, source: ingested.ref });
     referencedRefs.push(ingested.ref);
   }
+  const preset: Preset = { ...input.preset, operations: normalizedOps };
 
   // Caller-supplied raw assetUris stay byte-keyed for backwards compat
   // (the editor doesn't use this path today, but keep it functional).
