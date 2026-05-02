@@ -12,6 +12,10 @@
 // Output format honours the input: PNG stays PNG so a user-uploaded
 // transparent image keeps its alpha channel. Stickers/drawings stay
 // PNG even when the input format is unknown.
+//
+// The function expects a file:// (or otherwise expo-file-system /
+// ImageManipulator readable) URI. Bundled drawable-resource URIs need
+// to be materialized upstream — see stickerAssets.stickerUri.
 
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image } from 'react-native';
@@ -35,48 +39,61 @@ function getImageSize(uri: string): Promise<{ width: number; height: number }> {
 }
 
 /**
- * If `uri` is appreciably larger than `op` will ever display, return a
- * resized copy. Otherwise return `uri` unchanged. Errors fall back to the
- * original uri so a measurement glitch never blocks a save.
- *
- * Stickers and drawings are written as PNG to preserve transparency;
- * everything else (photos, backgrounds) goes out as JPEG.
+ * Pure: decide the target dimensions for the resize, or null if the
+ * source already fits inside the op's display footprint × HEADROOM.
  */
-export async function resizeAssetForPack(uri: string, op: DrawImageOp): Promise<string> {
-  if (!Number.isFinite(op.width) || !Number.isFinite(op.height)) return uri;
-  if (op.width <= 0 || op.height <= 0) return uri;
+function pickResizeDims(
+  srcDims: { width: number; height: number },
+  op: DrawImageOp,
+): { width: number; height: number } | null {
+  if (!Number.isFinite(op.width) || !Number.isFinite(op.height)) return null;
+  if (op.width <= 0 || op.height <= 0) return null;
   const targetW = Math.ceil(op.width * HEADROOM);
   const targetH = Math.ceil(op.height * HEADROOM);
+  if (srcDims.width <= targetW && srcDims.height <= targetH) return null;
+  const scale = Math.min(targetW / srcDims.width, targetH / srcDims.height);
+  return {
+    width: Math.max(1, Math.round(srcDims.width * scale)),
+    height: Math.max(1, Math.round(srcDims.height * scale)),
+  };
+}
 
-  let dims: { width: number; height: number };
-  try {
-    dims = await getImageSize(uri);
-  } catch {
-    return uri;
-  }
-  if (dims.width <= targetW && dims.height <= targetH) return uri;
-
-  const scale = Math.min(targetW / dims.width, targetH / dims.height);
-  const newW = Math.max(1, Math.round(dims.width * scale));
-  const newH = Math.max(1, Math.round(dims.height * scale));
-
+/**
+ * Pure: decide the encoding for the resized output. Preserves PNG
+ * alpha for sources that need it; falls through to JPEG for opaque
+ * photos so the archive stays small.
+ */
+function pickEncoding(uri: string, op: DrawImageOp): { format: SaveFormat; compress: number } {
   const inputIsJpeg = isJpegUri(uri);
   const inputIsPng = isPngUri(uri);
   const needsAlpha = op.kind === 'sticker' || op.kind === 'drawing';
-  // Preserve the source's encoding so PNG inputs keep their alpha. We
-  // only fall through to PNG by default when the input format is
-  // ambiguous and the layer kind suggests transparency.
   const usePng = inputIsPng || (!inputIsJpeg && needsAlpha);
+  return usePng
+    ? { format: SaveFormat.PNG, compress: 1 }
+    : { format: SaveFormat.JPEG, compress: 0.85 };
+}
+
+/**
+ * If `uri` is appreciably larger than `op` will ever display, return a
+ * resized copy. Otherwise return `uri` unchanged. Errors fall back to
+ * the original uri so a measurement glitch never blocks a save.
+ */
+export async function resizeAssetForPack(uri: string, op: DrawImageOp): Promise<string> {
+  let srcDims: { width: number; height: number };
+  try {
+    srcDims = await getImageSize(uri);
+  } catch {
+    return uri;
+  }
+
+  const target = pickResizeDims(srcDims, op);
+  if (!target) return uri;
+
   try {
     const result = await ImageManipulator.manipulate(uri)
-      .resize({ width: newW, height: newH })
+      .resize(target)
       .renderAsync()
-      .then((r) =>
-        r.saveAsync({
-          format: usePng ? SaveFormat.PNG : SaveFormat.JPEG,
-          compress: usePng ? 1 : 0.85,
-        }),
-      );
+      .then((r) => r.saveAsync(pickEncoding(uri, op)));
     return result.uri;
   } catch (err) {
     console.warn('resizeAssetForPack failed, keeping original', err);
