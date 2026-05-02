@@ -18,6 +18,7 @@ import {
   unpinPreset,
   gcAssets,
 } from './assets/AssetStore';
+import { asFileUri, type FileUri } from './fileUri';
 import { DrawImageOp, Operation, Preset } from './operations';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPreset, indexPresetMeta, removeIndexEntry } from './presetIndex';
@@ -31,11 +32,11 @@ function ensureDir(uri: string): void {
   if (!dir.exists) dir.create({ intermediates: true });
 }
 
-async function readFileBytes(uri: string): Promise<Uint8Array> {
-  return new File(uri).bytes();
+async function readFileBytes(uri: FileUri): Promise<Uint8Array> {
+  return await new File(uri).bytes();
 }
 
-function writeFileBytes(uri: string, bytes: Uint8Array): void {
+function writeFileBytes(uri: FileUri, bytes: Uint8Array): void {
   const file = new File(uri);
   if (file.exists) file.delete();
   file.create();
@@ -85,7 +86,11 @@ export async function packPreset(input: PackInput): Promise<string> {
       normalizedOps.push(op);
       continue;
     }
-    const optimized = await resizeAssetForPack(src, op);
+    // After narrowing past asset:, assets/, http(s):, data:, what
+    // remains must be a local file URI; brand it so the resize+ingest
+    // chain can flow through expo-file-system safely.
+    const localUri = asFileUri(src);
+    const optimized = await resizeAssetForPack(localUri, op);
     const ingested = await ingestAsset(optimized);
     normalizedOps.push({ ...op, source: ingested.ref });
     referencedRefs.push(ingested.ref);
@@ -96,7 +101,7 @@ export async function packPreset(input: PackInput): Promise<string> {
   // (the editor doesn't use this path today, but keep it functional).
   const assets: Record<string, Uint8Array> = {};
   for (const [key, uri] of Object.entries(input.assetUris ?? {})) {
-    assets[key] = await readFileBytes(uri);
+    assets[key] = await readFileBytes(asFileUri(uri));
   }
   // Embed every referenced asset under a hash-based archive key so the
   // archive is self-contained even if the local store gets pruned.
@@ -106,11 +111,13 @@ export async function packPreset(input: PackInput): Promise<string> {
     assets[key] = await readFileBytes(resolveAssetRef(ref));
   }
 
-  const thumbnailBytes = input.thumbnailUri ? await readFileBytes(input.thumbnailUri) : undefined;
+  const thumbnailBytes = input.thumbnailUri
+    ? await readFileBytes(asFileUri(input.thumbnailUri))
+    : undefined;
 
   const zipBytes = await encodePresetZip({ preset, assets, thumbnailBytes });
 
-  const outPath = `${PRESETS_DIR}${preset.meta.id}.frame.preset`;
+  const outPath = asFileUri(`${PRESETS_DIR}${preset.meta.id}.frame.preset`);
   writeFileBytes(outPath, zipBytes);
   await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
   await pinAssets(outPath, referencedRefs).catch((err) => {
@@ -138,7 +145,7 @@ export type LoadedPreset = {
 /** Read a .frame.preset, extract to cache, and rewrite operation sources. */
 export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
   ensureDir(EXTRACT_DIR);
-  const zipBytes = await readFileBytes(presetFileUri);
+  const zipBytes = await readFileBytes(asFileUri(presetFileUri));
   const { preset, entries } = await decodePresetZip(zipBytes);
 
   const extractId = preset.meta.id || 'preset';
@@ -147,7 +154,7 @@ export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
   ensureDir(extractDir + 'assets/');
 
   for (const [relPath, data] of Object.entries(entries)) {
-    const dest = extractDir + relPath;
+    const dest = asFileUri(extractDir + relPath);
     const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
     ensureDir(parent);
     writeFileBytes(dest, data);
@@ -255,7 +262,7 @@ export function writeThumbnailToCache(
   ensureDir(EXTRACT_DIR);
   const extractDir = `${EXTRACT_DIR}${presetId || 'preset'}/`;
   ensureDir(extractDir);
-  const dest = extractDir + thumbnailRel;
+  const dest = asFileUri(extractDir + thumbnailRel);
   const parent = dest.substring(0, dest.lastIndexOf('/') + 1);
   ensureDir(parent);
   writeFileBytes(dest, bytes);

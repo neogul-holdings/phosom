@@ -20,6 +20,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image } from 'react-native';
 
+import { asFileUri, type FileUri } from './fileUri';
 import type { DrawImageOp } from './operations';
 
 const HEADROOM = 2;
@@ -78,7 +79,7 @@ function pickEncoding(uri: string, op: DrawImageOp): { format: SaveFormat; compr
  * resized copy. Otherwise return `uri` unchanged. Errors fall back to
  * the original uri so a measurement glitch never blocks a save.
  */
-export async function resizeAssetForPack(uri: string, op: DrawImageOp): Promise<string> {
+export async function resizeAssetForPack(uri: FileUri, op: DrawImageOp): Promise<FileUri> {
   let srcDims: { width: number; height: number };
   try {
     srcDims = await getImageSize(uri);
@@ -94,7 +95,7 @@ export async function resizeAssetForPack(uri: string, op: DrawImageOp): Promise<
       .resize(target)
       .renderAsync()
       .then((r) => r.saveAsync(pickEncoding(uri, op)));
-    return result.uri;
+    return asFileUri(result.uri);
   } catch (err) {
     console.warn('resizeAssetForPack failed, keeping original', err);
     return uri;
