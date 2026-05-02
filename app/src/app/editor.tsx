@@ -293,11 +293,12 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
           y: nextY,
           width: nextW,
           height: nextH,
-        } as Partial<Operation>);
+        } satisfies Partial<DrawImageOp>);
       }
-    } catch (e: any) {
-      if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('자르기 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } catch (e) {
+      const err = e as { code?: string; message?: string } | null;
+      if (err?.code !== 'E_PICKER_CANCELLED') {
+        Alert.alert('자르기 실패', err?.message ?? '잠시 후 다시 시도해 주세요.');
       }
     }
   };

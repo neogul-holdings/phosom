@@ -2,8 +2,8 @@ import { Asset } from 'expo-asset';
 
 export type StickerAsset = {
   id: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  module: any;
+  /** Metro asset registry id returned by `require(...)`. */
+  module: number;
 };
 
 // Files use the `.imgbundle` extension (registered in metro.config.js)
@@ -26,7 +26,7 @@ export const STICKER_ASSETS: StickerAsset[] = [
 ];
 
 /** Materialize a bundled sticker module to a local file:// URI. */
-export async function stickerUri(module: any): Promise<string> {
+export async function stickerUri(module: number): Promise<string> {
   const asset = Asset.fromModule(module);
   if (!asset.localUri) await asset.downloadAsync();
   if (!asset.localUri) throw new Error('sticker asset has no localUri after download');
