@@ -1,8 +1,9 @@
 import { Image as ExpoImage } from 'expo-image';
 import React from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
 import { CapturedPhotoRecord } from '@/lib/capturedPhotos';
 
@@ -14,18 +15,21 @@ type Props = {
 
 export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const visible = photo !== null;
 
   const confirmDelete = () => {
     if (!photo || !onDelete) return;
-    Alert.alert('사진 삭제', '이 사진을 삭제할까요?', [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '삭제',
-        style: 'destructive',
-        onPress: () => onDelete(photo),
-      },
-    ]);
+    void dialog
+      .confirm({
+        title: '사진 삭제',
+        message: '이 사진을 삭제할까요?',
+        confirmText: '삭제',
+        destructive: true,
+      })
+      .then((ok) => {
+        if (ok) onDelete(photo);
+      });
   };
 
   return (

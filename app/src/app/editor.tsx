@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ import { ToolRail } from '@/components/editor/ToolRail';
 import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
+import { alertActionFailed } from '@/lib/dialogs';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -223,9 +224,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         } satisfies Partial<DrawImageOp>);
       }
     } catch (e) {
-      const err = e as { code?: string; message?: string } | null;
-      if (err?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('자르기 실패', err?.message ?? '잠시 후 다시 시도해 주세요.');
+      if ((e as { code?: string } | null)?.code !== 'E_PICKER_CANCELLED') {
+        alertActionFailed('자르기 실패', e);
       }
     }
   };

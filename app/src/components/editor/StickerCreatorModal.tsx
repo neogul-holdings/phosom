@@ -18,7 +18,6 @@ import { Image as ExpoImage } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image as RNImage,
   Modal,
   Platform,
@@ -30,9 +29,11 @@ import {
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { BgRemoveProgressModal } from '@/components/editor/BgRemoveProgressModal';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { alertActionFailed } from '@/lib/dialogs';
 
 type Step = 'source' | 'bg';
 
@@ -76,6 +77,7 @@ const BG_REMOVAL_AVAILABLE = Platform.OS === 'android';
 
 export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const [step, setStep] = useState<Step>('source');
   const [croppedUri, setCroppedUri] = useState<string | null>(null);
   const [croppedAspect, setCroppedAspect] = useState<number>(1);
@@ -127,7 +129,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     } catch (e: any) {
       // The picker rejects with E_PICKER_CANCELLED on cancel; ignore.
       if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('이미지 선택 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+        alertActionFailed('이미지 선택 실패', e);
       }
     } finally {
       setBusy(false);
@@ -145,7 +147,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       }
     } catch (e: any) {
       if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('카메라 실행 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+        alertActionFailed('카메라 실행 실패', e);
       }
     } finally {
       setBusy(false);
@@ -166,17 +168,16 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       const result = await runRemoveBackground(croppedUri, (state) => setBgProgress(state));
       onComplete(result.uri, { removedBackground: true });
     } catch (e: any) {
-      Alert.alert(
-        '배경 제거 실패',
-        `${e?.message ?? '잠시 후 다시 시도해 주세요.'}\n\n원본 이미지를 그대로 저장할까요?`,
-        [
-          { text: '취소', style: 'cancel' },
-          {
-            text: '원본으로 저장',
-            onPress: () => completeWithCropped(false),
-          },
-        ],
-      );
+      const reason = e?.message ?? '잠시 후 다시 시도해 주세요.';
+      void dialog
+        .confirm({
+          title: '배경 제거 실패',
+          message: `${reason}\n\n원본 이미지를 그대로 저장할까요?`,
+          confirmText: '원본으로 저장',
+        })
+        .then((ok) => {
+          if (ok) completeWithCropped(false);
+        });
     } finally {
       setBgRemoving(false);
       setBgProgress(null);

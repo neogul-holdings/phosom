@@ -2,7 +2,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
@@ -25,6 +25,7 @@ import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const session = EditorSession.get();
   const [name, setName] = useState(session?.preset.meta.name ?? '');
   const [desc, setDesc] = useState(session?.preset.meta.description ?? '');
@@ -47,13 +48,13 @@ export default function FrameRegister() {
     if (!name.trim() || busy) return;
 
     if (!thumbnailUri) {
-      Alert.alert('썸네일이 없어요', '썸네일 이미지를 먼저 선택해 주세요.');
+      void dialog.alert({ title: '썸네일이 없어요', message: '썸네일 이미지를 먼저 선택해 주세요.' });
       return;
     }
 
     const canvas = getCanvasOp(session.preset);
     if (!canvas) {
-      Alert.alert('저장 실패', '프레임 크기를 확인할 수 없어요.');
+      void dialog.alert({ title: '저장 실패', message: '프레임 크기를 확인할 수 없어요.' });
       return;
     }
 
