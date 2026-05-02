@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { alertActionFailed } from '@/lib/dialogs';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
@@ -79,9 +80,9 @@ export default function FrameRegister() {
         pathname: '/frame-detail',
         params: { presetPath: path, promptUpload: '1' },
       });
-    } catch (e: any) {
+    } catch (e) {
       console.warn('register failed', e);
-      Alert.alert('저장 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      alertActionFailed('저장 실패', e);
     } finally {
       setBusy(false);
     }
