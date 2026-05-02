@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DialogProvider } from '@/components/dialog/DialogProvider';
 import { PermissionConsent, usePermissionConsent } from '@/components/PermissionConsent';
+import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
 import { OnlineStatus, prefetchBookmarkedServerFrames, probeOnline } from '@/online';
@@ -46,6 +47,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: ThemeA.bg }}>
       <SafeAreaProvider>
+        <ToastProvider>
         <DialogProvider>
           <StatusBar style="dark" backgroundColor={ThemeA.bg} />
           <Stack
@@ -74,6 +76,7 @@ export default function RootLayout() {
             onAcknowledge={consent.acknowledge}
           />
         </DialogProvider>
+        </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
