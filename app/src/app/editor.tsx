@@ -5,9 +5,11 @@ import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
@@ -22,7 +24,9 @@ import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
-import { ensureFont } from '@/lib/fonts/fontLoader';
+import { useToast } from '@/components/toast/ToastProvider';
+import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
+import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
@@ -47,8 +51,8 @@ export default function EditorScreen() {
   const params = useLocalSearchParams<{
     type?: string;
     layout?: string;
-    ratioW?: string;
-    ratioH?: string;
+    width?: string;
+    height?: string;
     presetPath?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
@@ -56,6 +60,13 @@ export default function EditorScreen() {
 
   const [initial, setInitial] = useState<Preset | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useDialog();
+  const toast = useToast();
+  const [fontDownload, setFontDownload] = useState<{
+    visible: boolean;
+    loaded: number;
+    total: number;
+  }>({ visible: false, loaded: 0, total: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -74,8 +85,8 @@ export default function EditorScreen() {
         const built = buildStarterPreset({
           type,
           layout,
-          ratioW: params.ratioW ? Number(params.ratioW) : undefined,
-          ratioH: params.ratioH ? Number(params.ratioH) : undefined,
+          width: params.width ? Number(params.width) : undefined,
+          height: params.height ? Number(params.height) : undefined,
         });
         if (!cancelled) setInitial(built);
       } catch (e: any) {
@@ -86,7 +97,59 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.ratioW, params.ratioH]);
+  }, [type, layout, params.width, params.height]);
+
+  // Offer the bulk font download once per device. Without it, the
+  // catalog entries only fetch when the user picks a chip — and an
+  // unloaded family causes the text op to render with no glyphs (the
+  // 안 보이는 텍스트 bug). We ask early so the user can opt in before
+  // they ever press 텍스트 추가.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const decision = await getFontPackDecision();
+      if (cancelled || decision !== null) return;
+      const missing = listMissingFontEntries();
+      if (missing.length === 0) {
+        // First-run state with bundled cache somehow already populated —
+        // record completion silently and skip the prompt.
+        await setFontPackDecision('completed');
+        return;
+      }
+      const totalMb = (
+        missing.reduce((sum, e) => sum + e.bytes, 0) / (1024 * 1024)
+      ).toFixed(0);
+      const ok = await dialog.confirm({
+        title: '폰트 받기',
+        message: `텍스트 작업에 쓰이는 한글 폰트 ${missing.length}종(약 ${totalMb}MB)을 받아둘까요? 받지 않은 폰트로 글자를 추가하면 화면에 보이지 않을 수 있어요.`,
+        confirmText: '지금 받기',
+        cancelText: '나중에',
+      });
+      if (cancelled) return;
+      if (!ok) {
+        await setFontPackDecision('declined');
+        return;
+      }
+      setFontDownload({ visible: true, loaded: 0, total: missing.length });
+      try {
+        await ensureAllFonts((loaded, total) => {
+          if (cancelled) return;
+          setFontDownload({ visible: true, loaded, total });
+        });
+        if (cancelled) return;
+        await setFontPackDecision('completed');
+        toast.show({ kind: 'success', message: '폰트를 모두 받았어요.' });
+      } catch (e) {
+        if (cancelled) return;
+        alertActionFailed('폰트 다운로드 실패', e);
+      } finally {
+        if (!cancelled) setFontDownload((s) => ({ ...s, visible: false }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) {
     return (
@@ -103,7 +166,16 @@ export default function EditorScreen() {
       </View>
     );
   }
-  return <EditorBody initial={initial} presetPath={params.presetPath} />;
+  return (
+    <>
+      <EditorBody initial={initial} presetPath={params.presetPath} />
+      <FontPackProgressModal
+        visible={fontDownload.visible}
+        loaded={fontDownload.loaded}
+        total={fontDownload.total}
+      />
+    </>
+  );
 }
 
 // Approximate height of the floating top bar used to inset the canvas

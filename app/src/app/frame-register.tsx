@@ -77,7 +77,13 @@ export default function FrameRegister() {
         thumbnailUri,
       });
       EditorSession.clear();
-      router.replace({
+      // Rebuild the back stack so 뒤로가기 from frame-detail lands on
+      // 마이페이지 → 내 프레임 instead of the editor we just left.
+      // dismissAll() pops create-layout/editor/frame-register, then we
+      // switch the tab to mypage(frames) and push the detail on top.
+      router.dismissAll();
+      router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
+      router.push({
         pathname: '/frame-detail',
         params: { presetPath: path, promptUpload: '1' },
       });

@@ -134,3 +134,41 @@ export async function ensureFontsByFamily(families: Iterable<string>): Promise<v
   }
   await Promise.all(ids.map((id) => ensureFont(id).catch(() => {})));
 }
+
+/**
+ * List catalog entries whose .ttf/.otf is not yet on disk. Used by the
+ * editor's font-pack prompt to decide whether to ask the user to fetch
+ * everything up front. Pure filesystem inspection — does not register
+ * anything with expo-font or Skia.
+ */
+export function listMissingFontEntries(): FontEntry[] {
+  ensureDir();
+  return FONT_CATALOG.filter((e) => !new File(localPathFor(e)).exists);
+}
+
+/**
+ * Download (and register) every catalog font, reporting incremental
+ * progress as each entry finishes. Already-loaded fonts resolve
+ * immediately, so calling this when most fonts are present is cheap.
+ * Individual failures are swallowed — the progress count still
+ * advances so the UI doesn't hang on a transient CDN error.
+ */
+export async function ensureAllFonts(
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<void> {
+  const entries = FONT_CATALOG;
+  const total = entries.length;
+  let loaded = 0;
+  onProgress?.(loaded, total);
+  await Promise.all(
+    entries.map(async (entry) => {
+      try {
+        await ensureFont(entry.id);
+      } catch {
+        // ensureFont already logs; we just keep the counter moving.
+      }
+      loaded += 1;
+      onProgress?.(loaded, total);
+    }),
+  );
+}
