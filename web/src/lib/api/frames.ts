@@ -37,4 +37,15 @@ export const framesApi = {
 
   remove: (id: number) =>
       unwrap(apiClient.delete<ApiResponse<null>>(`/frames/${id}`)),
+
+  create: (req: {
+    title: string;
+    description?: string;
+    imageUrl: string;
+    recipeJson: string;
+    isPublic: string;
+    categoryIds: number[];
+    price?: number;
+  }) =>
+      unwrap(apiClient.post<ApiResponse<any>>('/frames', req)),
 };
