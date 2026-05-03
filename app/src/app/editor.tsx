@@ -47,8 +47,8 @@ export default function EditorScreen() {
   const params = useLocalSearchParams<{
     type?: string;
     layout?: string;
-    ratioW?: string;
-    ratioH?: string;
+    width?: string;
+    height?: string;
     presetPath?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
@@ -74,8 +74,8 @@ export default function EditorScreen() {
         const built = buildStarterPreset({
           type,
           layout,
-          ratioW: params.ratioW ? Number(params.ratioW) : undefined,
-          ratioH: params.ratioH ? Number(params.ratioH) : undefined,
+          width: params.width ? Number(params.width) : undefined,
+          height: params.height ? Number(params.height) : undefined,
         });
         if (!cancelled) setInitial(built);
       } catch (e: any) {
@@ -86,7 +86,7 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.ratioW, params.ratioH]);
+  }, [type, layout, params.width, params.height]);
 
   if (error) {
     return (

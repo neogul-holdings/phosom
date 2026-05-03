@@ -6,9 +6,15 @@ import { Operation, Preset, SCHEMA_VERSION, uid } from './operations';
 export type CreateParams = {
   type: 'empty' | 'polaroid' | 'multi';
   layout: string;
-  ratioW?: number;
-  ratioH?: number;
+  width?: number;
+  height?: number;
 };
+
+// Bounds for user-entered canvas resolution. Matches the input clamp in
+// create-layout so a hand-typed value can never blow up rendering memory
+// or shrink to something the editor can't meaningfully draw on.
+export const MIN_CANVAS_DIM = 240;
+export const MAX_CANVAS_DIM = 4096;
 
 export function buildStarterPreset(params: CreateParams, name = '새 프레임'): Preset {
   const { type, layout } = params;
@@ -25,16 +31,10 @@ export function buildStarterPreset(params: CreateParams, name = '새 프레임')
       cw = 1920;
       ch = 1080;
     } else if (layout === 'custom') {
-      const rw = params.ratioW ?? 3;
-      const rh = params.ratioH ?? 4;
-      const base = 1080;
-      if (rw >= rh) {
-        cw = base;
-        ch = (base * rh) / rw;
-      } else {
-        ch = base;
-        cw = (base * rw) / rh;
-      }
+      const w = Math.round(params.width ?? 1080);
+      const h = Math.round(params.height ?? 1920);
+      cw = Math.max(MIN_CANVAS_DIM, Math.min(MAX_CANVAS_DIM, w));
+      ch = Math.max(MIN_CANVAS_DIM, Math.min(MAX_CANVAS_DIM, h));
     }
     ops.push({
       op: 'createCanvas',
