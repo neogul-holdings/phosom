@@ -26,15 +26,18 @@ export type StickerCreatorController = {
   onRequestOpen: () => void;
   onClose: () => void;
   onLongPressUserSticker: (sticker: UserSticker) => void;
-  onComplete: (uri: string) => Promise<void>;
+  onComplete: (uri: string, options: { removedBackground: boolean }) => Promise<void>;
 };
 
 export function useStickerCreator({ addSticker }: Args): StickerCreatorController {
   const [open, setOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // Signature matches StickerCreatorModal's onComplete prop. The
+  // `removedBackground` flag isn't surfaced anywhere yet; accept it
+  // explicitly so the contract is visible at the call site.
   const onComplete = useCallback(
-    async (uri: string) => {
+    async (uri: string, _options: { removedBackground: boolean }) => {
       try {
         const sticker = await addUserSticker(uri);
         setOpen(false);

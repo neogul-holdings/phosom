@@ -14,6 +14,7 @@ import { router } from 'expo-router';
 import { useCallback } from 'react';
 
 import type { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
+import { alertActionFailed } from '@/lib/dialogs';
 import { EditorSession } from '@/lib/editorSession';
 import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
@@ -55,6 +56,7 @@ export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }:
       }
     } catch (e) {
       console.warn('save failed', e);
+      alertActionFailed('저장 실패', e);
     }
   }, [preset, presetPath, canvasRef, clearSelection]);
 }

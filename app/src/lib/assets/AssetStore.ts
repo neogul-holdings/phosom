@@ -14,6 +14,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 
 import { getDb } from '../db';
+import { asFileUri, type FileUri } from '../fileUri';
 
 const ASSETS_DIR = Paths.document.uri + 'assets/';
 const SCHEME = 'asset:';
@@ -68,12 +69,14 @@ function parseRef(ref: AssetRef): { hash: string; ext: string } | null {
   return { hash: tail.slice(0, dot), ext: tail.slice(dot + 1) };
 }
 
-function pathFor(hash: string, ext: string): string {
-  return `${ASSETS_DIR}${hash}.${ext}`;
+function pathFor(hash: string, ext: string): FileUri {
+  // ASSETS_DIR is rooted at Paths.document.uri which is always a
+  // file:// URI on the platforms we ship.
+  return asFileUri(`${ASSETS_DIR}${hash}.${ext}`);
 }
 
 /** file:// URI for an existing ref. Throws if the ref isn't recognized. */
-export function resolveAssetRef(ref: AssetRef): string {
+export function resolveAssetRef(ref: AssetRef): FileUri {
   const parsed = parseRef(ref);
   if (!parsed) throw new Error(`Invalid asset ref: ${ref}`);
   return pathFor(parsed.hash, parsed.ext);
@@ -84,7 +87,7 @@ export function resolveAssetRef(ref: AssetRef): string {
  * not already present, and return the asset ref. Subsequent ingests of
  * identical bytes are no-ops on disk (just hit the row).
  */
-export async function ingestAsset(sourceUri: string): Promise<IngestResult> {
+export async function ingestAsset(sourceUri: FileUri): Promise<IngestResult> {
   ensureDir();
   const source = new File(sourceUri);
   const bytes = await source.bytes();
@@ -117,7 +120,7 @@ export async function ingestAsset(sourceUri: string): Promise<IngestResult> {
 
 /** Read raw bytes for a previously ingested asset. */
 export async function readAssetBytes(ref: AssetRef): Promise<Uint8Array> {
-  return new File(resolveAssetRef(ref)).bytes();
+  return await new File(resolveAssetRef(ref)).bytes();
 }
 
 /**
