@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   TEXT_COLORS,
@@ -11,6 +11,7 @@ import {
 import { Slider } from '@/components/editor/Slider';
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
+import { useFontStates } from '@/lib/fonts/fontLoader';
 
 import { toolStyles } from './toolStyles';
 
@@ -37,13 +38,16 @@ export function TextTool({
   setTextSizeMultiplier,
   setTextStrokeColor,
 }: Props) {
+  const fontStates = useFontStates();
   return (
     <View style={{ gap: 6 }}>
-      <Text style={toolStyles.label}>텍스트</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 6 }}>
           {TEXT_FONTS.map((f) => {
             const active = textFontId === f.id;
+            const state = fontStates[f.id] ?? 'idle';
+            const loading = state === 'loading';
+            const errored = state === 'error';
             return (
               <Pressable
                 key={f.id}
@@ -54,11 +58,33 @@ export function TextTool({
                   borderRadius: 10,
                   backgroundColor: active ? ThemeA.ink : ThemeA.card,
                   borderWidth: 1,
-                  borderColor: active ? ThemeA.ink : ThemeA.line,
+                  borderColor: errored
+                    ? ThemeA.accent
+                    : active
+                      ? ThemeA.ink
+                      : ThemeA.line,
                 }}>
-                <Text style={{ color: active ? ThemeA.bg : ThemeA.ink, fontFamily: f.family, fontWeight: f.weight, fontSize: 12 }}>
+                <Text
+                  style={{
+                    color: active ? ThemeA.bg : ThemeA.ink,
+                    // Only render with the catalog family once it's loaded —
+                    // before that, the system fallback prevents a styled
+                    // chip from drawing the label as missing glyphs.
+                    fontFamily: state === 'loaded' ? f.family : undefined,
+                    fontWeight: String(f.weight) as any,
+                    fontSize: 12,
+                    opacity: loading ? 0.5 : 1,
+                  }}>
                   {f.label}
                 </Text>
+                {loading && (
+                  <View pointerEvents="none" style={fontChipStyles.spinnerOverlay}>
+                    <ActivityIndicator
+                      size="small"
+                      color={active ? ThemeA.bg : ThemeA.ink}
+                    />
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -75,7 +101,7 @@ export function TextTool({
             backgroundColor: ThemeA.ink,
           }}>
           <Icon name="plus" size={13} color="#fff" />
-          <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>추가</Text>
+          <Text style={{ fontSize: 11, color: '#fff', fontWeight: '700' }}>텍스트 추가</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -140,3 +166,12 @@ export function TextTool({
     </View>
   );
 }
+
+const fontChipStyles = StyleSheet.create({
+  spinnerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0)',
+  },
+});

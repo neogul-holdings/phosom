@@ -1,3 +1,5 @@
+import { FONT_CATALOG, getFontEntry } from '../lib/fonts/catalog';
+import { ensureFont, useFontStates } from '../lib/fonts/fontLoader';
 import type { DrawTextOp, Operation, PresetMeta } from '../lib/operations';
 
 type Props = {
@@ -128,6 +130,22 @@ function TextFields({
   op: DrawTextOp;
   onChange: (id: string, patch: Partial<Operation>) => void;
 }) {
+  const fontStates = useFontStates();
+  const currentEntry = FONT_CATALOG.find((f) => f.family === op.fontFamily);
+  const currentId = currentEntry?.id ?? '';
+  const currentState = currentId ? (fontStates[currentId] ?? 'idle') : 'idle';
+  const handleFontChange = (id: string) => {
+    if (!id) {
+      onChange(op.id, { fontFamily: undefined });
+      return;
+    }
+    const entry = getFontEntry(id);
+    if (!entry) return;
+    onChange(op.id, { fontFamily: entry.family, weight: entry.weight });
+    // Kick off the lazy download; preview falls back to system fonts
+    // until document.fonts has the new family registered.
+    ensureFont(id).catch(() => {});
+  };
   return (
     <>
       <label className="field field-wide">
@@ -137,6 +155,25 @@ function TextFields({
           value={op.text}
           onChange={(e) => onChange(op.id, { text: e.target.value })}
         />
+      </label>
+      <label className="field field-wide">
+        <span>
+          폰트
+          {currentState === 'loading' && (
+            <span style={{ marginLeft: 6, fontSize: 11, color: '#888' }}>다운로드 중…</span>
+          )}
+          {currentState === 'error' && (
+            <span style={{ marginLeft: 6, fontSize: 11, color: '#c0392b' }}>실패 — 다시 선택</span>
+          )}
+        </span>
+        <select value={currentId} onChange={(e) => handleFontChange(e.target.value)}>
+          <option value="">시스템 기본</option>
+          {FONT_CATALOG.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
       </label>
       <div className="inspector-grid">
         <NumberField

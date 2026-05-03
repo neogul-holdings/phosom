@@ -1,7 +1,23 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback } from 'react';
+import { Image as RNImage } from 'react-native';
 
 import { CreateCanvasOp, DrawImageOp, Operation, TakeCameraOp, uid } from '@/lib/operations';
+
+/**
+ * Best-effort intrinsic dimensions for a local file URI. Returns null
+ * when the platform can't decode the image; callers fall back to a
+ * square placement in that case so the editor never blocks on this.
+ */
+function getIntrinsicSize(uri: string): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    RNImage.getSize(
+      uri,
+      (width, height) => resolve({ width, height }),
+      () => resolve(null),
+    );
+  });
+}
 
 type Params = {
   canvasOp: CreateCanvasOp;
@@ -71,20 +87,32 @@ export function useMediaActions({ canvasOp, currentOps, addOp }: Params) {
     });
   }, [canvasOp, addOp]);
 
-  const addSticker = useCallback((uri: string) => {
-    const size = canvasOp.width * 0.25;
-    addOp({
-      op: 'drawImage',
-      id: uid('sticker'),
-      source: uri,
-      kind: 'sticker',
-      x: canvasOp.width * 0.375,
-      y: canvasOp.height * 0.375,
-      width: size,
-      height: size,
-      rotation: 0,
-    });
-  }, [canvasOp, addOp]);
+  const addSticker = useCallback(
+    async (uri: string) => {
+      // Anchor the sticker's longer side to a fixed slice of the canvas
+      // (25% of the canvas width) and derive the shorter side from the
+      // image's intrinsic aspect. Falls back to a square when the
+      // dimensions can't be probed — same behaviour as the previous
+      // implementation, but only as a defensive last resort.
+      const longSide = canvasOp.width * 0.25;
+      const dims = await getIntrinsicSize(uri);
+      const aspect = dims && dims.width > 0 && dims.height > 0 ? dims.width / dims.height : 1;
+      const width = aspect >= 1 ? longSide : longSide * aspect;
+      const height = aspect >= 1 ? longSide / aspect : longSide;
+      addOp({
+        op: 'drawImage',
+        id: uid('sticker'),
+        source: uri,
+        kind: 'sticker',
+        x: (canvasOp.width - width) / 2,
+        y: (canvasOp.height - height) / 2,
+        width,
+        height,
+        rotation: 0,
+      });
+    },
+    [canvasOp, addOp],
+  );
 
   return { addPhotoSlot, takePhoto, pickImage, addSticker };
 }

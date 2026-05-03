@@ -1,15 +1,15 @@
 // Shared constants for editor tool panels. Keeping them out of the screen
 // file lets panels be iterated on in isolation.
 
+import type { DrawTextOp } from '@/lib/operations';
+import { FONT_CATALOG, matchFontIdByFamily } from '@/lib/fonts/catalog';
+
 export type Tool = 'photo' | 'camera' | 'text' | 'sticker' | 'draw' | 'bg';
 
-export const TEXT_FONTS = [
-  { id: 'sans', label: 'Pretendard', family: 'System', weight: '600' as const },
-  { id: 'round', label: '고운돋움', family: 'serif', weight: '400' as const },
-  { id: 'playful', label: '개구쟁이', family: 'monospace', weight: '700' as const },
-  { id: 'serif', label: 'Serif', family: 'serif', weight: '400' as const },
-  { id: 'mono', label: 'Mono', family: 'monospace', weight: '500' as const },
-];
+// Re-export the runtime-loaded Google Fonts catalog under the legacy
+// TEXT_FONTS name so existing UI code keeps compiling. The chip panel
+// renders these labels and routes selections through the font loader.
+export const TEXT_FONTS = FONT_CATALOG;
 
 export const TEXT_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#e8a07b', '#d5c7e0', '#ffffff'];
 
@@ -28,6 +28,16 @@ export const TEXT_STROKE_COLORS: (string | null)[] = [
   '#e06b4b',
   '#9fb58a',
 ];
+
+/**
+ * Resolve a TEXT_FONTS entry from a drawText op's fontFamily + weight.
+ * Falls back to a family-only match, then to the first font, so the
+ * panel always has a concrete selection to highlight.
+ */
+export function matchTextFontId(op: Pick<DrawTextOp, 'fontFamily' | 'weight'>): string {
+  const matched = matchFontIdByFamily(op.fontFamily ?? undefined, op.weight as number | string | undefined);
+  return matched ?? TEXT_FONTS[0].id;
+}
 
 export const BG_COLORS = ['#ffffff', '#faf3e8', '#f6bfa0', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2b2418'];
 export const DRAW_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#d5c7e0'];

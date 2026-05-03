@@ -1,34 +1,28 @@
 {
   "expo": {
     "name": "Phosom",
-    "slug": "phosom-react-v2",
-    "version": "1.0.0",
+    "slug": "phosom",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "phosom",
     "userInterfaceStyle": "light",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "android": {
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#faf3e8",
+        "backgroundColor": "#fdfbf3",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundImage": "./assets/images/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO"
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "package": "com.ouor.phosomreactv2"
+      "package": "com.ouor.phosom"
     },
     "web": {
       "output": "static",
@@ -39,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#faf3e8",
+          "backgroundColor": "#fdfbf3",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
@@ -49,13 +43,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Phosom이 프레임 안에 사진을 담으려면 카메라에 접근해야 해요."
+          "cameraPermission": "Phosom이 프레임 안에 사진을 담으려면 카메라에 접근해야 해요.",
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "프레임에 이미지를 넣으려면 갤러리 접근이 필요해요."
+          "photosPermission": "프레임에 이미지를 넣으려면 갤러리 접근이 필요해요.",
+          "microphonePermission": false
         }
       ],
       [
@@ -63,7 +59,8 @@
         {
           "photosPermission": "촬영한 사진을 저장할 수 있도록 갤러리 접근 권한이 필요해요.",
           "savePhotosPermission": "촬영한 사진을 저장할 수 있도록 허용해주세요.",
-          "isAccessMediaLocationEnabled": false
+          "isAccessMediaLocationEnabled": false,
+          "granularPermissions": ["photo"]
         }
       ],
       "expo-asset",
@@ -75,6 +72,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d17ebe10-e7e3-4868-ac61-68243fa84f13"
+      }
+    },
+    "owner": "ouor"
   }
 }

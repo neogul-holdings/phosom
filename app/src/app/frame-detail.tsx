@@ -32,7 +32,8 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { getCanvasOp } from '@/lib/operations';
-import { deletePreset, PRESETS_DIR } from '@/lib/preset';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
+import { deletePreset, packPreset, PRESETS_DIR } from '@/lib/preset';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
@@ -53,6 +54,11 @@ export default function FrameDetail() {
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [askedUpload, setAskedUpload] = useState(false);
+  // After updating the thumbnail we keep the picked URI here so the screen
+  // shows the new image immediately. The extracted cache from useFrameDetail
+  // would still hold the old file until the user re-enters the screen.
+  const [thumbnailOverride, setThumbnailOverride] = useState<string | null>(null);
+  const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
   const user = useCurrentUser();
   const online = useOnlineStatus();
 
@@ -188,6 +194,26 @@ export default function FrameDetail() {
   const { preset, thumbnailUri } = loaded;
   const canvas = getCanvasOp(preset);
   const aspectRatio = canvas ? canvas.width / canvas.height : 1;
+  const displayThumbnail = thumbnailOverride ?? thumbnailUri;
+  const canEditThumbnail = isLocalUserPreset && !!resolvedPath;
+
+  const editThumbnail = async () => {
+    if (!canEditThumbnail || !resolvedPath || updatingThumbnail) return;
+    const newUri = await pickThumbnailFromGallery();
+    if (!newUri) return;
+    setUpdatingThumbnail(true);
+    try {
+      // Repack the existing preset zip with the new thumbnail. The preset
+      // body is unchanged; only the thumbnail.png inside the archive is
+      // replaced.
+      await packPreset({ preset, thumbnailUri: newUri });
+      setThumbnailOverride(newUri);
+    } catch (e: any) {
+      Alert.alert('썸네일 변경 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } finally {
+      setUpdatingThumbnail(false);
+    }
+  };
 
   const editFrame = () => {
     if (!resolvedPath) return;
@@ -270,17 +296,41 @@ export default function FrameDetail() {
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <View style={{ padding: Spacing.five }}>
-          {thumbnailUri ? (
-            <ExpoImage
-              source={{ uri: thumbnailUri }}
-              style={{ width: '100%', aspectRatio, borderRadius: Radii.xl }}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={{ width: '100%', aspectRatio, borderRadius: Radii.xl, backgroundColor: ThemeA.bg2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="image" size={48} color={ThemeA.muted} />
-            </View>
-          )}
+          <Pressable
+            onPress={canEditThumbnail ? editThumbnail : undefined}
+            disabled={!canEditThumbnail || updatingThumbnail}
+            style={{ width: '100%', aspectRatio, borderRadius: Radii.xl, overflow: 'hidden' }}>
+            {displayThumbnail ? (
+              <ExpoImage
+                source={{ uri: displayThumbnail }}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="cover"
+              />
+            ) : (
+              <View
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: ThemeA.bg2,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Icon name="image" size={48} color={ThemeA.muted} />
+              </View>
+            )}
+            {canEditThumbnail && (
+              <View style={styles.thumbEditBadge}>
+                {updatingThumbnail ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Icon name="image" size={13} color="#fff" />
+                    <Text style={styles.thumbEditText}>썸네일 변경</Text>
+                  </>
+                )}
+              </View>
+            )}
+          </Pressable>
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, gap: 6 }}>
@@ -337,4 +387,17 @@ const styles = StyleSheet.create({
   frameAuthor: { fontSize: 13, color: ThemeA.ink2, fontWeight: '500' },
   frameDesc: { fontSize: 14, color: ThemeA.ink2, lineHeight: 20, marginTop: 4 },
   frameDate: { fontSize: 11, color: ThemeA.muted, marginTop: 4 },
+  thumbEditBadge: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  thumbEditText: { color: '#fff', fontWeight: '700', fontSize: 12 },
 });

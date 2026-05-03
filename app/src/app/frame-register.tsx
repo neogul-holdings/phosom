@@ -19,6 +19,7 @@ import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
@@ -26,7 +27,14 @@ export default function FrameRegister() {
   const session = EditorSession.get();
   const [name, setName] = useState(session?.preset.meta.name ?? '');
   const [desc, setDesc] = useState(session?.preset.meta.description ?? '');
+  const [thumbnailUri, setThumbnailUri] = useState(session?.thumbnailUri ?? '');
+  const defaultThumb = session?.thumbnailUri ?? '';
   const [busy, setBusy] = useState(false);
+
+  const pickThumbnail = async () => {
+    const uri = await pickThumbnailFromGallery();
+    if (uri) setThumbnailUri(uri);
+  };
 
   useEffect(() => {
     if (!session) router.back();
@@ -37,8 +45,8 @@ export default function FrameRegister() {
   const register = async () => {
     if (!name.trim() || busy) return;
 
-    if (!session.thumbnailUri) {
-      Alert.alert('썸네일이 없어요', '에디터에서 썸네일을 먼저 만들어 주세요.');
+    if (!thumbnailUri) {
+      Alert.alert('썸네일이 없어요', '썸네일 이미지를 먼저 선택해 주세요.');
       return;
     }
 
@@ -64,7 +72,7 @@ export default function FrameRegister() {
       // users who decide "나중에" still keep a usable on-device copy.
       const path = await packPreset({
         preset,
-        thumbnailUri: session.thumbnailUri,
+        thumbnailUri,
       });
       EditorSession.clear();
       router.replace({
@@ -93,19 +101,35 @@ export default function FrameRegister() {
         <ScrollView
           contentContainerStyle={{ padding: Spacing.five, gap: 20 }}
           keyboardShouldPersistTaps="handled">
-          {session.thumbnailUri ? (
-            <View style={{ alignItems: 'center' }}>
-              <ExpoImage
-                source={{ uri: session.thumbnailUri }}
-                style={{ width: 200, height: 200, borderRadius: Radii.xl }}
-                contentFit="contain"
-              />
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Pressable onPress={pickThumbnail}>
+              {thumbnailUri ? (
+                <ExpoImage
+                  source={{ uri: thumbnailUri }}
+                  style={{ width: 200, height: 200, borderRadius: Radii.xl }}
+                  contentFit="contain"
+                />
+              ) : (
+                <View style={styles.thumbPlaceholder}>
+                  <Icon name="image" size={36} color={ThemeA.muted} />
+                </View>
+              )}
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable onPress={pickThumbnail} style={styles.thumbAction}>
+                <Icon name="image" size={13} color={ThemeA.ink} />
+                <Text style={styles.thumbActionText}>이미지 선택</Text>
+              </Pressable>
+              {defaultThumb && thumbnailUri !== defaultThumb && (
+                <Pressable
+                  onPress={() => setThumbnailUri(defaultThumb)}
+                  style={styles.thumbAction}>
+                  <Icon name="rotate" size={13} color={ThemeA.ink} />
+                  <Text style={styles.thumbActionText}>기본 썸네일</Text>
+                </Pressable>
+              )}
             </View>
-          ) : (
-            <View style={styles.thumbPlaceholder}>
-              <Icon name="image" size={36} color={ThemeA.muted} />
-            </View>
-          )}
+          </View>
 
           <View style={{ gap: 6 }}>
             <Text style={styles.label}>프레임 이름 *</Text>
@@ -163,6 +187,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumbAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+    backgroundColor: ThemeA.card,
+  },
+  thumbActionText: { fontSize: 12, color: ThemeA.ink, fontWeight: '600' },
   label: { fontSize: 12, color: ThemeA.ink2, fontWeight: '600' },
   input: {
     borderWidth: 1,
