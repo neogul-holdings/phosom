@@ -5,7 +5,6 @@ import * as Sharing from 'expo-sharing';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,10 +23,12 @@ import {
   useFrameDetail,
   useOnlineStatus,
 } from '@/online';
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
+import { useToast } from '@/components/toast/ToastProvider';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { toggleBookmark } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
@@ -61,6 +62,8 @@ export default function FrameDetail() {
   const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
   const user = useCurrentUser();
   const online = useOnlineStatus();
+  const dialog = useDialog();
+  const toast = useToast();
 
   // Local-only preset: we have a pack on disk and the server has nothing
   // for it. presetPath that lives under the app's PRESETS_DIR is a user-
@@ -79,7 +82,7 @@ export default function FrameDetail() {
   const handleToggleLike = async () => {
     if (!serverFrame) return;
     if (!online) {
-      Alert.alert('오프라인', '연결되면 좋아요를 누를 수 있어요.');
+      toast.show({ kind: 'info', message: '오프라인이라 좋아요는 잠시 쉬어가요.' });
       return;
     }
     if (!(await isSignedIn())) {
@@ -113,11 +116,14 @@ export default function FrameDetail() {
     }
     const canvasOp = getCanvasOp(loaded.preset);
     if (!canvasOp) {
-      Alert.alert('게시 실패', '프레임 크기를 확인할 수 없어요.');
+      void dialog.alert({ title: '게시 실패', message: '프레임 크기를 확인할 수 없어요.' });
       return;
     }
     if (!loaded.thumbnailUri) {
-      Alert.alert('게시 실패', '썸네일이 없어요. 에디터에서 다시 저장해 주세요.');
+      void dialog.alert({
+        title: '게시 실패',
+        message: '썸네일이 없어요. 에디터에서 다시 저장해 주세요.',
+      });
       return;
     }
     setUploading(true);
@@ -149,14 +155,16 @@ export default function FrameDetail() {
     if (promptUpload !== '1') return;
     if (!canUpload) return;
     setAskedUpload(true);
-    Alert.alert(
-      '온라인에 게시할까요?',
-      `"${loaded!.preset.meta.name}" 프레임을 모두에게 공개합니다.`,
-      [
-        { text: '지금 게시', onPress: () => handleUpload() },
-        { text: '나중에', style: 'cancel' },
-      ],
-    );
+    void dialog
+      .confirm({
+        title: '온라인에 게시할까요?',
+        message: `"${loaded!.preset.meta.name}" 프레임을 모두에게 공개합니다.`,
+        confirmText: '지금 게시',
+        cancelText: '나중에',
+      })
+      .then((ok) => {
+        if (ok) void handleUpload();
+      });
   }, [promptUpload, canUpload, askedUpload]);
 
   const handleToggleBookmark = async () => {
@@ -208,8 +216,8 @@ export default function FrameDetail() {
       // replaced.
       await packPreset({ preset, thumbnailUri: newUri });
       setThumbnailOverride(newUri);
-    } catch (e: any) {
-      Alert.alert('썸네일 변경 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } catch (e) {
+      alertActionFailed('썸네일 변경 실패', e);
     } finally {
       setUpdatingThumbnail(false);
     }
@@ -261,7 +269,10 @@ export default function FrameDetail() {
       new File(resolvedPath).copy(destFile);
       const dest = destFile.uri;
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('공유 불가', '이 기기에서는 파일 공유를 지원하지 않아요.');
+        void dialog.alert({
+          title: '공유 불가',
+          message: '이 기기에서는 파일 공유를 지원하지 않아요.',
+        });
         return;
       }
       await Sharing.shareAsync(dest, {
@@ -269,8 +280,8 @@ export default function FrameDetail() {
         dialogTitle: '프레임 내보내기',
         UTI: 'public.data',
       });
-    } catch (e: any) {
-      Alert.alert('내보내기 실패', e?.message ?? '알 수 없는 오류');
+    } catch (e) {
+      alertActionFailed('내보내기 실패', e);
     }
   };
 

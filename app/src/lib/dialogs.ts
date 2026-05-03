@@ -1,9 +1,15 @@
-// Shared confirmation/alert dialogs. Centralizing the wording here keeps
-// the destructive flows consistent across mypage and frame-detail and
-// stops every caller from re-typing the same Alert.alert boilerplate.
+// Shared confirmation/alert dialogs. Centralising the wording keeps
+// destructive flows consistent and stops every caller from re-typing
+// the same boilerplate.
+//
+// Bodies route through the in-app DialogProvider via
+// getDialogController() so OS-styled Alert.alert no longer appears in
+// branded flows. The provider's call signatures mirror Alert's
+// imperative shape, so call sites of these helpers do not change.
 
-import { Alert } from 'react-native';
 import { router } from 'expo-router';
+
+import { getDialogController } from './dialogController';
 
 type ConfirmDeleteArgs = {
   name: string;
@@ -11,24 +17,31 @@ type ConfirmDeleteArgs = {
 };
 
 export function confirmDeleteFrame({ name, onDelete }: ConfirmDeleteArgs): void {
-  Alert.alert(
-    '프레임 삭제',
-    `"${name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
-    [
-      { text: '취소', style: 'cancel' },
-      { text: '삭제', style: 'destructive', onPress: () => void onDelete() },
-    ],
-  );
+  void getDialogController()
+    .confirm({
+      title: '프레임 삭제',
+      message: `"${name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
+      confirmText: '삭제',
+      destructive: true,
+    })
+    .then((ok) => {
+      if (ok) void onDelete();
+    });
 }
 
 export function promptLogin(message: string): void {
-  Alert.alert('로그인이 필요해요', message, [
-    { text: '취소', style: 'cancel' },
-    { text: '로그인', onPress: () => router.push('/login') },
-  ]);
+  void getDialogController()
+    .confirm({
+      title: '로그인이 필요해요',
+      message,
+      confirmText: '로그인',
+    })
+    .then((ok) => {
+      if (ok) router.push('/login');
+    });
 }
 
 export function alertActionFailed(title: string, error: unknown): void {
   const msg = (error as { message?: string } | null)?.message ?? '잠시 후 다시 시도해 주세요.';
-  Alert.alert(title, msg);
+  void getDialogController().alert({ title, message: msg });
 }
