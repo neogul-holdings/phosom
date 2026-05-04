@@ -325,48 +325,14 @@ export default function App() {
       );
       case 'editor': return (
           <EditorView
-              shots={lastShots}
               onBack={() => {
                 const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
                 setEditorInitialAction(null);
                 setCurrentView(returnView);
               }}
-              onSaveFrame={async (frameData) => {
+              onSaveFrame={(frameData) => {
                 setEditorInitialAction(null);
-                
-                // 에디터 프레임을 서버에 저장하여 frameId 획득
-                let frameId: number | null = null;
-                try {
-                  if (isAuthenticated) {
-                    // 1. 프레임 이미지(오버레이)를 S3에 업로드
-                    let imageUrl: string | undefined;
-                    if (frameData.url && frameData.url.startsWith('data:')) {
-                      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", "image/png");
-                      const blob = await fetch(frameData.url).then(r => r.blob());
-                      const file = new File([blob], "frame.png", { type: "image/png" });
-                      await uploadToPresignedUrl(presignedUrl, file);
-                      imageUrl = fileUrl;
-                    } else {
-                      imageUrl = frameData.url || undefined;
-                    }
-
-                    // 2. 프레임 등록 API 호출
-                    const result = await framesApi.create({
-                      title: frameData.type?.name || '커스텀 프레임',
-                      description: '',
-                      imageUrl,
-                      recipeJson: JSON.stringify(frameData.type),
-                      isPublic: 'PRIVATE',
-                    });
-                    frameId = result.id;
-                    console.log("Frame saved to server with id:", frameId);
-                  }
-                } catch (e) {
-                  console.warn("Failed to save frame to server, continuing without ID:", e);
-                  toast.error("프레임 서버 저장에 실패했어요. 기기 저장은 가능합니다.");
-                }
-
-                setSavedFrame({ id: frameId, ...frameData });
+                setSavedFrame(frameData);
                 setCurrentView('camera');
               }}
               initialAction={editorInitialAction}

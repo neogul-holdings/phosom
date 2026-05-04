@@ -46,6 +46,8 @@ export default function EditorView({
 }: {
   onBack: () => void;
   onSaveFrame: (data: {
+    id: number;
+    shareId: string;
     url: string;
     type: any;
     backgroundColor: string;
@@ -228,7 +230,7 @@ export default function EditorView({
       console.log("[Step 3] 최종 프레임 등록 성공:", response);
       toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
       
-      const shareId = response?.data?.shareId || response?.shareId;
+      const shareId = response.shareId;
       
       // 4. 부모 컴포넌트에게 알리고 촬영 모드로 전환
       // URL 파라미터 업데이트 (새로고침 없이 주소만 변경)
@@ -245,6 +247,8 @@ export default function EditorView({
       }));
 
       onSaveFrame({
+        id: response.id,
+        shareId: shareId,
         url: fileUrl, // 서버에 저장된 CloudFront URL 사용
         backgroundColor: frameColor,
         backgroundImage: bgImage ?? undefined,

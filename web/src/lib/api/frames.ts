@@ -18,7 +18,7 @@ export type FrameCreateRequest = {
   imageUrl?: string;
   recipeJson: string;
   price?: number;
-  isPublic: 'PUBLIC' | 'PRIVATE';
+  isPublic: 'PUBLIC' | 'PRIVATE' | 'LINK_ONLY';
   categoryIds?: number[];
 };
 
@@ -59,16 +59,6 @@ export const framesApi = {
   remove: (id: number) =>
     unwrap(apiClient.delete<ApiResponse<null>>(`/frames/${id}`)),
 
-  create: (req: {
-    title: string;
-    description?: string;
-    imageUrl: string;
-    recipeJson: string;
-    isPublic: string;
-    categoryIds: number[];
-    price?: number;
-  }) =>
-    unwrap(apiClient.post<ApiResponse<any>>('/frames', req)),
   like: (id: number) =>
     unwrap(apiClient.post<ApiResponse<null>>(`/frames/${id}/likes`)),
 
