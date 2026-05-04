@@ -116,7 +116,6 @@ export default function HomeView({
 
           {/* 배너 섹션 */}
           <section className="mt-2 shrink-0">
-            <p className="px-5 mb-2.5 text-[12px] font-bold text-sub-text">프레임 둘러보기</p>
             <div className="relative overflow-hidden px-5">
               <div className="flex gap-3 overflow-hidden">
                 <motion.div

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -29,6 +29,7 @@ const MY_FRAMES_PAGE_SIZE = 20;
 const MY_PHOTOS_PAGE_SIZE = 20;
 const MY_LIKED_FRAMES_PAGE_SIZE = 20;
 const MY_LIKED_ASSETS_PAGE_SIZE = 20;
+const STUDIO_TOUR_KEY = 'phosom.tour.mypage_studio.seen';
 
 export default function MyPageView({
                                        onUseFrame,
@@ -45,6 +46,14 @@ export default function MyPageView({
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [isProfileEditSheetOpen, setIsProfileEditSheetOpen] = useState(false);
     const [deletingPhoto, setDeletingPhoto] = useState<{ id: number; image: string } | null>(null);
+    const [showStudioTour, setShowStudioTour] = useState(false);
+
+    const dismissStudioTour = () => {
+        setShowStudioTour(false);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(STUDIO_TOUR_KEY, '1');
+        }
+    };
 
     const queryClient = useQueryClient();
 
@@ -134,6 +143,14 @@ export default function MyPageView({
         queryKey: ['user', 'me'],
         queryFn: usersApi.getMe,
     });
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        if (isMePending || isMeError) return;
+        if (localStorage.getItem(STUDIO_TOUR_KEY)) return;
+        const t = setTimeout(() => setShowStudioTour(true), 500);
+        return () => clearTimeout(t);
+    }, [isMePending, isMeError]);
 
     const {
         items: framesContent,
@@ -261,10 +278,30 @@ export default function MyPageView({
     return (
         <div className="h-full flex flex-col bg-white overflow-y-auto scrollbar-hide">
             <div className="relative pb-8 pt-10">
-                <div className="absolute top-0 left-0 right-0 p-5 flex justify-end items-center z-10">
+                <div className={cn(
+                    "absolute top-0 left-0 right-0 p-5 flex justify-end items-center gap-1",
+                    showStudioTour ? "z-[110]" : "z-10",
+                )}>
+                    <button
+                        onClick={() => {
+                            if (showStudioTour) dismissStudioTour();
+                            onManageFrames?.();
+                        }}
+                        aria-label="내 제작소 관리"
+                        className={cn(
+                            "w-10 h-10 rounded-full flex items-center justify-center transition-colors",
+                            showStudioTour
+                                ? "bg-white text-cotton-pink ring-2 ring-cotton-pink ring-offset-2 ring-offset-black/0"
+                                : "text-gray-400 hover:text-raccoon-dark hover:bg-gray-100",
+                        )}
+                    >
+                        <Settings2 size={22} />
+                    </button>
                     <button
                         onClick={() => setIsSettingsModalOpen(true)}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 transition-colors"
+                        aria-label="설정"
+                        disabled={showStudioTour}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 hover:text-raccoon-dark hover:bg-gray-100 transition-colors disabled:pointer-events-none disabled:opacity-30"
                     >
                         <MoreVertical size={24} />
                     </button>
@@ -281,7 +318,10 @@ export default function MyPageView({
                             <img
                                 src={profileImage}
                                 alt="profile"
-                                className="w-full h-full object-contain p-4"
+                                className={cn(
+                                    "w-full h-full",
+                                    me?.imageUrl ? "object-cover" : "object-contain p-4",
+                                )}
                                 referrerPolicy="no-referrer"
                             />
                         </div>
@@ -305,16 +345,6 @@ export default function MyPageView({
                                 </button>
                             </>
                         )}
-                    </div>
-
-                    <div className="w-full px-4 mt-6">
-                        <Button
-                            onClick={onManageFrames}
-                            className="w-full bg-gray-50 text-[#1A1A1A] font-bold rounded-2xl py-6 shadow-sm border border-gray-100 transition-colors"
-                        >
-                            <Settings2 size={18} className="mr-2" />
-                            내 제작소 관리
-                        </Button>
                     </div>
                 </div>
             </div>
@@ -604,7 +634,6 @@ export default function MyPageView({
                 isOpen={isSettingsModalOpen}
                 onClose={() => setIsSettingsModalOpen(false)}
                 onLogout={onLogout}
-                onManageFrames={onManageFrames}
             />
 
             {me && (
@@ -623,7 +652,49 @@ export default function MyPageView({
                     if (deletingPhoto) deletePhotoMutation.mutate(deletingPhoto.id);
                 }}
             />
+
+            <StudioTourCoachmark show={showStudioTour} onDismiss={dismissStudioTour} />
         </div>
+    );
+}
+
+function StudioTourCoachmark({ show, onDismiss }: { show: boolean; onDismiss: () => void }) {
+    return (
+        <AnimatePresence>
+            {show && (
+                <>
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={onDismiss}
+                        className="absolute inset-0 z-[100] bg-black/50 backdrop-blur-sm"
+                    />
+                    <motion.div
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ delay: 0.05 }}
+                        className="absolute top-[68px] right-3 z-[110] w-[240px] bg-white rounded-2xl p-4 shadow-2xl"
+                    >
+                        <div className="absolute -top-1.5 right-[60px] w-3 h-3 rotate-45 bg-white" />
+                        <p className="relative text-sm font-bold text-raccoon-dark mb-1.5">내 제작소 관리</p>
+                        <p className="relative text-xs text-gray-500 leading-relaxed mb-3">
+                            여기서 직접 만든 프레임과 스티커를
+                            <br />
+                            편집하거나 삭제할 수 있어요.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={onDismiss}
+                            className="relative w-full bg-cotton-pink hover:bg-cotton-pink/90 text-white text-xs font-bold rounded-full py-2 transition-colors"
+                        >
+                            확인했어요
+                        </button>
+                    </motion.div>
+                </>
+            )}
+        </AnimatePresence>
     );
 }
 
