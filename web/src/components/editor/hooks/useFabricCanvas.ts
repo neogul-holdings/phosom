@@ -206,7 +206,11 @@ export function useFabricCanvas({
     if (!fabricCanvas) return;
 
     if (bgImage) {
-      FabricImage.fromURL(bgImage, { crossOrigin: "anonymous" }).then((img) => {
+      const finalBgUrl = bgImage.startsWith("http") 
+        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}` 
+        : bgImage;
+      
+      FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" }).then((img) => {
         img.set({
           scaleX: fabricCanvas.width! / img.width!,
           scaleY: fabricCanvas.height! / img.height!,
@@ -264,7 +268,11 @@ export function useFabricCanvas({
     const isUrl = input.startsWith("data:") || input.startsWith("blob:") || input.startsWith("http");
     
     if (isUrl) {
-      FabricImage.fromURL(input, { crossOrigin: "anonymous" }).then((img) => {
+      const finalUrl = input.startsWith("http") 
+        ? `${input}${input.includes("?") ? "&" : "?"}t=${Date.now()}` 
+        : input;
+
+      FabricImage.fromURL(finalUrl, { crossOrigin: "anonymous" }).then((img) => {
         img.scaleToWidth(canvasSize.width * 0.4);
         img.set({
           left: canvasSize.width / 2,
