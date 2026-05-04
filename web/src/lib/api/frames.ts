@@ -12,7 +12,28 @@ export type GetMyFramesParams = {
   size?: number;
 };
 
+export type FrameCreateRequest = {
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  recipeJson: string;
+  price?: number;
+  isPublic: 'PUBLIC' | 'PRIVATE';
+  categoryIds?: number[];
+};
+
+export type FrameCreateResponse = {
+  id: number;
+  shareId: string;
+  title: string;
+  isPublic: string;
+  createdAt: string;
+};
+
 export const framesApi = {
+  create: (req: FrameCreateRequest) =>
+      unwrap(apiClient.post<ApiResponse<FrameCreateResponse>>('/frames', req)),
+
   getMyFrames: (params: GetMyFramesParams = {}) =>
       unwrap(
           apiClient.get<ApiResponse<Page<FrameResponse>>>('/users/me/frames', {

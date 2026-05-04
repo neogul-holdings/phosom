@@ -8,6 +8,8 @@ export const SlotVideo = ({
   virtualCanvasRef,
   slot,
   frameType,
+  shot,
+  isActive,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -15,41 +17,77 @@ export const SlotVideo = ({
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   slot: any;
   frameType: any;
+  shot?: string;
+  isActive?: boolean;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    if (videoRef.current && stream && !isNukkiMode) {
+    // 현재 촬영 중인 슬롯이고 스트림이 있을 때만 비디오 재생
+    if (videoRef.current && stream && isActive && !isNukkiMode) {
       if (videoRef.current.srcObject !== stream) {
         videoRef.current.srcObject = stream;
       }
       videoRef.current.play().catch((e) => {
         if (e.name !== "AbortError") console.error("Slot video play error:", e);
       });
+    } else if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
-  }, [stream, isNukkiMode]);
+  }, [stream, isNukkiMode, isActive]);
 
-  if (isNukkiMode) {
-    return (
-      <NukkiPreview
-        virtualCanvasRef={virtualCanvasRef}
-        slot={slot}
-        frameType={frameType}
-        isMirror={isMirror}
-      />
-    );
-  }
+  if (!slot) return null;
+
+  // 캔버스 크기 기준으로 픽셀 좌표를 퍼센트로 변환
+  const canvasW = frameType?.canvasSize?.width || 1080;
+  const canvasH = frameType?.canvasSize?.height || 1920;
+  const leftPct = ((slot.centerX - slot.width / 2) / canvasW) * 100;
+  const topPct = ((slot.centerY - slot.height / 2) / canvasH) * 100;
+  const widthPct = (slot.width / canvasW) * 100;
+  const heightPct = (slot.height / canvasH) * 100;
 
   return (
-    <video
-      ref={videoRef}
-      autoPlay
-      playsInline
-      muted
-      className="w-full h-full object-cover relative pointer-events-none"
+    <div
+      className="absolute overflow-hidden z-10 bg-[#2A2A2A]"
       style={{
-        transform: isMirror ? "scaleX(-1)" : "none",
+        left: `${leftPct}%`,
+        top: `${topPct}%`,
+        width: `${widthPct}%`,
+        height: `${heightPct}%`,
+        transform: `rotate(${slot.angle || 0}deg)`,
+        borderRadius: `${slot.rx || 0}px`,
       }}
-    />
+    >
+      {/* 이미 촬영된 사진이 있으면 사진 표시 */}
+      {shot ? (
+        <img src={shot} className="w-full h-full object-cover" alt="captured shot" />
+      ) : isActive ? (
+        // 현재 촬영 순서인 슬롯만 카메라 노출
+        isNukkiMode ? (
+          <NukkiPreview
+            virtualCanvasRef={virtualCanvasRef}
+            slot={slot}
+            frameType={frameType}
+            isMirror={isMirror}
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="w-full h-full object-cover pointer-events-none"
+            style={{
+              transform: isMirror ? "scaleX(-1)" : "none",
+            }}
+          />
+        )
+      ) : (
+        // 대기 중인 슬롯은 빈 상태
+        <div className="w-full h-full flex items-center justify-center text-white/20 text-xs">
+          대기 중
+        </div>
+      )}
+    </div>
   );
 };

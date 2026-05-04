@@ -146,11 +146,22 @@ export type AssetDetail = {
   categories: AssetDetailCategory[];
 };
 
+export type FrameCreateRequest = {
+  title: string;
+  description?: string;
+  imageUrl: string;
+  recipeJson: string;
+  price?: number;
+  isPublic: PublicStatus;
+  categoryIds?: number[];
+};
+
 export type FrameUpdateRequest = {
   title?: string;
   description?: string;
   imageUrl?: string;
   recipeJson?: string;
+  price?: number;
   isPublic?: PublicStatus;
   categoryIds?: number[];
 };
