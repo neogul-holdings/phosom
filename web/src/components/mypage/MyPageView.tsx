@@ -604,7 +604,6 @@ export default function MyPageView({
                 isOpen={isSettingsModalOpen}
                 onClose={() => setIsSettingsModalOpen(false)}
                 onLogout={onLogout}
-                onManageFrames={onManageFrames}
             />
 
             {me && (

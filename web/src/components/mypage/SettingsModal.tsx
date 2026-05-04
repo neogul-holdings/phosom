@@ -18,12 +18,10 @@ export function SettingsModal({
   isOpen,
   onClose,
   onLogout,
-  onManageFrames,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onLogout?: () => void;
-  onManageFrames?: () => void;
 }) {
   const [currentView, setCurrentView] = useState<View>('menu');
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
@@ -85,7 +83,6 @@ export function SettingsModal({
         return (
           <SettingsMenu
             onClose={onClose}
-            onManageFrames={onManageFrames}
             onLogout={onLogout}
             onTerms={() => setCurrentView('terms')}
             onPrivacy={() => setCurrentView('privacy')}
@@ -126,7 +123,6 @@ export function SettingsModal({
 
 function SettingsMenu({
   onClose,
-  onManageFrames,
   onLogout,
   onTerms,
   onPrivacy,
@@ -134,7 +130,6 @@ function SettingsMenu({
   onDelete,
 }: {
   onClose: () => void;
-  onManageFrames?: () => void;
   onLogout?: () => void;
   onTerms: () => void;
   onPrivacy: () => void;
@@ -151,7 +146,6 @@ function SettingsMenu({
       </header>
       <ScrollArea className="flex-1 p-4">
         <div className="flex flex-col gap-1">
-          <SettingItem title="내 제작소 관리" onClick={() => { onClose(); onManageFrames?.(); }} />
           <SettingItem title="이용약관" onClick={onTerms} />
           <SettingItem title="개인정보 처리 방침" onClick={onPrivacy} />
           <SettingItem title="고객센터" onClick={onSupport} />
