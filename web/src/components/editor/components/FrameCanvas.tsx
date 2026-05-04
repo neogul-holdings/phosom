@@ -1,0 +1,39 @@
+import React from "react";
+import { cn } from "@/lib/utils";
+
+interface FrameCanvasProps {
+  canvasRef: React.RefObject<HTMLCanvasElement>;
+  canvasSize: { width: number; height: number };
+  deviceOrientation: "portrait" | "landscape";
+  isDrawing: boolean;
+  onCanvasClick: (e: React.MouseEvent) => void;
+}
+
+export default function FrameCanvas({
+  canvasRef,
+  canvasSize,
+  deviceOrientation,
+  isDrawing,
+  onCanvasClick,
+}: FrameCanvasProps) {
+  return (
+    <div
+      className={cn(
+        "flex-1 relative flex items-center justify-center overflow-hidden",
+        deviceOrientation === "landscape" ? "p-4" : "p-2"
+      )}
+      style={{ touchAction: isDrawing ? "none" : "auto" }}
+      onClick={onCanvasClick}
+    >
+      <div
+        className="relative shadow-[0_30px_60px_-12px_rgba(0,0,0,0.3)] bg-white transition-all duration-500 ease-out"
+        style={{ 
+          width: canvasSize.width, 
+          height: canvasSize.height,
+        }}
+      >
+        <canvas ref={canvasRef} />
+      </div>
+    </div>
+  );
+}

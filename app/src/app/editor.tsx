@@ -1,33 +1,35 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
-import {
-  DRAW_COLORS,
-  DRAW_SIZES,
-  TEXT_COLORS,
-  TEXT_FONTS,
-  TEXT_SIZE_DEFAULT_MULTIPLIER,
-  Tool,
-} from '@/components/editor/editorConstants';
+import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
+import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
+import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
-import { TextModal } from '@/components/editor/TextModal';
+import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
+import { useToast } from '@/components/toast/ToastProvider';
+import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
+import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
+import { alertActionFailed } from '@/lib/dialogs';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -49,8 +51,8 @@ export default function EditorScreen() {
   const params = useLocalSearchParams<{
     type?: string;
     layout?: string;
-    ratioW?: string;
-    ratioH?: string;
+    width?: string;
+    height?: string;
     presetPath?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
@@ -58,6 +60,13 @@ export default function EditorScreen() {
 
   const [initial, setInitial] = useState<Preset | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useDialog();
+  const toast = useToast();
+  const [fontDownload, setFontDownload] = useState<{
+    visible: boolean;
+    loaded: number;
+    total: number;
+  }>({ visible: false, loaded: 0, total: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -76,8 +85,8 @@ export default function EditorScreen() {
         const built = buildStarterPreset({
           type,
           layout,
-          ratioW: params.ratioW ? Number(params.ratioW) : undefined,
-          ratioH: params.ratioH ? Number(params.ratioH) : undefined,
+          width: params.width ? Number(params.width) : undefined,
+          height: params.height ? Number(params.height) : undefined,
         });
         if (!cancelled) setInitial(built);
       } catch (e: any) {
@@ -88,7 +97,59 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.ratioW, params.ratioH]);
+  }, [type, layout, params.width, params.height]);
+
+  // Offer the bulk font download once per device. Without it, the
+  // catalog entries only fetch when the user picks a chip — and an
+  // unloaded family causes the text op to render with no glyphs (the
+  // 안 보이는 텍스트 bug). We ask early so the user can opt in before
+  // they ever press 텍스트 추가.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const decision = await getFontPackDecision();
+      if (cancelled || decision !== null) return;
+      const missing = listMissingFontEntries();
+      if (missing.length === 0) {
+        // First-run state with bundled cache somehow already populated —
+        // record completion silently and skip the prompt.
+        await setFontPackDecision('completed');
+        return;
+      }
+      const totalMb = (
+        missing.reduce((sum, e) => sum + e.bytes, 0) / (1024 * 1024)
+      ).toFixed(0);
+      const ok = await dialog.confirm({
+        title: '폰트 받기',
+        message: `텍스트 작업에 쓰이는 한글 폰트 ${missing.length}종(약 ${totalMb}MB)을 받아둘까요? 받지 않은 폰트로 글자를 추가하면 화면에 보이지 않을 수 있어요.`,
+        confirmText: '지금 받기',
+        cancelText: '나중에',
+      });
+      if (cancelled) return;
+      if (!ok) {
+        await setFontPackDecision('declined');
+        return;
+      }
+      setFontDownload({ visible: true, loaded: 0, total: missing.length });
+      try {
+        await ensureAllFonts((loaded, total) => {
+          if (cancelled) return;
+          setFontDownload({ visible: true, loaded, total });
+        });
+        if (cancelled) return;
+        await setFontPackDecision('completed');
+        toast.show({ kind: 'success', message: '폰트를 모두 받았어요.' });
+      } catch (e) {
+        if (cancelled) return;
+        alertActionFailed('폰트 다운로드 실패', e);
+      } finally {
+        if (!cancelled) setFontDownload((s) => ({ ...s, visible: false }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) {
     return (
@@ -105,30 +166,64 @@ export default function EditorScreen() {
       </View>
     );
   }
-  return <EditorBody initial={initial} presetPath={params.presetPath} />;
+  return (
+    <>
+      <EditorBody initial={initial} presetPath={params.presetPath} />
+      <FontPackProgressModal
+        visible={fontDownload.visible}
+        loaded={fontDownload.loaded}
+        total={fontDownload.total}
+      />
+    </>
+  );
 }
+
+// Approximate height of the floating top bar used to inset the canvas
+// area so it does not sit beneath it. The bar itself renders at its
+// natural intrinsic size; the canvas just needs enough padding to clear
+// it. The bottom panel reservation lives in useEditorKeyboardShift.
+const TOP_BAR_HEIGHT = 62;
+const BOTTOM_PANEL_RESERVE = 220;
 
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
-  const { preset, setPreset, undo, redo, canUndo, canRedo } = usePresetHistory(initial);
+  const { preset, setPreset, replacePreset, pushHistory, undo, redo, canUndo, canRedo } =
+    usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
-
-  const [textModalOpen, setTextModalOpen] = useState(false);
-  const [textDraft, setTextDraft] = useState('');
-  const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
-  const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
-  const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
-  const [textStrokeColor, setTextStrokeColor] = useState<string | null>(null);
-  const [drawColor, setDrawColor] = useState(DRAW_COLORS[0]);
-  const [drawSize, setDrawSize] = useState(DRAW_SIZES[1]);
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
+
+  const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const canvasOp = preset.operations[0] as CreateCanvasOp;
 
-  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+  // Helper that ends an in-flight edit session and drops the op if the
+  // user left it with no visible text. Use this everywhere the editor
+  // exits edit mode (background tap, switch to another op, tool change).
+  const exitEditing = () => {
+    if (!editingId) return;
+    const op = preset.operations.find((o) => o.id === editingId);
+    if (op?.op === 'drawText' && !op.text.trim()) {
+      deleteOp(editingId);
+      if (selectedId === editingId) setSelectedId(null);
+    }
+    setEditingId(null);
+  };
+
+  // While the user is mid-edit on a text element, route mutations through
+  // replacePreset so each keystroke (and any panel tweak made during the
+  // edit) does not push its own undo entry. The single anchor entry was
+  // already recorded when the edit session started.
+  const activeSetter = editingId ? replacePreset : setPreset;
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(activeSetter);
+
+  const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
+  const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
+  const draw = useDrawToolState();
+
   const addOpAndSelect = (op: Operation) => {
     addOp(op);
     setSelectedId(op.id);
@@ -150,11 +245,21 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   // We use react-native-image-crop-picker's openCropper instead of the
   // old Reanimated CropModal because the custom crop math didn't line
   // up with the manipulator output on this SDK build.
+  //
+  // After cropping we also resize the bbox to the new image's aspect
+  // ratio. DrawImage uses contentFit: 'fill' so a cropped tall slice
+  // dropped into the original square bbox would visibly squish — keep
+  // the bbox centred and shrink the off-axis side to match the new
+  // aspect, fitting inside the previous footprint.
   const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
     const targetId = selectedOp.id;
     const sourceUri = (selectedOp as DrawImageOp).source;
     if (!sourceUri) return;
+    const prevW = (selectedOp as DrawImageOp).width;
+    const prevH = (selectedOp as DrawImageOp).height;
+    const prevX = (selectedOp as DrawImageOp).x;
+    const prevY = (selectedOp as DrawImageOp).y;
     try {
       const result = await ImageCropPicker.openCropper({
         path: sourceUri,
@@ -167,38 +272,63 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         cropperCancelText: '취소',
       });
       if (result?.path) {
-        updateOp(targetId, { source: result.path } as Partial<Operation>);
+        const newAspect =
+          result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
+        // Largest box with newAspect that fits inside the previous bbox.
+        const prevAspect = prevW / prevH;
+        let nextW: number;
+        let nextH: number;
+        if (newAspect > prevAspect) {
+          nextW = prevW;
+          nextH = prevW / newAspect;
+        } else {
+          nextH = prevH;
+          nextW = prevH * newAspect;
+        }
+        const nextX = prevX + (prevW - nextW) / 2;
+        const nextY = prevY + (prevH - nextH) / 2;
+        updateOp(targetId, {
+          source: result.path,
+          x: nextX,
+          y: nextY,
+          width: nextW,
+          height: nextH,
+        } satisfies Partial<DrawImageOp>);
       }
-    } catch (e: any) {
-      if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('자르기 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+    } catch (e) {
+      if ((e as { code?: string } | null)?.code !== 'E_PICKER_CANCELLED') {
+        alertActionFailed('자르기 실패', e);
       }
     }
   };
 
-  const commitText = () => {
-    if (!textDraft.trim()) {
-      setTextModalOpen(false);
-      return;
-    }
-    const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
+  // Add a new empty text op and immediately enter inline edit mode so the
+  // user types directly on the canvas. The keyboard shows up via the
+  // autoFocus on the inline TextInput.
+  const addText = () => {
+    const font = TEXT_FONTS.find((f) => f.id === text.textFontId) ?? TEXT_FONTS[0];
+    // Make sure the catalog font for the current chip is on its way to
+    // the cache; rendering will fall back to system glyphs until ready.
+    ensureFont(font.id).catch(() => {});
+    const id = uid('text');
     addOpAndSelect({
       op: 'drawText',
-      id: uid('text'),
-      text: textDraft,
-      fontSize: Math.round(canvasOp.width * textSizeMultiplier),
-      color: textColor,
-      strokeColor: textStrokeColor ?? undefined,
-      fontFamily: font.family === 'System' ? undefined : font.family,
-      align: 'center',
+      id,
+      text: '',
+      fontSize: Math.round(canvasOp.width * text.textSizeMultiplier),
+      color: text.textColor,
+      strokeColor: text.textStrokeColor ?? undefined,
+      fontFamily: font.family,
       weight: font.weight,
+      align: 'center',
       x: canvasOp.width * 0.1,
       y: canvasOp.height * 0.45,
       width: canvasOp.width * 0.8,
       height: canvasOp.height * 0.1,
       rotation: 0,
     });
-    setTextModalOpen(false);
+    pushHistory();
+    setEditingId(id);
   };
 
   const commitDrawing = useDrawingCommit({
@@ -207,31 +337,43 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     addOp: addOpAndSelect,
   });
 
-  const save = useEditorSave({ preset, presetPath, canvasRef });
+  const save = useEditorSave({
+    preset,
+    presetPath,
+    canvasRef,
+    clearSelection: () => setSelectedId(null),
+  });
 
+  // The canvas fills the entire screen as a static background layer; the
+  // top bar and bottom panel float above it. This keeps the canvas size
+  // independent of the soft keyboard, which would otherwise squeeze the
+  // canvas to nothing when the text input is focused.
   return (
-    <View style={{ flex: 1, backgroundColor: ThemeA.bg2, paddingTop: insets.top + 4 }}>
-      <EditorTopBar
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onClose={() => router.back()}
-        onUndo={undo}
-        onRedo={redo}
-        onSave={save}
-      />
-
-      <Pressable
-        style={{ flex: 1, padding: 16 }}
-        onPress={() => setSelectedId(null)}>
-        <CanvasFitter
+    <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
+      <Animated.View style={[{ flex: 1 }, canvasShiftStyle]}>
+        <Pressable
+          style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
+          onPress={() => {
+            exitEditing();
+            setSelectedId(null);
+          }}>
+          <CanvasFitter
           render={(w, h) => (
             <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
               <EditorCanvas
                 ref={canvasRef}
                 preset={preset}
                 selectedId={selectedId}
-                onSelect={setSelectedId}
+                onSelect={(id) => {
+                  if (editingId && id !== editingId) exitEditing();
+                  setSelectedId(id);
+                }}
                 onChangeOp={updateOp}
+                editingId={editingId}
+                onEnterEdit={(id) => {
+                  pushHistory();
+                  setEditingId(id);
+                }}
                 maxWidth={w}
                 maxHeight={h}
                 canCropSelected={selectedOp?.op === 'drawImage'}
@@ -243,8 +385,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                   tool === 'draw' ? (
                     <DrawingBoard
                       ref={drawRef}
-                      color={drawColor}
-                      strokeWidth={drawSize}
+                      color={draw.drawColor}
+                      strokeWidth={draw.drawSize}
                       style={{ flex: 1 }}
                     />
                   ) : undefined
@@ -253,19 +395,29 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             </CanvasViewport>
           )}
         />
-      </Pressable>
+        </Pressable>
+      </Animated.View>
 
-      <View>
-        <View style={{ height: 150, justifyContent: 'flex-end' }}>
+      <View style={{ position: 'absolute', top: insets.top + 4, left: 0, right: 0 }}>
+        <EditorTopBar
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onClose={() => router.back()}
+          onUndo={undo}
+          onRedo={redo}
+          onSave={save}
+        />
+      </View>
+
+      <Animated.View
+        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, bottomPanelStyle]}>
+        <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
           <ToolPanel
             tool={tool}
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={() => {
-              setTextDraft('');
-              setTextModalOpen(true);
-            }}
+            onAddText={addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
@@ -273,31 +425,30 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
-            drawColor={drawColor}
-            drawSize={drawSize}
-            setDrawColor={setDrawColor}
-            setDrawSize={setDrawSize}
-            textColor={textColor}
-            textFontId={textFontId}
-            textSizeMultiplier={textSizeMultiplier}
-            textStrokeColor={textStrokeColor}
-            setTextColor={setTextColor}
-            setTextFontId={setTextFontId}
-            setTextSizeMultiplier={setTextSizeMultiplier}
-            setTextStrokeColor={setTextStrokeColor}
+            drawColor={draw.drawColor}
+            drawSize={draw.drawSize}
+            setDrawColor={draw.setDrawColor}
+            setDrawSize={draw.setDrawSize}
+            textColor={text.textColor}
+            textFontId={text.textFontId}
+            textSizeMultiplier={text.textSizeMultiplier}
+            textStrokeColor={text.textStrokeColor}
+            setTextColor={text.setTextColor}
+            setTextFontId={text.setTextFontId}
+            setTextSizeMultiplier={text.setTextSizeMultiplier}
+            setTextStrokeColor={text.setTextStrokeColor}
           />
         </View>
 
-        <ToolRail tool={tool} onSelect={setTool} bottomInset={Math.max(insets.bottom, 10)} />
-      </View>
-
-      <TextModal
-        visible={textModalOpen}
-        draft={textDraft}
-        onChangeDraft={setTextDraft}
-        onCancel={() => setTextModalOpen(false)}
-        onCommit={commitText}
-      />
+        <ToolRail
+          tool={tool}
+          onSelect={(t) => {
+            exitEditing();
+            setTool(t);
+          }}
+          bottomInset={Math.max(insets.bottom, 10)}
+        />
+      </Animated.View>
 
       <StickerCreatorModal
         visible={stickerCreator.open}

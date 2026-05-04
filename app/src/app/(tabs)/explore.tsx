@@ -19,14 +19,21 @@ import {
   toFrameSummary,
   useInfiniteFrames,
   useOnlineStatus,
-  type FrameSort,
 } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
-const CATS = ['전체', '인기', '최신', '폴라로이드', '3컷', '2컷', '밈', '카드형'];
+// NOTE: A fake search bar and an 8-chip category strip used to live in
+// the header here. The search row was a static View with no handler,
+// and 6 of the 8 chips were imposters — only '인기' actually changed
+// the query (popular vs newest sort), the rest fell through to the
+// same default feed because the server has no category/tag filtering
+// yet. Both were removed to stop misleading users. Restore once the
+// search endpoint and tag schema land server-side; at that point
+// re-introduce a real <TextInput> linked to a /search route and a
+// chip strip whose categories are server-driven.
 
 function openFrame(frame: { presetId?: string }) {
   if (!frame.presetId) return;
@@ -35,16 +42,10 @@ function openFrame(frame: { presetId?: string }) {
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
-  const [cat, setCat] = useState('전체');
   const [picks, setPicks] = useState<FrameSummary[]>([]);
   const online = useOnlineStatus();
 
-  // Category chips currently only drive sort order — the server doesn't
-  // filter by category yet, so layout-style chips ('폴라로이드', '3컷'
-  // etc.) fall through to the default feed. When a category field
-  // lands server-side, branch on `cat` here too.
-  const sort: FrameSort = cat === '인기' ? 'popular' : 'newest';
-  const grid = useInfiniteFrames({ sort, pageSize: 20, enabled: online });
+  const grid = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
 
   // Editor picks are a small curated set — fetched once per focus, not paginated.
   useFocusEffect(
@@ -116,31 +117,9 @@ export default function ExploreScreen() {
       }
       ListHeaderComponent={
         <>
-          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four }}>
+          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.four }}>
             <Text style={styles.title}>탐색</Text>
-            <View style={styles.search}>
-              <Icon name="search" size={18} color={ThemeA.muted} />
-              <Text style={styles.searchPlaceholder}>프레임, 태그 검색</Text>
-            </View>
           </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingHorizontal: Spacing.five, paddingTop: Spacing.three }}
-            style={{ marginBottom: Spacing.four }}>
-            {CATS.map((c) => {
-              const active = cat === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => setCat(c)}
-                  style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}>
-                  <Text style={[styles.chipText, { color: active ? ThemeA.bg : ThemeA.ink }]}>{c}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
 
           <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
@@ -235,26 +214,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: ThemeA.ink,
     letterSpacing: -0.5,
-    marginBottom: 14,
   },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    backgroundColor: ThemeA.card,
-  },
-  searchPlaceholder: { fontSize: 14, color: ThemeA.muted },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  chipActive: { backgroundColor: ThemeA.ink },
-  chipIdle: { backgroundColor: ThemeA.card, borderWidth: 1, borderColor: ThemeA.line },
-  chipText: { fontSize: 13, fontWeight: '500' },
   sectionCaption: { fontSize: 13, color: ThemeA.ink2 },
 });

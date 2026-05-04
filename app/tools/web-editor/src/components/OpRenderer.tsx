@@ -41,7 +41,12 @@ function DrawText({ op }: { op: DrawTextOp }) {
     color: op.color ?? '#2b2418',
     fontSize: op.fontSize ?? 24,
     fontWeight: (op.weight as number | string) ?? 500,
-    fontFamily: op.fontFamily,
+    // Quote the family so spaces and digits inside catalog names don't
+    // confuse CSS, then chain a system fallback for the in-flight period
+    // before the FontFace finishes loading.
+    fontFamily: op.fontFamily
+      ? `"${op.fontFamily}", -apple-system, BlinkMacSystemFont, sans-serif`
+      : undefined,
     textAlign: op.align ?? 'center',
     opacity: op.opacity ?? 1,
     userSelect: 'none',

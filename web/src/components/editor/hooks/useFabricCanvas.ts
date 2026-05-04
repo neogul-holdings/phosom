@@ -1,0 +1,353 @@
+import { useState, useCallback, useRef, useEffect } from "react";
+import { 
+  Canvas, 
+  Rect, 
+  IText, 
+  Object as FabricObject, 
+  Control, 
+  controlsUtils,
+  PencilBrush,
+  FabricImage
+} from "fabric";
+
+interface UseFabricCanvasProps {
+  canvasRef: React.RefObject<HTMLCanvasElement>;
+  containerRef: React.RefObject<HTMLDivElement>;
+  frameType: any;
+  frameColor: string;
+  bgImage: string | null;
+  deviceOrientation: "portrait" | "landscape";
+  saveToHistory: (canvas: Canvas | null) => void;
+  setHistory: (history: any) => void;
+}
+
+export function useFabricCanvas({
+  canvasRef,
+  containerRef,
+  frameType,
+  frameColor,
+  bgImage,
+  deviceOrientation,
+  saveToHistory,
+  setHistory,
+}: UseFabricCanvasProps) {
+  const [fabricCanvas, setFabricCanvas] = useState<Canvas | null>(null);
+  const fabricCanvasRef = useRef<Canvas | null>(null);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [selectedObject, setSelectedObject] = useState<FabricObject | null>(null);
+
+  // Initialize custom controls once
+  useEffect(() => {
+    const deleteIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23ff4d4d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='18' y1='6' x2='6' y2='18'%3E%3C/line%3E%3Cline x1='6' y1='6' x2='18' y2='18'%3E%3C/line%3E%3C/svg%3E";
+    const img = document.createElement("img");
+    img.src = deleteIcon;
+
+    const deleteObject = (eventData: any, transform: any) => {
+      const target = transform.target;
+      const canvas = target.canvas;
+      canvas.remove(target);
+      canvas.requestRenderAll();
+      saveToHistory(canvas);
+      return true;
+    };
+
+    const renderDeleteIcon = (ctx: CanvasRenderingContext2D, left: number, top: number, styleOverride: any, fabricObject: any) => {
+      const size = 24;
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.rotate((fabricObject.angle * Math.PI) / 180);
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    };
+
+    const controls = controlsUtils.createObjectDefaultControls() as any;
+    controls.deleteControl = new Control({
+      x: 0.5,
+      y: -0.5,
+      offsetY: -16,
+      offsetX: 16,
+      cursorStyle: "pointer",
+      mouseUpHandler: deleteObject,
+      render: renderDeleteIcon,
+    });
+
+    if (FabricObject.ownDefaults) {
+      FabricObject.ownDefaults.controls = controls;
+    }
+    FabricObject.prototype.controls = controls;
+  }, [saveToHistory]);
+
+  const initCanvas = useCallback(() => {
+    if (!canvasRef.current || !containerRef.current) return;
+
+    const isLandscape = deviceOrientation === "landscape";
+    const padding = isLandscape ? 30 : 20; // 패널 여백 축소
+    const headerHeight = isLandscape ? 0 : 64;
+    const footerHeight = isLandscape ? 0 : 120; // 하단 네비 높이 고려 (기존 320은 너무 큼)
+    const activeMenuWidth = isLandscape ? 420 : 0;
+
+    const availableWidth = containerRef.current.clientWidth - activeMenuWidth - padding * 2;
+    const availableHeight = window.innerHeight - headerHeight - footerHeight - padding * 2;
+
+    const ratio = frameType.ratio;
+    
+    // 화면 너비의 90%를 목표로 하되 가용 너비를 넘지 않음
+    let displayWidth = availableWidth * 0.95; 
+    let displayHeight = displayWidth * ratio;
+
+    // 만약 계산된 높이가 가용 높이를 초과하면 높이에 맞춤
+    if (displayHeight > availableHeight) {
+      displayHeight = availableHeight * 0.95;
+      displayWidth = displayHeight / ratio;
+    }
+
+    setCanvasSize({ width: displayWidth, height: displayHeight });
+
+    const canvas = new Canvas(canvasRef.current, {
+      width: displayWidth,
+      height: displayHeight,
+      selection: true,
+      preserveObjectStacking: true,
+      backgroundColor: "#FFFFFF", // Initial default
+      perPixelTargeting: true,
+      targetFindTolerance: 4,
+    });
+
+    // Layout slots
+    const px = frameType.paddingX ?? 0.06;
+    const py = frameType.paddingY ?? 0.06;
+    const gap = frameType.gap ?? 0.06;
+    const footer = frameType.footer ?? 0.15;
+    const slotsCount = frameType.slots || 1;
+    const layout = (frameType as any).layout || "vertical";
+
+    if (layout === "grid") {
+      const cols = 2;
+      const rows = Math.ceil(slotsCount / cols);
+      const gridSlotWidth = (displayWidth * (1 - 2 * px) - (cols - 1) * displayWidth * gap) / cols;
+      const gridSlotHeight = (displayHeight * (1 - footer - 2 * py) - (rows - 1) * displayHeight * gap) / rows;
+
+      for (let i = 0; i < slotsCount; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const slot = new Rect({
+          left: displayWidth * px + col * (gridSlotWidth + displayWidth * gap) + gridSlotWidth / 2,
+          top: displayHeight * py + row * (gridSlotHeight + displayHeight * gap) + gridSlotHeight / 2,
+          width: gridSlotWidth,
+          height: gridSlotHeight,
+          fill: "rgba(0, 0, 0, 0.05)",
+          selectable: true,
+          name: `slot-${i}`,
+          rx: 4, ry: 4, originX: "center", originY: "center",
+          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+          uniScaleTransform: true, lockUniScaling: false,
+        });
+        canvas.add(slot);
+      }
+    } else if (layout === "horizontal") {
+      const slotWidth = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+      const slotHeight = displayHeight * (1 - footer - 2 * py);
+      for (let i = 0; i < slotsCount; i++) {
+        const slot = new Rect({
+          left: displayWidth * px + i * (slotWidth + displayWidth * gap) + slotWidth / 2,
+          top: displayHeight * py + slotHeight / 2,
+          width: slotWidth,
+          height: slotHeight,
+          fill: "rgba(0, 0, 0, 0.05)",
+          selectable: true,
+          name: `slot-${i}`,
+          rx: 4, ry: 4, originX: "center", originY: "center",
+          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+          uniScaleTransform: true, lockUniScaling: false,
+        });
+        canvas.add(slot);
+      }
+    } else {
+      const slotWidth = displayWidth * (1 - 2 * px);
+      const slotHeight = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) / slotsCount;
+      for (let i = 0; i < slotsCount; i++) {
+        const slot = new Rect({
+          left: displayWidth / 2,
+          top: displayHeight * py + i * (slotHeight + displayHeight * gap) + slotHeight / 2,
+          width: slotWidth,
+          height: slotHeight,
+          fill: "rgba(0, 0, 0, 0.05)",
+          selectable: true,
+          name: `slot-${i}`,
+          rx: 4, ry: 4, originX: "center", originY: "center",
+          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+          uniScaleTransform: true, lockUniScaling: false,
+        });
+        canvas.add(slot);
+      }
+    }
+
+    // Set initial history
+    const initialJson = JSON.stringify(canvas.toObject(["name", "selectable", "evented", "hasControls", "hasBorders", "rx", "ry", "stroke", "strokeWidth", "strokeDashArray"]));
+    setHistory([initialJson]);
+
+    canvas.on("object:modified", () => saveToHistory(canvas));
+    canvas.on("object:added", () => saveToHistory(canvas));
+    canvas.on("object:removed", () => saveToHistory(canvas));
+    canvas.on("selection:created", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
+    canvas.on("selection:updated", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
+    canvas.on("selection:cleared", () => setSelectedObject(null));
+
+    setFabricCanvas(canvas);
+    fabricCanvasRef.current = canvas;
+
+    return () => {
+      canvas.dispose();
+    };
+  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory]);
+
+  // 배경(색상/이미지) 업데이트 전용 useEffect (데이터 보존)
+  useEffect(() => {
+    if (!fabricCanvas) return;
+
+    if (bgImage) {
+      FabricImage.fromURL(bgImage, { crossOrigin: "anonymous" }).then((img) => {
+        img.set({
+          scaleX: fabricCanvas.width! / img.width!,
+          scaleY: fabricCanvas.height! / img.height!,
+          originX: "left",
+          originY: "top",
+        });
+        fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
+        fabricCanvas.renderAll();
+      });
+    } else {
+      fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      fabricCanvas.renderAll();
+    }
+  }, [fabricCanvas, frameColor, bgImage]);
+
+  const addSlot = useCallback(() => {
+    if (!fabricCanvas) return;
+    const slot = new Rect({
+      left: canvasSize.width / 2,
+      top: canvasSize.height / 2,
+      width: 150,
+      height: 150,
+      fill: "rgba(0, 0, 0, 0.05)",
+      selectable: true,
+      name: `slot-manual-${Date.now()}`,
+      rx: 4, ry: 4, originX: "center", originY: "center",
+      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+    });
+    fabricCanvas.add(slot);
+    fabricCanvas.setActiveObject(slot);
+    fabricCanvas.renderAll();
+  }, [fabricCanvas, canvasSize]);
+
+  const addText = useCallback((fontSize: number) => {
+    if (!fabricCanvas) return;
+    const text = new IText("텍스트 입력", {
+      left: canvasSize.width / 2,
+      top: canvasSize.height / 2,
+      fontSize: fontSize,
+      fontFamily: "Pretendard",
+      fontWeight: "900",
+      fill: "#000000",
+      originX: "center",
+      originY: "center",
+      textAlign: "center",
+    });
+    fabricCanvas.add(text);
+    fabricCanvas.setActiveObject(text);
+    fabricCanvas.renderAll();
+  }, [fabricCanvas, canvasSize]);
+
+  const addSticker = useCallback((input: string) => {
+    if (!fabricCanvas) return;
+    
+    const isUrl = input.startsWith("data:") || input.startsWith("blob:") || input.startsWith("http");
+    
+    if (isUrl) {
+      FabricImage.fromURL(input, { crossOrigin: "anonymous" }).then((img) => {
+        img.scaleToWidth(canvasSize.width * 0.4);
+        img.set({
+          left: canvasSize.width / 2,
+          top: canvasSize.height / 2,
+          originX: "center",
+          originY: "center",
+          name: "sticker",
+        });
+        fabricCanvas.add(img);
+        fabricCanvas.setActiveObject(img);
+        fabricCanvas.renderAll();
+        saveToHistory(fabricCanvas);
+      }).catch((err) => {
+        console.error("Failed to load sticker image:", err);
+      });
+    } else {
+      const text = new IText(input, {
+        left: canvasSize.width / 2,
+        top: canvasSize.height / 2,
+        fontSize: 100,
+        originX: "center",
+        originY: "center",
+        name: "sticker",
+      });
+      fabricCanvas.add(text);
+      fabricCanvas.setActiveObject(text);
+      fabricCanvas.renderAll();
+      saveToHistory(fabricCanvas);
+    }
+  }, [fabricCanvas, canvasSize, saveToHistory]);
+
+  const updateOrder = useCallback((direction: "up" | "down") => {
+    if (!fabricCanvas) return;
+    const activeObject = fabricCanvas.getActiveObject();
+    if (!activeObject) return;
+    if (direction === "up") {
+      fabricCanvas.bringObjectForward(activeObject);
+    } else {
+      fabricCanvas.sendObjectBackwards(activeObject);
+    }
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
+
+  const deleteSelected = useCallback(() => {
+    if (!fabricCanvas) return;
+    const activeObjects = fabricCanvas.getActiveObjects();
+    fabricCanvas.remove(...activeObjects);
+    fabricCanvas.discardActiveObject();
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
+
+  const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number, type: "pen" | "pencil" | "eraser" = "pencil", currentFrameColor: string = "#FFFFFF") => {
+    if (!fabricCanvas) return;
+    fabricCanvas.isDrawingMode = isDrawing;
+    if (isDrawing) {
+      const brush = new PencilBrush(fabricCanvas);
+      brush.width = width;
+      
+      if (type === "eraser") {
+        brush.color = currentFrameColor; 
+        (brush as any).globalCompositeOperation = 'destination-out';
+      } else {
+        brush.color = color;
+        (brush as any).globalCompositeOperation = 'source-over';
+      }
+      
+      fabricCanvas.freeDrawingBrush = brush;
+    }
+    fabricCanvas.renderAll();
+  }, [fabricCanvas]);
+
+  return {
+    fabricCanvas,
+    canvasSize,
+    selectedObject,
+    initCanvas,
+    addSlot,
+    addText,
+    addSticker,
+    updateOrder,
+    deleteSelected,
+    toggleDrawing,
+  };
+}

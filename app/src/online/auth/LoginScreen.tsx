@@ -15,7 +15,6 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -23,9 +22,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { alertActionFailed } from '@/lib/dialogs';
 
 import { loginWithGoogle } from './session';
 
@@ -40,6 +41,7 @@ GoogleSignin.configure({
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -58,7 +60,10 @@ export default function LoginScreen() {
       const idToken =
         (res as any)?.data?.idToken ?? (res as any)?.idToken ?? null;
       if (!idToken) {
-        Alert.alert('로그인 실패', 'Google에서 ID 토큰을 받지 못했어요.');
+        void dialog.alert({
+          title: '로그인 실패',
+          message: 'Google에서 ID 토큰을 받지 못했어요.',
+        });
         return;
       }
       await loginWithGoogle(idToken);
@@ -67,10 +72,13 @@ export default function LoginScreen() {
       if (e?.code === statusCodes.SIGN_IN_CANCELLED) return;
       if (e?.code === statusCodes.IN_PROGRESS) return;
       if (e?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        Alert.alert('Google Play 서비스 필요', '이 기기에서는 Google 로그인을 사용할 수 없어요.');
+        void dialog.alert({
+          title: 'Google Play 서비스 필요',
+          message: '이 기기에서는 Google 로그인을 사용할 수 없어요.',
+        });
         return;
       }
-      Alert.alert('로그인 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      alertActionFailed('로그인 실패', e);
     } finally {
       setBusy(false);
     }

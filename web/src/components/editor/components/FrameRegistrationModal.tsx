@@ -1,0 +1,150 @@
+import React from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { ChevronLeft } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+interface FrameRegistrationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onRegister: () => void;
+  frameName: string;
+  setFrameName: (val: string) => void;
+  frameDesc: string;
+  setFrameDesc: (val: string) => void;
+  keywords: string[];
+  setKeywords: (val: string[]) => void;
+  visibility: string;
+  setVisibility: (val: string) => void;
+}
+
+const MOOD_TAGS = ["러블리", "시크", "봄", "네컷", "감성", "빈티지"];
+
+export default function FrameRegistrationModal({
+  isOpen,
+  onClose,
+  onRegister,
+  frameName,
+  setFrameName,
+  frameDesc,
+  setFrameDesc,
+  keywords,
+  setKeywords,
+  visibility,
+  setVisibility,
+}: FrameRegistrationModalProps) {
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="registration"
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%" }}
+          transition={{ type: "spring", damping: 30, stiffness: 300 }}
+          className="absolute inset-0 z-[100] flex flex-col bg-white text-raccoon-dark"
+        >
+          <header className="h-16 px-6 flex items-center gap-4 flex-shrink-0 bg-white/50 backdrop-blur-sm z-20">
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
+            >
+              <ChevronLeft size={24} />
+            </button>
+            <h2 className="text-xl font-display text-raccoon-dark">
+              프레임 등록
+            </h2>
+          </header>
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-8">
+            <div className="space-y-3">
+              <label className="text-sm font-bold text-gray-400 ml-1">
+                프레임 이름
+              </label>
+              <Input
+                placeholder="예: 벚꽃 흩날리는 오후"
+                value={frameName}
+                onChange={(e) => setFrameName(e.target.value)}
+                className="bg-white border-gray-100 h-16 rounded-2xl text-raccoon-dark placeholder:text-gray-300 focus-visible:ring-cotton-pink shadow-sm"
+              />
+            </div>
+
+            <div className="space-y-3">
+              <label className="text-sm font-bold text-gray-400 ml-1">
+                상세 설명
+              </label>
+              <textarea
+                placeholder="프레임에 대한 설명을 적어주세요."
+                value={frameDesc}
+                onChange={(e) => setFrameDesc(e.target.value)}
+                className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-40 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
+              />
+            </div>
+
+            <div className="space-y-4">
+              <label className="text-sm font-bold text-gray-400 ml-1">
+                무드 태그
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {MOOD_TAGS.map((tag) => (
+                  <Badge
+                    key={tag}
+                    className={cn(
+                      "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
+                      keywords.includes(tag)
+                        ? "bg-cotton-pink text-white"
+                        : "bg-white text-gray-400 hover:bg-gray-50",
+                    )}
+                    onClick={() => {
+                      if (keywords.includes(tag))
+                        setKeywords(keywords.filter((k) => k !== tag));
+                      else setKeywords([...keywords, tag]);
+                    }}
+                  >
+                    #{tag}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <label className="text-sm font-bold text-gray-400 ml-1">
+                공개 범위
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: "public", label: "전체 공개" },
+                  { id: "link", label: "링크 공개" },
+                  { id: "private", label: "비공개" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => setVisibility(opt.id)}
+                    className={cn(
+                      "py-4 rounded-2xl text-sm font-bold transition-all border-2 shadow-sm",
+                      visibility === opt.id
+                        ? "bg-cotton-pink/10 border-cotton-pink text-cotton-pink"
+                        : "bg-white border-transparent text-gray-400 hover:border-gray-100",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-6 pb-8 safe-area-bottom bg-white border-t border-gray-100 flex-shrink-0 z-30">
+            <button
+              onClick={onRegister}
+              className="w-full bg-cotton-pink text-white rounded-3xl py-8 text-xl font-black shadow-[0_10px_30px_rgba(255,209,220,0.3)] transition-all"
+            >
+              최종 등록하기
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

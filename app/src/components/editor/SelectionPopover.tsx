@@ -9,8 +9,10 @@ type Props = {
   x: number;
   y: number;
   width: number;
-  // Canvas display width, used to clamp the popover horizontally.
+  height: number;
+  // Canvas display size, used to clamp the popover within bounds.
   canvasWidth: number;
+  canvasHeight: number;
   canCrop?: boolean;
   onReorderUp: () => void;
   onReorderDown: () => void;
@@ -20,34 +22,49 @@ type Props = {
 
 const ANCHOR_OFFSET = 6;
 const EDGE_PAD = 4;
+const BAR_HEIGHT_FALLBACK = 36;
 
 export function SelectionPopover({
   x,
   y,
   width,
+  height,
   canvasWidth,
+  canvasHeight,
   canCrop,
   onReorderUp,
   onReorderDown,
   onCrop,
   onDelete,
 }: Props) {
-  // popW is 0 on first render; hide the bar until we know its width so it
-  // doesn't flash off-center.
+  // popW/popH are 0 on first render; hide the bar until we know its size so
+  // it doesn't flash off-center / off-axis.
   const [popW, setPopW] = useState(0);
+  const [popH, setPopH] = useState(0);
 
   const centerX = x + width / 2;
   const rawLeft = centerX - popW / 2;
   const maxLeft = Math.max(EDGE_PAD, canvasWidth - popW - EDGE_PAD);
   const left = popW === 0 ? centerX : Math.max(EDGE_PAD, Math.min(maxLeft, rawLeft));
 
+  // Default placement: just below the element. If that overflows the canvas
+  // bottom, fall back to just above the element so the bar stays visible.
+  const barH = popH || BAR_HEIGHT_FALLBACK;
+  const belowTop = y + height + ANCHOR_OFFSET;
+  const aboveTop = y - ANCHOR_OFFSET - barH;
+  const top =
+    belowTop + barH <= canvasHeight - EDGE_PAD || aboveTop < EDGE_PAD ? belowTop : aboveTop;
+
   return (
     <View
-      onLayout={(e) => setPopW(e.nativeEvent.layout.width)}
+      onLayout={(e) => {
+        setPopW(e.nativeEvent.layout.width);
+        setPopH(e.nativeEvent.layout.height);
+      }}
       style={[
         styles.bar,
         {
-          top: Math.max(EDGE_PAD, y + ANCHOR_OFFSET),
+          top,
           left,
           opacity: popW === 0 ? 0 : 1,
         },

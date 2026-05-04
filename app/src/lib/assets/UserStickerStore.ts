@@ -9,6 +9,7 @@
 
 import { ingestAsset, type AssetRef, resolveAssetRef } from './AssetStore';
 import { getDb } from '../db';
+import { asFileUri } from '../fileUri';
 
 /** Synthetic preset_path used to pin assets owned by the sticker collection. */
 const STICKER_OWNER = 'sticker:user';
@@ -45,7 +46,7 @@ function makeId(): string {
  * file URI ready for ExpoImage.
  */
 export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
-  const ingested = await ingestAsset(sourceUri);
+  const ingested = await ingestAsset(asFileUri(sourceUri));
   const id = makeId();
   const createdAt = Date.now();
   const db = await getDb();

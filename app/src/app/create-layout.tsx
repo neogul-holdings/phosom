@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +14,7 @@ import { Icon } from '@/components/Icon';
 import { LayoutThumb } from '@/components/LayoutThumb';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { MAX_CANVAS_DIM, MIN_CANVAS_DIM } from '@/lib/presetFactory';
 
 type Render =
   | 'portrait'
@@ -30,7 +32,7 @@ const LAYOUTS: Record<string, LayoutOpt[]> = {
   empty: [
     { id: 'v', name: '세로', desc: '9:16 세로형', render: 'portrait' },
     { id: 'h', name: '가로', desc: '16:9 가로형', render: 'landscape' },
-    { id: 'custom', name: '직접 입력', desc: '원하는 비율', render: 'custom' },
+    { id: 'custom', name: '직접 입력', desc: '원하는 해상도', render: 'custom' },
   ],
   polaroid: [
     { id: 'pv', name: '세로', desc: '클래식 폴라', render: 'polaroid-v' },
@@ -62,16 +64,48 @@ export default function CreateLayoutScreen() {
 
   const options = LAYOUTS[type] ?? LAYOUTS.empty;
   const [sel, setSel] = useState(options[0]?.id);
-  const [customW, setCustomW] = useState(3);
-  const [customH, setCustomH] = useState(4);
+  // Resolution in pixels. Stored as strings so the user can clear a
+  // field without it snapping back to "0"; clamping happens on blur and
+  // before navigating to the editor.
+  const [customW, setCustomW] = useState('1080');
+  const [customH, setCustomH] = useState('1920');
+  const parsedW = parseInt(customW, 10);
+  const parsedH = parseInt(customH, 10);
+  const customValid =
+    Number.isFinite(parsedW) &&
+    Number.isFinite(parsedH) &&
+    parsedW >= MIN_CANVAS_DIM &&
+    parsedH >= MIN_CANVAS_DIM &&
+    parsedW <= MAX_CANVAS_DIM &&
+    parsedH <= MAX_CANVAS_DIM;
 
   const gridCols = options.length === 3 ? 3 : 2;
 
+  const onChangeDim = (setter: (v: string) => void) => (text: string) => {
+    // Numeric keyboards on Android still let through stray characters via
+    // some IMEs, so strip anything non-digit defensively.
+    setter(text.replace(/\D/g, ''));
+  };
+
+  const onBlurDim = (raw: string, setter: (v: string) => void) => () => {
+    if (raw === '') return;
+    const n = parseInt(raw, 10);
+    if (!Number.isFinite(n)) {
+      setter('');
+      return;
+    }
+    const clamped = Math.max(MIN_CANVAS_DIM, Math.min(MAX_CANVAS_DIM, n));
+    setter(String(clamped));
+  };
+
+  const ctaDisabled = type === 'empty' && sel === 'custom' && !customValid;
+
   const onProceed = () => {
+    if (ctaDisabled) return;
     const params = new URLSearchParams({ type, layout: sel });
     if (type === 'empty' && sel === 'custom') {
-      params.set('ratioW', String(customW));
-      params.set('ratioH', String(customH));
+      params.set('width', String(parsedW));
+      params.set('height', String(parsedH));
     }
     router.push(`/editor?${params.toString()}`);
   };
@@ -120,8 +154,8 @@ export default function CreateLayoutScreen() {
                       <LayoutThumb
                         render={l.render}
                         selected={isSel}
-                        customW={customW}
-                        customH={customH}
+                        customW={Number.isFinite(parsedW) ? parsedW : 1080}
+                        customH={Number.isFinite(parsedH) ? parsedH : 1920}
                       />
                     </View>
                     <View style={{ alignItems: 'center' }}>
@@ -152,19 +186,35 @@ export default function CreateLayoutScreen() {
 
         {type === 'empty' && sel === 'custom' && (
           <View style={styles.customPanel}>
-            <Text style={styles.customLabel}>비율 입력</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <NumInput value={customW} onChange={setCustomW} />
-              <Text style={{ color: ThemeA.muted, fontSize: 18 }}>:</Text>
-              <NumInput value={customH} onChange={setCustomH} />
+            <Text style={styles.customLabel}>해상도 입력 (px)</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <PxInput
+                value={customW}
+                onChangeText={onChangeDim(setCustomW)}
+                onBlur={onBlurDim(customW, setCustomW)}
+              />
+              <Text style={{ color: ThemeA.muted, fontSize: 16 }}>×</Text>
+              <PxInput
+                value={customH}
+                onChangeText={onChangeDim(setCustomH)}
+                onBlur={onBlurDim(customH, setCustomH)}
+              />
             </View>
+            <Text style={styles.customHint}>
+              {customValid
+                ? `${formatAspect(parsedW, parsedH)} · ${MIN_CANVAS_DIM}–${MAX_CANVAS_DIM}px 범위`
+                : `각 변은 ${MIN_CANVAS_DIM}–${MAX_CANVAS_DIM}px 사이여야 해요`}
+            </Text>
           </View>
         )}
       </ScrollView>
 
       {/* CTA */}
       <View style={[styles.ctaWrap, { paddingBottom: Math.max(insets.bottom, 16) + 4 }]}>
-        <Pressable onPress={onProceed} style={styles.cta}>
+        <Pressable
+          onPress={onProceed}
+          disabled={ctaDisabled}
+          style={[styles.cta, ctaDisabled && { opacity: 0.5 }]}>
           <Text style={styles.ctaText}>에디터에서 만들기</Text>
           <Icon name="arrow-right" size={18} color={ThemeA.bg} />
         </Pressable>
@@ -173,18 +223,43 @@ export default function CreateLayoutScreen() {
   );
 }
 
-function NumInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function PxInput({
+  value,
+  onChangeText,
+  onBlur,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  onBlur: () => void;
+}) {
   return (
-    <View style={styles.numInput}>
-      <Pressable style={styles.numBtn} onPress={() => onChange(Math.max(1, value - 1))}>
-        <Text style={{ fontSize: 18, color: ThemeA.ink }}>−</Text>
-      </Pressable>
-      <Text style={styles.numValue}>{value}</Text>
-      <Pressable style={styles.numBtn} onPress={() => onChange(value + 1)}>
-        <Text style={{ fontSize: 18, color: ThemeA.ink }}>+</Text>
-      </Pressable>
-    </View>
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      onBlur={onBlur}
+      keyboardType="number-pad"
+      maxLength={4}
+      placeholder="1080"
+      placeholderTextColor={ThemeA.muted}
+      style={styles.pxInput}
+    />
   );
+}
+
+// Reduce a width × height pair to its simplest integer aspect ratio for
+// display ("1080×1920" → "9:16"). Non-clean ratios (where the simplified
+// pair has a side > 100) fall back to a decimal hint instead of showing
+// something unhelpful like "47:83".
+function formatAspect(w: number, h: number): string {
+  const wi = Math.round(w);
+  const hi = Math.round(h);
+  if (wi <= 0 || hi <= 0) return '';
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const g = gcd(wi, hi);
+  const rw = wi / g;
+  const rh = hi / g;
+  if (rw <= 100 && rh <= 100) return `${rw}:${rh} 비율`;
+  return `약 ${(w / h).toFixed(2)} : 1`;
 }
 
 const styles = StyleSheet.create({
@@ -227,23 +302,25 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   customLabel: { fontSize: 12, color: ThemeA.ink2, marginBottom: 10 },
-  numInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  pxInput: {
+    flex: 1,
     backgroundColor: ThemeA.bg,
     borderRadius: 10,
-    padding: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    fontWeight: '700',
+    color: ThemeA.ink,
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: ThemeA.line,
   },
-  numBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: ThemeA.card,
-    alignItems: 'center',
-    justifyContent: 'center',
+  customHint: {
+    fontSize: 11,
+    color: ThemeA.ink2,
+    marginTop: 10,
+    textAlign: 'center',
   },
-  numValue: { width: 40, textAlign: 'center', fontSize: 15, fontWeight: '700', color: ThemeA.ink },
   ctaWrap: {
     paddingHorizontal: Spacing.five,
     paddingTop: Spacing.four,

@@ -14,6 +14,7 @@ services:
       redis:
         condition: service_healthy
     networks: [phosom-network]
+    restart: unless-stopped
 
   backend-green:
     build:
@@ -29,6 +30,7 @@ services:
       redis:
         condition: service_healthy
     networks: [phosom-network]
+    restart: unless-stopped
 
   # ── Frontend ─────────────────────────────────────────────────
   web-blue:
@@ -44,6 +46,7 @@ services:
       - "3000:3000"
     env_file: /home/ubuntu/infra/.env.prod
     networks: [phosom-network]
+    restart: unless-stopped
 
   web-green:
     build:
@@ -58,6 +61,7 @@ services:
       - "3001:3000"
     env_file: /home/ubuntu/infra/.env.prod
     networks: [phosom-network]
+    restart: unless-stopped
 
   # ── Notify Server ─────────────────────────────────────────────
   notify-server:
@@ -78,6 +82,7 @@ services:
     env_file: /home/ubuntu/infra/.env.prod
     volumes: [postgres_data:/var/lib/postgresql/data]
     networks: [phosom-network]
+    restart: unless-stopped
     environment:
       TZ: Asia/Seoul
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
@@ -97,6 +102,7 @@ services:
     container_name: phosom-redis
     volumes: [redis_data:/data]
     networks: [phosom-network]
+    restart: unless-stopped
     command: >
       redis-server
       --requirepass ${REDIS_PASSWORD}

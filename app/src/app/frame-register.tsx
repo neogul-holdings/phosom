@@ -2,7 +2,6 @@ import { Image as ExpoImage } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,19 +13,30 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { alertActionFailed } from '@/lib/dialogs';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
 
 export default function FrameRegister() {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const session = EditorSession.get();
   const [name, setName] = useState(session?.preset.meta.name ?? '');
   const [desc, setDesc] = useState(session?.preset.meta.description ?? '');
+  const [thumbnailUri, setThumbnailUri] = useState(session?.thumbnailUri ?? '');
+  const defaultThumb = session?.thumbnailUri ?? '';
   const [busy, setBusy] = useState(false);
+
+  const pickThumbnail = async () => {
+    const uri = await pickThumbnailFromGallery();
+    if (uri) setThumbnailUri(uri);
+  };
 
   useEffect(() => {
     if (!session) router.back();
@@ -37,14 +47,14 @@ export default function FrameRegister() {
   const register = async () => {
     if (!name.trim() || busy) return;
 
-    if (!session.thumbnailUri) {
-      Alert.alert('썸네일이 없어요', '에디터에서 썸네일을 먼저 만들어 주세요.');
+    if (!thumbnailUri) {
+      void dialog.alert({ title: '썸네일이 없어요', message: '썸네일 이미지를 먼저 선택해 주세요.' });
       return;
     }
 
     const canvas = getCanvasOp(session.preset);
     if (!canvas) {
-      Alert.alert('저장 실패', '프레임 크기를 확인할 수 없어요.');
+      void dialog.alert({ title: '저장 실패', message: '프레임 크기를 확인할 수 없어요.' });
       return;
     }
 
@@ -64,16 +74,22 @@ export default function FrameRegister() {
       // users who decide "나중에" still keep a usable on-device copy.
       const path = await packPreset({
         preset,
-        thumbnailUri: session.thumbnailUri,
+        thumbnailUri,
       });
       EditorSession.clear();
-      router.replace({
+      // Rebuild the back stack so 뒤로가기 from frame-detail lands on
+      // 마이페이지 → 내 프레임 instead of the editor we just left.
+      // dismissAll() pops create-layout/editor/frame-register, then we
+      // switch the tab to mypage(frames) and push the detail on top.
+      router.dismissAll();
+      router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
+      router.push({
         pathname: '/frame-detail',
         params: { presetPath: path, promptUpload: '1' },
       });
-    } catch (e: any) {
+    } catch (e) {
       console.warn('register failed', e);
-      Alert.alert('저장 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+      alertActionFailed('저장 실패', e);
     } finally {
       setBusy(false);
     }
@@ -93,19 +109,35 @@ export default function FrameRegister() {
         <ScrollView
           contentContainerStyle={{ padding: Spacing.five, gap: 20 }}
           keyboardShouldPersistTaps="handled">
-          {session.thumbnailUri ? (
-            <View style={{ alignItems: 'center' }}>
-              <ExpoImage
-                source={{ uri: session.thumbnailUri }}
-                style={{ width: 200, height: 200, borderRadius: Radii.xl }}
-                contentFit="contain"
-              />
+          <View style={{ alignItems: 'center', gap: 8 }}>
+            <Pressable onPress={pickThumbnail}>
+              {thumbnailUri ? (
+                <ExpoImage
+                  source={{ uri: thumbnailUri }}
+                  style={{ width: 200, height: 200, borderRadius: Radii.xl }}
+                  contentFit="contain"
+                />
+              ) : (
+                <View style={styles.thumbPlaceholder}>
+                  <Icon name="image" size={36} color={ThemeA.muted} />
+                </View>
+              )}
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Pressable onPress={pickThumbnail} style={styles.thumbAction}>
+                <Icon name="image" size={13} color={ThemeA.ink} />
+                <Text style={styles.thumbActionText}>이미지 선택</Text>
+              </Pressable>
+              {defaultThumb && thumbnailUri !== defaultThumb && (
+                <Pressable
+                  onPress={() => setThumbnailUri(defaultThumb)}
+                  style={styles.thumbAction}>
+                  <Icon name="rotate" size={13} color={ThemeA.ink} />
+                  <Text style={styles.thumbActionText}>기본 썸네일</Text>
+                </Pressable>
+              )}
             </View>
-          ) : (
-            <View style={styles.thumbPlaceholder}>
-              <Icon name="image" size={36} color={ThemeA.muted} />
-            </View>
-          )}
+          </View>
 
           <View style={{ gap: 6 }}>
             <Text style={styles.label}>프레임 이름 *</Text>
@@ -163,6 +195,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  thumbAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+    backgroundColor: ThemeA.card,
+  },
+  thumbActionText: { fontSize: 12, color: ThemeA.ink, fontWeight: '600' },
   label: { fontSize: 12, color: ThemeA.ink2, fontWeight: '600' },
   input: {
     borderWidth: 1,

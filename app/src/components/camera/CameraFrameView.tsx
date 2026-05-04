@@ -1,29 +1,27 @@
 // Renders the preset frame during a camera session. Each takeCamera slot
 // progresses through three states: empty → live (active slot, shows camera
 // preview) → captured (shows the photo). Other op types render normally.
+//
+// Preview-only: the saved composite is generated off-screen by composeFrame
+// at canvas-native resolution rather than by capturing this view.
 
 import { CameraView } from 'expo-camera';
 import { Image } from 'expo-image';
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { captureRef } from 'react-native-view-shot';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { OpRenderer } from '@/components/editor/OpRenderer';
 import { ThemeA } from '@/constants/theme';
 import {
   CreateCanvasOp,
+  DrawTextOp,
   Operation,
   Preset,
   TakeCameraOp,
   getCanvas,
   getRenderOps,
 } from '@/lib/operations';
-
-export type CameraFrameHandle = {
-  /** Capture the visible frame (including captured photos + decorations). */
-  capture: () => Promise<string>;
-};
 
 type Props = {
   preset: Preset;
@@ -37,15 +35,38 @@ type Props = {
   flash?: 'off' | 'auto' | 'on';
   maxWidth: number;
   maxHeight: number;
-  /** Pass the ref to allow the parent to drive shutter via capture(). */
+  /** Receives the CameraView so the parent can drive the shutter. */
   cameraRef?: React.MutableRefObject<CameraView | null>;
+  /**
+   * Per-shoot text overrides keyed by drawText op id. Applied at render
+   * time only — the preset itself is never mutated.
+   */
+  textOverrides?: Record<string, string>;
+  /** Op id whose text is currently being edited; null when not editing. */
+  editingTextId?: string | null;
+  /** Tap on a drawText element fires this with the op id. */
+  onStartTextEdit?: (id: string) => void;
+  /** TextInput onChangeText for the actively-edited drawText. */
+  onChangeTextOverride?: (id: string, value: string) => void;
+  /** TextInput onBlur — clears the editing state. */
+  onCommitTextEdit?: () => void;
 };
 
-export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function CameraFrameView(
-  { preset, activeSlot, captured, facing, flash, maxWidth, maxHeight, cameraRef },
-  ref,
-) {
-  const frameRef = useRef<View>(null);
+export function CameraFrameView({
+  preset,
+  activeSlot,
+  captured,
+  facing,
+  flash,
+  maxWidth,
+  maxHeight,
+  cameraRef,
+  textOverrides,
+  editingTextId,
+  onStartTextEdit,
+  onChangeTextOverride,
+  onCommitTextEdit,
+}: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
 
@@ -62,17 +83,8 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
   }
   const scale = w / canvas.width;
 
-  useImperativeHandle(ref, () => ({
-    capture: async () => {
-      if (!frameRef.current) throw new Error('Frame not ready');
-      return await captureRef(frameRef.current, { format: 'png', quality: 1 });
-    },
-  }));
-
   return (
     <View
-      ref={frameRef}
-      collapsable={false}
       style={{
         width: w,
         height: h,
@@ -134,7 +146,39 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
             </View>
           );
         }
-        // drawImage / drawText — render normally.
+        if (op.op === 'drawText') {
+          const tx = op as DrawTextOp;
+          // Show the override text (if any) so the user sees their edits
+          // immediately. Empty-string override is honored — clearing the
+          // text intentionally hides it.
+          const override = textOverrides?.[tx.id];
+          const effective: DrawTextOp =
+            override !== undefined ? { ...tx, text: override } : tx;
+          const editable = !tx.locked && !!onStartTextEdit;
+          const isEditing = editingTextId === tx.id;
+          return (
+            <Pressable
+              key={op.id}
+              style={layerStyle}
+              onPress={editable && !isEditing ? () => onStartTextEdit!(tx.id) : undefined}
+              disabled={!editable}>
+              <OpRenderer
+                op={effective as Operation}
+                displayScale={scale}
+                editing={
+                  isEditing
+                    ? {
+                        autoFocus: true,
+                        onChangeText: (s) => onChangeTextOverride?.(tx.id, s),
+                        onBlur: () => onCommitTextEdit?.(),
+                      }
+                    : undefined
+                }
+              />
+            </Pressable>
+          );
+        }
+        // drawImage — render normally.
         return (
           <View key={op.id} style={layerStyle}>
             <OpRenderer op={op as Operation} displayScale={scale} />
@@ -143,7 +187,7 @@ export const CameraFrameView = forwardRef<CameraFrameHandle, Props>(function Cam
       })}
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   emptySlot: {

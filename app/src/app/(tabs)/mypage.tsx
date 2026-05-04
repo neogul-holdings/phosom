@@ -2,7 +2,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
+import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import {
@@ -42,6 +43,8 @@ export default function MyPage() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: MypageTabId }>();
   const user = useCurrentUser();
+  const dialog = useDialog();
+  const toast = useToast();
   const [tab, setTab] = useState<MypageTabId>(
     isMypageTabId(params.tab) ? params.tab : 'frames',
   );
@@ -81,20 +84,26 @@ export default function MyPage() {
       if (picked.canceled || !picked.assets?.[0]) return;
       const asset = picked.assets[0];
       if (!asset.name.endsWith('.frame.preset')) {
-        Alert.alert('가져오기 실패', '.frame.preset 파일만 가져올 수 있어요.');
+        void dialog.alert({
+          title: '가져오기 실패',
+          message: '.frame.preset 파일만 가져올 수 있어요.',
+        });
         return;
       }
       const path = await importPreset(asset.uri);
       const entries = await reloadLocalFrames();
       setTab('frames');
       const importedName = entries.find((e) => e.presetPath === path)?.name ?? '프레임';
-      Alert.alert('가져오기 완료', `"${importedName}" 프레임이 추가되었어요.`);
-    } catch (e: any) {
-      Alert.alert('가져오기 실패', e?.message ?? '알 수 없는 오류');
+      toast.show({
+        kind: 'success',
+        message: `"${importedName}" 프레임이 추가되었어요.`,
+      });
+    } catch (e) {
+      alertActionFailed('가져오기 실패', e);
     } finally {
       setImporting(false);
     }
-  }, [importing, reloadLocalFrames]);
+  }, [importing, reloadLocalFrames, dialog, toast]);
 
   useFocusEffect(
     useCallback(() => {
@@ -167,16 +176,25 @@ export default function MyPage() {
               onPress={() => {
                 if (!user) {
                   if (!online) {
-                    Alert.alert('오프라인', '연결되면 로그인할 수 있어요.');
+                    toast.show({
+                      kind: 'info',
+                      message: '오프라인이라 로그인은 잠시 쉬어가요.',
+                    });
                     return;
                   }
                   router.push('/login');
                   return;
                 }
-                Alert.alert('로그아웃', '정말 로그아웃할까요?', [
-                  { text: '취소', style: 'cancel' },
-                  { text: '로그아웃', style: 'destructive', onPress: () => signOut() },
-                ]);
+                void dialog
+                  .confirm({
+                    title: '로그아웃',
+                    message: '정말 로그아웃할까요?',
+                    confirmText: '로그아웃',
+                    destructive: true,
+                  })
+                  .then((ok) => {
+                    if (ok) void signOut();
+                  });
               }}
             />
           </View>

@@ -20,14 +20,20 @@ import {
   useOnlineStatus,
 } from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
-import { CategoryChips } from '@/components/home/CategoryChips';
 import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
-const CATS = ['전체', '인기', '4컷', '폴라로이드', '필름스트립', '2컷', '자유'] as const;
+// NOTE: Search button + CategoryChips were removed from this screen
+// because neither was wired to anything: the search icon had no
+// onPress, and the category chips' state never reached the
+// useInfiniteFrames query (the API has no tag/category/q params yet).
+// Re-enable when the server gains a tag schema and a search endpoint;
+// at that point restore the topBar action button, bring back
+// `<CategoryChips />` with the categories sourced from the server,
+// and thread the active filter into useInfiniteFrames.
 
 function openFrame(frame: { presetId?: string }) {
   if (!frame.presetId) return;
@@ -37,7 +43,6 @@ function openFrame(frame: { presetId?: string }) {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [featured, setFeatured] = useState<FrameDetail | null>(null);
-  const [cat, setCat] = useState<string>('전체');
   const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
   const online = useOnlineStatus();
   const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
@@ -101,7 +106,6 @@ export default function HomeScreen() {
           <View style={styles.topBar}>
             <Text style={styles.brand}>Phosom</Text>
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <RoundIconButton icon="search" iconSize={20} />
               <RoundIconButton
                 icon="bookmark"
                 iconSize={20}
@@ -121,8 +125,6 @@ export default function HomeScreen() {
           {featured && <HomeHero featured={featured} onPress={() => openFrame(featured)} />}
 
           <QuickActions />
-
-          <CategoryChips categories={CATS} active={cat} onChange={setCat} />
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>지금 인기있는 프레임</Text>

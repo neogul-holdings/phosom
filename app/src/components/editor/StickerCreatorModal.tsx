@@ -18,7 +18,7 @@ import { Image as ExpoImage } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Image as RNImage,
   Modal,
   Platform,
   Pressable,
@@ -29,9 +29,11 @@ import {
 import ImageCropPicker from 'react-native-image-crop-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { BgRemoveProgressModal } from '@/components/editor/BgRemoveProgressModal';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { alertActionFailed } from '@/lib/dialogs';
 
 type Step = 'source' | 'bg';
 
@@ -48,14 +50,20 @@ type Props = {
 // cropped layer underneath benefits from extra pixels when stickers
 // are scaled large on the canvas. 2048 stays well under the typical
 // peak-memory budget for ARGB_8888 intermediates.
+//
+// Dimension caps go through compressImageMaxWidth/Height (which keep
+// the user's chosen aspect) instead of width/height (which scale the
+// freestyle crop to a fixed box, squishing tall/wide selections into
+// a square — the bug that made every saved sticker look square in the
+// rail/preview/canvas).
 const CROPPER_MAX = 2048;
 
 const CROPPER_OPTIONS = {
-  width: CROPPER_MAX,
-  height: CROPPER_MAX,
   cropping: true as const,
   freeStyleCropEnabled: true,
   mediaType: 'photo' as const,
+  compressImageMaxWidth: CROPPER_MAX,
+  compressImageMaxHeight: CROPPER_MAX,
   compressImageQuality: 0.9,
   includeExif: false,
   cropperToolbarTitle: '자르기',
@@ -69,8 +77,10 @@ const BG_REMOVAL_AVAILABLE = Platform.OS === 'android';
 
 export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
   const [step, setStep] = useState<Step>('source');
   const [croppedUri, setCroppedUri] = useState<string | null>(null);
+  const [croppedAspect, setCroppedAspect] = useState<number>(1);
   const [busy, setBusy] = useState(false);
   const [bgRemoving, setBgRemoving] = useState(false);
   const [bgProgress, setBgProgress] = useState<BgRemoverProgress | null>(null);
@@ -80,11 +90,32 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     if (!visible) {
       setStep('source');
       setCroppedUri(null);
+      setCroppedAspect(1);
       setBusy(false);
       setBgRemoving(false);
       setBgProgress(null);
     }
   }, [visible]);
+
+  // Probe the cropped image so the BG-step preview can render at its
+  // actual aspect instead of being letterboxed inside a forced square.
+  // Failure (decode error, missing file) falls back to a square preview.
+  useEffect(() => {
+    if (!croppedUri) return;
+    let cancelled = false;
+    RNImage.getSize(
+      croppedUri,
+      (w, h) => {
+        if (!cancelled && w > 0 && h > 0) setCroppedAspect(w / h);
+      },
+      () => {
+        if (!cancelled) setCroppedAspect(1);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [croppedUri]);
 
   const handlePickGallery = async () => {
     if (busy) return;
@@ -98,7 +129,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     } catch (e: any) {
       // The picker rejects with E_PICKER_CANCELLED on cancel; ignore.
       if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('이미지 선택 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+        alertActionFailed('이미지 선택 실패', e);
       }
     } finally {
       setBusy(false);
@@ -116,7 +147,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       }
     } catch (e: any) {
       if (e?.code !== 'E_PICKER_CANCELLED') {
-        Alert.alert('카메라 실행 실패', e?.message ?? '잠시 후 다시 시도해 주세요.');
+        alertActionFailed('카메라 실행 실패', e);
       }
     } finally {
       setBusy(false);
@@ -137,17 +168,16 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       const result = await runRemoveBackground(croppedUri, (state) => setBgProgress(state));
       onComplete(result.uri, { removedBackground: true });
     } catch (e: any) {
-      Alert.alert(
-        '배경 제거 실패',
-        `${e?.message ?? '잠시 후 다시 시도해 주세요.'}\n\n원본 이미지를 그대로 저장할까요?`,
-        [
-          { text: '취소', style: 'cancel' },
-          {
-            text: '원본으로 저장',
-            onPress: () => completeWithCropped(false),
-          },
-        ],
-      );
+      const reason = e?.message ?? '잠시 후 다시 시도해 주세요.';
+      void dialog
+        .confirm({
+          title: '배경 제거 실패',
+          message: `${reason}\n\n원본 이미지를 그대로 저장할까요?`,
+          confirmText: '원본으로 저장',
+        })
+        .then((ok) => {
+          if (ok) completeWithCropped(false);
+        });
     } finally {
       setBgRemoving(false);
       setBgProgress(null);
@@ -221,7 +251,7 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
             </View>
           ) : (
             <View style={styles.body}>
-              <View style={styles.preview}>
+              <View style={[styles.preview, { aspectRatio: croppedAspect }]}>
                 {croppedUri ? (
                   <ExpoImage source={{ uri: croppedUri }} style={styles.previewImg} contentFit="contain" />
                 ) : null}

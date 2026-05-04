@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/auth/useAuth';
 import { getErrorMessage } from '@/lib/api/errorMessages';
+import { usersApi } from '@/lib/api/users';
 import { cn } from '@/lib/utils';
 import { PrivacyPolicyContent } from '@/components/common/PrivacyPolicyContent';
 
@@ -18,12 +20,10 @@ export function SettingsModal({
   isOpen,
   onClose,
   onLogout,
-  onManageFrames,
 }: {
   isOpen: boolean;
   onClose: () => void;
   onLogout?: () => void;
-  onManageFrames?: () => void;
 }) {
   const [currentView, setCurrentView] = useState<View>('menu');
   const [withdrawError, setWithdrawError] = useState<string | null>(null);
@@ -85,7 +85,6 @@ export function SettingsModal({
         return (
           <SettingsMenu
             onClose={onClose}
-            onManageFrames={onManageFrames}
             onLogout={onLogout}
             onTerms={() => setCurrentView('terms')}
             onPrivacy={() => setCurrentView('privacy')}
@@ -126,7 +125,6 @@ export function SettingsModal({
 
 function SettingsMenu({
   onClose,
-  onManageFrames,
   onLogout,
   onTerms,
   onPrivacy,
@@ -134,7 +132,6 @@ function SettingsMenu({
   onDelete,
 }: {
   onClose: () => void;
-  onManageFrames?: () => void;
   onLogout?: () => void;
   onTerms: () => void;
   onPrivacy: () => void;
@@ -151,7 +148,6 @@ function SettingsMenu({
       </header>
       <ScrollArea className="flex-1 p-4">
         <div className="flex flex-col gap-1">
-          <SettingItem title="내 제작소 관리" onClick={() => { onClose(); onManageFrames?.(); }} />
           <SettingItem title="이용약관" onClick={onTerms} />
           <SettingItem title="개인정보 처리 방침" onClick={onPrivacy} />
           <SettingItem title="고객센터" onClick={onSupport} />
@@ -201,6 +197,14 @@ function WithdrawConfirm({
   isPending: boolean;
   errorMessage: string | null;
 }) {
+  const { data: me } = useQuery({
+    queryKey: ['user', 'me'],
+    queryFn: usersApi.getMe,
+  });
+  const nickname = me?.nickname ?? '';
+  const [confirmInput, setConfirmInput] = useState('');
+  const canConfirm = nickname.length > 0 && confirmInput.trim() === nickname;
+
   return (
     <div className="flex flex-col h-full">
       <header className="h-16 px-6 flex items-center border-b border-gray-100 shrink-0">
@@ -212,9 +216,21 @@ function WithdrawConfirm({
       <div className="flex-1 p-6 flex flex-col">
         <div className="flex-1">
           <h3 className="text-lg font-bold text-gray-800 mb-2">정말 탈퇴하시겠습니까?</h3>
-          <p className="text-sm text-gray-500 leading-relaxed">
+          <p className="text-sm text-gray-500 leading-relaxed mb-5">
             탈퇴 시 작성하신 프레임과 모든 활동 내역이 삭제되며, 복구할 수 없습니다.
           </p>
+          <div className="rounded-xl bg-gray-50 px-4 py-3 mb-2">
+            <p className="text-xs text-gray-500 mb-1">본인 확인을 위해 닉네임을 입력해 주세요.</p>
+            <p className="text-sm font-bold text-raccoon-dark">{nickname}</p>
+          </div>
+          <Input
+            value={confirmInput}
+            onChange={(e) => setConfirmInput(e.target.value)}
+            placeholder="닉네임 입력"
+            disabled={isPending || nickname.length === 0}
+            autoComplete="off"
+            spellCheck={false}
+          />
           {errorMessage && (
             <div className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-500">
               {errorMessage}
@@ -227,7 +243,7 @@ function WithdrawConfirm({
           </Button>
           <Button
             onClick={onConfirm}
-            disabled={isPending}
+            disabled={isPending || !canConfirm}
             className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl h-12 border-none disabled:opacity-60"
           >
             {isPending ? <Loader2 size={18} className="animate-spin" /> : '탈퇴하기'}

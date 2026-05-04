@@ -35,6 +35,12 @@ export default function ExploreView({
   syncLikedAssets
 }: ExploreViewProps & { initialCategory?: string | null }) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
+
+  const activeTabRef = React.useRef(activeMainTab);
+  React.useEffect(() => {
+    activeTabRef.current = activeMainTab;
+  }, [activeMainTab]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
@@ -131,11 +137,11 @@ export default function ExploreView({
         } catch (e) {
           console.warn('sessionStorage quota exceeded. Clearing old state.', e);
           sessionStorage.removeItem('explore_state');
-          
+
           // 아주 최소한의 메타데이터만 다시 저장 시도
           try {
-            sessionStorage.setItem('explore_state', JSON.stringify({ 
-              tab: activeMainTab, 
+            sessionStorage.setItem('explore_state', JSON.stringify({
+              tab: activeMainTab,
               filter: activeFilter,
               query: searchQuery
             }));
@@ -291,23 +297,31 @@ export default function ExploreView({
 
       try {
         const response = await fetchApi<any>(`${endpoint}?${qs.toString()}`, { signal });
-        
+
         // 탭이 바뀌었는지 한 번 더 체크
-        if (activeMainTab !== currentTab) return;
+        if (activeTabRef.current !== currentTab) return;
 
         const data = response?.content || response;
         const isLast = response?.last ?? true;
 
         if (Array.isArray(data)) {
           if (activeMainTab === 'frames') {
-            setFrames(prev => framePage === 0 ? data : [...prev, ...data]);
+            setFrames(prev => {
+              if (framePage === 0) return data;
+              const newItems = data.filter((newItem: any) => !prev.some((p: any) => p.id === newItem.id));
+              return [...prev, ...newItems];
+            });
             setFrameHasMore(!isLast);
             lastFetchedFramePage.current = framePage;
             if (data.length > 0 && syncLikedFrames) {
               syncLikedFrames(data.filter((f: any) => f.isLiked).map((f: any) => f.id), data.map((f: any) => f.id));
             }
           } else {
-            setAssets(prev => assetPage === 0 ? data : [...prev, ...data]);
+            setAssets(prev => {
+              if (assetPage === 0) return data;
+              const newItems = data.filter((newItem: any) => !prev.some((p: any) => p.id === newItem.id));
+              return [...prev, ...newItems];
+            });
             setAssetHasMore(!isLast);
             lastFetchedAssetPage.current = assetPage;
             if (data.length > 0 && syncLikedAssets) {
