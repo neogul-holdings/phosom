@@ -10,11 +10,11 @@ export const filesApi = {
     );
     
     // S3 도메인을 CloudFront 도메인으로 치환
-    if (response.fileUrl) {
-      response.fileUrl = response.fileUrl.replace(
-        'phosom.s3.ap-southeast-2.amazonaws.com',
-        'd38o49xe5rnrnk.cloudfront.net'
-      );
+    const s3Domain = process.env.NEXT_PUBLIC_S3_DOMAIN;
+    const cfDomain = process.env.NEXT_PUBLIC_CLOUDFRONT_DOMAIN;
+    
+    if (response.fileUrl && s3Domain && cfDomain) {
+      response.fileUrl = response.fileUrl.replace(s3Domain, cfDomain);
     }
     
     return response;
@@ -31,6 +31,9 @@ export async function uploadToPresignedUrl(
     res = await fetch(presignedUrl, {
       method: 'PUT',
       body: file,
+      headers: {
+        'Content-Type': file.type,
+      },
     });
   } catch {
     // fetch가 throw → 네트워크 단절 또는 CORS 차단
