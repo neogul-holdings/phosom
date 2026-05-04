@@ -6,6 +6,11 @@ export type GetMyPhotosParams = {
     size?: number;
 };
 
+export type CreatePhotoRequest = {
+    frameId: number;
+    imageUrl: string;
+};
+
 export const photosApi = {
     getMyPhotos: (params: GetMyPhotosParams = {}) =>
         unwrap(
@@ -13,4 +18,7 @@ export const photosApi = {
                 params,
             }),
         ),
+
+    remove: (id: number) =>
+        unwrap(apiClient.delete<ApiResponse<null>>(`/photos/${id}`)),
 };

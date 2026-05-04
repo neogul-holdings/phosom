@@ -1,16 +1,25 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Bookmark, MoreVertical, Pencil, Settings2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Bookmark, Download, Heart, Loader2, MoreVertical, Pencil, Settings2, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
 import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
 import { photosApi } from '@/lib/api/photos';
+import { getErrorMessage } from '@/lib/api/errorMessages';
+import type { AssetResponse, FrameResponse, Page } from '@/lib/api/types';
 import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
 import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
 import { ProfileEditSheet } from './ProfileEditSheet';
@@ -20,6 +29,7 @@ const MY_FRAMES_PAGE_SIZE = 20;
 const MY_PHOTOS_PAGE_SIZE = 20;
 const MY_LIKED_FRAMES_PAGE_SIZE = 20;
 const MY_LIKED_ASSETS_PAGE_SIZE = 20;
+const STUDIO_TOUR_KEY = 'phosom.tour.mypage_studio.seen';
 
 export default function MyPageView({
                                        onUseFrame,
@@ -35,11 +45,112 @@ export default function MyPageView({
     const router = useRouter();
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
     const [isProfileEditSheetOpen, setIsProfileEditSheetOpen] = useState(false);
+    const [deletingPhoto, setDeletingPhoto] = useState<{ id: number; image: string } | null>(null);
+    const [showStudioTour, setShowStudioTour] = useState(false);
+
+    const dismissStudioTour = () => {
+        setShowStudioTour(false);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(STUDIO_TOUR_KEY, '1');
+        }
+    };
+
+    const queryClient = useQueryClient();
+
+    const deletePhotoMutation = useMutation({
+        mutationFn: (id: number) => photosApi.remove(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['users', 'me', 'photos'] });
+            toast.success('사진이 삭제되었어요');
+            setDeletingPhoto(null);
+        },
+        onError: (err) => toast.error(getErrorMessage(err)),
+    });
+
+    const removeFromLikedCache = <T extends { id: number }>(
+        queryKey: readonly unknown[],
+        id: number,
+    ) => {
+        queryClient.setQueriesData<InfiniteData<Page<T>>>({ queryKey }, (old) => {
+            if (!old) return old;
+            return {
+                ...old,
+                pages: old.pages.map((p) => ({
+                    ...p,
+                    content: p.content.filter((it) => it.id !== id),
+                })),
+            };
+        });
+    };
+
+    const unlikeFrameMutation = useMutation({
+        mutationFn: (id: number) => framesApi.unlike(id),
+        onMutate: async (id) => {
+            const queryKey = ['users', 'me', 'likes', 'frames'] as const;
+            await queryClient.cancelQueries({ queryKey });
+            const prev = queryClient.getQueriesData({ queryKey });
+            removeFromLikedCache<FrameResponse>(queryKey, id);
+            return { prev };
+        },
+        onError: (err, _id, ctx) => {
+            ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
+            toast.error(getErrorMessage(err));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
+        },
+    });
+
+    const unlikeAssetMutation = useMutation({
+        mutationFn: (id: number) => assetsApi.unlike(id),
+        onMutate: async (id) => {
+            const queryKey = ['users', 'me', 'likes', 'assets'] as const;
+            await queryClient.cancelQueries({ queryKey });
+            const prev = queryClient.getQueriesData({ queryKey });
+            removeFromLikedCache<AssetResponse>(queryKey, id);
+            return { prev };
+        },
+        onError: (err, _id, ctx) => {
+            ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
+            toast.error(getErrorMessage(err));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
+        },
+    });
+
+    const handleDownloadPhoto = async (id: number, imageUrl: string) => {
+        try {
+            const res = await fetch(imageUrl, { mode: 'cors' });
+            if (!res.ok) throw new Error('네트워크 오류');
+            const blob = await res.blob();
+            const ext = imageUrl.match(/\.([a-z0-9]+)(?:\?|$)/i)?.[1]?.toLowerCase() ?? 'png';
+            const objectUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objectUrl;
+            a.download = `phosom-photo-${id}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(objectUrl);
+            toast.success('사진을 저장했어요');
+        } catch {
+            toast.error('사진을 저장하지 못했어요');
+        }
+    };
 
     const { data: me, isPending: isMePending, isError: isMeError } = useQuery({
         queryKey: ['user', 'me'],
         queryFn: usersApi.getMe,
     });
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        if (isMePending || isMeError) return;
+        if (localStorage.getItem(STUDIO_TOUR_KEY)) return;
+        const t = setTimeout(() => setShowStudioTour(true), 500);
+        return () => clearTimeout(t);
+    }, [isMePending, isMeError]);
 
     const {
         items: framesContent,
@@ -167,10 +278,30 @@ export default function MyPageView({
     return (
         <div className="h-full flex flex-col bg-white overflow-y-auto scrollbar-hide">
             <div className="relative pb-8 pt-10">
-                <div className="absolute top-0 left-0 right-0 p-5 flex justify-end items-center z-10">
+                <div className={cn(
+                    "absolute top-0 left-0 right-0 p-5 flex justify-end items-center gap-1",
+                    showStudioTour ? "z-[110]" : "z-10",
+                )}>
+                    <button
+                        onClick={() => {
+                            if (showStudioTour) dismissStudioTour();
+                            onManageFrames?.();
+                        }}
+                        aria-label="내 제작소 관리"
+                        className={cn(
+                            "w-10 h-10 rounded-full flex items-center justify-center transition-colors",
+                            showStudioTour
+                                ? "bg-white text-cotton-pink ring-2 ring-cotton-pink ring-offset-2 ring-offset-black/0"
+                                : "text-gray-400 hover:text-raccoon-dark hover:bg-gray-100",
+                        )}
+                    >
+                        <Settings2 size={22} />
+                    </button>
                     <button
                         onClick={() => setIsSettingsModalOpen(true)}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 transition-colors"
+                        aria-label="설정"
+                        disabled={showStudioTour}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 hover:text-raccoon-dark hover:bg-gray-100 transition-colors disabled:pointer-events-none disabled:opacity-30"
                     >
                         <MoreVertical size={24} />
                     </button>
@@ -187,7 +318,10 @@ export default function MyPageView({
                             <img
                                 src={profileImage}
                                 alt="profile"
-                                className="w-full h-full object-contain p-4"
+                                className={cn(
+                                    "w-full h-full",
+                                    me?.imageUrl ? "object-cover" : "object-contain p-4",
+                                )}
                                 referrerPolicy="no-referrer"
                             />
                         </div>
@@ -211,16 +345,6 @@ export default function MyPageView({
                                 </button>
                             </>
                         )}
-                    </div>
-
-                    <div className="w-full px-4 mt-6">
-                        <Button
-                            onClick={onManageFrames}
-                            className="w-full bg-gray-50 text-[#1A1A1A] font-bold rounded-2xl py-6 shadow-sm border border-gray-100 transition-colors"
-                        >
-                            <Settings2 size={18} className="mr-2" />
-                            내 제작소 관리
-                        </Button>
                     </div>
                 </div>
             </div>
@@ -333,6 +457,66 @@ export default function MyPageView({
                                             />
                                         )}
                                         <div className="absolute inset-0 bg-black/0 transition-colors" />
+
+                                        {activeTab === 'likes' && (
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-4">
+                                                <div className="flex justify-end items-center text-white">
+                                                    <div
+                                                        className="flex items-center justify-center cursor-pointer shrink-0 p-3 -m-3"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            if (likesSubTab === 'frames') {
+                                                                unlikeFrameMutation.mutate(item.id as number);
+                                                            } else {
+                                                                unlikeAssetMutation.mutate(item.id as number);
+                                                            }
+                                                        }}
+                                                        role="button"
+                                                        aria-label="좋아요 취소"
+                                                    >
+                                                        <Heart
+                                                            size={22}
+                                                            fill="#E8603C"
+                                                            className="transition-colors text-cotton-pink"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {item.isPhoto && (
+                                            <>
+                                                <div className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-black/40 to-transparent pointer-events-none" />
+                                                <DropdownMenu>
+                                                <DropdownMenuTrigger
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    aria-label="사진 메뉴 열기"
+                                                    className="absolute top-1 right-1 z-10 p-1 text-white hover:text-white/90 transition-colors focus:outline-none [filter:drop-shadow(0_0_1.5px_rgba(0,0,0,0.95))_drop-shadow(0_0_2.5px_rgba(0,0,0,0.6))]"
+                                                >
+                                                    <MoreVertical size={20} />
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent align="end" sideOffset={4} className="min-w-0 w-auto p-1.5">
+                                                    <DropdownMenuItem
+                                                        onClick={() => handleDownloadPhoto(item.id as number, item.image)}
+                                                        className="cursor-pointer px-2.5 py-1.5 gap-2"
+                                                    >
+                                                        <Download size={14} />
+                                                        사진 저장
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            setDeletingPhoto({ id: item.id as number, image: item.image })
+                                                        }
+                                                        className="cursor-pointer px-2.5 py-1.5 gap-2"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                        사진 삭제
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </>
+                                        )}
                                     </motion.div>
                                 ))
                             ) : (
@@ -450,7 +634,6 @@ export default function MyPageView({
                 isOpen={isSettingsModalOpen}
                 onClose={() => setIsSettingsModalOpen(false)}
                 onLogout={onLogout}
-                onManageFrames={onManageFrames}
             />
 
             {me && (
@@ -460,7 +643,127 @@ export default function MyPageView({
                     user={me}
                 />
             )}
+
+            <DeletePhotoDialog
+                target={deletingPhoto}
+                isPending={deletePhotoMutation.isPending}
+                onCancel={() => setDeletingPhoto(null)}
+                onConfirm={() => {
+                    if (deletingPhoto) deletePhotoMutation.mutate(deletingPhoto.id);
+                }}
+            />
+
+            <StudioTourCoachmark show={showStudioTour} onDismiss={dismissStudioTour} />
         </div>
+    );
+}
+
+function StudioTourCoachmark({ show, onDismiss }: { show: boolean; onDismiss: () => void }) {
+    return (
+        <AnimatePresence>
+            {show && (
+                <>
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={onDismiss}
+                        className="absolute inset-0 z-[100] bg-black/50 backdrop-blur-sm"
+                    />
+                    <motion.div
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ delay: 0.05 }}
+                        className="absolute top-[68px] right-3 z-[110] w-[240px] bg-white rounded-2xl p-4 shadow-2xl"
+                    >
+                        <div className="absolute -top-1.5 right-[60px] w-3 h-3 rotate-45 bg-white" />
+                        <p className="relative text-sm font-bold text-raccoon-dark mb-1.5">내 제작소 관리</p>
+                        <p className="relative text-xs text-gray-500 leading-relaxed mb-3">
+                            여기서 직접 만든 프레임과 스티커를
+                            <br />
+                            편집하거나 삭제할 수 있어요.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={onDismiss}
+                            className="relative w-full bg-cotton-pink hover:bg-cotton-pink/90 text-white text-xs font-bold rounded-full py-2 transition-colors"
+                        >
+                            확인했어요
+                        </button>
+                    </motion.div>
+                </>
+            )}
+        </AnimatePresence>
+    );
+}
+
+function DeletePhotoDialog({
+    target,
+    isPending,
+    onCancel,
+    onConfirm,
+}: {
+    target: { id: number; image: string } | null;
+    isPending: boolean;
+    onCancel: () => void;
+    onConfirm: () => void;
+}) {
+    return (
+        <AnimatePresence>
+            {target && (
+                <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={isPending ? undefined : onCancel}
+                        className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
+                    />
+                    <motion.div
+                        initial={{ scale: 0.95, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.95, opacity: 0 }}
+                        className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10"
+                    >
+                        <div className="flex items-start gap-4 mb-5">
+                            <div className="w-16 h-20 rounded-lg overflow-hidden bg-gray-100 shrink-0">
+                                <img
+                                    src={target.image}
+                                    alt="삭제할 사진 미리보기"
+                                    className="w-full h-full object-cover"
+                                    referrerPolicy="no-referrer"
+                                />
+                            </div>
+                            <div className="flex-1">
+                                <h3 className="text-lg font-bold text-[#1A1A1A] mb-1.5">사진 삭제</h3>
+                                <p className="text-sm text-gray-500 leading-relaxed">
+                                    정말 이 사진을 삭제하시겠습니까?
+                                    <br />
+                                    삭제된 사진은 다시 복구할 수 없어요.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex gap-3">
+                            <Button
+                                onClick={onCancel}
+                                disabled={isPending}
+                                className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl h-12 border-none"
+                            >
+                                취소
+                            </Button>
+                            <Button
+                                onClick={onConfirm}
+                                disabled={isPending}
+                                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl h-12 border-none disabled:opacity-60"
+                            >
+                                {isPending ? <Loader2 size={18} className="animate-spin" /> : '삭제하기'}
+                            </Button>
+                        </div>
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
     );
 }
 

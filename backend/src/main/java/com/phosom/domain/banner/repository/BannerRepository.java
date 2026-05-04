@@ -8,6 +8,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BannerRepository extends JpaRepository<Banner, Long> {
 
-    @Query("SELECT b FROM Banner b WHERE b.isActive = true ORDER BY b.priority DESC, b.createdAt DESC")
+    @Query("SELECT b FROM Banner b WHERE b.isActive = true ORDER BY b.priority ASC, b.createdAt DESC")
     List<Banner> findActiveBanners();
 }

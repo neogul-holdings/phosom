@@ -21,6 +21,9 @@ import LandingView from '@/components/landing/LandingView';
 import ManageFramesView from '@/components/mypage/ManageFramesView';
 import { cn } from '@/lib/utils';
 import { HomeIcon, EditorIcon, CameraIcon, UserIcon, SearchIcon } from '@/components/icons/CustomIcons';
+import { framesApi } from '@/lib/api/frames';
+import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
+import { toast } from 'sonner';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
@@ -51,7 +54,7 @@ export default function App() {
       sessionStorage.setItem('phosom_current_view', currentView);
     }
   }, [currentView]);
-  const [savedFrame, setSavedFrame] = useState<{ url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
+  const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
@@ -129,6 +132,7 @@ export default function App() {
             .then(res => {
               const frame = res?.data || res || {};
               setSavedFrame({
+                id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                 backgroundColor: '#FFFFFF',
                 type: {
@@ -263,6 +267,7 @@ export default function App() {
               onStartEditor={() => handleViewChange('editor')}
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {
@@ -300,6 +305,7 @@ export default function App() {
               syncLikedAssets={syncLikedAssets}
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {
@@ -325,9 +331,42 @@ export default function App() {
                 setEditorInitialAction(null);
                 setCurrentView(returnView);
               }}
-              onSaveFrame={(frameData) => {
-                setSavedFrame(frameData);
+              onSaveFrame={async (frameData) => {
                 setEditorInitialAction(null);
+                
+                // 에디터 프레임을 서버에 저장하여 frameId 획득
+                let frameId: number | null = null;
+                try {
+                  if (isAuthenticated) {
+                    // 1. 프레임 이미지(오버레이)를 S3에 업로드
+                    let imageUrl: string | undefined;
+                    if (frameData.url && frameData.url.startsWith('data:')) {
+                      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", "image/png");
+                      const blob = await fetch(frameData.url).then(r => r.blob());
+                      const file = new File([blob], "frame.png", { type: "image/png" });
+                      await uploadToPresignedUrl(presignedUrl, file);
+                      imageUrl = fileUrl;
+                    } else {
+                      imageUrl = frameData.url || undefined;
+                    }
+
+                    // 2. 프레임 등록 API 호출
+                    const result = await framesApi.create({
+                      title: frameData.type?.name || '커스텀 프레임',
+                      description: '',
+                      imageUrl,
+                      recipeJson: JSON.stringify(frameData.type),
+                      isPublic: 'PRIVATE',
+                    });
+                    frameId = result.id;
+                    console.log("Frame saved to server with id:", frameId);
+                  }
+                } catch (e) {
+                  console.warn("Failed to save frame to server, continuing without ID:", e);
+                  toast.error("프레임 서버 저장에 실패했어요. 기기 저장은 가능합니다.");
+                }
+
+                setSavedFrame({ id: frameId, ...frameData });
                 setCurrentView('camera');
               }}
               initialAction={editorInitialAction}
@@ -348,6 +387,7 @@ export default function App() {
           <MyPageView
               onUseFrame={(frame) => {
                 setSavedFrame({
+                  id: frame.id || frame.frameId || null,
                   url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                   backgroundColor: '#FFFFFF',
                   type: {
@@ -389,7 +429,7 @@ export default function App() {
   };
 
   return (
-      <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+      <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
         <div className="flex-1 relative bg-bg-main overflow-hidden">
           <AnimatePresence>
             <motion.div
