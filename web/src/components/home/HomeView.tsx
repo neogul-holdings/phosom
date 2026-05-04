@@ -217,9 +217,9 @@ export default function HomeView({
 
 const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = ({ item, index, onClick }) => {
   const fallbackTexts = [
-    { tag: "HOT", title: "이 프레임\n어떠세요? 📸" },
-    { tag: "EVENT", title: "5월 가정의 달\n스페셜 프레임 👨‍👩‍👧‍👦" },
-    { tag: "NEW", title: "요즘 뜨는\n최신 에셋 모음 ✨" }
+    { tag: "HOT", title: "친구 프레임으로\n네컷 찍어봤어? 📸" },
+    { tag: "TREND", title: "요즘 유행하는\n밈 프레임 😆" },
+    { tag: "NEW", title: "스티커로\n사진 꾸미기 ✨" }
   ];
   const textInfo = fallbackTexts[index % fallbackTexts.length];
 
@@ -240,21 +240,10 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
       )}
 
       <div className="flex flex-col gap-2 z-10">
-        <div className="px-2.5 py-1 bg-white/25 backdrop-blur-md rounded-[20px] w-fit border border-white/20">
-          <span className="text-[11px] font-bold text-white shadow-sm">{item.tag || textInfo.tag}</span>
+        <div className="px-2.5 py-1 bg-white/25 backdrop-blur-md rounded-[20px] w-fit">
+          <span className="text-[11px] font-bold text-white">{item.tag || textInfo.tag}</span>
         </div>
         <h3 className="text-[18px] font-black text-white whitespace-pre-line leading-[1.3] drop-shadow-md text-left">{item.title || textInfo.title}</h3>
-      </div>
-
-      <div className="w-20 h-[120px] bg-white/15 backdrop-blur-sm rounded-[10px] p-1.5 flex flex-col gap-[3px] z-10 border border-white/10">
-        <div className="flex gap-[3px] flex-1">
-          <div className="flex-1 bg-white/35 rounded-[3px]" />
-          <div className="flex-1 bg-white/35 rounded-[3px]" />
-        </div>
-        <div className="flex gap-[3px] flex-1">
-          <div className="flex-1 bg-white/35 rounded-[3px]" />
-          <div className="flex-1 bg-white/35 rounded-[3px]" />
-        </div>
       </div>
     </div>
   );
