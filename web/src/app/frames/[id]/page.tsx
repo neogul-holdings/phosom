@@ -40,7 +40,7 @@ export default function FrameDetailPage() {
 
   if (error) {
     return (
-      <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl relative">
+      <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl relative">
         <div className="flex-1 bg-bg-main flex flex-col items-center justify-center gap-4">
           <p className="text-gray-500 font-bold">프레임 정보를 불러올 수 없습니다.</p>
           <Button onClick={() => router.back()} variant="outline">뒤로가기</Button>
@@ -88,7 +88,7 @@ export default function FrameDetailPage() {
   };
 
   return (
-    <div className="flex flex-col h-screen max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+    <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
       <div className="flex-1 relative bg-bg-main overflow-y-auto pb-32">
         {/* App Bar */}
         <header className="sticky top-0 left-0 right-0 z-50 bg-bg-main/80 backdrop-blur-md px-5 h-[60px] flex items-center justify-between">
@@ -203,7 +203,7 @@ export default function FrameDetailPage() {
       </div>
 
       {/* Floating Action Bar */}
-      <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-white via-white/95 to-transparent pt-12 z-50">
+      <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-white via-white/95 to-transparent pt-12 z-50 safe-area-bottom">
         <Button
           onClick={handleUseFrame}
           disabled={loading}
