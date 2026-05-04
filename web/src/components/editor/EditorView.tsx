@@ -234,6 +234,16 @@ export default function EditorView({
       // URL 파라미터 업데이트 (새로고침 없이 주소만 변경)
       window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
       
+      const slotsData = slots.map((o: any) => ({
+        left: o.left,
+        top: o.top,
+        width: o.width! * o.scaleX!,
+        height: o.height! * o.scaleY!,
+        rx: o.rx || 0,
+        ry: o.ry || 0,
+        angle: o.angle || 0,
+      }));
+
       onSaveFrame({
         url: fileUrl, // 서버에 저장된 CloudFront URL 사용
         backgroundColor: frameColor,
@@ -241,7 +251,8 @@ export default function EditorView({
         type: {
           ...frameType,
           name: frameName || "커스텀 프레임",
-          slots: fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot") && !o.name?.includes("label")).length,
+          slots: slotsData.length,
+          slotData: slotsData,
           canvasSize: { width: fabricCanvas.width, height: fabricCanvas.height },
         },
       });
