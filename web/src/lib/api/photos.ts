@@ -12,6 +12,9 @@ export type CreatePhotoRequest = {
 };
 
 export const photosApi = {
+    createPhoto: (req: CreatePhotoRequest) =>
+        unwrap(apiClient.post<ApiResponse<PhotoResponse>>('/photos', req)),
+
     getMyPhotos: (params: GetMyPhotosParams = {}) =>
         unwrap(
             apiClient.get<ApiResponse<Page<PhotoResponse>>>('/users/me/photos', {
@@ -21,4 +24,4 @@ export const photosApi = {
 
     remove: (id: number) =>
         unwrap(apiClient.delete<ApiResponse<null>>(`/photos/${id}`)),
-};
+};
