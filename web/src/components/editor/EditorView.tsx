@@ -2,7 +2,10 @@ import React, {
   useEffect,
   useRef,
   useState,
+  useCallback,
 } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   Rect,
 } from "fabric";
@@ -30,6 +33,8 @@ import DrawPanel from "./components/panels/DrawPanel";
 import BackgroundPanel from "./components/panels/BackgroundPanel";
 import EditorHeader from "./components/EditorHeader";
 import FrameCanvas from "./components/FrameCanvas";
+import { framesApi } from "@/lib/api/frames";
+import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { useEditorHistory } from "./hooks/useEditorHistory";
 import { useFrameMetadata } from "./hooks/useFrameMetadata";
 import { useFabricCanvas } from "./hooks/useFabricCanvas";
@@ -41,6 +46,8 @@ export default function EditorView({
 }: {
   onBack: () => void;
   onSaveFrame: (data: {
+    id: number;
+    shareId: string;
     url: string;
     type: any;
     backgroundColor: string;
@@ -50,6 +57,7 @@ export default function EditorView({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   const {
     frameColor, setFrameColor,
@@ -150,60 +158,114 @@ export default function EditorView({
     }
   }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth, brushType, frameColor]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!fabricCanvas) return;
-    fabricCanvas.discardActiveObject();
+    
+    try {
+      toast.loading("프레임을 저장하는 중입니다...", { id: "frame-save" });
+      fabricCanvas.discardActiveObject();
 
-    const slots = fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot") && !o.name?.includes("label"));
-    const slotsData = slots.map((o) => ({
-      left: o.left,
-      top: o.top,
-      width: o.width! * o.scaleX!,
-      height: o.height! * o.scaleY!,
-      rx: (o as Rect).rx,
-      ry: (o as Rect).ry,
-      angle: o.angle,
-    }));
+      // 0. 상태 매핑 및 유효성 검사
+      const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
+      
+      if (mappedStatus === "PUBLIC" && !frameName.trim()) {
+        toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });
+        return;
+      }
 
-    slots.forEach((s) => fabricCanvas.sendObjectToBack(s));
-    const savedBgColor = fabricCanvas.backgroundColor;
-    fabricCanvas.backgroundColor = "transparent";
+      // 1. 캔버스 이미지 캡처 (투명 마스크 처리 로직)
+      const slots = fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot") && !o.name?.includes("label"));
+      
+      slots.forEach((s) => fabricCanvas.sendObjectToBack(s));
+      const savedBgColor = fabricCanvas.backgroundColor;
+      fabricCanvas.backgroundColor = "transparent";
 
-    slots.forEach((slotObj: any) => {
-      slotObj.set({ fill: "black", globalCompositeOperation: "destination-out" });
-    });
-    fabricCanvas.renderAll();
+      slots.forEach((slotObj: any) => {
+        slotObj.set({ fill: "black", globalCompositeOperation: "destination-out" });
+      });
+      fabricCanvas.renderAll();
 
-    const dataURL = fabricCanvas.toDataURL({
-      multiplier: 1,
-      format: "png",
-      quality: 1,
-      left: 0,
-      top: 0,
-      width: fabricCanvas.width,
-      height: fabricCanvas.height,
-    });
+      const dataURL = fabricCanvas.toDataURL({
+        multiplier: 2, // 고해상도 저장
+        format: "png",
+        quality: 1,
+      });
 
-    fabricCanvas.backgroundColor = savedBgColor;
-    slots.forEach((slotObj: any) => {
-      slotObj.set({ fill: "#F0F0F0", stroke: "#E0E0E0", globalCompositeOperation: "source-over" });
-    });
-    fabricCanvas.renderAll();
+      // 캔버스 상태 복구
+      fabricCanvas.backgroundColor = savedBgColor;
+      slots.forEach((slotObj: any) => {
+        slotObj.set({ fill: "#F0F0F0", stroke: "#E0E0E0", globalCompositeOperation: "source-over" });
+      });
+      fabricCanvas.renderAll();
 
-    onSaveFrame({
-      url: dataURL,
-      backgroundColor: frameColor,
-      backgroundImage: bgImage ?? undefined,
-      type: {
-        ...frameType,
-        name: frameName,
-        slots: slotsData.length,
-        slotData: slotsData,
-        canvasSize: { width: fabricCanvas.width, height: fabricCanvas.height },
-      },
-    });
+      // 2. S3 이미지 업로드 (CloudFront 주소 체계 적용)
+      const res = await fetch(dataURL);
+      const blob = await res.blob();
+      const file = new File([blob], `frame_${Date.now()}.png`, { type: "image/png" });
+      
+      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
+      
+      console.log(`[프레임 주소 체크] 업로드용(S3): ${presignedUrl.substring(0, 50)}...`);
+      console.log(`[프레임 주소 체크] 등록용(CloudFront): ${fileUrl}`);
+      
+      if (fileUrl.includes("cloudfront.net")) {
+        console.log("[검증 완료] CloudFront 주소 확인 ✅");
+      }
 
-    setShowRegistration(false);
+      await uploadToPresignedUrl(presignedUrl, file);
+
+      // 3. 최종 프레임 등록 API 호출 (recipeJson 포함)
+      const recipeJson = JSON.stringify(fabricCanvas.toJSON());
+      
+      const response = await framesApi.create({
+        title: frameName || "이름 없는 프레임",
+        description: frameDesc,
+        imageUrl: fileUrl,
+        recipeJson: recipeJson,
+        isPublic: mappedStatus,
+        categoryIds: [], // 필요 시 카테고리 연동
+        price: 0
+      });
+
+      console.log("[Step 3] 최종 프레임 등록 성공:", response);
+      toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
+      
+      const shareId = response.shareId;
+      
+      // 4. 부모 컴포넌트에게 알리고 촬영 모드로 전환
+      // URL 파라미터 업데이트 (새로고침 없이 주소만 변경)
+      window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
+      
+      const slotsData = slots.map((o: any) => ({
+        left: o.left,
+        top: o.top,
+        width: o.width! * o.scaleX!,
+        height: o.height! * o.scaleY!,
+        rx: o.rx || 0,
+        ry: o.ry || 0,
+        angle: o.angle || 0,
+      }));
+
+      onSaveFrame({
+        id: response.id,
+        shareId: shareId,
+        url: fileUrl, // 서버에 저장된 CloudFront URL 사용
+        backgroundColor: frameColor,
+        backgroundImage: bgImage ?? undefined,
+        type: {
+          ...frameType,
+          name: frameName || "커스텀 프레임",
+          slots: slotsData.length,
+          slotData: slotsData,
+          canvasSize: { width: fabricCanvas.width, height: fabricCanvas.height },
+        },
+      });
+
+      setShowRegistration(false);
+    } catch (error: any) {
+      console.error("Frame save failed:", error);
+      toast.error(error.message || "프레임 저장 중 오류가 발생했습니다.", { id: "frame-save" });
+    }
   };
 
   return (

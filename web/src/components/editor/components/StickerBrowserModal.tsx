@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { STICKERS } from "../constants";
+import { assetsApi } from "@/lib/api/assets";
+import type { AssetResponse } from "@/lib/api/types";
 
 interface StickerBrowserModalProps {
   isOpen: boolean;
@@ -17,6 +19,26 @@ export default function StickerBrowserModal({
   myStickers,
   onSelectSticker,
 }: StickerBrowserModalProps) {
+  const [serverAssets, setServerAssets] = React.useState<AssetResponse[]>([]);
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      fetchMyAssets();
+    }
+  }, [isOpen]);
+
+  const fetchMyAssets = async () => {
+    try {
+      setIsLoading(true);
+      const data = await assetsApi.getMyAssets();
+      setServerAssets(data.content);
+    } catch (error) {
+      console.error("Failed to fetch assets:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
   return (
     <AnimatePresence>
       {isOpen && (
@@ -40,10 +62,43 @@ export default function StickerBrowserModal({
           </header>
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-8 pb-32">
+              {/* 서버에서 가져온 내 에셋 목록 */}
+              {(serverAssets.length > 0 || isLoading) && (
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-gray-400 ml-1">
+                    내 스티커 (서버)
+                  </h3>
+                  <div className="grid grid-cols-4 gap-4">
+                    {isLoading ? (
+                      [...Array(4)].map((_, i) => (
+                        <div key={`skeleton-${i}`} className="aspect-square bg-gray-50 animate-pulse rounded-2xl" />
+                      ))
+                    ) : (
+                      serverAssets.map((asset) => (
+                        <button
+                          key={asset.id}
+                          onClick={() => {
+                            onSelectSticker(asset.imageUrl);
+                            onClose();
+                          }}
+                          className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-50 hover:border-cotton-pink flex items-center justify-center shadow-sm p-1 group"
+                        >
+                          <img
+                            src={asset.imageUrl}
+                            alt={asset.title}
+                            className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
+                          />
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
               {myStickers.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    내 스티커
+                    방금 만든 스티커
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     {myStickers.map((src, i) => (
