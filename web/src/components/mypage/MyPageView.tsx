@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Bookmark, Download, Loader2, MoreVertical, Pencil, Settings2, Trash2 } from 'lucide-react';
+import { Bookmark, Download, Heart, Loader2, MoreVertical, Pencil, Settings2, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -55,6 +55,55 @@ export default function MyPageView({
             setDeletingPhoto(null);
         },
         onError: (err) => toast.error(getErrorMessage(err)),
+    });
+
+    const removeFromLikedCache = (queryKey: readonly unknown[], id: number) => {
+        queryClient.setQueriesData({ queryKey }, (old: any) => {
+            if (!old?.pages) return old;
+            return {
+                ...old,
+                pages: old.pages.map((p: any) => ({
+                    ...p,
+                    content: p.content.filter((it: any) => it.id !== id),
+                })),
+            };
+        });
+    };
+
+    const unlikeFrameMutation = useMutation({
+        mutationFn: (id: number) => framesApi.unlike(id),
+        onMutate: async (id) => {
+            const queryKey = ['users', 'me', 'likes', 'frames'] as const;
+            await queryClient.cancelQueries({ queryKey });
+            const prev = queryClient.getQueriesData({ queryKey });
+            removeFromLikedCache(queryKey, id);
+            return { prev };
+        },
+        onError: (err, _id, ctx) => {
+            ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
+            toast.error(getErrorMessage(err));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
+        },
+    });
+
+    const unlikeAssetMutation = useMutation({
+        mutationFn: (id: number) => assetsApi.unlike(id),
+        onMutate: async (id) => {
+            const queryKey = ['users', 'me', 'likes', 'assets'] as const;
+            await queryClient.cancelQueries({ queryKey });
+            const prev = queryClient.getQueriesData({ queryKey });
+            removeFromLikedCache(queryKey, id);
+            return { prev };
+        },
+        onError: (err, _id, ctx) => {
+            ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
+            toast.error(getErrorMessage(err));
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
+        },
     });
 
     const handleDownloadPhoto = async (id: number, imageUrl: string) => {
@@ -374,6 +423,32 @@ export default function MyPageView({
                                             />
                                         )}
                                         <div className="absolute inset-0 bg-black/0 transition-colors" />
+
+                                        {activeTab === 'likes' && (
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-4">
+                                                <div className="flex justify-end items-center text-white">
+                                                    <div
+                                                        className="flex items-center justify-center cursor-pointer shrink-0 p-3 -m-3"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            if (likesSubTab === 'frames') {
+                                                                unlikeFrameMutation.mutate(item.id as number);
+                                                            } else {
+                                                                unlikeAssetMutation.mutate(item.id as number);
+                                                            }
+                                                        }}
+                                                        role="button"
+                                                        aria-label="좋아요 취소"
+                                                    >
+                                                        <Heart
+                                                            size={22}
+                                                            fill="#E8603C"
+                                                            className="transition-colors text-cotton-pink"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {item.isPhoto && (
                                             <>
