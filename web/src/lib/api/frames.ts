@@ -37,4 +37,10 @@ export const framesApi = {
 
   remove: (id: number) =>
       unwrap(apiClient.delete<ApiResponse<null>>(`/frames/${id}`)),
+
+  like: (id: number) =>
+      unwrap(apiClient.post<ApiResponse<null>>(`/frames/${id}/likes`)),
+
+  unlike: (id: number) =>
+      unwrap(apiClient.delete<ApiResponse<null>>(`/frames/${id}/likes`)),
 };

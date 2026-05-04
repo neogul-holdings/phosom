@@ -37,4 +37,10 @@ export const assetsApi = {
 
   remove: (id: number) =>
       unwrap(apiClient.delete<ApiResponse<null>>(`/assets/${id}`)),
+
+  like: (id: number) =>
+      unwrap(apiClient.post<ApiResponse<null>>(`/assets/${id}/likes`)),
+
+  unlike: (id: number) =>
+      unwrap(apiClient.delete<ApiResponse<null>>(`/assets/${id}/likes`)),
 };
