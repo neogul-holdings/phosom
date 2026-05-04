@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Bookmark, Download, Heart, Loader2, MoreVertical, Pencil, Settings2, Trash2 } from 'lucide-react';
@@ -19,6 +19,7 @@ import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
 import { photosApi } from '@/lib/api/photos';
 import { getErrorMessage } from '@/lib/api/errorMessages';
+import type { AssetResponse, FrameResponse, Page } from '@/lib/api/types';
 import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
 import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
 import { ProfileEditSheet } from './ProfileEditSheet';
@@ -57,14 +58,17 @@ export default function MyPageView({
         onError: (err) => toast.error(getErrorMessage(err)),
     });
 
-    const removeFromLikedCache = (queryKey: readonly unknown[], id: number) => {
-        queryClient.setQueriesData({ queryKey }, (old: any) => {
-            if (!old?.pages) return old;
+    const removeFromLikedCache = <T extends { id: number }>(
+        queryKey: readonly unknown[],
+        id: number,
+    ) => {
+        queryClient.setQueriesData<InfiniteData<Page<T>>>({ queryKey }, (old) => {
+            if (!old) return old;
             return {
                 ...old,
-                pages: old.pages.map((p: any) => ({
+                pages: old.pages.map((p) => ({
                     ...p,
-                    content: p.content.filter((it: any) => it.id !== id),
+                    content: p.content.filter((it) => it.id !== id),
                 })),
             };
         });
@@ -76,7 +80,7 @@ export default function MyPageView({
             const queryKey = ['users', 'me', 'likes', 'frames'] as const;
             await queryClient.cancelQueries({ queryKey });
             const prev = queryClient.getQueriesData({ queryKey });
-            removeFromLikedCache(queryKey, id);
+            removeFromLikedCache<FrameResponse>(queryKey, id);
             return { prev };
         },
         onError: (err, _id, ctx) => {
@@ -94,7 +98,7 @@ export default function MyPageView({
             const queryKey = ['users', 'me', 'likes', 'assets'] as const;
             await queryClient.cancelQueries({ queryKey });
             const prev = queryClient.getQueriesData({ queryKey });
-            removeFromLikedCache(queryKey, id);
+            removeFromLikedCache<AssetResponse>(queryKey, id);
             return { prev };
         },
         onError: (err, _id, ctx) => {
