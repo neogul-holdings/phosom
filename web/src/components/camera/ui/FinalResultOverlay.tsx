@@ -66,9 +66,7 @@ export function FinalResultOverlay({
     }
 
     if (!frameData?.id) {
-      console.warn("Save failed: frameData.id is missing", frameData);
-      const reason = !frameData ? "프레임 데이터가 없습니다." : (frameData.id === null ? "에디터에서 만든 커스텀 프레임은 먼저 '프레임 저장'을 해야 사진첩에 저장할 수 있어요! 😿" : "프레임 ID를 찾을 수 없습니다.");
-      toast.error(reason);
+      toast.error("프레임 저장에 실패했어요. 로그인 후 다시 시도해 주세요.");
       return;
     }
 

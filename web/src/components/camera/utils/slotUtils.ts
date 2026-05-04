@@ -26,8 +26,8 @@ export function getSlotRect(frameType: FrameType | null, index: number): SlotRec
   if (hasSlotData) {
     const sd = frameType.slotData![index];
     return {
-      centerX: sd.left,
-      centerY: sd.top,
+      centerX: sd.centerX ?? sd.left,
+      centerY: sd.centerY ?? sd.top,
       width: sd.width,
       height: sd.height,
       angle: sd.angle || 0,

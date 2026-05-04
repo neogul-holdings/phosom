@@ -139,22 +139,32 @@ export default function CameraView({
           
         customType.slots = cameraOps.length;
         
-        // DSL의 x, y는 좌상단(Top-Left)이므로, 기존 로직에 맞게 중심점(Center)으로 변환
+        // DSL 좌표계를 slotData 규격으로 변환
         customType.slotData = cameraOps.map((op: any) => ({
-          left: op.x + op.width / 2,
-          top: op.y + op.height / 2,
+          centerX: op.x + op.width / 2,
+          centerY: op.y + op.height / 2,
           width: op.width,
           height: op.height,
-          angle: op.rotation || 0,
-          rx: 0 // 기본 직사각형
+          angle: op.angle || op.rotation || 0,
+          rx: op.borderRadius || 0
+        }));
+
+        // operations 내의 개별 작업들도 angle 속성 보정
+        customType.operations = customType.operations.map((op: any) => ({
+          ...op,
+          angle: op.angle || op.rotation || 0
         }));
       } 
       // 기존 자체 포맷 하위 호환
       else if (customType.slotData) {
         customType.slots = customType.slotData.length;
-      } else {
-        customType.slots = customType.slots || 4; // 기본 4컷 기준
-        customType.ratio = customType.ratio || 1.4; // 기본 비율
+        customType.slotData = customType.slotData.map((s: any) => ({
+          ...s,
+          centerX: s.centerX || s.left,
+          centerY: s.centerY || s.top,
+          angle: s.angle || 0,
+          rx: s.rx || 0
+        }));
       }
       
       setSelectedFrameType(customType);
@@ -263,14 +273,15 @@ export default function CameraView({
   useEffect(() => {
     if (showResult && resultCanvasRef.current && shots.length > 0 && selectedFrameType) {
       const canvas = resultCanvasRef.current;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
 
       const drawResult = async () => {
-        // 1. 비율 및 크기 계산
-        const isDSL = !!selectedFrameType.operations;
-        const totalW = selectedFrameType.canvasSize?.width || (isDSL ? 1080 : 1000);
-        const totalH = selectedFrameType.canvasSize?.height || (isDSL ? Math.round(1080 * (selectedFrameType.ratio || 1.4)) : Math.round(1000 * (selectedFrameType.ratio || 1.4)));
+        console.log("[drawResult] Starting. shots:", shots.length, "operations:", selectedFrameType.operations?.length);
+        
+        // 1. 비율 및 크기 계산 (가로/세로 자동 감지)
+        const isLandscape = selectedFrameType.ratio > 1;
+        const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+        const totalW = canvasSize.width;
+        const totalH = canvasSize.height;
         
         const actualRatio = totalH / totalW;
         const outputWidth = 1200;
@@ -279,7 +290,7 @@ export default function CameraView({
         canvas.width = outputWidth;
         canvas.height = outputHeight;
 
-        const ctx = canvas.getContext("2d", { alpha: true });
+        const ctx = canvas.getContext("2d");
         if (!ctx) return;
 
         ctx.clearRect(0, 0, outputWidth, outputHeight);
@@ -288,135 +299,127 @@ export default function CameraView({
         ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
         ctx.fillRect(0, 0, outputWidth, outputHeight);
 
-        // 3. 배경 이미지 그리기
-        const bgImageSrc = frameData?.backgroundImage ?? null;
-        if (bgImageSrc) {
-          try {
-            const bgImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-              const img = new Image();
-              if (!bgImageSrc.startsWith("data:")) img.crossOrigin = "anonymous";
-              img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error("Failed to load background image"));
-              img.src = bgImageSrc;
-            });
-
-            const bgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
-            const canvasRatio = outputWidth / outputHeight;
-            let dw, dh, dx, dy;
-            if (bgRatio > canvasRatio) {
-              dh = outputHeight;
-              dw = outputHeight * bgRatio;
-              dx = (outputWidth - dw) / 2;
-              dy = 0;
-            } else {
-              dw = outputWidth;
-              dh = outputWidth / bgRatio;
-              dx = 0;
-              dy = (outputHeight - dh) / 2;
-            }
-            ctx.drawImage(bgImg, dx, dy, dw, dh);
-          } catch (e) {
-            console.warn(e);
-          }
-        }
-
         const scaleX = outputWidth / totalW;
         const scaleY = outputHeight / totalH;
+        console.log("[drawResult] Canvas:", outputWidth, "x", outputHeight, "Scale:", scaleX.toFixed(3), scaleY.toFixed(3));
 
-        // 4. 사진들 그리기
-        const isCustom = !!selectedFrameType.slotData;
-        const totalSlots = isCustom ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
-
-        for (let i = 0; i < totalSlots; i++) {
-          const shotDataURL = shots[i];
-          if (!shotDataURL) continue;
+        // 3. 사진(shots) 그리기 - getSlotRect를 사용하여 미리보기/리뷰와 동일한 좌표 계산
+        const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
+        console.log("[drawResult] Drawing photos. totalSlots:", totalSlots, "shots:", shots.length);
+        
+        for (let i = 0; i < totalSlots && i < shots.length; i++) {
+          const slotRect = getSlotRect(selectedFrameType, i);
+          const shot = shots[i];
+          if (!slotRect || !shot) continue;
 
           try {
-            const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const shotImg = await new Promise<HTMLImageElement>((resolve, reject) => {
               const img = new Image();
               img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error(`Failed to load shot ${i}`));
-              img.src = shotDataURL;
+              img.onerror = () => reject(new Error("Failed to load shot"));
+              img.src = shot;
             });
 
-            const slotRect = getSlotRect(selectedFrameType, i);
-            if (!slotRect) continue;
+            // ShotReviewOverlay와 동일한 좌표 변환 (centerX/centerY → 출력 캔버스 좌표)
+            const dx = (slotRect.centerX - slotRect.width / 2) * scaleX;
+            const dy = (slotRect.centerY - slotRect.height / 2) * scaleY;
+            const dw = slotRect.width * scaleX;
+            const dh = slotRect.height * scaleY;
+            
+            console.log(`[drawResult] Slot[${i}] rect: cx=${slotRect.centerX} cy=${slotRect.centerY} w=${slotRect.width} h=${slotRect.height} -> dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} dw=${dw.toFixed(1)} dh=${dh.toFixed(1)}`);
 
             ctx.save();
-            ctx.translate(slotRect.centerX * scaleX, slotRect.centerY * scaleY);
-            ctx.rotate((slotRect.angle * Math.PI) / 180);
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (slotRect.angle) ctx.rotate((slotRect.angle * Math.PI) / 180);
 
-            const w = slotRect.width * scaleX;
-            const h = slotRect.height * scaleY;
-            const x = -w / 2;
-            const y = -h / 2;
-
-            ctx.beginPath();
-            if (slotRect.rx > 0) {
-              const r = Math.min(slotRect.rx * scaleX, w / 2, h / 2);
-              if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
-              else ctx.rect(x, y, w, h);
-            } else {
-              ctx.rect(x, y, w, h);
-            }
-            ctx.clip();
-
-            const imgRatio = img.width / img.height;
-            const slotRatio = w / h;
-            let sx, sy, sw, sh;
+            // object-cover 방식으로 이미지 크롭
+            const imgRatio = shotImg.width / shotImg.height;
+            const slotRatio = dw / dh;
+            let sw, sh, sx, sy;
             if (imgRatio > slotRatio) {
-              sw = img.height * slotRatio;
-              sh = img.height;
-              sx = (img.width - sw) / 2;
+              sh = shotImg.height;
+              sw = sh * slotRatio;
+              sx = (shotImg.width - sw) / 2;
               sy = 0;
             } else {
-              sw = img.width;
-              sh = img.width / slotRatio;
+              sw = shotImg.width;
+              sh = sw / slotRatio;
               sx = 0;
-              sy = (img.height - sh) / 2;
+              sy = (shotImg.height - sh) / 2;
             }
-
-            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+            ctx.drawImage(shotImg, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
             ctx.restore();
+            console.log(`[drawResult] Shot[${i}] drawn successfully`);
           } catch (e) {
-            console.warn(e);
+            console.error(`Shot[${i}] draw failed:`, e);
           }
         }
 
-        // 5. 프레임 오버레이(디자인) 그리기
+        // 5. 프레임 오버레이(디자인) 그리기 (사진 위에 덮어서 스티커/테두리가 사진 위에 표시됨)
+        // 프레임 이미지의 슬롯 영역은 투명(PNG alpha)이므로 사진이 투명 영역을 통해 보임
         if (frameOverlay) {
           try {
             const frameImg = await new Promise<HTMLImageElement>((resolve, reject) => {
               const img = new Image();
-              if (!frameOverlay.startsWith("data:")) img.crossOrigin = "anonymous";
-              img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error("Failed to load frame overlay"));
-              // 캐시 우회를 위해 타임스탬프 추가
-              img.src = frameOverlay.includes('?') ? `${frameOverlay}&t=${Date.now()}` : `${frameOverlay}?t=${Date.now()}`;
+              if (!frameOverlay.startsWith("data:")) {
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error("Failed to load frame overlay"));
+                img.src = frameOverlay.includes('?') ? `${frameOverlay}&t=${Date.now()}` : `${frameOverlay}?t=${Date.now()}`;
+              } else {
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error("Failed to load data frame overlay"));
+                img.src = frameOverlay;
+              }
             });
             ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
           } catch (e) {
             console.error("Frame overlay draw failed:", e);
           }
-        } else if (!isCustom && !selectedFrameType.id?.startsWith("none")) {
-          ctx.strokeStyle = "#E5E5E5";
-          ctx.lineWidth = 2;
-          for (let i = 0; i < totalSlots; i++) {
-            const slotRect = getSlotRect(selectedFrameType, i);
-            if (slotRect) {
-              ctx.strokeRect(
-                (slotRect.centerX - slotRect.width / 2) * scaleX,
-                (slotRect.centerY - slotRect.height / 2) * scaleY,
-                slotRect.width * scaleX,
-                slotRect.height * scaleY
-              );
+        }
+
+        // 5. 스티커들 그리기 (가장 위에 위치)
+        if (selectedFrameType.operations) {
+          const stickerOps = selectedFrameType.operations.filter((op: any) => op.op === "drawImage");
+          for (const op of stickerOps) {
+            try {
+              const src = op.source || op.image_url;
+              if (src) {
+                const opImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                  const img = new Image();
+                  if (!src.startsWith("data:")) {
+                    img.crossOrigin = "anonymous";
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error("Failed to load operation image"));
+                    img.src = src.includes('?') ? `${src}&t=${Date.now()}` : `${src}?t=${Date.now()}`;
+                  } else {
+                    img.onload = () => resolve(img);
+                    img.onerror = () => reject(new Error("Failed to load data operation image"));
+                    img.src = src;
+                  }
+                });
+
+                const dx = op.x * scaleX;
+                const dy = op.y * scaleY;
+                const dw = op.width * scaleX;
+                const dh = op.height * scaleY;
+
+                ctx.save();
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                const rotationAngle = op.angle || op.rotation || 0;
+                if (rotationAngle) ctx.rotate((rotationAngle * Math.PI) / 180);
+                ctx.drawImage(opImg, -dw / 2, -dh / 2, dw, dh);
+                ctx.restore();
+              }
+            } catch (e) {
+              console.warn("Sticker draw failed:", op, e);
             }
           }
         }
       };
       drawResult();
     }
-  }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor, frameData?.backgroundImage]);
+  }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
 
   return (
     <div
@@ -447,13 +450,12 @@ export default function CameraView({
         height={480}
         style={{
           position: "fixed",
-          top: 0,
-          left: 0,
+          top: "-9999px",
+          left: "-9999px",
           width: "640px",
           height: "480px",
-          opacity: 0,
+          opacity: 0.01,
           pointerEvents: "none",
-          zIndex: -100,
         }}
         onLoadedMetadata={(e) => {
           (e.target as HTMLVideoElement).play().catch(console.error);
@@ -473,22 +475,23 @@ export default function CameraView({
       />
 
       {/* 메인 카메라 영역 */}
-      <div className="flex-1 relative flex items-center justify-center p-4">
+      <div className="flex-1 relative flex items-center justify-center p-4 bg-[#1A1A1A] overflow-hidden">
         {/* 프레임 미리보기 컨테이너 */}
         <div
           ref={frameContainerRef}
-          className="relative shadow-2xl transition-all duration-500 overflow-hidden bg-white"
+          className="relative shadow-2xl transition-all duration-300 overflow-hidden bg-white"
           style={{
-            aspectRatio: selectedFrameType?.ratio 
-              ? (isFrameLandscape ? `${selectedFrameType.ratio} / 1` : `1 / ${selectedFrameType.ratio}`)
-              : (selectedFrameType?.canvasSize ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}` : "1 / 1.4"),
-            height: isLandscapeUI ? "85vh" : "auto",
-            width: isLandscapeUI ? "auto" : "100%",
-            maxWidth: isLandscapeUI ? "none" : "450px",
+            aspectRatio: selectedFrameType?.canvasSize 
+              ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
+              : (selectedFrameType?.ratio ? (isFrameLandscape ? `${selectedFrameType.ratio} / 1` : `1 / ${selectedFrameType.ratio}`) : "1 / 1.4"),
+            width: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "90%" : "auto",
+            height: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "auto" : "80vh",
+            maxHeight: "calc(100vh - 280px)",
+            maxWidth: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "800px" : "450px",
             backgroundColor: frameData?.backgroundColor || "#FFFFFF",
           }}
         >
-          {/* 배경 이미지 (에디터 전용) */}
+          {/* 1. 배경 이미지 */}
           {frameData?.backgroundImage && (
             <div 
               className="absolute inset-0 z-0 bg-center bg-cover pointer-events-none"
@@ -496,7 +499,7 @@ export default function CameraView({
             />
           )}
 
-          {/* 카메라 슬롯들 */}
+          {/* 2. 카메라 슬롯들 (사진 -> 프레임 오버레이 순서로 렌더링) */}
           {selectedFrameType && Array.from({ length: selectedFrameType.slots }).map((_, i) => (
             <SlotVideo
               key={i}
@@ -506,18 +509,42 @@ export default function CameraView({
               virtualCanvasRef={virtualCanvasRef}
               slot={getSlotRect(selectedFrameType, i)}
               frameType={selectedFrameType}
+              shot={shots[i]}
+              isActive={i === shots.length}
             />
           ))}
 
-          {/* 프레임 디자인 오버레이 (image_url) */}
+          {/* 3. 프레임 디자인 오버레이 */}
           {frameOverlay && (
             <img
               src={frameOverlay}
               alt="frame overlay"
-              className="absolute inset-0 w-full h-full object-fill z-30 pointer-events-none"
+              className="absolute inset-0 w-full h-full z-30 pointer-events-none"
+              style={{ objectFit: "fill" }}
               referrerPolicy="no-referrer"
             />
           )}
+
+          {/* 4. DSL 스티커 미리보기 */}
+          {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, idx: number) => {
+            const scaleX = 100 / (selectedFrameType.canvasSize?.width || 1080);
+            const scaleY = 100 / (selectedFrameType.canvasSize?.height || 1920);
+            return (
+              <img
+                key={`sticker-${idx}`}
+                src={op.source || op.image_url}
+                className="absolute z-40 pointer-events-none"
+                style={{
+                  left: `${op.x * scaleX}%`,
+                  top: `${op.y * scaleY}%`,
+                  width: `${op.width * scaleX}%`,
+                  height: `${op.height * scaleY}%`,
+                  transform: `rotate(${op.angle || 0}deg)`,
+                  objectFit: "contain"
+                }}
+              />
+            );
+          })}
 
           {/* 캡처 플래시 효과 */}
           <AnimatePresence>
