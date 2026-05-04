@@ -111,8 +111,6 @@ export default function CameraView({
     timerDuration: timer,
   });
 
-
-
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {
     if (frameData) {
@@ -269,12 +267,14 @@ export default function CameraView({
       if (!ctx) return;
 
       const drawResult = async () => {
-        const actualRatio = selectedFrameType.canvasSize
-          ? selectedFrameType.canvasSize.height / selectedFrameType.canvasSize.width
-          : selectedFrameType.ratio || 1.4;
-
-        let outputWidth = 1200;
-        let outputHeight = Math.round(outputWidth * actualRatio);
+        // 1. 비율 및 크기 계산
+        const isDSL = !!selectedFrameType.operations;
+        const totalW = selectedFrameType.canvasSize?.width || (isDSL ? 1080 : 1000);
+        const totalH = selectedFrameType.canvasSize?.height || (isDSL ? Math.round(1080 * (selectedFrameType.ratio || 1.4)) : Math.round(1000 * (selectedFrameType.ratio || 1.4)));
+        
+        const actualRatio = totalH / totalW;
+        const outputWidth = 1200;
+        const outputHeight = Math.round(outputWidth * actualRatio);
 
         canvas.width = outputWidth;
         canvas.height = outputHeight;
@@ -283,21 +283,23 @@ export default function CameraView({
         if (!ctx) return;
 
         ctx.clearRect(0, 0, outputWidth, outputHeight);
+
+        // 2. 배경색 칠하기
         ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
         ctx.fillRect(0, 0, outputWidth, outputHeight);
 
+        // 3. 배경 이미지 그리기
         const bgImageSrc = frameData?.backgroundImage ?? null;
         if (bgImageSrc) {
-          const bgImg =
-            customBgRef.current?.complete && customBgRef.current.naturalWidth > 0
-              ? customBgRef.current
-              : await new Promise<HTMLImageElement>((resolve) => {
-                  const img = new Image();
-                  if (bgImageSrc && !bgImageSrc.startsWith("data:")) img.crossOrigin = "anonymous";
-                  img.onload = () => resolve(img);
-                  img.src = bgImageSrc;
-                });
-          if (bgImg.naturalWidth > 0) {
+          try {
+            const bgImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              if (!bgImageSrc.startsWith("data:")) img.crossOrigin = "anonymous";
+              img.onload = () => resolve(img);
+              img.onerror = () => reject(new Error("Failed to load background image"));
+              img.src = bgImageSrc;
+            });
+
             const bgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
             const canvasRatio = outputWidth / outputHeight;
             let dw, dh, dx, dy;
@@ -313,82 +315,90 @@ export default function CameraView({
               dy = (outputHeight - dh) / 2;
             }
             ctx.drawImage(bgImg, dx, dy, dw, dh);
+          } catch (e) {
+            console.warn(e);
           }
         }
 
-        const isCustom = !!selectedFrameType.slotData;
-        const totalSlots = isCustom ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
-
-        const totalW = selectedFrameType.canvasSize?.width || 1080;
-        const totalH = selectedFrameType.canvasSize?.height || Math.round(1080 * (selectedFrameType.ratio || 1.4));
         const scaleX = outputWidth / totalW;
         const scaleY = outputHeight / totalH;
+
+        // 4. 사진들 그리기
+        const isCustom = !!selectedFrameType.slotData;
+        const totalSlots = isCustom ? selectedFrameType.slotData.length : Math.max(1, selectedFrameType.slots);
 
         for (let i = 0; i < totalSlots; i++) {
           const shotDataURL = shots[i];
           if (!shotDataURL) continue;
 
-          const img = new Image();
-          img.src = shotDataURL;
-          await new Promise((resolve) => (img.onload = resolve));
+          try {
+            const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = () => reject(new Error(`Failed to load shot ${i}`));
+              img.src = shotDataURL;
+            });
 
-          const slotRect = getSlotRect(selectedFrameType, i);
-          if (!slotRect) continue;
+            const slotRect = getSlotRect(selectedFrameType, i);
+            if (!slotRect) continue;
 
-          ctx.save();
-          ctx.translate(slotRect.centerX * scaleX, slotRect.centerY * scaleY);
-          ctx.rotate((slotRect.angle * Math.PI) / 180);
+            ctx.save();
+            ctx.translate(slotRect.centerX * scaleX, slotRect.centerY * scaleY);
+            ctx.rotate((slotRect.angle * Math.PI) / 180);
 
-          const w = slotRect.width * scaleX;
-          const h = slotRect.height * scaleY;
-          const x = -w / 2;
-          const y = -h / 2;
+            const w = slotRect.width * scaleX;
+            const h = slotRect.height * scaleY;
+            const x = -w / 2;
+            const y = -h / 2;
 
-          // Clip for border radius (rx)
-          ctx.beginPath();
-          if (slotRect.rx > 0) {
-            const r = Math.min(slotRect.rx * scaleX, w / 2, h / 2);
-            if (ctx.roundRect) {
-              ctx.roundRect(x, y, w, h, r);
+            ctx.beginPath();
+            if (slotRect.rx > 0) {
+              const r = Math.min(slotRect.rx * scaleX, w / 2, h / 2);
+              if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+              else ctx.rect(x, y, w, h);
             } else {
               ctx.rect(x, y, w, h);
             }
-          } else {
-            ctx.rect(x, y, w, h);
-          }
-          ctx.clip();
+            ctx.clip();
 
-          // Draw image with object-cover logic
-          const imgRatio = img.width / img.height;
-          const slotRatio = w / h;
-          let sx, sy, sw, sh;
-          if (imgRatio > slotRatio) {
-            sh = img.height;
-            sw = img.height * slotRatio;
-            sx = (img.width - sw) / 2;
-            sy = 0;
-          } else {
-            sw = img.width;
-            sh = img.width / slotRatio;
-            sx = 0;
-            sy = (img.height - sh) / 2;
-          }
+            const imgRatio = img.width / img.height;
+            const slotRatio = w / h;
+            let sx, sy, sw, sh;
+            if (imgRatio > slotRatio) {
+              sw = img.height * slotRatio;
+              sh = img.height;
+              sx = (img.width - sw) / 2;
+              sy = 0;
+            } else {
+              sw = img.width;
+              sh = img.width / slotRatio;
+              sx = 0;
+              sy = (img.height - sh) / 2;
+            }
 
-          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-          ctx.restore();
+            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+            ctx.restore();
+          } catch (e) {
+            console.warn(e);
+          }
         }
 
-        // 4. Draw Overlay or Frame Lines
+        // 5. 프레임 오버레이(디자인) 그리기
         if (frameOverlay) {
-          const frameImg = new Image();
-          if (frameOverlay && !frameOverlay.startsWith("data:")) {
-            frameImg.crossOrigin = "anonymous";
+          try {
+            const frameImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              if (!frameOverlay.startsWith("data:")) img.crossOrigin = "anonymous";
+              img.onload = () => resolve(img);
+              img.onerror = () => reject(new Error("Failed to load frame overlay"));
+              // 캐시 우회를 위해 타임스탬프 추가
+              img.src = frameOverlay.includes('?') ? `${frameOverlay}&t=${Date.now()}` : `${frameOverlay}?t=${Date.now()}`;
+            });
+            ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
+          } catch (e) {
+            console.error("Frame overlay draw failed:", e);
           }
-          frameImg.src = frameOverlay;
-          await new Promise((resolve) => (frameImg.onload = resolve));
-          ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
-        } else if (!isCustom && !selectedFrameType.id.startsWith("none")) {
-          // Default frame lines if no image
+        } else if (!isCustom && !selectedFrameType.id?.startsWith("none")) {
           ctx.strokeStyle = "#E5E5E5";
           ctx.lineWidth = 2;
           for (let i = 0; i < totalSlots; i++) {
@@ -398,7 +408,7 @@ export default function CameraView({
                 (slotRect.centerX - slotRect.width / 2) * scaleX,
                 (slotRect.centerY - slotRect.height / 2) * scaleY,
                 slotRect.width * scaleX,
-                slotRect.height * scaleY,
+                slotRect.height * scaleY
               );
             }
           }
@@ -406,7 +416,7 @@ export default function CameraView({
       };
       drawResult();
     }
-  }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundImage]);
+  }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor, frameData?.backgroundImage]);
 
   return (
     <div
@@ -450,277 +460,7 @@ export default function CameraView({
         }}
       />
 
-      <AnimatePresence>
-        {showFlash && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-white z-[100] pointer-events-none"
-          />
-        )}
-      </AnimatePresence>
-
-
-
-      {isNukkiMode && !frameOverlay && (
-        <div className="absolute top-24 left-0 right-0 z-50 pointer-events-none flex flex-col gap-4 px-6">
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-black/40 backdrop-blur-xl rounded-2xl p-3 border border-white/10 flex gap-3 overflow-x-auto scrollbar-hide pointer-events-auto shadow-2xl"
-          >
-            {SCENES.map((scene) => (
-              <button
-                key={scene.id}
-                onClick={() => setSelectedScene(scene)}
-                className={cn(
-                  "flex-shrink-0 w-24 h-16 rounded-xl border-2 transition-all relative overflow-hidden group bg-white/5",
-                  selectedScene?.id === scene.id
-                    ? "border-cotton-pink scale-105"
-                    : "border-white/20 opacity-60 hover:opacity-100",
-                )}
-              >
-                {scene.url ? (
-                  <img
-                    src={scene.url}
-                    className="w-full h-full object-cover"
-                    alt={scene.name}
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gray-800 text-white text-xs">
-                    {scene.name}
-                  </div>
-                )}
-              </button>
-            ))}
-          </motion.div>
-        </div>
-      )}
-
-      {/* Camera Preview Area */}
-      <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
-        {!stream && !cameraError && (
-          <div className="flex flex-col items-center gap-4 animate-pulse">
-            <div className="w-16 h-16 rounded-full border-4 border-t-cotton-pink border-white/20 animate-spin" />
-            <p className="text-white/60 font-bold">카메라를 불러오는 중...</p>
-          </div>
-        )}
-
-        {stream && (
-          <div className="absolute inset-0 z-0 bg-black flex items-center justify-center overflow-hidden">
-            {/* 촬영 영역 (중앙 집중식 구조) */}
-            <div 
-              className="relative flex items-center justify-center overflow-hidden shadow-2xl"
-              style={{
-                aspectRatio: (() => {
-                  const type = selectedFrameType || { ratio: 1.4, slots: 4 };
-                  const rect = getSlotRect(type, 0);
-                  const r = rect ? rect.width / rect.height : (1 / (type.ratio || 1.4));
-                  return `${r}`;
-                })(),
-                width: "auto",
-                height: "auto",
-                maxWidth: "100%",
-                maxHeight: "100%",
-              }}
-            >
-              {/* 실제 카메라 피드 */}
-              {isNukkiMode ? (
-                <NukkiPreview virtualCanvasRef={virtualCanvasRef} isFull={true} />
-              ) : (
-                <video
-                  ref={(el) => {
-                    if (el && stream) {
-                      if (el.srcObject !== stream) el.srcObject = stream;
-                      el.play().catch((e) => {
-                        if (e.name !== "AbortError") console.error("Video play error:", e);
-                      });
-                    }
-                  }}
-                  autoPlay playsInline muted
-                  className="w-full h-full object-cover"
-                  style={{ transform: isMirror ? "scaleX(-1)" : "none" }}
-                />
-              )}
-            </div>
-          </div>
-        )}
-
-        {isModelLoading && (
-          <div className="flex flex-col items-center gap-4 animate-pulse z-[60] bg-black/60 p-8 rounded-[2.5rem] backdrop-blur-md pointer-events-none border border-white/10">
-            <div className="w-12 h-12 rounded-full border-4 border-t-[#E55737] border-white/10 animate-spin" />
-            <p className="text-white font-black text-lg">AI가 배경을 지우는 중...</p>
-          </div>
-        )}
-
-        {cameraError && (
-          <div className="p-8 text-center space-y-4 max-w-xs z-50">
-            <div className="w-20 h-20 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Camera className="text-white/40" size={40} />
-            </div>
-            <p className="text-white font-medium">{cameraError}</p>
-            <Button
-              onClick={() => startCamera()}
-              className="cotton-gradient text-raccoon-dark font-bold rounded-xl w-full"
-            >
-              다시 시도
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Frame Rendering Overlay */}
-      <AnimatePresence>
-        {selectedFrameType && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center overflow-hidden bg-black"
-          >
-            <div
-              ref={frameContainerRef}
-              className={cn("relative shadow-2xl overflow-hidden")}
-              style={{
-                aspectRatio: (() => {
-                  if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
-                  return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
-                })(),
-                width: (() => {
-                  const r = selectedFrameType.canvasSize 
-                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
-                    : (1 / (selectedFrameType.ratio || 1.4));
-                  const screenR = window.innerWidth / window.innerHeight;
-                  return r < screenR ? "auto" : "100%";
-                })(),
-                height: (() => {
-                  const r = selectedFrameType.canvasSize 
-                    ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
-                    : (1 / (selectedFrameType.ratio || 1.4));
-                  const screenR = window.innerWidth / window.innerHeight;
-                  return r > screenR ? "auto" : "100%";
-                })(),
-                maxWidth: "100%",
-                maxHeight: "100%",
-                backgroundColor: frameData?.backgroundColor || "#FFFFFF",
-              }}
-            >
-              {frameData?.backgroundImage && (
-                <img
-                  src={frameData.backgroundImage}
-                  alt="background"
-                  className="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none"
-                />
-              )}
-
-              <div className="absolute inset-0 z-10">
-                {selectedFrameType.slotData && selectedFrameType.slotData.length > 0 ? (
-                  selectedFrameType.slotData.map((slot: any, i: number) => {
-                    const currentSlotIndex = shots.length;
-                    const left = (slot.left / selectedFrameType.canvasSize.width) * 100;
-                    const top = (slot.top / selectedFrameType.canvasSize.height) * 100;
-                    const width = (slot.width / selectedFrameType.canvasSize.width) * 100;
-                    const height = (slot.height / selectedFrameType.canvasSize.height) * 100;
-
-                    return (
-                      <motion.div
-                        key={i}
-                        animate={{
-                          borderColor: currentSlotIndex === i ? "#E8603C" : "transparent",
-                        }}
-                        className="absolute border-2 transition-all duration-300 flex items-center justify-center overflow-hidden bg-black"
-                        style={{
-                          left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`,
-                          transform: `translate(-50%, -50%) rotate(${slot.angle || 0}deg)`,
-                          borderRadius: slot.rx > 0 ? (slot.rx > slot.width / 3 ? "9999px" : "12px") : "0",
-                          zIndex: i,
-                        }}
-                      >
-                        {shots[i] ? (
-                          <img src={shots[i]} alt="shot" className="w-full h-full object-cover relative z-0" />
-                        ) : currentSlotIndex === i && !cameraError && !!stream ? (
-                          <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
-                            <SlotVideo
-                              stream={stream}
-                              isMirror={isMirror}
-                              isNukkiMode={isNukkiMode}
-                              virtualCanvasRef={virtualCanvasRef}
-                              slot={slot}
-                              frameType={selectedFrameType}
-                            />
-                            <div className="absolute inset-0 border-4 border-cotton-pink animate-pulse pointer-events-none z-20 shadow-[inset_0_0_20px_rgba(232,96,60,0.3)]" />
-                          </div>
-                        ) : null}
-                      </motion.div>
-                    );
-                  })
-                ) : (
-                  <div className="absolute inset-0 z-10">
-                    {Array.from({ length: Math.max(1, selectedFrameType.slots) }).map((_, i) => {
-                      const totalSlots = Math.max(1, selectedFrameType.slots);
-                      const currentSlotIndex = shots.length;
-                      const px = selectedFrameType.paddingX ?? 0.06;
-                      const py = selectedFrameType.paddingY ?? 0.06;
-                      const gap = selectedFrameType.gap ?? 0.06;
-                      const footer = selectedFrameType.footer ?? 0.15;
-                      const slotHeight = (1 - py - footer - (totalSlots - 1) * gap) / totalSlots;
-
-                      const left = 50;
-                      const top = (py + i * (slotHeight + gap) + slotHeight / 2) * 100;
-                      const width = (1 - 2 * px) * 100;
-                      const height = slotHeight * 100;
-
-                      return (
-                        <motion.div
-                          key={i}
-                          animate={{
-                            borderColor: currentSlotIndex === i ? "#E8603C" : "rgba(255,255,255,0.2)",
-                          }}
-                          className="absolute border-2 transition-all duration-500 flex items-center justify-center overflow-hidden bg-black"
-                          style={{
-                            left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`,
-                            transform: "translate(-50%, -50%)",
-                            borderRadius: selectedFrameType.category === "polaroid" || selectedFrameType.category === "none" ? "0" : "8px",
-                            zIndex: currentSlotIndex === i ? 50 : i,
-                          }}
-                        >
-                          {shots[i] ? (
-                            <img src={shots[i]} alt="shot" className="w-full h-full object-cover relative z-0 opacity-100" />
-                          ) : currentSlotIndex === i && !cameraError && !!stream ? (
-                            <div className="absolute inset-0 z-10 bg-transparent overflow-hidden">
-                              <SlotVideo
-                                stream={stream}
-                                isMirror={isMirror}
-                                isNukkiMode={isNukkiMode}
-                                virtualCanvasRef={virtualCanvasRef}
-                                slot={{ left: 0.5, top: py + i * (slotHeight + gap) + slotHeight / 2, width: 1 - 2 * px, height: slotHeight, isDefault: true }}
-                                frameType={selectedFrameType}
-                              />
-                              <div className="absolute inset-0 border-4 border-cotton-pink animate-pulse pointer-events-none z-20 shadow-[inset_0_0_20px_rgba(232,96,60,0.3)]" />
-                            </div>
-                          ) : null}
-                        </motion.div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {frameOverlay && (
-                <img
-                  src={frameOverlay}
-                  alt="frame"
-                  className="absolute inset-0 w-full h-full object-fill z-20 pointer-events-none"
-                />
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* UI Controls */}
+      {/* 상단 컨트롤 바 */}
       <TopControls
         onBack={onBack}
         isNukkiMode={isNukkiMode}
@@ -732,19 +472,97 @@ export default function CameraView({
         setTimer={setTimer}
       />
 
+      {/* 메인 카메라 영역 */}
+      <div className="flex-1 relative flex items-center justify-center p-4">
+        {/* 프레임 미리보기 컨테이너 */}
+        <div
+          ref={frameContainerRef}
+          className="relative shadow-2xl transition-all duration-500 overflow-hidden bg-white"
+          style={{
+            aspectRatio: selectedFrameType?.ratio 
+              ? (isFrameLandscape ? `${selectedFrameType.ratio} / 1` : `1 / ${selectedFrameType.ratio}`)
+              : (selectedFrameType?.canvasSize ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}` : "1 / 1.4"),
+            height: isLandscapeUI ? "85vh" : "auto",
+            width: isLandscapeUI ? "auto" : "100%",
+            maxWidth: isLandscapeUI ? "none" : "450px",
+            backgroundColor: frameData?.backgroundColor || "#FFFFFF",
+          }}
+        >
+          {/* 배경 이미지 (에디터 전용) */}
+          {frameData?.backgroundImage && (
+            <div 
+              className="absolute inset-0 z-0 bg-center bg-cover pointer-events-none"
+              style={{ backgroundImage: `url(${frameData.backgroundImage})` }}
+            />
+          )}
+
+          {/* 카메라 슬롯들 */}
+          {selectedFrameType && Array.from({ length: selectedFrameType.slots }).map((_, i) => (
+            <SlotVideo
+              key={i}
+              stream={stream}
+              isMirror={isMirror}
+              isNukkiMode={isNukkiMode}
+              virtualCanvasRef={virtualCanvasRef}
+              slot={getSlotRect(selectedFrameType, i)}
+              frameType={selectedFrameType}
+            />
+          ))}
+
+          {/* 프레임 디자인 오버레이 (image_url) */}
+          {frameOverlay && (
+            <img
+              src={frameOverlay}
+              alt="frame overlay"
+              className="absolute inset-0 w-full h-full object-fill z-30 pointer-events-none"
+              referrerPolicy="no-referrer"
+            />
+          )}
+
+          {/* 캡처 플래시 효과 */}
+          <AnimatePresence>
+            {showFlash && (
+              <motion.div
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="absolute inset-0 bg-white z-[60] pointer-events-none"
+              />
+            )}
+          </AnimatePresence>
+          
+          {/* 카운트다운 숫자 */}
+          <AnimatePresence>
+            {countdown !== null && (
+              <motion.div
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: 1.2, opacity: 1 }}
+                exit={{ scale: 2, opacity: 0 }}
+                className="absolute inset-0 flex items-center justify-center z-[70] pointer-events-none"
+              >
+                <span className="text-white text-8xl font-black drop-shadow-[0_0_20px_rgba(0,0,0,0.5)] font-jua">
+                  {countdown}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* 하단 캡처 컨트롤 */}
       <CaptureButtonControls
         isLandscapeUI={isLandscapeUI}
         deviceOrientation={deviceOrientation}
         onBack={onBack}
         handleCaptureClick={handleCaptureClick}
-        isDisabled={(selectedFrameType && shots.length >= (selectedFrameType.slots || 1))}
+        isDisabled={isCapturing}
         countdown={countdown}
         needsLandscape={needsLandscape}
         timerDuration={timer}
       />
 
-
-
+      {/* 오버레이들 */}
       <ShotReviewOverlay
         pendingShot={pendingShot}
         selectedFrameType={selectedFrameType}
@@ -763,23 +581,20 @@ export default function CameraView({
         resultCanvasRef={resultCanvasRef}
         frameData={frameData}
         isSaved={isSaved}
+        setIsSaved={setIsSaved}
         onBack={onBack}
         resetCapture={resetCapture}
-        setIsSaved={setIsSaved}
       />
 
-      {/* 가로 모드 유도 오버레이 */}
-      {needsLandscape && (
-        <div className="absolute inset-0 bg-black/90 z-[100] flex flex-col items-center justify-center p-8 text-center backdrop-blur-md">
-          <motion.div
-            animate={{ rotate: [0, 90, 0] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="text-cotton-pink mb-6"
-          >
-            <RefreshCw size={64} />
-          </motion.div>
-          <h2 className="text-2xl font-black text-white mb-4">가로로 돌려주세요!</h2>
-          <p className="text-gray-400 font-medium">이 프레임은 가로 모드에서만<br/>촬영할 수 있습니다.</p>
+      {/* 카메라 에러 메시지 */}
+      {cameraError && (
+        <div className="absolute inset-0 bg-black/80 z-[200] flex flex-col items-center justify-center p-8 text-center">
+          <Camera size={48} className="text-gray-500 mb-4" />
+          <h3 className="text-white font-bold text-xl mb-2">카메라를 연결할 수 없어요</h3>
+          <p className="text-gray-400 mb-6">{cameraError}</p>
+          <Button onClick={startCamera} className="bg-cotton-pink hover:bg-cotton-pink/90">
+            다시 시도하기
+          </Button>
         </div>
       )}
     </div>

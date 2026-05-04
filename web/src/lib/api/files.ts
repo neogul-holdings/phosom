@@ -2,12 +2,23 @@ import { apiClient, unwrap } from './client';
 import type { ApiResponse, ImagePrefix, PresignedUrlResponse } from './types';
 
 export const filesApi = {
-  getPresignedUrl: (prefix: ImagePrefix, contentType: string) =>
-    unwrap(
+  getPresignedUrl: async (prefix: ImagePrefix, contentType: string) => {
+    const response = await unwrap(
       apiClient.get<ApiResponse<PresignedUrlResponse>>('/files/presigned-url', {
         params: { prefix, contentType },
       }),
-    ),
+    );
+    
+    // S3 도메인을 CloudFront 도메인으로 치환
+    if (response.fileUrl) {
+      response.fileUrl = response.fileUrl.replace(
+        'phosom.s3.ap-southeast-2.amazonaws.com',
+        'd38o49xe5rnrnk.cloudfront.net'
+      );
+    }
+    
+    return response;
+  },
 };
 
 // presigned URL은 외부 S3 도메인 — apiClient(withCredentials/interceptor)를 거치지 않도록 fetch 사용
@@ -20,7 +31,6 @@ export async function uploadToPresignedUrl(
     res = await fetch(presignedUrl, {
       method: 'PUT',
       body: file,
-      headers: { 'Content-Type': file.type },
     });
   } catch {
     // fetch가 throw → 네트워크 단절 또는 CORS 차단

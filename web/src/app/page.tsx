@@ -331,43 +331,8 @@ export default function App() {
                 setEditorInitialAction(null);
                 setCurrentView(returnView);
               }}
-              onSaveFrame={async (frameData) => {
-                let frameId: number | null = null;
-                
-                // If it's a custom frame (id is null), register it to the server first
-                try {
-                  const toastId = toast.loading("프레임을 등록하고 있어요... ✨");
-                  
-                  // 1. Convert DataURL to Blob
-                  const response = await fetch(frameData.url);
-                  const blob = await response.blob();
-                  
-                  // 2. Upload frame design to S3
-                  const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", "image/png");
-                  const file = new File([blob], "frame_design.png", { type: "image/png" });
-                  await uploadToPresignedUrl(presignedUrl, file);
-                  
-                  // 3. Register frame to DB
-                  const registrationResponse = await framesApi.create({
-                    title: frameData.type.name || "나만의 프레임",
-                    description: "에디터에서 제작된 커스텀 프레임입니다.",
-                    imageUrl: fileUrl,
-                    recipeJson: JSON.stringify(frameData.type), // Use the type data as recipe
-                    isPublic: "PUBLIC",
-                    price: 0
-                  });
-                  
-                  frameId = registrationResponse.id;
-                  toast.success("프레임 등록 완료! 촬영을 시작합니다. 📸", { id: toastId });
-                } catch (error) {
-                  console.error("Failed to auto-register custom frame:", error);
-                  toast.error("프레임 등록에 실패했지만, 촬영은 계속할 수 있어요. (사진 저장은 안될 수 있습니다 😿)");
-                }
-
-                setSavedFrame({ 
-                  id: frameId, 
-                  ...frameData 
-                });
+              onSaveFrame={(frameData) => {
+                setSavedFrame({ id: null, ...frameData });
                 setEditorInitialAction(null);
                 setCurrentView('camera');
               }}
