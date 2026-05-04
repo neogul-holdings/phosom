@@ -13,4 +13,7 @@ export const photosApi = {
                 params,
             }),
         ),
+
+    remove: (id: number) =>
+        unwrap(apiClient.delete<ApiResponse<null>>(`/photos/${id}`)),
 };
