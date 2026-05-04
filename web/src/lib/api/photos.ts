@@ -19,6 +19,9 @@ export const photosApi = {
             }),
         ),
 
+    createPhoto: (req: CreatePhotoRequest) =>
+        unwrap(apiClient.post<ApiResponse<PhotoResponse>>('/photos', req)),
+
     remove: (id: number) =>
         unwrap(apiClient.delete<ApiResponse<null>>(`/photos/${id}`)),
 };
