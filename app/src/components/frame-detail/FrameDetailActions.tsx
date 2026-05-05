@@ -14,6 +14,17 @@ type Props = {
   onUpload?: () => void;
   canUpload?: boolean;
   uploading?: boolean;
+  /**
+   * Shown when the server preset zip has not been downloaded yet. While
+   * false, shoot/edit/export remain visible but are dimmed and route
+   * taps to {@link onPresetActionBlocked} instead of running.
+   */
+  isDownloaded?: boolean;
+  /** Visible only on server frames whose bytes aren't on disk yet. */
+  onDownload?: () => void;
+  downloading?: boolean;
+  /** Tap handler for the dimmed preset-dependent buttons. */
+  onPresetActionBlocked?: () => void;
 };
 
 export function FrameDetailActions({
@@ -26,14 +37,39 @@ export function FrameDetailActions({
   onUpload,
   canUpload,
   uploading,
+  isDownloaded = true,
+  onDownload,
+  downloading,
+  onPresetActionBlocked,
 }: Props) {
+  const blocked = !isDownloaded;
+  const handleBlocked = () => onPresetActionBlocked?.();
   return (
     <View style={styles.container}>
-      <Pressable style={styles.shootBtn} onPress={onShoot}>
+      {!isDownloaded && onDownload && (
+        <Pressable
+          style={[styles.downloadBtn, downloading && { opacity: 0.5 }]}
+          onPress={onDownload}
+          disabled={downloading}>
+          {downloading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <>
+              <Icon name="download" size={18} color="#fff" />
+              <Text style={styles.downloadBtnText}>다운로드</Text>
+            </>
+          )}
+        </Pressable>
+      )}
+      <Pressable
+        style={[styles.shootBtn, blocked && styles.dimmed]}
+        onPress={blocked ? handleBlocked : onShoot}>
         <Icon name="camera" size={18} color="#fff" />
         <Text style={styles.shootBtnText}>촬영하기</Text>
       </Pressable>
-      <Pressable style={styles.editBtn} onPress={onEdit}>
+      <Pressable
+        style={[styles.editBtn, blocked && styles.dimmed]}
+        onPress={blocked ? handleBlocked : onEdit}>
         <Icon name="pen" size={18} color={ThemeA.ink} />
         <Text style={styles.editBtnText}>수정하기</Text>
       </Pressable>
@@ -52,7 +88,9 @@ export function FrameDetailActions({
           )}
         </Pressable>
       )}
-      <Pressable style={styles.editBtn} onPress={onExport}>
+      <Pressable
+        style={[styles.editBtn, blocked && styles.dimmed]}
+        onPress={blocked ? handleBlocked : onExport}>
         <Icon name="share" size={18} color={ThemeA.ink} />
         <Text style={styles.editBtnText}>파일로 내보내기</Text>
       </Pressable>
@@ -109,6 +147,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   uploadBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  downloadBtn: {
+    backgroundColor: ThemeA.accent,
+    borderRadius: Radii.pill,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  downloadBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   deleteBtn: {
     backgroundColor: ThemeA.card,
     borderRadius: Radii.pill,
@@ -121,4 +169,5 @@ const styles = StyleSheet.create({
     borderColor: ThemeA.danger,
   },
   deleteBtnText: { color: ThemeA.danger, fontWeight: '700', fontSize: 15 },
+  dimmed: { opacity: 0.4 },
 });

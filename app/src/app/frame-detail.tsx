@@ -51,6 +51,10 @@ export default function FrameDetail() {
     setServerFrame,
     bookmarked,
     setBookmarked,
+    isServerFrame,
+    isDownloaded,
+    downloading,
+    download,
   } = useFrameDetail({ presetId, presetPath });
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -180,6 +184,23 @@ export default function FrameDetail() {
     setBookmarked(next);
   };
 
+  const handleDownload = async () => {
+    if (!online) {
+      toast.show({ kind: 'info', message: '오프라인이라 다운로드는 잠시 쉬어가요.' });
+      return;
+    }
+    try {
+      await download();
+      toast.show({ kind: 'success', message: '다운로드 완료' });
+    } catch (e) {
+      alertActionFailed('다운로드 실패', e);
+    }
+  };
+
+  const handleBlockedAction = () => {
+    toast.show({ kind: 'info', message: '먼저 다운로드해주세요.' });
+  };
+
   if (error) {
     return (
       <View style={{ flex: 1, backgroundColor: ThemeA.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -191,7 +212,11 @@ export default function FrameDetail() {
     );
   }
 
-  if (!loaded) {
+  // Pre-download server frames render from `serverFrame` metadata only.
+  // Bundled / local presets always have `loaded` populated by the time the
+  // resolver returns, so the spinner is only shown while we wait for the
+  // initial metadata or zip-extraction round.
+  if (!loaded && !serverFrame) {
     return (
       <View style={{ flex: 1, backgroundColor: ThemeA.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={ThemeA.accent} />
@@ -199,14 +224,37 @@ export default function FrameDetail() {
     );
   }
 
-  const { preset, thumbnailUri } = loaded;
-  const canvas = getCanvasOp(preset);
-  const aspectRatio = canvas ? canvas.width / canvas.height : 1;
-  const displayThumbnail = thumbnailOverride ?? thumbnailUri;
+  const displayName = loaded?.preset.meta.name ?? serverFrame?.name ?? '';
+  const displayDescription =
+    loaded?.preset.meta.description ?? serverFrame?.description ?? '';
+  const displayAuthor =
+    serverFrame?.owner.name ?? loaded?.preset.meta.author ?? '';
+  const dateSource = loaded?.preset.meta.updatedAt ?? serverFrame?.createdAt ?? null;
+  const updatedDate = dateSource
+    ? new Date(dateSource).toLocaleDateString('ko-KR', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : '';
+
+  const canvas = loaded ? getCanvasOp(loaded.preset) : null;
+  const aspectRatio = canvas
+    ? canvas.width / canvas.height
+    : serverFrame
+      ? serverFrame.width / serverFrame.height
+      : 1;
+  const localThumbnail = loaded?.thumbnailUri ?? null;
+  const remoteThumbnail = serverFrame?.thumbnailUrl ?? null;
+  const displayThumbnail = thumbnailOverride ?? localThumbnail ?? remoteThumbnail;
   const canEditThumbnail = isLocalUserPreset && !!resolvedPath;
+  // The check badge marks frames whose preset zip is locally available.
+  // For server frames that means the explicit download has run; bundled
+  // and local-user frames are always downloaded by definition.
+  const showDownloadedBadge = !isServerFrame || isDownloaded;
 
   const editThumbnail = async () => {
-    if (!canEditThumbnail || !resolvedPath || updatingThumbnail) return;
+    if (!canEditThumbnail || !resolvedPath || updatingThumbnail || !loaded) return;
     const newUri = await pickThumbnailFromGallery();
     if (!newUri) return;
     setUpdatingThumbnail(true);
@@ -214,7 +262,7 @@ export default function FrameDetail() {
       // Repack the existing preset zip with the new thumbnail. The preset
       // body is unchanged; only the thumbnail.png inside the archive is
       // replaced.
-      await packPreset({ preset, thumbnailUri: newUri });
+      await packPreset({ preset: loaded.preset, thumbnailUri: newUri });
       setThumbnailOverride(newUri);
     } catch (e) {
       alertActionFailed('썸네일 변경 실패', e);
@@ -232,14 +280,14 @@ export default function FrameDetail() {
     if (!resolvedPath) return;
     router.push({
       pathname: '/camera-session',
-      params: { presetPath: resolvedPath, title: preset.meta.name },
+      params: { presetPath: resolvedPath, title: displayName },
     });
   };
 
   const handleDelete = () => {
     if (deleting) return;
     if (!serverFrame && !isLocalUserPreset) return;
-    const targetName = serverFrame?.name ?? preset.meta.name;
+    const targetName = serverFrame?.name ?? displayName;
     confirmDeleteFrame({
       name: targetName,
       onDelete: async () => {
@@ -263,7 +311,7 @@ export default function FrameDetail() {
   const exportFrame = async () => {
     if (!resolvedPath) return;
     try {
-      const safeName = preset.meta.name.replace(/[^\p{L}\p{N} _-]+/gu, '_').trim() || 'frame';
+      const safeName = displayName.replace(/[^\p{L}\p{N} _-]+/gu, '_').trim() || 'frame';
       const destFile = new File(Paths.cache, `${safeName}.frame.preset`);
       if (destFile.exists) destFile.delete();
       new File(resolvedPath).copy(destFile);
@@ -285,17 +333,11 @@ export default function FrameDetail() {
     }
   };
 
-  const updatedDate = new Date(preset.meta.updatedAt).toLocaleDateString('ko-KR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <View style={styles.topBar}>
         <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
-        <Text style={styles.topTitle} numberOfLines={1}>{preset.meta.name}</Text>
+        <Text style={styles.topTitle} numberOfLines={1}>{displayName}</Text>
         <RoundIconButton
           icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
           onPress={handleToggleBookmark}
@@ -329,6 +371,13 @@ export default function FrameDetail() {
                 <Icon name="image" size={48} color={ThemeA.muted} />
               </View>
             )}
+            {showDownloadedBadge && (
+              <View
+                style={styles.downloadedBadge}
+                accessibilityLabel="다운로드됨">
+                <Icon name="check" size={14} color="#fff" />
+              </View>
+            )}
             {canEditThumbnail && (
               <View style={styles.thumbEditBadge}>
                 {updatingThumbnail ? (
@@ -345,21 +394,19 @@ export default function FrameDetail() {
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, gap: 6 }}>
-          <Text style={styles.frameName}>{preset.meta.name}</Text>
-          {(serverFrame?.owner.name || preset.meta.author) ? (
+          <Text style={styles.frameName}>{displayName}</Text>
+          {displayAuthor ? (
             <View style={styles.authorRow}>
               <Icon name="user" size={13} color={ThemeA.ink2} />
-              <Text style={styles.frameAuthor}>
-                {serverFrame?.owner.name ?? preset.meta.author}
-              </Text>
+              <Text style={styles.frameAuthor}>{displayAuthor}</Text>
             </View>
           ) : null}
-          {preset.meta.description ? (
-            <Text style={styles.frameDesc}>{preset.meta.description}</Text>
+          {displayDescription ? (
+            <Text style={styles.frameDesc}>{displayDescription}</Text>
           ) : (
             <Text style={[styles.frameDesc, { color: ThemeA.muted }]}>설명이 없어요</Text>
           )}
-          <Text style={styles.frameDate}>{updatedDate} 수정</Text>
+          {updatedDate ? <Text style={styles.frameDate}>{updatedDate} 수정</Text> : null}
           {!online && (serverFrame || (presetId && !resolvedPath)) ? (
             <OfflineBanner message="오프라인이라 좋아요와 게시는 잠시 쉬어가요." />
           ) : null}
@@ -376,6 +423,10 @@ export default function FrameDetail() {
           onUpload={handleUpload}
           canUpload={canUpload}
           uploading={uploading}
+          isDownloaded={!isServerFrame || isDownloaded}
+          onDownload={isServerFrame && !isDownloaded ? handleDownload : undefined}
+          downloading={downloading}
+          onPresetActionBlocked={handleBlockedAction}
         />
       </ScrollView>
     </View>
@@ -411,4 +462,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
   thumbEditText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  downloadedBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ThemeA.accent,
+  },
 });
