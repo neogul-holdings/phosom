@@ -66,8 +66,6 @@ export {
   resolveServerPresetUri,
 } from './frames/presetDownload';
 
-export { prefetchBookmarkedServerFrames } from './frames/prefetch';
-
 export { toFrameDetail, toFrameSummary } from './frames/adapters';
 
 export {
