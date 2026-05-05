@@ -60,6 +60,7 @@ export {
 export { uploadFrame, type UploadFrameInput } from './frames/upload';
 
 export {
+  getCachedServerPresetUri,
   hasCachedServerPreset,
   invalidateCachedPreset,
   resolveServerPresetUri,

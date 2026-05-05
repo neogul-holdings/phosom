@@ -50,6 +50,19 @@ export function hasCachedServerPreset(id: string): boolean {
   return dest.exists && dest.size > 0;
 }
 
+/**
+ * Cache-only counterpart to {@link resolveServerPresetUri}: returns the
+ * local file URI when the preset bytes are already on disk, or null
+ * otherwise. Never touches the network and never increments the
+ * download counter — use this on the detail screen where the user has
+ * not yet pressed the explicit download button.
+ */
+export function getCachedServerPresetUri(id: string): string | null {
+  const dest = cacheFile(id);
+  if (dest.exists && dest.size > 0) return dest.uri;
+  return null;
+}
+
 /** Drop the cached preset for an id — used when a user wants a fresh copy. */
 export async function invalidateCachedPreset(id: string): Promise<void> {
   const dest = cacheFile(id);
