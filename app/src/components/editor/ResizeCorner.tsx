@@ -39,6 +39,13 @@ type Props = {
   corner: Corner;
   /** Emits the new transform on each update, in canvas-display coordinates. */
   onChange: (t: EditableTransform) => void;
+  /**
+   * Fired when the pan gesture activates. Pair with {@link onChangeEnd}
+   * to batch the entire resize into one undo entry.
+   */
+  onChangeStart?: () => void;
+  /** Fired on gesture end / cancel / fail. Idempotent. */
+  onChangeEnd?: () => void;
 };
 
 const HANDLE_SIZE = 16;
@@ -51,7 +58,9 @@ const CORNER_SIGN: Record<Corner, { sx: number; sy: number }> = {
   br: { sx: 1, sy: 1 },
 };
 
-export function ResizeCorner({ transform, corner, onChange }: Props) {
+export function ResizeCorner({ transform, corner, onChange, onChangeStart, onChangeEnd }: Props) {
+  const begin = () => onChangeStart?.();
+  const end = () => onChangeEnd?.();
   const { sx, sy } = CORNER_SIGN[corner];
   const theta = (transform.rotation * Math.PI) / 180;
   const cos = Math.cos(theta);
@@ -74,6 +83,7 @@ export function ResizeCorner({ transform, corner, onChange }: Props) {
     .onStart((e) => {
       startTransform.value = transform;
       startFinger.value = { x: e.absoluteX, y: e.absoluteY };
+      runOnJS(begin)();
     })
     .onUpdate((e) => {
       const s = startTransform.value;
@@ -108,6 +118,9 @@ export function ResizeCorner({ transform, corner, onChange }: Props) {
         height: newH,
         rotation: s.rotation,
       });
+    })
+    .onFinalize(() => {
+      runOnJS(end)();
     });
 
   return (

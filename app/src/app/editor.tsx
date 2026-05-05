@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
@@ -191,6 +191,11 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Set while a move/resize/rotate gesture is in flight on the canvas.
+  // Mirrors `editingId`'s role for text input: forces the active setter to
+  // skip the history stack so dozens of per-frame updates collapse into a
+  // single anchor entry recorded at gesture start.
+  const [interactingId, setInteractingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
@@ -213,12 +218,29 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
     setEditingId(null);
   };
 
-  // While the user is mid-edit on a text element, route mutations through
-  // replacePreset so each keystroke (and any panel tweak made during the
-  // edit) does not push its own undo entry. The single anchor entry was
-  // already recorded when the edit session started.
-  const activeSetter = editingId ? replacePreset : setPreset;
+  // While the user is mid-edit on a text element OR mid-gesture on the
+  // canvas (drag/resize/rotate), route mutations through replacePreset so
+  // every keystroke or per-frame transform update collapses into the
+  // single anchor entry recorded when the session started. setPreset is
+  // only used outside these in-flight sessions.
+  const inFlight = !!editingId || !!interactingId;
+  const activeSetter = inFlight ? replacePreset : setPreset;
   const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(activeSetter);
+
+  // Anchored once at gesture start: pushes a snapshot to the undo stack,
+  // then routes the gesture's stream of onUpdate calls through
+  // replacePreset until end. onFinalize is idempotent so accidental
+  // double-fire (e.g. onEnd + onCancel) is safe.
+  const beginInteraction = useCallback(
+    (id: string) => {
+      pushHistory();
+      setInteractingId(id);
+    },
+    [pushHistory],
+  );
+  const endInteraction = useCallback(() => {
+    setInteractingId((prev) => (prev ? null : prev));
+  }, []);
 
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
   const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
@@ -369,6 +391,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                   setSelectedId(id);
                 }}
                 onChangeOp={updateOp}
+                onChangeOpStart={beginInteraction}
+                onChangeOpEnd={endInteraction}
                 editingId={editingId}
                 onEnterEdit={(id) => {
                   pushHistory();
