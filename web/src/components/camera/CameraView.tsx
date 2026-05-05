@@ -44,13 +44,17 @@ export default function CameraView({
   const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
   const [selectedScene, setSelectedScene] = useState<any>(null);
+  const selectedSceneRef = useRef<any>(null);
+
+  useEffect(() => {
+    selectedSceneRef.current = selectedScene;
+  }, [selectedScene]);
 
   // DOM Refs
   const sourceVideoRef = useRef<HTMLVideoElement>(null);
   const virtualCanvasRef = useRef<HTMLCanvasElement>(null);
   const resultCanvasRef = useRef<HTMLCanvasElement>(null);
   const frameContainerRef = useRef<HTMLDivElement>(null);
-  const personCanvasRef = useRef<HTMLCanvasElement | null>(null);
   
   // Data Refs
   const sceneImagesRef = useRef<Record<string, HTMLImageElement>>({});
@@ -252,10 +256,40 @@ export default function CameraView({
       ctx.clearRect(0, 0, targetW, targetH);
 
       if (results && results.segmentationMask && results.image) {
-        // 비디오를 먼저 그리고, 마스크를 덮어씌워 사람만 남김 (destination-in)
-        ctx.drawImage(results.image, 0, 0, targetW, targetH);
-        ctx.globalCompositeOperation = "destination-in";
-        ctx.drawImage(results.segmentationMask, 0, 0, targetW, targetH);
+        // 1. 메인 캔버스에 선택한 배경(scene) 먼저 깔기
+        const sceneId = selectedSceneRef.current?.id || "bokeh";
+        const bgImg = sceneImagesRef.current[sceneId];
+        if (bgImg) {
+          ctx.drawImage(bgImg, 0, 0, targetW, targetH);
+        } else {
+          ctx.fillStyle = "#2A2A2A";
+          ctx.fillRect(0, 0, targetW, targetH);
+        }
+
+        // 2. 임시 캔버스(오프스크린) 가져오기
+        let offCanvas = (window as any)._nukkiOffscreenCanvas;
+        if (!offCanvas) {
+          offCanvas = document.createElement("canvas");
+          (window as any)._nukkiOffscreenCanvas = offCanvas;
+        }
+        offCanvas.width = targetW;
+        offCanvas.height = targetH;
+        const offCtx = offCanvas.getContext("2d");
+        if (!offCtx) return;
+
+        offCtx.save();
+        offCtx.clearRect(0, 0, targetW, targetH);
+
+        // 3. 오프스크린 캔버스에 마스크를 그린다 (알파 채널 확보)
+        offCtx.drawImage(results.segmentationMask, 0, 0, targetW, targetH);
+
+        // 4. source-in 합성으로 원본 비디오를 마스크 영역(사람)에만 덮어씌운다
+        offCtx.globalCompositeOperation = "source-in";
+        offCtx.drawImage(results.image, 0, 0, targetW, targetH);
+        offCtx.restore();
+
+        // 5. 완벽하게 누끼가 따진 사람(오프스크린 캔버스)을 메인 캔버스(배경 위)에 그린다
+        ctx.drawImage(offCanvas, 0, 0, targetW, targetH);
       }
       ctx.restore();
     },
@@ -275,8 +309,6 @@ export default function CameraView({
       const canvas = resultCanvasRef.current;
 
       const drawResult = async () => {
-        console.log("[drawResult] Starting. shots:", shots.length, "operations:", selectedFrameType.operations?.length);
-        
         // 1. 비율 및 크기 계산 (가로/세로 자동 감지)
         const isLandscape = selectedFrameType.ratio > 1;
         const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
@@ -301,11 +333,9 @@ export default function CameraView({
 
         const scaleX = outputWidth / totalW;
         const scaleY = outputHeight / totalH;
-        console.log("[drawResult] Canvas:", outputWidth, "x", outputHeight, "Scale:", scaleX.toFixed(3), scaleY.toFixed(3));
 
         // 3. 사진(shots) 그리기 - getSlotRect를 사용하여 미리보기/리뷰와 동일한 좌표 계산
         const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
-        console.log("[drawResult] Drawing photos. totalSlots:", totalSlots, "shots:", shots.length);
         
         for (let i = 0; i < totalSlots && i < shots.length; i++) {
           const slotRect = getSlotRect(selectedFrameType, i);
@@ -325,8 +355,6 @@ export default function CameraView({
             const dy = (slotRect.centerY - slotRect.height / 2) * scaleY;
             const dw = slotRect.width * scaleX;
             const dh = slotRect.height * scaleY;
-            
-            console.log(`[drawResult] Slot[${i}] rect: cx=${slotRect.centerX} cy=${slotRect.centerY} w=${slotRect.width} h=${slotRect.height} -> dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} dw=${dw.toFixed(1)} dh=${dh.toFixed(1)}`);
 
             ctx.save();
             ctx.translate(dx + dw / 2, dy + dh / 2);
@@ -349,7 +377,6 @@ export default function CameraView({
             }
             ctx.drawImage(shotImg, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
             ctx.restore();
-            console.log(`[drawResult] Shot[${i}] drawn successfully`);
           } catch (e) {
             console.error(`Shot[${i}] draw failed:`, e);
           }

@@ -48,7 +48,9 @@ export const SlotVideo = ({
 
   return (
     <div
-      className="absolute overflow-hidden z-10 bg-[#2A2A2A]"
+      className={`absolute overflow-hidden bg-[#2A2A2A] ${
+        frameType?.category === "none" || frameType?.id?.includes("none") ? "z-40" : "z-10"
+      }`}
       style={{
         left: `${leftPct}%`,
         top: `${topPct}%`,
