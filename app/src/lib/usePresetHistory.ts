@@ -44,9 +44,15 @@ export function usePresetHistory(initial: Preset) {
 
   // Snapshot the current preset to the undo stack without changing state.
   // Use this to anchor the start of a batched edit session (e.g. inline
-  // text typing) so the entire session collapses into a single undo step.
+  // text typing, a drag/resize/rotate gesture) so the entire session
+  // collapses into a single undo step. Deduplicates against the top of
+  // the stack so back-to-back anchors with no edits between them don't
+  // pile up empty entries.
   const pushHistory = useCallback(() => {
-    setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), currentRef.current]);
+    setPast((p) => {
+      if (p.length > 0 && p[p.length - 1] === currentRef.current) return p;
+      return [...p.slice(-(MAX_HISTORY - 1)), currentRef.current];
+    });
     setFuture([]);
   }, []);
 
