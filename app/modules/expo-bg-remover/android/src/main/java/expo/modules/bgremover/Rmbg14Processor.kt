@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.net.Uri
+import android.os.PowerManager
 import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.FileOutputStream
@@ -23,6 +24,7 @@ import java.util.EnumSet
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -91,6 +93,29 @@ class Rmbg14Processor(private val context: Context) {
 
   // -- Model download ------------------------------------------------------
 
+  /**
+   * Resilient downloader with three layers of resilience:
+   *
+   *   1. Partial wake lock: held only while the read loop is active.
+   *      Without it the IO thread can sleep when the screen turns off,
+   *      which trips the read timeout mid-stream. The lock is partial
+   *      (CPU only, screen stays off) and bounded by a hard timeout so
+   *      it cannot leak past the download even if a coroutine is killed.
+   *
+   *   2. Range-based resume: a partial download is preserved in
+   *      `<MODEL>.tmp` and continued with `Range: bytes=N-` on retry.
+   *      Servers that ignore Range respond 200 with the full body; we
+   *      reset the temp file in that case. Anything else (206) appends.
+   *
+   *   3. Bounded retry with backoff: transient drops (TLS reset, DNS
+   *      hiccup) are retried up to MAX_DOWNLOAD_ATTEMPTS times with a
+   *      short linear backoff so the user sees progress resume on
+   *      its own instead of having to tap "한 번 더" themselves.
+   *
+   * Progress events are throttled — callers downstream go over the JS
+   * bridge, and emitting per-buffer (~thousands per second) was both
+   * wasteful and visibly laggy in the modal.
+   */
   private suspend fun ensureModelDownloaded(onState: suspend (State) -> Unit): File {
     val modelFile = File(modelDirectory, MODEL_NAME)
     if (modelFile.exists() && modelFile.length() > 0L) {
@@ -99,51 +124,132 @@ class Rmbg14Processor(private val context: Context) {
     }
 
     val tempFile = File(modelDirectory, "$MODEL_NAME.tmp")
-    val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-      connectTimeout = 15_000
-      readTimeout = 60_000
-      requestMethod = "GET"
+    var lastError: Throwable? = null
+    repeat(MAX_DOWNLOAD_ATTEMPTS) { attemptIdx ->
+      try {
+        downloadModelOnce(tempFile, onState)
+        if (modelFile.exists()) modelFile.delete()
+        if (!tempFile.renameTo(modelFile)) {
+          error("Could not store the RMBG model file.")
+        }
+        onState(State.ModelReady)
+        return modelFile
+      } catch (e: Throwable) {
+        lastError = e
+        if (attemptIdx < MAX_DOWNLOAD_ATTEMPTS - 1) {
+          // Linear backoff so a brief network blip doesn't burn all
+          // attempts in a tight loop; longer than typical TCP retry but
+          // short enough that a user watching the modal still feels
+          // progress is happening.
+          delay(1_000L * (attemptIdx + 1))
+        }
+      }
     }
+    throw lastError ?: IllegalStateException("RMBG model download failed.")
+  }
+
+  private suspend fun downloadModelOnce(tempFile: File, onState: suspend (State) -> Unit) {
+    val resumeFrom = if (tempFile.exists()) tempFile.length() else 0L
+    val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+      connectTimeout = CONNECT_TIMEOUT_MS
+      readTimeout = READ_TIMEOUT_MS
+      requestMethod = "GET"
+      // Ask for everything past the bytes we already have. A 206 means
+      // the server honoured the request; a 200 means it ignored Range
+      // and is sending the whole body (handled below).
+      if (resumeFrom > 0L) {
+        setRequestProperty("Range", "bytes=$resumeFrom-")
+      }
+    }
+    val wakeLock = acquireDownloadWakeLock()
     try {
       connection.connect()
-      if (connection.responseCode !in 200..299) {
-        error("RMBG model download failed: HTTP ${connection.responseCode}")
+      val code = connection.responseCode
+      if (code !in 200..299) {
+        error("RMBG model download failed: HTTP $code")
+      }
+      val isPartial = code == 206
+      // Server ignored our Range header — start over so we don't append
+      // the full body onto the existing partial bytes.
+      if (resumeFrom > 0L && !isPartial && tempFile.exists()) {
+        tempFile.delete()
+      }
+      val initialDownloaded = if (isPartial) resumeFrom else 0L
+      val contentLen = connection.contentLengthLong.takeIf { it > 0L }
+      val totalBytes: Long? = when {
+        contentLen == null -> null
+        // Partial Content's contentLength is the remainder; add the
+        // already-on-disk prefix to surface the true total.
+        isPartial -> resumeFrom + contentLen
+        else -> contentLen
       }
 
-      val totalBytes = connection.contentLengthLong.takeIf { it > 0L }
-      onState(State.Downloading(percent = 0, downloadedBytes = 0L, totalBytes = totalBytes))
+      onState(
+        State.Downloading(
+          percent = computePercent(initialDownloaded, totalBytes),
+          downloadedBytes = initialDownloaded,
+          totalBytes = totalBytes,
+        ),
+      )
 
       connection.inputStream.use { input ->
-        FileOutputStream(tempFile).use { output ->
+        FileOutputStream(tempFile, isPartial).use { output ->
           val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-          var downloaded = 0L
+          var downloaded = initialDownloaded
+          var lastEmittedPercent = computePercent(downloaded, totalBytes)
+          var lastEmittedAt = System.currentTimeMillis()
           while (true) {
             val read = input.read(buffer)
             if (read < 0) break
             output.write(buffer, 0, read)
             downloaded += read
-            val percent = if (totalBytes != null && totalBytes > 0L) {
-              ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
-            } else {
-              -1
+            val now = System.currentTimeMillis()
+            val pct = computePercent(downloaded, totalBytes)
+            // Emit when the integer percent changes OR when 250ms has
+            // elapsed since the last event. The second condition keeps
+            // the UI alive when the total is unknown (pct stays -1).
+            if (pct != lastEmittedPercent || now - lastEmittedAt >= PROGRESS_EMIT_INTERVAL_MS) {
+              onState(State.Downloading(pct, downloaded, totalBytes))
+              lastEmittedPercent = pct
+              lastEmittedAt = now
             }
-            onState(State.Downloading(percent, downloaded, totalBytes))
           }
         }
       }
-
-      if (modelFile.exists()) modelFile.delete()
-      if (!tempFile.renameTo(modelFile)) {
-        error("Could not store the RMBG model file.")
-      }
-      onState(State.ModelReady)
     } finally {
       connection.disconnect()
-      if (tempFile.exists() && (!modelFile.exists() || modelFile.length() <= 0L)) {
-        tempFile.delete()
-      }
+      releaseSafely(wakeLock)
     }
-    return modelFile
+  }
+
+  private fun computePercent(downloaded: Long, total: Long?): Int =
+    if (total != null && total > 0L) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else -1
+
+  private fun acquireDownloadWakeLock(): PowerManager.WakeLock? {
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return null
+    return try {
+      pm
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+        .also {
+          it.setReferenceCounted(false)
+          // Hard ceiling so a missed release can't keep the CPU awake
+          // forever. Real downloads finish well under this on any
+          // network worth using; if we hit it, something else is wrong.
+          it.acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+    } catch (e: Throwable) {
+      null
+    }
+  }
+
+  private fun releaseSafely(wakeLock: PowerManager.WakeLock?) {
+    if (wakeLock == null) return
+    try {
+      if (wakeLock.isHeld) wakeLock.release()
+    } catch (e: Throwable) {
+      // RuntimeException("WakeLock under-locked") happens when the OS
+      // already released it on timeout; nothing to clean up.
+    }
   }
 
   // -- Session caching -----------------------------------------------------
@@ -304,5 +410,15 @@ class Rmbg14Processor(private val context: Context) {
     private const val MODEL_SIZE = 1024
     private const val MODEL_URL =
       "https://huggingface.co/T8RIN/imagetoolbox-models/resolve/main/onnx/bgremove/RMBG_1.4.ort"
+    private const val MAX_DOWNLOAD_ATTEMPTS = 3
+    private const val CONNECT_TIMEOUT_MS = 30_000
+    // Generous read timeout — Android can throttle the IO thread heavily
+    // for ~tens of seconds when the screen turns off even with a wake
+    // lock held; 5 minutes lets us ride out brief stalls without
+    // surfacing as a connection error.
+    private const val READ_TIMEOUT_MS = 300_000
+    private const val PROGRESS_EMIT_INTERVAL_MS = 250L
+    private const val WAKE_LOCK_TAG = "Phosom:bgremover-download"
+    private const val WAKE_LOCK_TIMEOUT_MS = 30L * 60L * 1000L // 30 min ceiling
   }
 }
