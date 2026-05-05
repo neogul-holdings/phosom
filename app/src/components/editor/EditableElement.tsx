@@ -39,8 +39,8 @@ type Props = {
   onChange?: (t: EditableTransform) => void;
   /**
    * Fired when the pan gesture activates. Pair with {@link onChangeEnd} to
-   * batch every onChange call between them into a single undo entry — see
-   * usePresetHistory's pushHistory + replacePreset pattern.
+   * bracket every onChange call between them into a single undo entry —
+   * the editor wraps these in a usePresetHistory session.
    */
   onChangeStart?: () => void;
   /** Fired on gesture end / cancel / fail. Idempotent: safe to call twice. */

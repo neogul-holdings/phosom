@@ -42,9 +42,9 @@ type Props = {
   onChangeOp?: (id: string, patch: Partial<Operation>) => void;
   /**
    * Fired when a transform gesture (move/resize/rotate) activates on an
-   * op. The editor uses this to anchor a single undo entry for the entire
-   * gesture; in-flight onChangeOp calls between start and end are routed
-   * through the history's no-record `replacePreset` path.
+   * op. The editor opens a usePresetHistory session here so that every
+   * in-flight onChangeOp call between start and end collapses into a
+   * single undo entry.
    */
   onChangeOpStart?: (id: string) => void;
   /** Fired on gesture end / cancel / fail. Idempotent. */
@@ -212,11 +212,11 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
           <RotationHandle
             transform={selectedTransform}
             canvasAbs={canvasAbs}
-            onCommit={(newRotation) =>
+            onChange={(newRotation) =>
               onChangeOp?.(selectedId!, { rotation: newRotation } as Partial<Operation>)
             }
-            onCommitStart={() => onChangeOpStart?.(selectedId!)}
-            onCommitEnd={() => onChangeOpEnd?.()}
+            onChangeStart={() => onChangeOpStart?.(selectedId!)}
+            onChangeEnd={() => onChangeOpEnd?.()}
           />
           <SelectionPopover
             x={selectedTransform.x}
