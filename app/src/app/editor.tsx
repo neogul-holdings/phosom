@@ -187,7 +187,7 @@ const BOTTOM_PANEL_RESERVE = 220;
 
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
-  const { preset, setPreset, replacePreset, pushHistory, undo, redo, canUndo, canRedo } =
+  const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -195,66 +195,36 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
-  // In-flight flags routed through refs (not state) so the very first
-  // onUpdate frame of a gesture sees the new value synchronously. State
-  // updates only land on the next render, which is too late for the
-  // worklet→runOnJS chain that fires onStart and the first onUpdate in
-  // the same JS turn — using state would leak a setPreset call past the
-  // begin signal and create a spurious second undo entry per gesture.
-  const editingRef = useRef(false);
-  const interactingRef = useRef(false);
-
   const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const canvasOp = preset.operations[0] as CreateCanvasOp;
 
-  // Helper that ends an in-flight edit session and drops the op if the
-  // user left it with no visible text. Use this everywhere the editor
-  // exits edit mode (background tap, switch to another op, tool change).
-  const exitEditing = () => {
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+
+  // Enter inline text-edit on the given drawText op. Pairs with
+  // exitTextEdit; the open session collapses every keystroke and panel
+  // tweak made during the edit into a single undo entry.
+  const enterTextEdit = useCallback(
+    (id: string) => {
+      beginSession();
+      setEditingId(id);
+    },
+    [beginSession],
+  );
+
+  // Exit the inline text-edit session and drop the op if the user left
+  // it empty. Safe to call when no edit is active.
+  const exitTextEdit = useCallback(() => {
     if (!editingId) return;
     const op = preset.operations.find((o) => o.id === editingId);
     if (op?.op === 'drawText' && !op.text.trim()) {
       deleteOp(editingId);
       if (selectedId === editingId) setSelectedId(null);
     }
-    editingRef.current = false;
+    endSession();
     setEditingId(null);
-  };
-
-  // Mutations during an in-flight session (text edit OR drag/resize/
-  // rotate gesture) skip the history stack: a single anchor entry was
-  // already recorded when the session began. Outside any session,
-  // setPreset records an undo entry per change. Reading the refs at call
-  // time (rather than baking them into a memoized value) is what keeps
-  // the routing in lockstep with the synchronous begin/end signals.
-  const setter = useCallback(
-    (updater: Preset | ((prev: Preset) => Preset)) => {
-      if (editingRef.current || interactingRef.current) {
-        replacePreset(updater);
-      } else {
-        setPreset(updater);
-      }
-    },
-    [setPreset, replacePreset],
-  );
-  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setter);
-
-  // Anchors one snapshot at gesture start, then flips the ref so every
-  // onUpdate after this point routes through replacePreset. onFinalize
-  // is idempotent so accidental double-fire (e.g. onEnd + onCancel) is
-  // safe — clearing an already-cleared ref is a no-op.
-  const beginInteraction = useCallback(
-    (_id: string) => {
-      interactingRef.current = true;
-      pushHistory();
-    },
-    [pushHistory],
-  );
-  const endInteraction = useCallback(() => {
-    interactingRef.current = false;
-  }, []);
+  }, [editingId, preset.operations, deleteOp, selectedId, endSession]);
 
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
   const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
@@ -363,9 +333,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
       height: canvasOp.height * 0.1,
       rotation: 0,
     });
-    editingRef.current = true;
-    pushHistory();
-    setEditingId(id);
+    enterTextEdit(id);
   };
 
   const commitDrawing = useDrawingCommit({
@@ -391,7 +359,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         <Pressable
           style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
           onPress={() => {
-            exitEditing();
+            exitTextEdit();
             setSelectedId(null);
           }}>
           <CanvasFitter
@@ -402,18 +370,14 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                 preset={preset}
                 selectedId={selectedId}
                 onSelect={(id) => {
-                  if (editingId && id !== editingId) exitEditing();
+                  if (editingId && id !== editingId) exitTextEdit();
                   setSelectedId(id);
                 }}
                 onChangeOp={updateOp}
-                onChangeOpStart={beginInteraction}
-                onChangeOpEnd={endInteraction}
+                onChangeOpStart={beginSession}
+                onChangeOpEnd={endSession}
                 editingId={editingId}
-                onEnterEdit={(id) => {
-                  editingRef.current = true;
-                  pushHistory();
-                  setEditingId(id);
-                }}
+                onEnterEdit={enterTextEdit}
                 maxWidth={w}
                 maxHeight={h}
                 canCropSelected={selectedOp?.op === 'drawImage'}
@@ -483,7 +447,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         <ToolRail
           tool={tool}
           onSelect={(t) => {
-            exitEditing();
+            exitTextEdit();
             setTool(t);
           }}
           bottomInset={Math.max(insets.bottom, 10)}
