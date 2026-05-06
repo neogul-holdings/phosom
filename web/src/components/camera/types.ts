@@ -18,4 +18,5 @@ export interface FrameType {
   category?: string;
   canvasSize?: { width: number; height: number };
   slotData?: any[];
+  operations?: any[];
 }

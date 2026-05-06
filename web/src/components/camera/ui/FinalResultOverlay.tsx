@@ -55,7 +55,7 @@ export function FinalResultOverlay({
         : category === "polaroid"
           ? "phosom-polaroid.png"
           : "phosom-default.png";
-    
+
     link.download = filename;
     link.href = canvas.toDataURL("image/png");
     link.click();
@@ -84,16 +84,16 @@ export function FinalResultOverlay({
 
     try {
       setIsSaving(true);
-      
-      const blob = await new Promise<Blob | null>((resolve) => 
-        canvas.toBlob((b) => resolve(b), "image/png", 0.9)
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/jpeg", 0.85)
       );
 
       if (!blob) throw new Error("이미지 생성에 실패했습니다.");
 
-      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("PHOTOS", "image/png");
+      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("PHOTOS", "image/jpeg");
 
-      const file = new File([blob], "photo.png", { type: "image/png" });
+      const file = new File([blob], "photo.jpg", { type: "image/jpeg" });
       await uploadToPresignedUrl(presignedUrl, file);
 
       await photosApi.createPhoto({
@@ -102,10 +102,10 @@ export function FinalResultOverlay({
       });
 
       toast.success("내 사진첩에 소중하게 저장되었습니다! ✨");
-      
+
       // 사진첩 캐시 무효화 (즉시 반영을 위해)
       queryClient.invalidateQueries({ queryKey: ["users", "me", "photos"] });
-      
+
       setIsServerSaved(true);
       setIsSaved(true);
     } catch (error) {
@@ -136,14 +136,14 @@ export function FinalResultOverlay({
         </div>
 
         <div className="flex-1 w-full flex flex-col items-center justify-center min-h-0">
-          <motion.h2 
+          <motion.h2
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             className="text-white text-2xl font-black mb-8 font-jua tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
           >
             인생네컷 완성! ✨
           </motion.h2>
-          
+
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -154,15 +154,15 @@ export function FinalResultOverlay({
                 return selectedFrameType?.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
               })(),
               width: (() => {
-                const r = selectedFrameType?.canvasSize 
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                const r = selectedFrameType?.canvasSize
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
                   : (1 / (selectedFrameType?.ratio || 1.4));
                 const screenR = window.innerWidth / window.innerHeight;
                 return r < screenR ? "auto" : "100%";
               })(),
               height: (() => {
-                const r = selectedFrameType?.canvasSize 
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                const r = selectedFrameType?.canvasSize
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
                   : (1 / (selectedFrameType?.ratio || 1.4));
                 const screenR = window.innerWidth / window.innerHeight;
                 return r > screenR ? "auto" : "100%";
@@ -184,8 +184,8 @@ export function FinalResultOverlay({
             disabled={isSaving}
             className={cn(
               "w-full rounded-[2rem] py-10 font-black text-xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] transition-all active:scale-[0.98] flex items-center justify-center gap-3",
-              isServerSaved 
-                ? "bg-emerald-600 text-white hover:brightness-110" 
+              isServerSaved
+                ? "bg-emerald-600 text-white hover:brightness-110"
                 : "cotton-gradient text-raccoon-dark hover:brightness-105 active:brightness-90"
             )}
           >

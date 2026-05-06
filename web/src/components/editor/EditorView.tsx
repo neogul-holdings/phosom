@@ -6,9 +6,7 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  Rect,
-} from "fabric";
+import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Type,
@@ -148,116 +146,94 @@ export default function EditorView({
 
   const handleSave = async () => {
     if (!fabricCanvas) return;
-    
+
     try {
       toast.loading("프레임을 저장하는 중입니다...", { id: "frame-save" });
       fabricCanvas.discardActiveObject();
 
-      // 0. 상태 매핑 및 유효성 검사
+      // 0. 유효성 검사
       const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
-      
       if (mappedStatus === "PUBLIC" && !frameName.trim()) {
         toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });
         return;
       }
 
-      // 1. 캔버스 이미지 캡처 (투명 마스크 처리 로직)
-      const slots = fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot") && !o.name?.includes("label"));
-      
-      slots.forEach((s) => fabricCanvas.sendObjectToBack(s));
-      const savedBgColor = fabricCanvas.backgroundColor;
-      fabricCanvas.backgroundColor = "transparent";
+      // 1. DSL 변환 (맨 먼저)
+      const dsl = fabricCanvasToDsl(fabricCanvas, { name: frameName || "이름 없는 프레임" });
+      const recipeJson = JSON.stringify(dsl);
 
-      slots.forEach((slotObj: any) => {
-        slotObj.set({ fill: "black", globalCompositeOperation: "destination-out" });
-      });
+      // 2. 썸네일 캡처
       fabricCanvas.renderAll();
+      const dataURL = fabricCanvas.toDataURL({ multiplier: 2, format: "png", quality: 1 });
 
-      const dataURL = fabricCanvas.toDataURL({
-        multiplier: 2, // 고해상도 저장
-        format: "png",
-        quality: 1,
-      });
-
-      // 캔버스 상태 복구
-      fabricCanvas.backgroundColor = savedBgColor;
-      slots.forEach((slotObj: any) => {
-        slotObj.set({ fill: "#F0F0F0", stroke: "#E0E0E0", globalCompositeOperation: "source-over" });
-      });
-      fabricCanvas.renderAll();
-
-      // 2. S3 이미지 업로드 (CloudFront 주소 체계 적용)
+      // 3. S3 업로드
       const res = await fetch(dataURL);
       const blob = await res.blob();
       const file = new File([blob], `frame_${Date.now()}.png`, { type: "image/png" });
-      
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
-      
-      console.log(`[프레임 주소 체크] 업로드용(S3): ${presignedUrl.substring(0, 50)}...`);
-      console.log(`[프레임 주소 체크] 등록용(CloudFront): ${fileUrl}`);
-      
-      if (fileUrl.includes("cloudfront.net")) {
-        console.log("[검증 완료] CloudFront 주소 확인 ✅");
-      }
-
       await uploadToPresignedUrl(presignedUrl, file);
 
-      // 3. 최종 프레임 등록 API 호출 (recipeJson 포함)
-      // Fabric.js에서 name은 기본 직렬화 대상이 아니므로 명시적으로 포함해야 한다.
-      // toJSON()은 인수를 받지 않으므로 toObject()를 사용.
-      // 캔버스 크기도 함께 저장 → 프레임 불러올 때 슬롯 좌표 복원에 사용
-      const canvasJson = fabricCanvas.toObject(["name", "rx", "ry", "selectable"]) as any;
-      canvasJson._canvasWidth = fabricCanvas.width;
-      canvasJson._canvasHeight = fabricCanvas.height;
-      const recipeJson = JSON.stringify(canvasJson);
-      
+      // 4. API 등록
       const response = await framesApi.create({
         title: frameName || "이름 없는 프레임",
         description: frameDesc,
         imageUrl: fileUrl,
         recipeJson: recipeJson,
         isPublic: mappedStatus,
-        categoryIds: [], // 필요 시 카테고리 연동
+        categoryIds: [],
         price: 0
       });
 
-      console.log("[Step 3] 최종 프레임 등록 성공:", response);
       toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
-      
       const shareId = response.shareId;
-      
-      // 4. 부모 컴포넌트에게 알리고 촬영 모드로 전환
-      // URL 파라미터 업데이트 (새로고침 없이 주소만 변경)
       window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
-      
-      // top → left 기준 정렬: 위→아래, 왼→오른쪽 순서(읽기 순서) 보장
+
+      // 5. 슬롯 좌표 추출
+      const slots = fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot"));
       const sortedSlots = [...slots].sort((a: any, b: any) => {
         const topDiff = (a.top ?? 0) - (b.top ?? 0);
         return Math.abs(topDiff) > 5 ? topDiff : (a.left ?? 0) - (b.left ?? 0);
       });
-
       const slotsData = sortedSlots.map((o: any) => ({
         left: o.left,
         top: o.top,
-        width: o.width! * o.scaleX!,
-        height: o.height! * o.scaleY!,
+        width: o.getScaledWidth(),
+        height: o.getScaledHeight(),
         rx: o.rx || 0,
         ry: o.ry || 0,
         angle: o.angle || 0,
       }));
 
+      // 6. 부모에 전달
       onSaveFrame({
         id: response.id,
-        shareId: shareId,
-        url: fileUrl, // 서버에 저장된 CloudFront URL 사용
+        shareId,
+        url: fileUrl,
         backgroundColor: frameColor,
         backgroundImage: bgImage ?? undefined,
         type: {
-          ...frameType,
+          id: `custom-${shareId}`,
           name: frameName || "커스텀 프레임",
-          slots: slotsData.length,
-          slotData: slotsData,
-          canvasSize: { width: fabricCanvas.width, height: fabricCanvas.height },
+          slots: (dsl as any).operations.filter((op: any) => op.op === "takeCamera").length,
+          slotData: (dsl as any).operations
+            .filter((op: any) => op.op === "takeCamera")
+            .sort((a: any, b: any) => a.slot - b.slot)
+            .map((op: any) => ({
+              centerX: op.x + op.width / 2,
+              centerY: op.y + op.height / 2,
+              width: op.width,
+              height: op.height,
+              angle: op.rotation || 0,
+              rx: op.borderRadius || 0,
+            })),
+          canvasSize: {
+            width: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080,
+            height: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920,
+          },
+          ratio: ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920) /
+            ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080),
+          category: 'custom',
+          operations: (dsl as any).operations,
         },
       });
 
