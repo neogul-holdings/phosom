@@ -1,4 +1,5 @@
 import { ApiClientError } from './client';
+import { TERMS } from '../constants/terms';
 
 const MESSAGE_BY_CODE: Record<string, string> = {
   // Common
@@ -29,8 +30,8 @@ const MESSAGE_BY_CODE: Record<string, string> = {
 
   // Frame / Asset
   F001: '프레임을 찾을 수 없거나 권한이 없어요.',
-  AS001: '스티커를 찾을 수 없거나 권한이 없어요.',
-  AS002: '공개 스티커는 이름이 필요해요.',
+  AS001: TERMS.ASSET.DELETED.replace('삭제되었어요', '찾을 수 없거나 권한이 없어요.'),
+  AS002: `공개 ${TERMS.ASSET.NAME}은 이름이 필요해요.`,
   CA001: '존재하지 않는 카테고리예요.',
 };
 

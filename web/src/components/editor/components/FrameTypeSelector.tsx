@@ -200,12 +200,18 @@ export default function FrameTypeSelector({
                       <button
                         key={type.id}
                         onClick={() => onSelect(type)}
-                        className="flex flex-col items-center gap-3 p-5 rounded-3xl bg-gray-50 hover:bg-gray-100 transition-all active:scale-95 text-center group"
+                        className="flex flex-col items-center gap-3 p-5 rounded-[2rem] bg-gray-50 hover:bg-gray-100 transition-all active:scale-95 text-center group border-2 border-transparent hover:border-gray-200"
                       >
-                        <div className="text-3xl group-hover:scale-110 transition-transform">
-                          {type.icon}
+                        <div className="w-full h-16 flex items-center justify-center bg-white/50 rounded-2xl mb-1 group-hover:bg-white transition-colors">
+                          <div
+                            className="border-2 border-gray-900 rounded-sm transition-transform group-hover:scale-110 bg-transparent"
+                            style={{
+                              width: type.ratio === 1 ? "28px" : (type.ratio > 1 ? `${40 / type.ratio}px` : "40px"),
+                              height: type.ratio === 1 ? "28px" : (type.ratio <= 1 ? `${40 * type.ratio}px` : "40px"),
+                            }}
+                          />
                         </div>
-                        <span className="font-black text-gray-900 text-sm whitespace-nowrap">
+                        <span className="font-black text-gray-900 text-xs whitespace-nowrap">
                           {type.name}
                         </span>
                       </button>
