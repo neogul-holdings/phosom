@@ -12,6 +12,7 @@ import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { assetsApi } from "@/lib/api/assets";
 import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
+import { TERMS } from "@/lib/constants/terms";
 
 export type AssetVisibility = "public" | "private";
 
@@ -232,7 +233,7 @@ export default function AssetCreationModal({
                 </button>
               )}
               <h2 className="text-lg font-bold text-raccoon-dark">
-                {bgRemovalState === "success" ? "등록 완료" : (bgRemovalStep === "info" ? "에셋 정보 입력" : "나만의 에셋 만들기")}
+                {bgRemovalState === "success" ? "등록 완료" : (bgRemovalStep === "info" ? TERMS.ASSET.INFO : TERMS.ASSET.CREATE)}
               </h2>
             </div>
             <button
@@ -317,7 +318,7 @@ export default function AssetCreationModal({
                             "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
                             bgCompareMode === "after" ? "bg-cotton-pink text-white" : "text-gray-500 hover:text-cotton-pink"
                           )}
-                        >배경 제거</button>
+                        >{TERMS.BG_REMOVAL.LABEL}</button>
                       </div>
                     </div>
                     <div className="w-full flex gap-3 pt-4">
@@ -339,7 +340,7 @@ export default function AssetCreationModal({
                 ) : (
                   <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
                     <div className="space-y-3">
-                      <label className="text-sm font-bold text-gray-400 ml-1">에셋 이름</label>
+                      <label className="text-sm font-bold text-gray-400 ml-1">{TERMS.ASSET.TITLE}</label>
                       <Input
                         placeholder="예: 귀여운 너구리"
                         value={stickerName}
@@ -350,7 +351,7 @@ export default function AssetCreationModal({
                     <div className="space-y-3">
                       <label className="text-sm font-bold text-gray-400 ml-1">상세 설명</label>
                       <textarea
-                        placeholder="에셋에 대한 설명을 적어주세요."
+                        placeholder={`${TERMS.ASSET.NAME}에 대한 설명을 적어주세요.`}
                         value={stickerDesc}
                         onChange={(e) => setStickerDesc(e.target.value)}
                         className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-32 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
@@ -429,7 +430,7 @@ export default function AssetCreationModal({
                 
                 <h3 className="text-2xl font-black text-raccoon-dark mb-2">등록 완료!</h3>
                 <p className="text-gray-500 text-center mb-10 leading-relaxed px-4">
-                  나만의 에셋이 안전하게 보관되었습니다.<br />
+                  {TERMS.ASSET.SUCCESS}<br />
                   이제 탐색 화면이나 제작소에서 사용할 수 있어요.
                 </p>
 

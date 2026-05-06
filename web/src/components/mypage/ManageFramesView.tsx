@@ -22,6 +22,7 @@ import { assetsApi } from '@/lib/api/assets';
 import { getErrorMessage } from '@/lib/api/errorMessages';
 import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
 import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
+import { TERMS } from '@/lib/constants/terms';
 import {
   ASSET_CATEGORIES,
   FRAME_CATEGORIES,
@@ -110,7 +111,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
     mutationFn: (id: number) => assetsApi.remove(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
-      toast.success('에셋이 삭제되었어요');
+      toast.success(TERMS.ASSET.DELETED);
       setDeletingAsset(null);
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -171,7 +172,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
             <ItemGrid
               isLoading={isAssetsLoading}
               isError={isAssetsError}
-              emptyMessage="제작한 에셋이 없습니다."
+              emptyMessage={TERMS.ASSET.EMPTY}
               items={assets}
               renderCard={(asset) => (
                 <AssetCard
@@ -499,7 +500,7 @@ function AssetEditModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['asset', 'detail', asset?.id] });
-      toast.success('에셋이 수정되었어요');
+      toast.success(TERMS.ASSET.UPDATED);
       onClose();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -511,11 +512,11 @@ function AssetEditModal({
       isLoadingDetail={detailQuery.isPending}
       isErrorDetail={detailQuery.isError}
       isSaving={updateMutation.isPending}
-      title="에셋 수정"
+      title={TERMS.ASSET.EDIT}
       onClose={onClose}
       onSave={() => asset && updateMutation.mutate(asset.id)}
     >
-      <NameField label="에셋 이름" value={title} onChange={setTitle} />
+      <NameField label={TERMS.ASSET.TITLE} value={title} onChange={setTitle} />
       <DescriptionField value={description} onChange={setDescription} />
       <CategoryChipField
         categories={ASSET_CATEGORIES}
