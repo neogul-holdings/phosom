@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { ApiResponse } from "@/lib/api/types";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { assetsApi } from "@/lib/api/assets";
+import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 
 interface AssetCreationModalProps {
   isOpen: boolean;
@@ -59,20 +60,32 @@ export default function AssetCreationModal({
       return;
     }
 
-    // 원본 미리보기 설정
+    setBgRemovalState("processing");
+
+    let uploadFile: File;
+    try {
+      // 2. 짧은 축 1024px 기준 리사이즈 (긴 축은 비율 유지). 짧은 축이 한도 이하면 원본 그대로.
+      uploadFile = await resizeAssetImageShortEdge(file);
+    } catch (error) {
+      console.error("Image resize failed:", error);
+      toast.error("이미지를 처리할 수 없어요. 다른 사진으로 시도해주세요.");
+      setBgRemovalState("upload");
+      return;
+    }
+
+    // 원본 미리보기 설정 (리사이즈된 결과 기준 — 누끼 비교 시 좌표/크기 일관성 유지)
     const reader = new FileReader();
     reader.onload = (event) => {
       setOriginalImage(event.target?.result as string);
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(uploadFile);
 
-    setBgRemovalState("processing");
-    setRawFile(file);
+    setRawFile(uploadFile);
 
     try {
-      // 2. FormData 준비
+      // 3. FormData 준비
       const formData = new FormData();
-      formData.append("image", file);
+      formData.append("image", uploadFile);
 
       // 3. AI 배경 제거 API 호출 (Timeout 30초)
       const response = await apiClient.post<ApiResponse<{ imageDataUri: string }>>(
