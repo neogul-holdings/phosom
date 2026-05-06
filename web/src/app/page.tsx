@@ -341,15 +341,15 @@ export default function App() {
         />
       );
       case 'camera': return (
-        <CameraView
-          frameData={savedFrame}
-          onComplete={(shots) => {
-            setLastShots(shots);
-            // Optionally could go to editor or home, usually home with success
-            setCurrentView('home');
-          }}
-          onBack={() => setCurrentView('home')}
-        />
+          <CameraView
+              frameData={savedFrame}
+              onComplete={(shots) => {
+                setLastShots(shots);
+                setCurrentView('home');
+              }}
+              onBack={() => setCurrentView('home')}
+              onGoToMyPage={() => setCurrentView('mypage')}
+          />
       );
       case 'mypage': return (
         <MyPageView
