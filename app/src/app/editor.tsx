@@ -30,6 +30,7 @@ import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackCo
 import { ThemeA } from '@/constants/theme';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
+import { loadDraft, saveDraft } from '@/lib/drafts';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -54,6 +55,8 @@ export default function EditorScreen() {
     width?: string;
     height?: string;
     presetPath?: string;
+    /** Resume an autosaved draft by its preset.meta.id. */
+    draftId?: string;
   }>();
   const type = (params.type as any) ?? 'empty';
   const layout = params.layout ?? 'v';
@@ -72,6 +75,15 @@ export default function EditorScreen() {
     let cancelled = false;
     async function load() {
       try {
+        if (params.draftId) {
+          // Resume an autosaved draft. The preset.meta.id matches the
+          // draftId so subsequent saveDraft calls overwrite the same
+          // archive, letting the user pick up where they left off
+          // without forking a new draft on every resume.
+          const { preset, resolvedOperations } = await loadDraft(params.draftId);
+          if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
+          return;
+        }
         if (params.presetPath) {
           const { preset, resolvedOperations } = await loadPreset(params.presetPath);
           if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
@@ -97,7 +109,7 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.width, params.height]);
+  }, [type, layout, params.width, params.height, params.presetPath, params.draftId]);
 
   // Offer the bulk font download once per device. Without it, the
   // catalog entries only fetch when the user picks a chip — and an
@@ -187,8 +199,20 @@ const BOTTOM_PANEL_RESERVE = 220;
 
 function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
   const insets = useSafeAreaInsets();
+  // Autosave fires once per do (per usePresetHistory's onCommit
+  // contract). We only stage drafts for new frames — edits to an
+  // existing on-disk preset (presetPath) trust the explicit save flow
+  // and would otherwise leak duplicate drafts that mirror published
+  // frames.
+  const handleCommit = useCallback(
+    (next: Preset) => {
+      if (presetPath) return;
+      saveDraft(next);
+    },
+    [presetPath],
+  );
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
-    usePresetHistory(initial);
+    usePresetHistory(initial, { onCommit: handleCommit });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');

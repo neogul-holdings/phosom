@@ -11,8 +11,12 @@
 //
 // `undo` / `redo` shuffle the current preset between the past and
 // future stacks.
+//
+// Optional `onCommit` callback fires once per "do" — i.e. once for each
+// new past-stack entry, plus once when a session ends with the final
+// settled state. Consumers use this to drive autosaves / drafts.
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Preset } from './operations';
 
@@ -20,10 +24,25 @@ const MAX_HISTORY = 50;
 
 type Updater = Preset | ((prev: Preset) => Preset);
 
-export function usePresetHistory(initial: Preset) {
+type Options = {
+  /**
+   * Invoked with the latest preset every time a new history entry is
+   * committed (out-of-session setPreset) or a session settles back to
+   * depth zero. Not called during in-session intermediate updates.
+   */
+  onCommit?: (preset: Preset) => void;
+};
+
+export function usePresetHistory(initial: Preset, options?: Options) {
   const [preset, setPresetRaw] = useState<Preset>(initial);
   const [past, setPast] = useState<Preset[]>([]);
   const [future, setFuture] = useState<Preset[]>([]);
+  // Bumped after every committed do so a useEffect can fire onCommit
+  // with the up-to-date preset, regardless of whether the commit came
+  // from a setPreset value change or from an endSession with no
+  // accompanying preset diff. Reading this in deps keeps the effect
+  // synced even when preset reference itself didn't move.
+  const [commitTick, setCommitTick] = useState(0);
 
   // Latest preset value, kept in sync with state so worklet→runOnJS
   // callbacks (which can run between renders) can read it without
@@ -39,6 +58,11 @@ export function usePresetHistory(initial: Preset) {
   // sessions compose: an inner begin does not re-anchor.
   const sessionDepth = useRef(0);
 
+  // onCommit kept in a ref so we don't have to memoize it at the call
+  // site; the effect below pulls the latest each time it fires.
+  const onCommitRef = useRef(options?.onCommit);
+  onCommitRef.current = options?.onCommit;
+
   const setPreset = useCallback((updater: Updater) => {
     setPresetRaw((prev) => {
       const next =
@@ -47,6 +71,7 @@ export function usePresetHistory(initial: Preset) {
       if (sessionDepth.current === 0) {
         setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), prev]);
         setFuture([]);
+        setCommitTick((t) => t + 1);
       }
       return next;
     });
@@ -69,9 +94,16 @@ export function usePresetHistory(initial: Preset) {
   }, []);
 
   // Exit session mode. Idempotent at zero depth so accidental
-  // double-fire (e.g. gesture onEnd + onCancel) is safe.
+  // double-fire (e.g. gesture onEnd + onCancel) is safe. When the depth
+  // drops back to zero we mark the do as committed so onCommit fires
+  // with the post-gesture state.
   const endSession = useCallback(() => {
-    if (sessionDepth.current > 0) sessionDepth.current -= 1;
+    if (sessionDepth.current > 0) {
+      sessionDepth.current -= 1;
+      if (sessionDepth.current === 0) {
+        setCommitTick((t) => t + 1);
+      }
+    }
   }, []);
 
   const undo = useCallback(() => {
@@ -93,6 +125,15 @@ export function usePresetHistory(initial: Preset) {
       return f.slice(1);
     });
   }, []);
+
+  // Fire onCommit AFTER React has committed the new preset to state, so
+  // currentRef reflects the post-do value. The initial mount is skipped
+  // because commitTick starts at 0; the first real do bumps it to 1 and
+  // the effect runs with that tick.
+  useEffect(() => {
+    if (commitTick === 0) return;
+    onCommitRef.current?.(currentRef.current);
+  }, [commitTick]);
 
   return {
     preset,

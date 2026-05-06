@@ -18,6 +18,7 @@ import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { alertActionFailed } from '@/lib/dialogs';
+import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
@@ -76,6 +77,10 @@ export default function FrameRegister() {
         preset,
         thumbnailUri,
       });
+      // The draft was an autosaved mirror of this preset.meta.id; now
+      // that the canonical archive is on disk, drop the draft so it
+      // does not show up in the create-tab resume list.
+      await deleteDraft(preset.meta.id).catch(() => {});
       EditorSession.clear();
       // Rebuild the back stack so 뒤로가기 from frame-detail lands on
       // 마이페이지 → 내 프레임 instead of the editor we just left.

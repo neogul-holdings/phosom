@@ -52,11 +52,25 @@ export type PackInput = {
    * Otherwise the op's source is copied in under its filename.
    */
   assetUris?: Record<string, string>;
+  /**
+   * Override the destination directory. Defaults to PRESETS_DIR for
+   * canonical preset storage. Drafts redirect into their own folder so
+   * the archives are not picked up by listPresets() or surfaced in the
+   * My Frames grid.
+   */
+  outDir?: string;
+  /**
+   * When true, skip indexPresetMeta — the archive will not appear in
+   * the My Frames index even though it lives on disk. Asset pinning
+   * still runs so embedded refs survive GC. Drafts use this.
+   */
+  skipIndex?: boolean;
 };
 
 /** Write preset to documentDirectory/presets/<id>.frame.preset. Returns file URI. */
 export async function packPreset(input: PackInput): Promise<string> {
-  ensureDir(PRESETS_DIR);
+  const outDir = input.outDir ?? PRESETS_DIR;
+  ensureDir(outDir);
 
   // Walk drawImage ops and route every local-file source through the
   // asset store. The output is a fresh operations array — never mutate
@@ -117,9 +131,11 @@ export async function packPreset(input: PackInput): Promise<string> {
 
   const zipBytes = await encodePresetZip({ preset, assets, thumbnailBytes });
 
-  const outPath = asFileUri(`${PRESETS_DIR}${preset.meta.id}.frame.preset`);
+  const outPath = asFileUri(`${outDir}${preset.meta.id}.frame.preset`);
   writeFileBytes(outPath, zipBytes);
-  await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
+  if (!input.skipIndex) {
+    await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
+  }
   await pinAssets(outPath, referencedRefs).catch((err) => {
     console.warn('packPreset: pinAssets failed', err);
   });

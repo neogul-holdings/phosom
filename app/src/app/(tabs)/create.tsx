@@ -1,12 +1,15 @@
-import { router } from 'expo-router';
-import React from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
+import { DraftsList } from '@/components/create/DraftsList';
 import { Icon } from '@/components/Icon';
 import { FrameTypeThumb } from '@/components/FrameTypeThumb';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA, Tone } from '@/constants/theme';
+import { deleteDraft, listDrafts, type DraftSummary } from '@/lib/drafts';
 
 type TypeItem = {
   id: 'empty' | 'polaroid' | 'multi';
@@ -23,6 +26,36 @@ const TYPES: TypeItem[] = [
 
 export default function CreateStep1() {
   const insets = useSafeAreaInsets();
+  const dialog = useDialog();
+  const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+
+  const reload = useCallback(async () => {
+    setDrafts(await listDrafts());
+  }, []);
+
+  // Refresh whenever the tab gains focus so a draft saved in the editor
+  // shows up the moment the user navigates back here.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      const ok = await dialog.confirm({
+        title: '드래프트 버리기',
+        message: '이 작업을 삭제할까요? 되돌릴 수 없어요.',
+        confirmText: '버리기',
+        cancelText: '취소',
+      });
+      if (!ok) return;
+      await deleteDraft(id);
+      reload();
+    },
+    [dialog, reload],
+  );
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
@@ -41,6 +74,8 @@ export default function CreateStep1() {
           <View style={[styles.progressFill, { width: '50%' }]} />
         </View>
       </View>
+
+      <DraftsList drafts={drafts} onDelete={handleDelete} />
 
       {/* heading */}
       <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
