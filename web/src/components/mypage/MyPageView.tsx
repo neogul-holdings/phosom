@@ -8,10 +8,10 @@ import { toast } from 'sonner';
 import { Bookmark, Download, Heart, Loader2, MoreVertical, Pencil, Settings2, Trash2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { usersApi } from '@/lib/api/users';
@@ -32,10 +32,10 @@ const MY_LIKED_ASSETS_PAGE_SIZE = 20;
 const STUDIO_TOUR_KEY = 'phosom.tour.mypage_studio.seen';
 
 export default function MyPageView({
-                                       onUseFrame,
-                                       onManageFrames,
-                                       onLogout,
-                                   }: {
+    onUseFrame,
+    onManageFrames,
+    onLogout,
+}: {
     onUseFrame: (frame: any) => void;
     onManageFrames?: () => void;
     onLogout?: () => void;
@@ -452,10 +452,7 @@ export default function MyPageView({
                                             <img
                                                 src={item.image}
                                                 alt="content"
-                                                className={cn(
-                                                    'w-full h-full transition-transform duration-500',
-                                                    item.isPhoto ? 'object-contain' : 'object-cover',
-                                                )}
+                                                className="w-full h-full transition-transform duration-500 object-contain"
                                                 referrerPolicy="no-referrer"
                                             />
                                         )}
@@ -491,32 +488,32 @@ export default function MyPageView({
                                             <>
                                                 <div className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-black/40 to-transparent pointer-events-none" />
                                                 <DropdownMenu>
-                                                <DropdownMenuTrigger
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    aria-label="사진 메뉴 열기"
-                                                    className="absolute top-1 right-1 z-10 p-1 text-white hover:text-white/90 transition-colors focus:outline-none [filter:drop-shadow(0_0_1.5px_rgba(0,0,0,0.95))_drop-shadow(0_0_2.5px_rgba(0,0,0,0.6))]"
-                                                >
-                                                    <MoreVertical size={20} />
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" sideOffset={4} className="min-w-0 w-auto p-1.5">
-                                                    <DropdownMenuItem
-                                                        onClick={() => handleDownloadPhoto(item.id as number, item.image)}
-                                                        className="cursor-pointer px-2.5 py-1.5 gap-2"
+                                                    <DropdownMenuTrigger
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        aria-label="사진 메뉴 열기"
+                                                        className="absolute top-1 right-1 z-10 p-1 text-white hover:text-white/90 transition-colors focus:outline-none [filter:drop-shadow(0_0_1.5px_rgba(0,0,0,0.95))_drop-shadow(0_0_2.5px_rgba(0,0,0,0.6))]"
                                                     >
-                                                        <Download size={14} />
-                                                        사진 저장
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        variant="destructive"
-                                                        onClick={() =>
-                                                            setDeletingPhoto({ id: item.id as number, image: item.image })
-                                                        }
-                                                        className="cursor-pointer px-2.5 py-1.5 gap-2"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                        사진 삭제
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
+                                                        <MoreVertical size={20} />
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" sideOffset={4} className="min-w-0 w-auto p-1.5">
+                                                        <DropdownMenuItem
+                                                            onClick={() => handleDownloadPhoto(item.id as number, item.image)}
+                                                            className="cursor-pointer px-2.5 py-1.5 gap-2"
+                                                        >
+                                                            <Download size={14} />
+                                                            사진 저장
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            variant="destructive"
+                                                            onClick={() =>
+                                                                setDeletingPhoto({ id: item.id as number, image: item.image })
+                                                            }
+                                                            className="cursor-pointer px-2.5 py-1.5 gap-2"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                            사진 삭제
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
                                                 </DropdownMenu>
                                             </>
                                         )}
