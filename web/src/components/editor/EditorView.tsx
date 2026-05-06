@@ -74,7 +74,8 @@ export default function EditorView({
   // History management
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
 
-  const [deviceOrientation, setDeviceOrientation] = useState<"portrait" | "landscape">("portrait");
+  // 웹에서도 모바일 앱 같은 UI를 유지하기 위해 화면 방향을 'portrait'(세로)로 고정합니다.
+  const deviceOrientation = "portrait";
 
   const {
     fabricCanvas,
@@ -119,19 +120,6 @@ export default function EditorView({
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
   const [myStickers, setMyStickers] = useState<string[]>([]);
 
-  // Device orientation tracking
-  useEffect(() => {
-    const updateOrientation = () => {
-      setDeviceOrientation(window.innerWidth > window.innerHeight ? "landscape" : "portrait");
-    };
-    updateOrientation();
-    window.addEventListener("resize", updateOrientation);
-    window.addEventListener("orientationchange", updateOrientation);
-    return () => {
-      window.removeEventListener("resize", updateOrientation);
-      window.removeEventListener("orientationchange", updateOrientation);
-    };
-  }, []);
 
   // Canvas Initialization
   useEffect(() => {
@@ -281,8 +269,25 @@ export default function EditorView({
   };
 
   return (
-    <div className={cn("flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans", deviceOrientation === "landscape" && "flex-row")} ref={containerRef}>
-      <div className={cn("flex-1 flex flex-col relative h-full", initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none")}>
+    /* 
+       최상위 컨테이너: 
+       웹에서도 모바일 앱 같은 느낌을 주기 위해 항상 flex-col 구조를 유지하며, 
+       배경색을 깔아 전체적인 통일감을 줍니다.
+    */
+    <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
+      {/* 
+          중앙 집중형 컨테이너: 
+          화면이 넓어질 때 컴포넌트들이 양옆으로 찢어지지 않게 max-width를 500px로 제한하고 
+          margin: 0 auto를 걸어 중앙에 정렬합니다. 
+          containerRef를 이곳으로 옮겨 캔버스 크기 계산이 이 너비 안에서 이루어지도록 합니다.
+      */}
+      <div 
+        ref={containerRef}
+        className={cn(
+          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl", 
+          initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
+        )}
+      >
         <EditorHeader
           onBack={onBack}
           onUndo={() => undo(fabricCanvas)}
@@ -310,7 +315,17 @@ export default function EditorView({
 
         <AnimatePresence>
           {activeTab && (
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} className={cn("bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden", deviceOrientation === "landscape" ? "absolute right-0 top-0 bottom-0 w-[420px] border-l border-t-0" : "absolute bottom-[88px] left-4 right-4 rounded-[32px] max-h-[60vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]")}>
+            /* 
+               도구 패널: 
+               기존에 가로 모드일 때 우측에 붙던 로직을 제거하고, 
+               웹에서도 모바일처럼 하단에서 올라오는 플로팅 레이아웃을 유지합니다.
+            */
+            <motion.div 
+              initial={{ y: 20, opacity: 0 }} 
+              animate={{ y: 0, opacity: 1 }} 
+              exit={{ y: 20, opacity: 0 }} 
+              className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] max-h-[60vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]"
+            >
               <div className="p-6 h-full overflow-y-auto scrollbar-hide">
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
@@ -327,19 +342,30 @@ export default function EditorView({
           )}
         </AnimatePresence>
 
-        <nav className={cn("bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 transition-all", deviceOrientation === "landscape" ? "w-24 h-full flex flex-col items-center py-8 border-l border-t-0 absolute left-0" : "px-6 py-4 pb-8 flex items-center justify-between")}>
+        {/* 
+            하단 네비게이션바: 
+            브라우저 너비만큼 늘어지지 않게 중앙 컨테이너 너비 안에서만 꽉 차도록 설정합니다.
+            가로 모드 시 좌측으로 이동하던 로직을 제거했습니다.
+        */}
+        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
-            { id: "image", label: "이미지", icon: <ImageIcon size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "camera", label: "슬롯", icon: <Square size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "text", label: "텍스트", icon: <Type size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "sticker", label: "에셋", icon: <Sticker size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "draw", label: "그리기", icon: <Pencil size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "background", label: "배경", icon: <Plus className="rotate-45" size={deviceOrientation === "landscape" ? 26 : 22} /> },
+            { id: "image", label: "이미지", icon: <ImageIcon size={22} /> },
+            { id: "camera", label: "슬롯", icon: <Square size={22} /> },
+            { id: "text", label: "텍스트", icon: <Type size={22} /> },
+            { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
+            { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
+            { id: "background", label: "배경", icon: <Plus className="rotate-45" size={22} /> },
           ].map((tab) => (
-            <button key={tab.id} onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} className={cn("flex flex-col items-center gap-1.5 transition-all relative", deviceOrientation === "landscape" ? "w-full py-4 text-gray-400" : "px-3 py-1", activeTab === tab.id ? "text-[#E55737]" : "text-gray-400")}>
-              {activeTab === tab.id && deviceOrientation === "landscape" && <motion.div layoutId="activeTabIndicator" className="absolute right-0 top-0 bottom-0 w-1 bg-[#E55737] rounded-l-full" />}
+            <button 
+              key={tab.id} 
+              onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} 
+              className={cn(
+                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
+                activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"
+              )}
+            >
               <div className={cn("transition-transform", activeTab === tab.id ? "scale-110" : "scale-100")}>{tab.icon}</div>
-              <span className={cn("font-black", deviceOrientation === "landscape" ? "text-[12px]" : "text-[11px]")}>{tab.label}</span>
+              <span className="font-black text-[11px]">{tab.label}</span>
             </button>
           ))}
         </nav>

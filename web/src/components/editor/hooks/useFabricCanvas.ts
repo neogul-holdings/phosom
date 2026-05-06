@@ -80,11 +80,13 @@ export function useFabricCanvas({
   const initCanvas = useCallback(() => {
     if (!canvasRef.current || !containerRef.current) return;
 
-    const isLandscape = deviceOrientation === "landscape";
-    const padding = isLandscape ? 30 : 20; // 패널 여백 축소
-    const headerHeight = isLandscape ? 0 : 64;
-    const footerHeight = isLandscape ? 0 : 120; // 하단 네비 높이 고려 (기존 320은 너무 큼)
-    const activeMenuWidth = isLandscape ? 420 : 0;
+    // 데스크톱 웹에서도 모바일 앱과 같은 UI를 유지하기 위해 레이아웃 변수들을 고정합니다.
+    // 기존에 가로 모드(landscape)일 때 0으로 설정되던 값들을 모바일 기준 값으로 고정하여 
+    // 웹에서도 하단 메뉴가 캔버스를 가리지 않도록 합니다.
+    const padding = 20; 
+    const headerHeight = 64; // 상단 헤더 높이
+    const footerHeight = 120; // 하단 네비게이션 높이 (웹에서도 항상 반영)
+    const activeMenuWidth = 0; // 사이드 메뉴 미사용
 
     const availableWidth = containerRef.current.clientWidth - activeMenuWidth - padding * 2;
     const availableHeight = window.innerHeight - headerHeight - footerHeight - padding * 2;
