@@ -35,6 +35,7 @@ export function usePagedInfiniteQuery<T>({
 
   return {
     items,
+    totalElements: query.data?.pages[0]?.totalElements,
     isLoading: query.isLoading,
     isError: query.isError,
     fetchNextPage: query.fetchNextPage,
