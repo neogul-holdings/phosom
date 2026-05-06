@@ -680,7 +680,7 @@ function StudioTourCoachmark({ show, onDismiss }: { show: boolean; onDismiss: ()
                         <div className="absolute -top-1.5 right-[60px] w-3 h-3 rotate-45 bg-white" />
                         <p className="relative text-sm font-bold text-raccoon-dark mb-1.5">내 제작소 관리</p>
                         <p className="relative text-xs text-gray-500 leading-relaxed mb-3">
-                            여기서 직접 만든 프레임과 스티커를
+                            여기서 직접 만든 프레임과 에셋을
                             <br />
                             편집하거나 삭제할 수 있어요.
                         </p>

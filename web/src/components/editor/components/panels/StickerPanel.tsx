@@ -27,7 +27,7 @@ export default function StickerPanel({
     <div className="space-y-4">
       <div className="flex justify-between items-center px-1">
         <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-          추천 스티커
+          추천 에셋
         </p>
         <div className="flex items-center gap-2">
           {selectedObject && (selectedObject as any).name === "sticker" && (
