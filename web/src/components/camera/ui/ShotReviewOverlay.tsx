@@ -108,7 +108,7 @@ export function ShotReviewOverlay({
                         slotRect.rx > 4 || slotRect.rx > slotRect.width / 4
                           ? "9999px"
                           : selectedFrameType.category === "none" ||
-                            selectedFrameType.category === "none"
+                            selectedFrameType.id?.includes("none")
                             ? "0"
                             : "4px",
                     }}
