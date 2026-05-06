@@ -99,7 +99,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
               activeTab === tab ? 'bg-[#1A1A1A] text-white shadow-md' : 'bg-gray-50 text-gray-400 hover:bg-gray-100',
             )}
           >
-            {tab === 'frames' ? '프레임' : '스티커'}
+            {tab === 'frames' ? '프레임' : '에셋'}
           </button>
         ))}
       </div>
