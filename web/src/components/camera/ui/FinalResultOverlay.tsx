@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FrameType } from "../types";
 import { RefObject } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth/useAuth";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { photosApi } from "@/lib/api/photos";
@@ -35,6 +36,7 @@ export function FinalResultOverlay({
   setIsSaved,
   onGoToMyPage,
 }: FinalResultOverlayProps) {
+  const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
   const [isSaving, setIsSaving] = useState(false);
   const [isServerSaved, setIsServerSaved] = useState(false);
@@ -100,6 +102,10 @@ export function FinalResultOverlay({
       });
 
       toast.success("내 사진첩에 소중하게 저장되었습니다! ✨");
+      
+      // 사진첩 캐시 무효화 (즉시 반영을 위해)
+      queryClient.invalidateQueries({ queryKey: ["users", "me", "photos"] });
+      
       setIsServerSaved(true);
       setIsSaved(true);
     } catch (error) {
