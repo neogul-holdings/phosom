@@ -54,6 +54,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
 
   const {
     items: frames,
+    totalElements: totalFrames,
     isLoading: isFramesLoading,
     isError: isFramesError,
     fetchNextPage: fetchNextFramesPage,
@@ -63,11 +64,11 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
     queryKey: [...FRAME_QUERY_KEY, { size: FRAME_PAGE_SIZE }],
     queryFn: ({ page, size }) => framesApi.getMyFrames({ page, size }),
     size: FRAME_PAGE_SIZE,
-    enabled: activeTab === 'frames',
   });
 
   const {
     items: assets,
+    totalElements: totalAssets,
     isLoading: isAssetsLoading,
     isError: isAssetsError,
     fetchNextPage: fetchNextAssetsPage,
@@ -77,7 +78,6 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
     queryKey: [...ASSET_QUERY_KEY, { size: ASSET_PAGE_SIZE }],
     queryFn: ({ page, size }) => assetsApi.getMyAssets({ page, size }),
     size: ASSET_PAGE_SIZE,
-    enabled: activeTab === 'stickers',
   });
 
   useInfiniteScrollSentinel({
@@ -128,18 +128,24 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
       </header>
 
       <div className="flex px-4 pt-4 gap-2 shrink-0">
-        {(['frames', 'stickers'] as Tab[]).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-1.5',
-              activeTab === tab ? 'bg-[#1A1A1A] text-white shadow-md' : 'bg-gray-50 text-gray-400 hover:bg-gray-100',
-            )}
-          >
-            {tab === 'frames' ? '프레임' : '에셋'}
-          </button>
-        ))}
+        {(['frames', 'stickers'] as Tab[]).map((tab) => {
+          const total = tab === 'frames' ? totalFrames : totalAssets;
+          return (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={cn(
+                'flex-1 py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-1.5',
+                activeTab === tab ? 'bg-[#1A1A1A] text-white shadow-md' : 'bg-gray-50 text-gray-400 hover:bg-gray-100',
+              )}
+            >
+              <span>{tab === 'frames' ? '프레임' : '에셋'}</span>
+              {total !== undefined && (
+                <span className="text-xs opacity-70">{total}개</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 mt-4 overflow-y-auto">
