@@ -424,7 +424,7 @@ export default function CameraView({
     if (showResult && resultCanvasRef.current && shots.length > 0 && selectedFrameType) {
       const canvas = resultCanvasRef.current;
       const drawResult = async () => {
-        const isLandscape = selectedFrameType.ratio > 1;
+        const isLandscape = selectedFrameType.ratio < 1;
         const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
         const totalW = canvasSize.width;
         const totalH = canvasSize.height;
@@ -626,7 +626,7 @@ export default function CameraView({
             containerType: "inline-size",
             aspectRatio: selectedFrameType?.canvasSize
               ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-              : (selectedFrameType?.ratio ? (isFrameLandscape ? `${selectedFrameType.ratio} / 1` : `1 / ${selectedFrameType.ratio}`) : "1 / 1.4"),
+              : (selectedFrameType?.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4"),
             width: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "90%" : "auto",
             height: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "auto" : "100%",
             maxWidth: isLandscapeUI ? "70vh" : "90vw",
