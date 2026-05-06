@@ -13,6 +13,8 @@ import { assetsApi } from "@/lib/api/assets";
 import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
 
+export type AssetVisibility = "public" | "private";
+
 interface AssetCreationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -43,7 +45,7 @@ export default function AssetCreationModal({
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState("public");
+  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility>("public");
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -375,7 +377,7 @@ export default function AssetCreationModal({
                     <div className="space-y-4">
                       <label className="text-sm font-bold text-gray-400 ml-1">공개 범위</label>
                       <div className="grid grid-cols-2 gap-2">
-                        {["public", "private"].map((id) => (
+                        {(["public", "private"] as AssetVisibility[]).map((id) => (
                           <button
                             key={id}
                             onClick={() => setStickerVisibility(id)}
