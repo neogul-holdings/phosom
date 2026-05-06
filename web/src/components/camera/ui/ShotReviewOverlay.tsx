@@ -12,6 +12,7 @@ interface ShotReviewOverlayProps {
   frameOverlay: string | null;
   confirmShot: () => void;
   retakeShot: () => void;
+  isNukkiMode?: boolean;
 }
 
 export function ShotReviewOverlay({
@@ -23,6 +24,7 @@ export function ShotReviewOverlay({
   frameOverlay,
   confirmShot,
   retakeShot,
+  isNukkiMode,
 }: ShotReviewOverlayProps) {
   if (!selectedFrameType || !pendingShot) return null;
 
@@ -105,8 +107,8 @@ export function ShotReviewOverlay({
                       borderRadius:
                         slotRect.rx > 4 || slotRect.rx > slotRect.width / 4
                           ? "9999px"
-                          : selectedFrameType.category === "polaroid" ||
-                            selectedFrameType.category === "none"
+                          : selectedFrameType.category === "none" ||
+                            selectedFrameType.id?.includes("none")
                             ? "0"
                             : "4px",
                     }}
@@ -133,7 +135,11 @@ export function ShotReviewOverlay({
               <img
                 src={frameOverlay}
                 alt="frame"
-                className="absolute inset-0 w-full h-full z-20 pointer-events-none"
+                className={`absolute inset-0 w-full h-full pointer-events-none ${
+                  isNukkiMode || selectedFrameType.category === "none" || selectedFrameType.id?.includes("none") 
+                    ? "z-0" 
+                    : "z-20"
+                }`}
               />
             )}
           </div>
