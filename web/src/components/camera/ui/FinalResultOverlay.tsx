@@ -6,6 +6,7 @@ import { FrameType } from "../types";
 import { RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth/useAuth";
+import { useAuthStore } from "@/store/auth";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { photosApi } from "@/lib/api/photos";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ export function FinalResultOverlay({
 }: FinalResultOverlayProps) {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
+  const setShowLoginModal = useAuthStore((s) => s.setShowLoginModal);
   const [isSaving, setIsSaving] = useState(false);
   const [isServerSaved, setIsServerSaved] = useState(false);
 
@@ -70,7 +72,12 @@ export function FinalResultOverlay({
     }
 
     if (!isAuthenticated) {
-      toast.error("사진을 저장하려면 로그인이 필요해요! 😊");
+      toast.error("사진을 저장하려면 로그인이 필요해요! 😊", {
+        action: {
+          label: "로그인하기",
+          onClick: () => setShowLoginModal(true),
+        },
+      });
       return;
     }
 

@@ -36,6 +36,8 @@ export default function App() {
   const setWelcomeBannerPending = useAuthStore(
       (s) => s.setWelcomeBannerPending,
   );
+  const showLoginModal = useAuthStore((s) => s.showLoginModal);
+  const setShowLoginModal = useAuthStore((s) => s.setShowLoginModal);
 
   const [currentView, setCurrentView] = useState<View>('landing');
   const isHydrated = React.useRef(false);
@@ -58,7 +60,6 @@ export default function App() {
     }
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
-  const [showLoginModal, setShowLoginModal] = useState(false);
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
