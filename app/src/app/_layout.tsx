@@ -10,7 +10,7 @@ import { PermissionConsent, usePermissionConsent } from '@/components/Permission
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
-import { OnlineStatus, prefetchBookmarkedServerFrames, probeOnline } from '@/online';
+import { probeOnline } from '@/online';
 
 export default function RootLayout() {
   const consent = usePermissionConsent();
@@ -25,23 +25,12 @@ export default function RootLayout() {
     // back to the foreground — that's when network conditions are most
     // likely to have changed. Failures are silent; the controller logs
     // its own state transitions.
-    probeOnline().then(() => {
-      if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
-    });
+    probeOnline();
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        probeOnline().then(() => {
-          if (!OnlineStatus.isOffline()) prefetchBookmarkedServerFrames();
-        });
-      }
-    });
-    // Also try when we transition online from offline mid-session.
-    const onlineSub = OnlineStatus.subscribe((s) => {
-      if (s === 'online') prefetchBookmarkedServerFrames();
+      if (state === 'active') probeOnline();
     });
     return () => {
       appStateSub.remove();
-      onlineSub();
     };
   }, []);
   return (

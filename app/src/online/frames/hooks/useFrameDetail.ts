@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
@@ -6,8 +6,11 @@ import { loadPreset, type LoadedPreset } from '@/lib/preset';
 
 import { useOnlineStatus } from '../../status/useOnlineStatus';
 import { useCurrentUser } from '../../auth/session';
-import { getFrame, type Frame } from '../api';
-import { hasCachedServerPreset, resolveServerPresetUri } from '../presetDownload';
+import { getFrame, recordDownload, type Frame } from '../api';
+import {
+  getCachedServerPresetUri,
+  resolveServerPresetUri,
+} from '../presetDownload';
 
 type Args = { presetId?: string; presetPath?: string };
 
@@ -20,6 +23,22 @@ export type FrameDetailData = {
   bookmarked: boolean;
   setBookmarked: (v: boolean) => void;
   isServerFrame: boolean;
+  /**
+   * True when the preset bytes for this frame are available locally —
+   * always true for bundled and on-disk user presets, and true for
+   * server frames once their preset zip has been downloaded into the
+   * cache. Drives the download badge + the gating of preset-dependent
+   * actions on the detail screen.
+   */
+  isDownloaded: boolean;
+  /** True while {@link download} is mid-flight. */
+  downloading: boolean;
+  /**
+   * Force a download of the server preset bytes for the current frame.
+   * Resolves once the file is on disk and {@link loaded} is populated.
+   * Noop for bundled / local frames (already on disk) and when offline.
+   */
+  download: () => Promise<void>;
 };
 
 export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData {
@@ -28,6 +47,7 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
   const [error, setError] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const user = useCurrentUser();
   const userId = user?.id ?? null;
   const online = useOnlineStatus();
@@ -63,6 +83,11 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
     isBookmarked(target).then(setBookmarked);
   }, [presetId, presetPath]);
 
+  // Resolve preset bytes WITHOUT triggering a server download. Bundled
+  // presets unpack from the app bundle, on-disk user presets load from
+  // their saved path, and server presets load only when the zip is
+  // already in the cache — otherwise we leave `loaded` null and let the
+  // user request a download explicitly via the action button.
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -73,16 +98,11 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
         } else if (presetId) {
           if (hasBundledPresetById(presetId)) {
             path = await resolveBundledPresetUri(presetId);
-          } else if (online || hasCachedServerPreset(presetId)) {
-            // Offline + uncached server frames can't be loaded — surface a
-            // user-readable error instead of letting the network call
-            // throw a generic message from deep inside fetch().
-            path = await resolveServerPresetUri(presetId);
           } else {
-            if (!cancelled) {
-              setError('오프라인이라 이 프레임을 불러올 수 없어요. 연결되면 다시 열어주세요.');
-            }
-            return;
+            // Server frame — only load if we already have the bytes on
+            // disk. The download button is what fetches the rest; this
+            // effect must remain side-effect-free over the network.
+            path = getCachedServerPresetUri(presetId);
           }
         }
         if (!path) return;
@@ -98,12 +118,41 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
     return () => {
       cancelled = true;
     };
-  }, [presetPath, presetId, online]);
+  }, [presetPath, presetId]);
 
   const setServerFrame: FrameDetailData['setServerFrame'] = (f) => {
     if (typeof f === 'function') setServerFrameState(f as any);
     else setServerFrameState(f);
   };
+
+  const download = useCallback(async () => {
+    if (!presetId || !isServerFrame) return;
+    if (resolvedPath) return; // already on disk
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const path = await resolveServerPresetUri(presetId);
+      const result = await loadPreset(path);
+      setResolvedPath(path);
+      setLoaded(result);
+      // resolveServerPresetUri increments the server-side counter on a
+      // cache miss; refresh the local stats so the chips update without
+      // waiting for a re-fetch of the metadata.
+      try {
+        const fresh = await getFrame(presetId);
+        setServerFrameState(fresh);
+      } catch (err) {
+        console.warn('useFrameDetail: stats refresh after download failed', err);
+      }
+    } catch (e: any) {
+      setError(e?.message ?? '다운로드 실패');
+      throw e;
+    } finally {
+      setDownloading(false);
+    }
+  }, [presetId, isServerFrame, resolvedPath, downloading]);
+
+  const isDownloaded = !!resolvedPath;
 
   return {
     loaded,
@@ -114,5 +163,8 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
     bookmarked,
     setBookmarked,
     isServerFrame,
+    isDownloaded,
+    downloading,
+    download,
   };
 }

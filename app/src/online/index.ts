@@ -60,12 +60,11 @@ export {
 export { uploadFrame, type UploadFrameInput } from './frames/upload';
 
 export {
+  getCachedServerPresetUri,
   hasCachedServerPreset,
   invalidateCachedPreset,
   resolveServerPresetUri,
 } from './frames/presetDownload';
-
-export { prefetchBookmarkedServerFrames } from './frames/prefetch';
 
 export { toFrameDetail, toFrameSummary } from './frames/adapters';
 
