@@ -332,7 +332,7 @@ export default function EditorView({
             { id: "image", label: "이미지", icon: <ImageIcon size={deviceOrientation === "landscape" ? 26 : 22} /> },
             { id: "camera", label: "슬롯", icon: <Square size={deviceOrientation === "landscape" ? 26 : 22} /> },
             { id: "text", label: "텍스트", icon: <Type size={deviceOrientation === "landscape" ? 26 : 22} /> },
-            { id: "sticker", label: "스티커", icon: <Sticker size={deviceOrientation === "landscape" ? 26 : 22} /> },
+            { id: "sticker", label: "에셋", icon: <Sticker size={deviceOrientation === "landscape" ? 26 : 22} /> },
             { id: "draw", label: "그리기", icon: <Pencil size={deviceOrientation === "landscape" ? 26 : 22} /> },
             { id: "background", label: "배경", icon: <Plus className="rotate-45" size={deviceOrientation === "landscape" ? 26 : 22} /> },
           ].map((tab) => (

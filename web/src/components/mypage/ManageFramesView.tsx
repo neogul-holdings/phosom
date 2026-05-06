@@ -22,6 +22,7 @@ import { assetsApi } from '@/lib/api/assets';
 import { getErrorMessage } from '@/lib/api/errorMessages';
 import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
 import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
+import { TERMS } from '@/lib/constants/terms';
 import {
   ASSET_CATEGORIES,
   FRAME_CATEGORIES,
@@ -110,7 +111,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
     mutationFn: (id: number) => assetsApi.remove(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
-      toast.success('스티커가 삭제되었어요');
+      toast.success(TERMS.ASSET.DELETED);
       setDeletingAsset(null);
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -171,7 +172,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
             <ItemGrid
               isLoading={isAssetsLoading}
               isError={isAssetsError}
-              emptyMessage="제작한 스티커가 없습니다."
+              emptyMessage={TERMS.ASSET.EMPTY}
               items={assets}
               renderCard={(asset) => (
                 <AssetCard
@@ -380,7 +381,7 @@ const FRAME_VISIBILITY_HINT: Record<PublicStatus, string> = {
 };
 
 const ASSET_VISIBILITY_HINT: Record<Exclude<PublicStatus, 'LINK_ONLY'>, string> = {
-  PUBLIC: '스티커 선택 시 누구나 사용할 수 있습니다.',
+  PUBLIC: '에셋 선택 시 누구나 사용할 수 있습니다.',
   PRIVATE: '나만 볼 수 있고 사용할 수 있습니다.',
 };
 
@@ -499,7 +500,7 @@ function AssetEditModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ASSET_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ['asset', 'detail', asset?.id] });
-      toast.success('스티커가 수정되었어요');
+      toast.success(TERMS.ASSET.UPDATED);
       onClose();
     },
     onError: (err) => toast.error(getErrorMessage(err)),
@@ -511,11 +512,11 @@ function AssetEditModal({
       isLoadingDetail={detailQuery.isPending}
       isErrorDetail={detailQuery.isError}
       isSaving={updateMutation.isPending}
-      title="스티커 수정"
+      title={TERMS.ASSET.EDIT}
       onClose={onClose}
       onSave={() => asset && updateMutation.mutate(asset.id)}
     >
-      <NameField label="스티커 이름" value={title} onChange={setTitle} />
+      <NameField label={TERMS.ASSET.TITLE} value={title} onChange={setTitle} />
       <DescriptionField value={description} onChange={setDescription} />
       <CategoryChipField
         categories={ASSET_CATEGORIES}
@@ -772,7 +773,7 @@ function DeleteConfirmDialog({
             className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10"
           >
             <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">
-              {target.kind === 'frame' ? '프레임' : '스티커'} 삭제
+              {target.kind === 'frame' ? '프레임' : '에셋'} 삭제
             </h3>
             <p className="text-sm text-gray-500 mb-6">
               정말 삭제하시겠습니까?
