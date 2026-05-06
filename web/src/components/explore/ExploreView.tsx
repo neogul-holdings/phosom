@@ -8,6 +8,7 @@ import { FrameCard } from '../home/HomeView';
 import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import { exploreStorage } from '@/utils/storage/exploreStorage';
 
 export interface ExploreViewProps {
   initialCategory?: string | null;
@@ -85,33 +86,28 @@ export default function ExploreView({
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('explore_state');
-      if (saved) {
-        try {
-          const state = JSON.parse(saved);
-          if (state.tab) setActiveMainTab(state.tab);
-          if (state.filter) setActiveFilter(state.filter);
-          if (state.query !== undefined) setSearchQuery(state.query);
-          if (state.frames) setFrames(state.frames);
-          if (state.assets) setAssets(state.assets);
-          if (state.frameHasMore !== undefined) setFrameHasMore(state.frameHasMore);
-          if (state.assetHasMore !== undefined) setAssetHasMore(state.assetHasMore);
+      const state = exploreStorage.load();
+      if (state) {
+        if (state.tab) setActiveMainTab(state.tab);
+        if (state.filter) setActiveFilter(state.filter);
+        if (state.query !== undefined) setSearchQuery(state.query);
+        if (state.frames) setFrames(state.frames);
+        if (state.assets) setAssets(state.assets);
+        if (state.frameHasMore !== undefined) setFrameHasMore(state.frameHasMore);
+        if (state.assetHasMore !== undefined) setAssetHasMore(state.assetHasMore);
 
-          // 복구된 상태를 기록에 동기화하여 중복 호출 방지
-          lastFetchedFramePage.current = state.framePage ?? 0;
-          lastFetchedAssetPage.current = state.assetPage ?? 0;
-          lastFetchedFilter.current = state.filter ?? '전체';
-          lastFetchedQuery.current = state.query ?? '';
-        } catch (e) {
-          console.error('Failed to parse explore state', e);
-        }
+        // 복구된 상태를 기록에 동기화하여 중복 호출 방지
+        lastFetchedFramePage.current = state.framePage ?? 0;
+        lastFetchedAssetPage.current = state.assetPage ?? 0;
+        lastFetchedFilter.current = state.filter ?? '전체';
+        lastFetchedQuery.current = state.query ?? '';
       }
 
-      const savedScroll = sessionStorage.getItem('explore_scroll');
-      if (savedScroll && contentScrollRef.current) {
+      const savedScroll = exploreStorage.loadScroll();
+      if (savedScroll > 0 && contentScrollRef.current) {
         setTimeout(() => {
           if (contentScrollRef.current) {
-            contentScrollRef.current.scrollTop = parseInt(savedScroll, 10);
+            contentScrollRef.current.scrollTop = savedScroll;
           }
         }, 50);
       }
@@ -123,34 +119,17 @@ export default function ExploreView({
   React.useEffect(() => {
     if (isHydrated.current) {
       const handler = setTimeout(() => {
-        try {
-          const stateToSave = {
-            tab: activeMainTab,
-            filter: activeFilter,
-            query: searchQuery,
-            frames: frames.slice(0, 100), // 최근 100개만 유지 (용량 폭발 방지)
-            assets: assets.slice(0, 100),
-            framePage: Math.min(framePage, 4), // 100개 기준 (20개씩 5페이지)
-            assetPage: Math.min(assetPage, 4),
-            frameHasMore,
-            assetHasMore
-          };
-          sessionStorage.setItem('explore_state', JSON.stringify(stateToSave));
-        } catch (e) {
-          console.warn('sessionStorage quota exceeded. Clearing old state.', e);
-          sessionStorage.removeItem('explore_state');
-
-          // 아주 최소한의 메타데이터만 다시 저장 시도
-          try {
-            sessionStorage.setItem('explore_state', JSON.stringify({
-              tab: activeMainTab,
-              filter: activeFilter,
-              query: searchQuery
-            }));
-          } catch (e2) {
-            // 시크릿 모드 등 저장 불가 환경
-          }
-        }
+        exploreStorage.save({
+          tab: activeMainTab,
+          filter: activeFilter,
+          query: searchQuery,
+          frames: frames.slice(0, 100), // 최근 100개만 유지 (용량 폭발 방지)
+          assets: assets.slice(0, 100),
+          framePage: Math.min(framePage, 4), // 100개 기준 (20개씩 5페이지)
+          assetPage: Math.min(assetPage, 4),
+          frameHasMore,
+          assetHasMore
+        });
       }, 800);
 
       return () => clearTimeout(handler);
@@ -467,7 +446,7 @@ export default function ExploreView({
 
         <ScrollArea
           ref={contentScrollRef}
-          onScroll={(e) => sessionStorage.setItem('explore_scroll', e.currentTarget.scrollTop.toString())}
+          onScroll={(e) => exploreStorage.saveScroll(e.currentTarget.scrollTop)}
           className="flex-1 px-6 pb-24"
         >
           {activeMainTab === 'assets' ? (

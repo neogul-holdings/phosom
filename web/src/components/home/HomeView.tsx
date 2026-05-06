@@ -4,6 +4,7 @@ import { fetchApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Heart, Sparkle, Sparkles } from 'lucide-react';
 import { AppHeader } from '../common/AppHeader';
+import { exploreStorage } from '@/utils/storage/exploreStorage';
 
 // =============================================
 // 데이터 모델
@@ -149,7 +150,7 @@ export default function HomeView({
             <motion.div
               className="flex flex-col items-center cursor-pointer"
               onClick={() => {
-                sessionStorage.removeItem('explore_state');
+                exploreStorage.clear();
                 onExplore('전체');
               }}
               whileTap={{ scale: 0.95 }}
@@ -231,7 +232,7 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
       onClick={() => {
         if (item.linkUrl) window.location.href = item.linkUrl;
         else {
-          sessionStorage.removeItem('explore_state');
+          exploreStorage.clear();
           onClick();
         }
       }}

@@ -11,6 +11,7 @@ import type { ApiResponse } from "@/lib/api/types";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { assetsApi } from "@/lib/api/assets";
 import { resizeAssetImageShortEdge } from "@/lib/image/compress";
+import { exploreStorage } from "@/utils/storage/exploreStorage";
 
 interface AssetCreationModalProps {
   isOpen: boolean;
@@ -191,13 +192,8 @@ export default function AssetCreationModal({
 
       toast.success("에셋이 안전하게 보관되었습니다!", { id: "asset-upload" });
       
-      // 탐색 화면 및 관련 캐시 삭제 (최신 데이터 반영을 위해)
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("explore_state");
-        sessionStorage.removeItem("explore_scroll");
-        // 에셋 탭으로 바로 가도록 힌트 저장
-        sessionStorage.setItem("explore_state", JSON.stringify({ tab: "assets", filter: "전체" }));
-      }
+      // 탐색 화면 및 관련 캐시 초기화 및 에셋 탭 힌트 설정
+      exploreStorage.setTabHint("assets", "전체");
       
       // 6. 성공 후 처리
       onStickerCreated(processedImage);
