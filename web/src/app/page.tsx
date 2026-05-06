@@ -24,6 +24,7 @@ import { HomeIcon, EditorIcon, CameraIcon, UserIcon, SearchIcon } from '@/compon
 import { framesApi } from '@/lib/api/frames';
 import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
+import { parseFrameType } from '@/utils/frameUtils';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
@@ -135,16 +136,7 @@ export default function App() {
                 id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
                 backgroundColor: '#FFFFFF',
-                type: {
-                  id: 'polaroid-standard',
-                  name: frame.title || frame.name || '프레임',
-                  ratio: 1.2,
-                  slots: 1,
-                  paddingX: 0.08,
-                  paddingY: 0.08,
-                  footer: 0.22,
-                  category: 'polaroid'
-                }
+                type: parseFrameType(frame),
               });
               setCurrentView('camera');
               // Clean up the URL after consumption
@@ -154,6 +146,8 @@ export default function App() {
       }
     }
   }, []);
+
+
 
   const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
@@ -304,22 +298,26 @@ export default function App() {
               syncLikedFrames={syncLikedFrames}
               syncLikedAssets={syncLikedAssets}
               onUseFrame={(frame) => {
-                setSavedFrame({
-                  id: frame.id || frame.frameId || null,
-                  url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                  backgroundColor: '#FFFFFF',
-                  type: {
-                    id: 'polaroid-standard',
-                    name: frame.name,
-                    ratio: 1.2,
-                    slots: 1,
-                    paddingX: 0.08,
-                    paddingY: 0.08,
-                    footer: 0.22,
-                    category: 'polaroid'
-                  }
-                });
-                setCurrentView('camera');
+                framesApi.getByShareId(frame.shareId)
+                  .then((detail) => {
+                    setSavedFrame({
+                      id: detail.id,
+                      url: detail.imageUrl,
+                      backgroundColor: '#FFFFFF',
+                      type: parseFrameType(detail),
+                    });
+                    setCurrentView('camera');
+                  })
+                  .catch(() => {
+                    // 상세 조회 실패 시 기본값으로 폴백
+                    setSavedFrame({
+                      id: frame.id || null,
+                      url: frame.imageUrl || null,
+                      backgroundColor: '#FFFFFF',
+                      type: parseFrameType(frame),
+                    });
+                    setCurrentView('camera');
+                  });
               }}
           />
       );
@@ -352,22 +350,26 @@ export default function App() {
       case 'mypage': return (
           <MyPageView
               onUseFrame={(frame) => {
-                setSavedFrame({
-                  id: frame.id || frame.frameId || null,
-                  url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                  backgroundColor: '#FFFFFF',
-                  type: {
-                    id: 'polaroid-standard',
-                    name: frame.name,
-                    ratio: 1.2,
-                    slots: 1,
-                    paddingX: 0.08,
-                    paddingY: 0.08,
-                    footer: 0.22,
-                    category: 'polaroid'
-                  }
-                });
-                setCurrentView('camera');
+                framesApi.getByShareId(frame.shareId)
+                  .then((detail) => {
+                    setSavedFrame({
+                      id: detail.id,
+                      url: detail.imageUrl,
+                      backgroundColor: '#FFFFFF',
+                      type: parseFrameType(detail),
+                    });
+                    setCurrentView('camera');
+                  })
+                  .catch(() => {
+                    // 상세 조회 실패 시 기본값으로 폴백
+                    setSavedFrame({
+                      id: frame.id || null,
+                      url: frame.imageUrl || null,
+                      backgroundColor: '#FFFFFF',
+                      type: parseFrameType(frame),
+                    });
+                    setCurrentView('camera');
+                  });
               }}
               onManageFrames={() => setCurrentView('manage-frames')}
               onLogout={async () => {

@@ -215,7 +215,13 @@ export default function EditorView({
       await uploadToPresignedUrl(presignedUrl, file);
 
       // 3. 최종 프레임 등록 API 호출 (recipeJson 포함)
-      const recipeJson = JSON.stringify(fabricCanvas.toJSON());
+      // Fabric.js에서 name은 기본 직렬화 대상이 아니므로 명시적으로 포함해야 한다.
+      // toJSON()은 인수를 받지 않으므로 toObject()를 사용.
+      // 캔버스 크기도 함께 저장 → 프레임 불러올 때 슬롯 좌표 복원에 사용
+      const canvasJson = fabricCanvas.toObject(["name", "rx", "ry", "selectable"]) as any;
+      canvasJson._canvasWidth = fabricCanvas.width;
+      canvasJson._canvasHeight = fabricCanvas.height;
+      const recipeJson = JSON.stringify(canvasJson);
       
       const response = await framesApi.create({
         title: frameName || "이름 없는 프레임",
@@ -236,7 +242,13 @@ export default function EditorView({
       // URL 파라미터 업데이트 (새로고침 없이 주소만 변경)
       window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
       
-      const slotsData = slots.map((o: any) => ({
+      // top → left 기준 정렬: 위→아래, 왼→오른쪽 순서(읽기 순서) 보장
+      const sortedSlots = [...slots].sort((a: any, b: any) => {
+        const topDiff = (a.top ?? 0) - (b.top ?? 0);
+        return Math.abs(topDiff) > 5 ? topDiff : (a.left ?? 0) - (b.left ?? 0);
+      });
+
+      const slotsData = sortedSlots.map((o: any) => ({
         left: o.left,
         top: o.top,
         width: o.width! * o.scaleX!,
