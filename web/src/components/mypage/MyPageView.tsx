@@ -452,7 +452,10 @@ export default function MyPageView({
                                             <img
                                                 src={item.image}
                                                 alt="content"
-                                                className="w-full h-full object-cover transition-transform duration-500"
+                                                className={cn(
+                                                    'w-full h-full transition-transform duration-500',
+                                                    item.isPhoto ? 'object-contain' : 'object-cover',
+                                                )}
                                                 referrerPolicy="no-referrer"
                                             />
                                         )}
