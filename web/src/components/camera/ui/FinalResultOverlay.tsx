@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/auth/useAuth";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { photosApi } from "@/lib/api/photos";
 import { toast } from "sonner";
-import { Download, CloudUpload, RotateCcw, Home, RefreshCw } from "lucide-react";
+import { Download, CloudUpload, ChevronLeft, RefreshCw } from "lucide-react";
 
 interface FinalResultOverlayProps {
   showResult: boolean;
@@ -20,6 +20,7 @@ interface FinalResultOverlayProps {
   onBack: () => void;
   resetCapture: () => void;
   setIsSaved: (saved: boolean) => void;
+  onGoToMyPage: () => void;
 }
 
 export function FinalResultOverlay({
@@ -32,6 +33,7 @@ export function FinalResultOverlay({
   onBack,
   resetCapture,
   setIsSaved,
+  onGoToMyPage,
 }: FinalResultOverlayProps) {
   const { isAuthenticated } = useAuth();
   const [isSaving, setIsSaving] = useState(false);
@@ -60,6 +62,11 @@ export function FinalResultOverlay({
   };
 
   const handleSaveToServer = async () => {
+    if (isServerSaved) {
+      onGoToMyPage();
+      return;
+    }
+
     if (!isAuthenticated) {
       toast.error("사진을 저장하려면 로그인이 필요해요! 😊");
       return;
@@ -76,21 +83,17 @@ export function FinalResultOverlay({
     try {
       setIsSaving(true);
       
-      // 1. Canvas to Blob
       const blob = await new Promise<Blob | null>((resolve) => 
         canvas.toBlob((b) => resolve(b), "image/png", 0.9)
       );
 
       if (!blob) throw new Error("이미지 생성에 실패했습니다.");
 
-      // 2. Get Presigned URL
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("PHOTOS", "image/png");
 
-      // 3. Upload to S3
       const file = new File([blob], "photo.png", { type: "image/png" });
       await uploadToPresignedUrl(presignedUrl, file);
 
-      // 4. Create Photo record in DB
       await photosApi.createPhoto({
         frameId: frameData.id,
         imageUrl: fileUrl
@@ -113,21 +116,32 @@ export function FinalResultOverlay({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/95 z-[100] flex flex-col items-center justify-center p-6 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/95 z-[100] flex flex-col items-center p-6 backdrop-blur-xl"
       >
+        {/* Top Navigation Bar */}
+        <div className="w-full flex items-center justify-between mt-2 mb-4 shrink-0">
+          <button
+            onClick={onBack}
+            className="p-2 -ml-2 text-white/70 hover:text-white transition-colors active:scale-90"
+          >
+            <ChevronLeft size={32} />
+          </button>
+          <div className="w-8" /> {/* Placeholder for balance */}
+        </div>
+
         <div className="flex-1 w-full flex flex-col items-center justify-center min-h-0">
           <motion.h2 
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="text-white text-2xl font-black mb-6 font-jua tracking-widest shrink-0 text-transparent bg-clip-text bg-gradient-to-r from-white to-white/60"
+            className="text-white text-2xl font-black mb-8 font-jua tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
           >
             인생네컷 완성! ✨
           </motion.h2>
           
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
+            initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="bg-white p-2.5 rounded-[2.5rem] shadow-[0_40px_100px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center overflow-hidden border border-white/20"
+            className="bg-[#1A1A1A] p-2 rounded-[2.5rem] shadow-[0_50px_100px_rgba(0,0,0,0.8)] transition-all flex items-center justify-center overflow-hidden border border-white/10"
             style={{
               aspectRatio: (() => {
                 if (selectedFrameType?.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
@@ -148,53 +162,44 @@ export function FinalResultOverlay({
                 return r > screenR ? "auto" : "100%";
               })(),
               maxWidth: "90vw",
-              maxHeight: "65vh",
+              maxHeight: "60vh",
             }}
           >
             <canvas
               ref={resultCanvasRef}
-              className="rounded-[1.8rem] shadow-inner bg-gray-50 object-contain w-full h-full"
+              className="rounded-[1.8rem] shadow-inner bg-[#121212] object-contain w-full h-full"
             />
           </motion.div>
         </div>
 
-        <div className="w-full flex flex-col gap-3 mt-10 pb-8">
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              onClick={() => isSaved ? onBack() : resetCapture()}
-              variant="outline"
-              className="bg-white/5 text-white border-white/10 hover:bg-white/10 rounded-[1.5rem] py-8 font-black text-lg transition-all active:scale-95 flex gap-2"
-            >
-              {isSaved ? <Home size={22} /> : <RotateCcw size={22} />}
-              {isSaved ? "홈으로" : "다시 찍기"}
-            </Button>
-            
-            <Button
-              onClick={handleDownload}
-              variant="outline"
-              className="bg-white/5 text-white border-white/10 hover:bg-white/10 rounded-[1.5rem] py-8 font-black text-lg transition-all active:scale-95 flex gap-2"
-            >
-              <Download size={22} />
-              기기에 저장
-            </Button>
-          </div>
-
+        <div className="w-full flex flex-col gap-4 mt-10 pb-8">
           <Button
             onClick={handleSaveToServer}
-            disabled={isSaving || isServerSaved}
+            disabled={isSaving}
             className={cn(
-              "w-full rounded-[1.5rem] py-9 font-black text-xl shadow-2xl transition-all active:scale-[0.98] flex gap-3",
+              "w-full rounded-[2rem] py-10 font-black text-xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] transition-all active:scale-[0.98] flex items-center justify-center gap-3",
               isServerSaved 
-                ? "bg-green-500 text-white cursor-default" 
-                : "cotton-gradient text-raccoon-dark hover:brightness-110"
+                ? "bg-emerald-600 text-white hover:brightness-110" 
+                : "cotton-gradient text-raccoon-dark hover:brightness-105 active:brightness-90"
             )}
           >
             {isSaving ? (
               <RefreshCw className="animate-spin" size={24} />
+            ) : isServerSaved ? (
+              null
             ) : (
               <CloudUpload size={24} />
             )}
-            {isSaving ? "저장 중..." : isServerSaved ? "사진첩 저장 완료!" : "내 사진첩에 저장하기"}
+            {isSaving ? "저장 중..." : isServerSaved ? "✨ 사진첩으로 이동하기" : "내 사진첩에 저장하기"}
+          </Button>
+
+          <Button
+            onClick={handleDownload}
+            variant="ghost"
+            className="w-full text-white/50 hover:text-white hover:bg-white/5 rounded-[1.5rem] py-6 font-bold text-base transition-all active:scale-95 flex items-center justify-center gap-2"
+          >
+            <Download size={18} className="opacity-50" />
+            기기에 저장
           </Button>
         </div>
       </motion.div>

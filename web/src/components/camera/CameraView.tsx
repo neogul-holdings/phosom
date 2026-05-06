@@ -24,22 +24,27 @@ import { FinalResultOverlay } from "./ui/FinalResultOverlay";
 import { NukkiPreview } from "./ui/NukkiPreview";
 import { SlotVideo } from "./ui/SlotVideo";
 
-export default function CameraView({
-  onBack,
-  onComplete,
-  frameData,
-}: {
-  onBack: () => void;
-  onComplete?: (shots: string[]) => void;
-  frameData: {
+interface CameraViewProps {
+  frameData?: {
     id: number | null;
     url: string;
     type: any;
     backgroundColor?: string;
     backgroundImage?: string;
   } | null;
-}) {
+  onComplete?: (shots: string[]) => void;
+  onBack: () => void;
+  onGoToMyPage: () => void;
+}
+
+export default function CameraView({
+  frameData: initialFrameData,
+  onComplete,
+  onBack,
+  onGoToMyPage,
+}: CameraViewProps) {
   // 상태 관리
+  const [frameData, setFrameData] = useState(initialFrameData ?? null);
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
   const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
@@ -726,6 +731,7 @@ export default function CameraView({
         setIsSaved={setIsSaved}
         onBack={onBack}
         resetCapture={resetCapture}
+        onGoToMyPage={onGoToMyPage}
       />
 
       {/* 카메라 에러 메시지 */}
