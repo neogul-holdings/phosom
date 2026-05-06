@@ -13,6 +13,8 @@ import { assetsApi } from "@/lib/api/assets";
 import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
 
+export type AssetVisibility = "public" | "private";
+
 interface AssetCreationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -43,7 +45,7 @@ export default function AssetCreationModal({
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState("public");
+  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility>("public");
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -143,7 +145,7 @@ export default function AssetCreationModal({
     if (!processedImage) return;
 
     // 1. 유효성 검사
-    const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : stickerVisibility === "link" ? "LINK_ONLY" : "PRIVATE";
+    const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : "PRIVATE";
     
     if (mappedStatus === "PUBLIC" && !stickerName.trim()) {
       toast.error("전체 공개 시 에셋 제목은 필수입니다.");
@@ -374,8 +376,8 @@ export default function AssetCreationModal({
                     </div>
                     <div className="space-y-4">
                       <label className="text-sm font-bold text-gray-400 ml-1">공개 범위</label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {["public", "link", "private"].map((id) => (
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["public", "private"] as AssetVisibility[]).map((id) => (
                           <button
                             key={id}
                             onClick={() => setStickerVisibility(id)}
@@ -383,7 +385,7 @@ export default function AssetCreationModal({
                               "py-4 rounded-2xl text-sm font-bold transition-all border-2 shadow-sm",
                               stickerVisibility === id ? "bg-cotton-pink/10 border-cotton-pink text-cotton-pink" : "bg-white border-transparent text-gray-400 hover:border-gray-100"
                             )}
-                          >{id === "public" ? "전체 공개" : id === "link" ? "링크 공개" : "비공개"}</button>
+                          >{id === "public" ? "전체 공개" : "비공개"}</button>
                         ))}
                       </div>
                     </div>
