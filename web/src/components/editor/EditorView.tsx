@@ -347,7 +347,18 @@ export default function EditorView({
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} />
-      <AssetCreationModal isOpen={showBgRemovalModal} onClose={() => setShowBgRemovalModal(false)} initialAction={initialAction} onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} onAddStickerToCanvas={addSticker} />
+      <AssetCreationModal 
+        isOpen={showBgRemovalModal} 
+        onClose={() => {
+          setShowBgRemovalModal(false);
+          if (initialAction === "sticker-upload") {
+            onBack();
+          }
+        }} 
+        initialAction={initialAction} 
+        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} 
+        onAddStickerToCanvas={addSticker} 
+      />
       <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
     </div>
   );

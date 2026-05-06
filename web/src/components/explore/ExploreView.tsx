@@ -89,6 +89,8 @@ export default function ExploreView({
       if (saved) {
         try {
           const state = JSON.parse(saved);
+          if (state.tab) setActiveMainTab(state.tab);
+          if (state.filter) setActiveFilter(state.filter);
           if (state.query !== undefined) setSearchQuery(state.query);
           if (state.frames) setFrames(state.frames);
           if (state.assets) setAssets(state.assets);
