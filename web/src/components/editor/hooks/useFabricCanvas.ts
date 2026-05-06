@@ -1,10 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { 
-  Canvas, 
-  Rect, 
-  IText, 
-  Object as FabricObject, 
-  Control, 
+import {
+  Canvas,
+  Rect,
+  IText,
+  FabricText,
+  Group,
+  Object as FabricObject,
+  Control,
   controlsUtils,
   PencilBrush,
   FabricImage
@@ -77,6 +79,45 @@ export function useFabricCanvas({
     FabricObject.prototype.controls = controls;
   }, [saveToHistory]);
 
+  const createSlotGroup = (
+    left: number, top: number,
+    width: number, height: number,
+    name: string
+  ): Group => {
+    const rect = new Rect({
+      width, height,
+      fill: "rgba(0, 0, 0, 0.05)",
+      rx: 4, ry: 4,
+      originX: "center", originY: "center",
+      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+    });
+
+    const icon = new FabricText("📷", {
+      fontSize: Math.min(width, height) * 0.25,
+      originX: "center", originY: "center",
+      top: -Math.min(width, height) * 0.07,
+      selectable: false, evented: false,
+    });
+
+    const label = new FabricText("사진 슬롯", {
+      fontSize: Math.min(width, height) * 0.1,
+      fill: "rgba(0,0,0,0.35)",
+      originX: "center", originY: "center",
+      top: Math.min(width, height) * 0.17,
+      selectable: false, evented: false,
+      fontFamily: "Pretendard",
+    });
+
+    const group = new Group([rect, icon, label], {
+      left, top,
+      originX: "center", originY: "center",
+      selectable: true,
+    });
+
+    (group as any).name = name;  // ← 생성 후 별도 할당
+    return group;
+  };
+
   const initCanvas = useCallback(() => {
     if (!canvasRef.current || !containerRef.current) return;
 
@@ -90,9 +131,9 @@ export function useFabricCanvas({
     const availableHeight = window.innerHeight - headerHeight - footerHeight - padding * 2;
 
     const ratio = frameType.ratio;
-    
+
     // 화면 너비의 90%를 목표로 하되 가용 너비를 넘지 않음
-    let displayWidth = availableWidth * 0.95; 
+    let displayWidth = availableWidth * 0.95;
     let displayHeight = displayWidth * ratio;
 
     // 만약 계산된 높이가 가용 높이를 초과하면 높이에 맞춤
@@ -130,55 +171,35 @@ export function useFabricCanvas({
       for (let i = 0; i < slotsCount; i++) {
         const col = i % cols;
         const row = Math.floor(i / cols);
-        const slot = new Rect({
-          left: displayWidth * px + col * (gridSlotWidth + displayWidth * gap) + gridSlotWidth / 2,
-          top: displayHeight * py + row * (gridSlotHeight + displayHeight * gap) + gridSlotHeight / 2,
-          width: gridSlotWidth,
-          height: gridSlotHeight,
-          fill: "rgba(0, 0, 0, 0.05)",
-          selectable: true,
-          name: `slot-${i}`,
-          rx: 4, ry: 4, originX: "center", originY: "center",
-          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
-          uniScaleTransform: true, lockUniScaling: false,
-        });
-        canvas.add(slot);
+        const group = createSlotGroup(
+          displayWidth * px + col * (gridSlotWidth + displayWidth * gap) + gridSlotWidth / 2,
+          displayHeight * py + row * (gridSlotHeight + displayHeight * gap) + gridSlotHeight / 2,
+          gridSlotWidth, gridSlotHeight, `slot-${i}`
+        );
+        canvas.add(group);
+
       }
     } else if (layout === "horizontal") {
       const slotWidth = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
       const slotHeight = displayHeight * (1 - footer - 2 * py);
       for (let i = 0; i < slotsCount; i++) {
-        const slot = new Rect({
-          left: displayWidth * px + i * (slotWidth + displayWidth * gap) + slotWidth / 2,
-          top: displayHeight * py + slotHeight / 2,
-          width: slotWidth,
-          height: slotHeight,
-          fill: "rgba(0, 0, 0, 0.05)",
-          selectable: true,
-          name: `slot-${i}`,
-          rx: 4, ry: 4, originX: "center", originY: "center",
-          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
-          uniScaleTransform: true, lockUniScaling: false,
-        });
-        canvas.add(slot);
+        const group = createSlotGroup(
+          displayWidth * px + i * (slotWidth + displayWidth * gap) + slotWidth / 2,
+          displayHeight * py + slotHeight / 2,
+          slotWidth, slotHeight, `slot-${i}`
+        );
+        canvas.add(group);
       }
     } else {
       const slotWidth = displayWidth * (1 - 2 * px);
       const slotHeight = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) / slotsCount;
       for (let i = 0; i < slotsCount; i++) {
-        const slot = new Rect({
-          left: displayWidth / 2,
-          top: displayHeight * py + i * (slotHeight + displayHeight * gap) + slotHeight / 2,
-          width: slotWidth,
-          height: slotHeight,
-          fill: "rgba(0, 0, 0, 0.05)",
-          selectable: true,
-          name: `slot-${i}`,
-          rx: 4, ry: 4, originX: "center", originY: "center",
-          stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
-          uniScaleTransform: true, lockUniScaling: false,
-        });
-        canvas.add(slot);
+        const group = createSlotGroup(
+          displayWidth / 2,
+          displayHeight * py + i * (slotHeight + displayHeight * gap) + slotHeight / 2,
+          slotWidth, slotHeight, `slot-${i}`
+        );
+        canvas.add(group);
       }
     }
 
@@ -206,10 +227,10 @@ export function useFabricCanvas({
     if (!fabricCanvas) return;
 
     if (bgImage) {
-      const finalBgUrl = bgImage.startsWith("http") 
-        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}` 
+      const finalBgUrl = bgImage.startsWith("http")
+        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
         : bgImage;
-      
+
       FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" }).then((img) => {
         img.set({
           scaleX: fabricCanvas.width! / img.width!,
@@ -228,19 +249,14 @@ export function useFabricCanvas({
 
   const addSlot = useCallback(() => {
     if (!fabricCanvas) return;
-    const slot = new Rect({
-      left: canvasSize.width / 2,
-      top: canvasSize.height / 2,
-      width: 150,
-      height: 150,
-      fill: "rgba(0, 0, 0, 0.05)",
-      selectable: true,
-      name: `slot-manual-${Date.now()}`,
-      rx: 4, ry: 4, originX: "center", originY: "center",
-      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
-    });
-    fabricCanvas.add(slot);
-    fabricCanvas.setActiveObject(slot);
+    const group = createSlotGroup(
+      canvasSize.width / 2,
+      canvasSize.height / 2,
+      150, 150,
+      `slot-manual-${Date.now()}`
+    );
+    fabricCanvas.add(group);
+    fabricCanvas.setActiveObject(group);
     fabricCanvas.renderAll();
   }, [fabricCanvas, canvasSize]);
 
@@ -264,12 +280,12 @@ export function useFabricCanvas({
 
   const addSticker = useCallback((input: string) => {
     if (!fabricCanvas) return;
-    
+
     const isUrl = input.startsWith("data:") || input.startsWith("blob:") || input.startsWith("http");
-    
+
     if (isUrl) {
-      const finalUrl = input.startsWith("http") 
-        ? `${input}${input.includes("?") ? "&" : "?"}t=${Date.now()}` 
+      const finalUrl = input.startsWith("http")
+        ? `${input}${input.includes("?") ? "&" : "?"}t=${Date.now()}`
         : input;
 
       FabricImage.fromURL(finalUrl, { crossOrigin: "anonymous" }).then((img) => {
@@ -332,15 +348,15 @@ export function useFabricCanvas({
     if (isDrawing) {
       const brush = new PencilBrush(fabricCanvas);
       brush.width = width;
-      
+
       if (type === "eraser") {
-        brush.color = currentFrameColor; 
+        brush.color = currentFrameColor;
         (brush as any).globalCompositeOperation = 'destination-out';
       } else {
         brush.color = color;
         (brush as any).globalCompositeOperation = 'source-over';
       }
-      
+
       fabricCanvas.freeDrawingBrush = brush;
     }
     fabricCanvas.renderAll();

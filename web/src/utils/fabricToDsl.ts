@@ -1,0 +1,81 @@
+export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
+    const TARGET_WIDTH = 1080;
+    const scaleX = TARGET_WIDTH / canvas.width;
+    const scaleY = TARGET_WIDTH / canvas.width; // 비율 유지
+
+    const objects = canvas.getObjects();
+    const operations: any[] = [];
+
+    operations.push({
+        op: "createCanvas",
+        id: "canvas",
+        width: TARGET_WIDTH,
+        height: Math.round(canvas.height * scaleY),
+        background: canvas.backgroundColor || "#ffffff",
+    });
+
+    for (const obj of objects) {
+        const name = (obj as any).name || "";
+        const base = {
+            x: Math.round((obj.left - obj.getScaledWidth() / 2) * scaleX),
+            y: Math.round((obj.top - obj.getScaledHeight() / 2) * scaleY),
+            width: Math.round(obj.getScaledWidth() * scaleX),
+            height: Math.round(obj.getScaledHeight() * scaleY),
+            rotation: obj.angle || 0,
+        };
+
+        if (name.startsWith("slot")) {
+            operations.push({
+                op: "takeCamera",
+                id: name,
+                slot: extractSlotIndex(name),
+                ...base,
+            });
+            continue;
+        }
+
+        if (obj.type === "image" || obj.type === "Image") {
+            operations.push({
+                op: "drawImage",
+                id: name || `img-${Date.now()}`,
+                source: (obj as any).getSrc?.() || (obj as any).src || (obj as any)._element?.src || "",
+                kind: name === "background" ? "background" : "sticker",
+                opacity: obj.opacity ?? 1,
+                ...base,
+            });
+            continue;
+        }
+
+        if (obj.type === "i-text" || obj.type === "text" || obj.type === "IText") {
+            operations.push({
+                op: "drawText",
+                id: name || `text-${Date.now()}`,
+                text: (obj as any).text || "",
+                fontSize: Math.round((obj as any).fontSize * scaleX),  // ← 폰트도 스케일
+                color: (obj as any).fill || "#000000",
+                fontFamily: (obj as any).fontFamily,
+                align: (obj as any).textAlign || "left",
+                weight: (obj as any).fontWeight,
+                opacity: obj.opacity ?? 1,
+                ...base,
+            });
+            continue;
+        }
+    }
+
+    return {
+        meta: {
+            id: `preset-${Date.now()}`,
+            name: meta.name,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            schemaVersion: "1.0.0",
+        },
+        operations,
+    };
+}
+
+function extractSlotIndex(name: string): number {
+    const match = name.match(/(\d+)/);
+    return match ? parseInt(match[1]) : 0;
+}

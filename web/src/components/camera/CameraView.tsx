@@ -118,7 +118,9 @@ export default function CameraView({
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {
     if (frameData) {
-      setFrameOverlay(frameData.url); // ERD의 image_url
+      if (!frameData.type?.operations) {
+        setFrameOverlay(frameData.url);
+      }
 
       let customType = frameData.type;
       if (typeof customType === "string") {
@@ -337,7 +339,7 @@ export default function CameraView({
             const cropH = targetH * scaleFactor;
             const sx = visualCenterX - cropW / 2;
             const sy = slot.centerY - cropH / 2;
-            
+
             ctx.drawImage(tempCanvas, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
             ctx.restore();
           } else if (sceneId !== "none") {
@@ -379,14 +381,14 @@ export default function CameraView({
           const canvasRatio = targetW / targetH;
           let vsw, vsh, vsx, vsy;
           if (videoRatio > canvasRatio) {
-            vsh = videoH; 
-            vsw = vsh * canvasRatio; 
-            vsx = (videoW - vsw) / 2; 
+            vsh = videoH;
+            vsw = vsh * canvasRatio;
+            vsx = (videoW - vsw) / 2;
             vsy = 0;
           } else {
-            vsw = videoW; 
-            vsh = vsw / canvasRatio; 
-            vsx = 0; 
+            vsw = videoW;
+            vsh = vsw / canvasRatio;
+            vsx = 0;
             vsy = (videoH - vsh) / 2;
           }
           offCtx.drawImage(results.image, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
@@ -448,11 +450,14 @@ export default function CameraView({
             (selectedFrameType.slotData[0].width * selectedFrameType.slotData[0].height) / (totalW * totalH) > 0.8);
 
         // "프레임 없음" 타입이거나, 누끼 모드 커스텀 프레임인 경우 슬롯이 오버레이보다 위에 있어야 함
-        const isSlotOnTop = 
+        const isSlotOnTop =
           isFullImageFrame ||
           (isNukkiMode && selectedSceneRef.current?.id === "custom-frame");
 
         const drawFrameOverlay = async () => {
+          // DSL 포맷이면 operations로 에셋을 직접 그리므로 오버레이 스킵
+          if (!frameOverlay || selectedFrameType?.operations) return;
+
           if (frameOverlay) {
             try {
               const frameImg = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -567,6 +572,26 @@ export default function CameraView({
             }
           }
         }
+        if (selectedFrameType.operations) {
+          const textOps = selectedFrameType.operations.filter((op: any) => op.op === "drawText");
+          for (const op of textOps) {
+            const dx = op.x * scaleX;
+            const dy = op.y * scaleY;
+            const dw = op.width * scaleX;
+            const dh = op.height * scaleY;
+
+            ctx.save();
+            ctx.font = `${op.weight || "normal"} ${op.fontSize * scaleX}px ${op.fontFamily || "sans-serif"}`;
+            ctx.fillStyle = op.color || "#000000";
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.textAlign = (op.align as CanvasTextAlign) || "center";
+            ctx.textBaseline = "middle";
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            ctx.fillText(op.text, 0, 0);
+            ctx.restore();
+          }
+        }
       };
       drawResult();
     }
@@ -593,6 +618,7 @@ export default function CameraView({
           ref={frameContainerRef}
           className="relative shadow-2xl transition-all duration-300 overflow-hidden bg-white"
           style={{
+            containerType: "inline-size",
             aspectRatio: selectedFrameType?.canvasSize
               ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
               : (selectedFrameType?.ratio ? (isFrameLandscape ? `${selectedFrameType.ratio} / 1` : `1 / ${selectedFrameType.ratio}`) : "1 / 1.4"),
@@ -639,12 +665,12 @@ export default function CameraView({
               );
             })}
 
-          {frameOverlay && (
+          {/* {frameOverlay && (
             <div
               className="absolute inset-0 z-30 bg-center bg-contain bg-no-repeat pointer-events-none"
               style={{ backgroundImage: `url(${frameOverlay})` }}
             />
-          )}
+          )} */}
 
           {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
             const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
@@ -661,6 +687,41 @@ export default function CameraView({
                   transform: `rotate(${op.angle || op.rotation || 0}deg)`,
                 }}
               />
+            );
+          })}
+
+          {selectedFrameType?.operations?.filter((op: any) => op.op === "drawText").map((op: any, i: number) => {
+            const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+
+            // 컨테이너 실제 너비 기준으로 스케일 계산
+            const containerWidth = frameContainerRef.current?.clientWidth || canvasSize.width;
+            const scale = containerWidth / canvasSize.width;
+
+            return (
+              <div
+                key={`text-${i}`}
+                className="absolute z-40 pointer-events-none overflow-hidden"
+                style={{
+                  left: `${(op.x / canvasSize.width) * 100}%`,
+                  top: `${(op.y / canvasSize.height) * 100}%`,
+                  width: `${(op.width / canvasSize.width) * 100}%`,
+                  height: `${(op.height / canvasSize.height) * 100}%`,
+                  fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
+                  color: op.color,
+                  fontFamily: op.fontFamily || "inherit",
+                  fontWeight: op.weight || "normal",
+                  textAlign: op.align as any || "center",
+                  transform: `rotate(${op.rotation || 0}deg)`,
+                  transformOrigin: "center",
+                  opacity: op.opacity ?? 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {op.text}
+              </div>
             );
           })}
 

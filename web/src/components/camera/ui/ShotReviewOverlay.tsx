@@ -40,20 +40,21 @@ export function ShotReviewOverlay({
           <div
             className="relative shadow-2xl overflow-hidden flex items-center justify-center rounded-lg"
             style={{
+              containerType: "inline-size",
               aspectRatio: (() => {
                 if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
                 return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
               })(),
               width: (() => {
-                const r = selectedFrameType.canvasSize 
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                const r = selectedFrameType.canvasSize
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
                   : (1 / (selectedFrameType.ratio || 1.4));
                 const screenR = window.innerWidth / window.innerHeight;
                 return r < screenR ? "auto" : "100%";
               })(),
               height: (() => {
-                const r = selectedFrameType.canvasSize 
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height 
+                const r = selectedFrameType.canvasSize
+                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
                   : (1 / (selectedFrameType.ratio || 1.4));
                 const screenR = window.innerWidth / window.innerHeight;
                 return r > screenR ? "auto" : "100%";
@@ -63,10 +64,10 @@ export function ShotReviewOverlay({
               backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               ...(frameData?.backgroundImage
                 ? {
-                    backgroundImage: `url("${frameData.backgroundImage}")`,
-                    backgroundSize: "cover",
-                    backgroundPosition: "center",
-                  }
+                  backgroundImage: `url("${frameData.backgroundImage}")`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }
                 : {}),
             }}
           >
@@ -135,13 +136,61 @@ export function ShotReviewOverlay({
               <img
                 src={frameOverlay}
                 alt="frame"
-                className={`absolute inset-0 w-full h-full pointer-events-none ${
-                  isNukkiMode || selectedFrameType.category === "none" || selectedFrameType.id?.includes("none") 
-                    ? "z-0" 
+                className={`absolute inset-0 w-full h-full pointer-events-none ${isNukkiMode || selectedFrameType.category === "none" || selectedFrameType.id?.includes("none")
+                    ? "z-0"
                     : "z-20"
-                }`}
+                  }`}
               />
             )}
+
+            {/* DSL 에셋 렌더링 추가 */}
+            {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
+              const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+              return (
+                <img
+                  key={`sticker-${i}`}
+                  src={op.source || op.image_url}
+                  className="absolute z-40 pointer-events-none"
+                  style={{
+                    left: `${(op.x / canvasSize.width) * 100}%`,
+                    top: `${(op.y / canvasSize.height) * 100}%`,
+                    width: `${(op.width / canvasSize.width) * 100}%`,
+                    height: `${(op.height / canvasSize.height) * 100}%`,
+                    transform: `rotate(${op.angle || op.rotation || 0}deg)`,
+                  }}
+                />
+              );
+            })}
+
+            {selectedFrameType?.operations?.filter((op: any) => op.op === "drawText").map((op: any, i: number) => {
+              const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+              return (
+                <div
+                  key={`text-${i}`}
+                  className="absolute z-40 pointer-events-none"
+                  style={{
+                    left: `${(op.x / canvasSize.width) * 100}%`,
+                    top: `${(op.y / canvasSize.height) * 100}%`,
+                    width: `${(op.width / canvasSize.width) * 100}%`,
+                    height: `${(op.height / canvasSize.height) * 100}%`,
+                    fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
+                    color: op.color,
+                    fontFamily: op.fontFamily || "inherit",
+                    fontWeight: op.weight || "normal",
+                    textAlign: op.align as any || "center",
+                    transform: `rotate(${op.rotation || 0}deg)`,
+                    transformOrigin: "center",
+                    opacity: op.opacity ?? 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {op.text}
+                </div>
+              );
+            })}
           </div>
         </div>
 
