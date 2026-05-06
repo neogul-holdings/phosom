@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
 import { getErrorMessage } from '@/lib/api/errorMessages';
+import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
+import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
 import {
   ASSET_CATEGORIES,
   FRAME_CATEGORIES,
@@ -35,6 +37,8 @@ import type {
 
 const FRAME_QUERY_KEY = ['user', 'me', 'frames'] as const;
 const ASSET_QUERY_KEY = ['user', 'me', 'assets'] as const;
+const FRAME_PAGE_SIZE = 20;
+const ASSET_PAGE_SIZE = 20;
 
 type Tab = 'frames' | 'stickers';
 
@@ -45,13 +49,49 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
   const [deletingFrame, setDeletingFrame] = useState<FrameResponse | null>(null);
   const [deletingAsset, setDeletingAsset] = useState<AssetResponse | null>(null);
 
-  const framesQuery = useQuery({
-    queryKey: FRAME_QUERY_KEY,
-    queryFn: () => framesApi.getMyFrames(),
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const {
+    items: frames,
+    isLoading: isFramesLoading,
+    isError: isFramesError,
+    fetchNextPage: fetchNextFramesPage,
+    hasNextPage: hasNextFramesPage,
+    isFetchingNextPage: isFetchingNextFramesPage,
+  } = usePagedInfiniteQuery({
+    queryKey: [...FRAME_QUERY_KEY, { size: FRAME_PAGE_SIZE }],
+    queryFn: ({ page, size }) => framesApi.getMyFrames({ page, size }),
+    size: FRAME_PAGE_SIZE,
+    enabled: activeTab === 'frames',
   });
-  const assetsQuery = useQuery({
-    queryKey: ASSET_QUERY_KEY,
-    queryFn: () => assetsApi.getMyAssets(),
+
+  const {
+    items: assets,
+    isLoading: isAssetsLoading,
+    isError: isAssetsError,
+    fetchNextPage: fetchNextAssetsPage,
+    hasNextPage: hasNextAssetsPage,
+    isFetchingNextPage: isFetchingNextAssetsPage,
+  } = usePagedInfiniteQuery({
+    queryKey: [...ASSET_QUERY_KEY, { size: ASSET_PAGE_SIZE }],
+    queryFn: ({ page, size }) => assetsApi.getMyAssets({ page, size }),
+    size: ASSET_PAGE_SIZE,
+    enabled: activeTab === 'stickers',
+  });
+
+  useInfiniteScrollSentinel({
+    ref: sentinelRef,
+    hasNextPage: hasNextFramesPage,
+    isFetchingNextPage: isFetchingNextFramesPage,
+    fetchNextPage: fetchNextFramesPage,
+    enabled: activeTab === 'frames',
+  });
+  useInfiniteScrollSentinel({
+    ref: sentinelRef,
+    hasNextPage: hasNextAssetsPage,
+    isFetchingNextPage: isFetchingNextAssetsPage,
+    fetchNextPage: fetchNextAssetsPage,
+    enabled: activeTab === 'stickers',
   });
 
   const queryClient = useQueryClient();
@@ -75,9 +115,6 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
     },
     onError: (err) => toast.error(getErrorMessage(err)),
   });
-
-  const frames = framesQuery.data?.content ?? [];
-  const assets = assetsQuery.data?.content ?? [];
 
   return (
     <div className="flex flex-col h-full bg-white relative">
@@ -104,39 +141,57 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      <ScrollArea className="flex-1 mt-4">
+      <div className="flex-1 mt-4 overflow-y-auto">
         {activeTab === 'frames' ? (
-          <ItemGrid
-            isLoading={framesQuery.isPending}
-            isError={framesQuery.isError}
-            emptyMessage="제작한 프레임이 없습니다."
-            items={frames}
-            renderCard={(frame) => (
-              <FrameCard
-                key={frame.id}
-                frame={frame}
-                onEdit={() => setEditingFrame(frame)}
-                onDelete={() => setDeletingFrame(frame)}
-              />
+          <>
+            <ItemGrid
+              isLoading={isFramesLoading}
+              isError={isFramesError}
+              emptyMessage="제작한 프레임이 없습니다."
+              items={frames}
+              renderCard={(frame) => (
+                <FrameCard
+                  key={frame.id}
+                  frame={frame}
+                  onEdit={() => setEditingFrame(frame)}
+                  onDelete={() => setDeletingFrame(frame)}
+                />
+              )}
+            />
+            {hasNextFramesPage && (
+              <div ref={sentinelRef} className="flex items-center justify-center py-6">
+                {isFetchingNextFramesPage && (
+                  <Loader2 size={20} className="animate-spin text-gray-300" />
+                )}
+              </div>
             )}
-          />
+          </>
         ) : (
-          <ItemGrid
-            isLoading={assetsQuery.isPending}
-            isError={assetsQuery.isError}
-            emptyMessage="제작한 스티커가 없습니다."
-            items={assets}
-            renderCard={(asset) => (
-              <AssetCard
-                key={asset.id}
-                asset={asset}
-                onEdit={() => setEditingAsset(asset)}
-                onDelete={() => setDeletingAsset(asset)}
-              />
+          <>
+            <ItemGrid
+              isLoading={isAssetsLoading}
+              isError={isAssetsError}
+              emptyMessage="제작한 스티커가 없습니다."
+              items={assets}
+              renderCard={(asset) => (
+                <AssetCard
+                  key={asset.id}
+                  asset={asset}
+                  onEdit={() => setEditingAsset(asset)}
+                  onDelete={() => setDeletingAsset(asset)}
+                />
+              )}
+            />
+            {hasNextAssetsPage && (
+              <div ref={sentinelRef} className="flex items-center justify-center py-6">
+                {isFetchingNextAssetsPage && (
+                  <Loader2 size={20} className="animate-spin text-gray-300" />
+                )}
+              </div>
             )}
-          />
+          </>
         )}
-      </ScrollArea>
+      </div>
 
       <FrameEditModal
         frame={editingFrame}
