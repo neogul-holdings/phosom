@@ -16,6 +16,7 @@ export function useSegmentation({
   const [segmentationReady, setSegmentationReady] = useState(false);
   
   const segmentationRef = useRef<SelfieSegmentation | null>(null);
+  const onResultsRef = useRef(onResults);
   const requestRef = useRef<number>();
   const isNukkiModeRef = useRef(isNukkiMode);
   const isProcessingRef = useRef(false);
@@ -23,7 +24,8 @@ export function useSegmentation({
   // Sync ref with state
   useEffect(() => {
     isNukkiModeRef.current = isNukkiMode;
-  }, [isNukkiMode]);
+    onResultsRef.current = onResults;
+  }, [isNukkiMode, onResults]);
 
   useEffect(() => {
     if (isNukkiMode && !segmentationRef.current) {
@@ -39,13 +41,13 @@ export function useSegmentation({
       segmentation.onResults((results) => {
         setIsModelLoading(false);
         setSegmentationReady(true);
-        onResults(results);
+        onResultsRef.current(results);
         isProcessingRef.current = false; // 이전 프레임 처리 완료, 다음 프레임 허용
       });
       
       segmentationRef.current = segmentation;
     }
-  }, [isNukkiMode, onResults]);
+  }, [isNukkiMode]);
 
   useEffect(() => {
     let isActive = true;

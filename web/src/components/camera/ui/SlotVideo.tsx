@@ -10,6 +10,7 @@ export const SlotVideo = ({
   frameType,
   shot,
   isActive,
+  selectedScene,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -19,6 +20,7 @@ export const SlotVideo = ({
   frameType: any;
   shot?: string;
   isActive?: boolean;
+  selectedScene?: any;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -46,10 +48,17 @@ export const SlotVideo = ({
   const widthPct = (slot.width / canvasW) * 100;
   const heightPct = (slot.height / canvasH) * 100;
 
+  // 누끼 모드이면서 배경을 '내가 만든 프레임'으로 선택한 경우, 
+  // 슬롯 안에서 배경을 직접 그리기 때문에 디자인 오버레이보다 위(z-40)에 있어야 합니다.
+  const isSlotOnTop = 
+    frameType?.category === "none" || 
+    frameType?.id?.includes("none") ||
+    (isNukkiMode && selectedScene?.id === "custom-frame");
+
   return (
     <div
       className={`absolute overflow-hidden bg-[#2A2A2A] ${
-        frameType?.category === "none" || frameType?.id?.includes("none") ? "z-40" : "z-10"
+        isSlotOnTop ? "z-40" : "z-10"
       }`}
       style={{
         left: `${leftPct}%`,
