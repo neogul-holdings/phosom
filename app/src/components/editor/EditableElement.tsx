@@ -37,6 +37,14 @@ type Props = {
   /** Tapping a selected element invokes this; non-selected taps select first. */
   onEnterEdit?: () => void;
   onChange?: (t: EditableTransform) => void;
+  /**
+   * Fired when the pan gesture activates. Pair with {@link onChangeEnd} to
+   * bracket every onChange call between them into a single undo entry —
+   * the editor wraps these in a usePresetHistory session.
+   */
+  onChangeStart?: () => void;
+  /** Fired on gesture end / cancel / fail. Idempotent: safe to call twice. */
+  onChangeEnd?: () => void;
   children: React.ReactNode;
 };
 
@@ -47,6 +55,8 @@ export function EditableElement({
   onSelect,
   onEnterEdit,
   onChange,
+  onChangeStart,
+  onChangeEnd,
   children,
 }: Props) {
   // Gesture-start snapshots. Stored as shared values so they're readable
@@ -55,12 +65,15 @@ export function EditableElement({
   const startY = useSharedValue(0);
 
   const emit = (t: EditableTransform) => onChange?.(t);
+  const begin = () => onChangeStart?.();
+  const end = () => onChangeEnd?.();
 
   const pan = Gesture.Pan()
     .enabled(!locked && selected)
     .onStart(() => {
       startX.value = transform.x;
       startY.value = transform.y;
+      runOnJS(begin)();
     })
     .onUpdate((e) => {
       runOnJS(emit)({
@@ -70,6 +83,9 @@ export function EditableElement({
         height: transform.height,
         rotation: transform.rotation,
       });
+    })
+    .onFinalize(() => {
+      runOnJS(end)();
     });
 
   return (

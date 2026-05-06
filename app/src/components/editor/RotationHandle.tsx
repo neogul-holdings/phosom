@@ -17,10 +17,19 @@ const ARM = 30;
 type Props = {
   transform: { x: number; y: number; width: number; height: number; rotation: number };
   canvasAbs: { x: number; y: number };
-  onCommit: (newRotation: number) => void;
+  onChange: (newRotation: number) => void;
+  /**
+   * Fired when the pan gesture activates. Pair with {@link onChangeEnd}
+   * to bracket the entire rotation drag into one undo entry.
+   */
+  onChangeStart?: () => void;
+  /** Fired on gesture end / cancel / fail. Idempotent. */
+  onChangeEnd?: () => void;
 };
 
-export function RotationHandle({ transform, canvasAbs, onCommit }: Props) {
+export function RotationHandle({ transform, canvasAbs, onChange, onChangeStart, onChangeEnd }: Props) {
+  const begin = () => onChangeStart?.();
+  const end = () => onChangeEnd?.();
   const armLength = transform.height / 2 + ARM;
   const startAngle = useSharedValue(0);
   const startRot = useSharedValue(0);
@@ -51,13 +60,17 @@ export function RotationHandle({ transform, canvasAbs, onCommit }: Props) {
       const absCy = canvasAbs.y + cy;
       startAngle.value = Math.atan2(e.absoluteY - absCy, e.absoluteX - absCx);
       startRot.value = transform.rotation;
+      runOnJS(begin)();
     })
     .onUpdate((e) => {
       const absCx = canvasAbs.x + cx;
       const absCy = canvasAbs.y + cy;
       const a = Math.atan2(e.absoluteY - absCy, e.absoluteX - absCx);
       const deltaDeg = ((a - startAngle.value) * 180) / Math.PI;
-      runOnJS(onCommit)(startRot.value + deltaDeg);
+      runOnJS(onChange)(startRot.value + deltaDeg);
+    })
+    .onFinalize(() => {
+      runOnJS(end)();
     });
 
   return (

@@ -40,6 +40,15 @@ type Props = {
   selectedId?: string | null;
   onSelect?: (id: string | null) => void;
   onChangeOp?: (id: string, patch: Partial<Operation>) => void;
+  /**
+   * Fired when a transform gesture (move/resize/rotate) activates on an
+   * op. The editor opens a usePresetHistory session here so that every
+   * in-flight onChangeOp call between start and end collapses into a
+   * single undo entry.
+   */
+  onChangeOpStart?: (id: string) => void;
+  /** Fired on gesture end / cancel / fail. Idempotent. */
+  onChangeOpEnd?: () => void;
   /** Id of the drawText op currently being edited inline. */
   editingId?: string | null;
   /** Tap on an already-selected drawText op enters edit mode. */
@@ -65,6 +74,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     selectedId,
     onSelect,
     onChangeOp,
+    onChangeOpStart,
+    onChangeOpEnd,
     editingId,
     onEnterEdit,
     maxWidth,
@@ -159,7 +170,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             selected={isSelected}
             onSelect={() => onSelect?.(op.id)}
             onEnterEdit={op.op === 'drawText' ? () => onEnterEdit?.(op.id) : undefined}
-            onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}>
+            onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}
+            onChangeStart={() => onChangeOpStart?.(op.id)}
+            onChangeEnd={() => onChangeOpEnd?.()}>
             <OpRenderer
               op={op}
               capturedPhoto={op.op === 'takeCamera' ? capturedPhotos?.[op.id] : undefined}
@@ -192,14 +205,18 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
               transform={selectedTransform}
               corner={c}
               onChange={(nt) => onChangeOp?.(selectedId!, toCanvas(nt))}
+              onChangeStart={() => onChangeOpStart?.(selectedId!)}
+              onChangeEnd={() => onChangeOpEnd?.()}
             />
           ))}
           <RotationHandle
             transform={selectedTransform}
             canvasAbs={canvasAbs}
-            onCommit={(newRotation) =>
+            onChange={(newRotation) =>
               onChangeOp?.(selectedId!, { rotation: newRotation } as Partial<Operation>)
             }
+            onChangeStart={() => onChangeOpStart?.(selectedId!)}
+            onChangeEnd={() => onChangeOpEnd?.()}
           />
           <SelectionPopover
             x={selectedTransform.x}
