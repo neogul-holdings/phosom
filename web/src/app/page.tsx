@@ -7,6 +7,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
 import { useAuthStore } from '@/store/auth';
@@ -30,6 +31,7 @@ type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'm
 
 export default function App() {
   const { isAuthenticated, logout } = useAuth();
+  const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
   const setWelcomeBannerPending = useAuthStore(
       (s) => s.setWelcomeBannerPending,
@@ -178,6 +180,7 @@ export default function App() {
       } else {
         await fetchApi(`/assets/${id}/likes`, { method: 'DELETE' });
       }
+      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
     } catch (err) {
       console.error("Failed to toggle asset like", err);
       // Revert Optimistic Update
@@ -216,6 +219,7 @@ export default function App() {
       } else {
         await fetchApi(`/frames/${id}/likes`, { method: 'DELETE' });
       }
+      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
     } catch (err) {
       console.error("Failed to toggle frame like", err);
       // Revert Optimistic Update

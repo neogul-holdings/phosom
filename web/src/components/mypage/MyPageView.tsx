@@ -375,7 +375,7 @@ export default function MyPageView({
                             likesSubTab === 'stickers' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
                         )}
                     >
-                        스티커
+                        에셋
                     </button>
                 </div>
             )}
@@ -410,7 +410,7 @@ export default function MyPageView({
                     </div>
                 ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-                        <p className="text-sm font-bold">좋아요한 스티커를 불러오지 못했어요</p>
+                        <p className="text-sm font-bold">좋아요한 에셋을 불러오지 못했어요</p>
                     </div>
                 ) : (
                     <AnimatePresence mode="wait">
@@ -452,7 +452,10 @@ export default function MyPageView({
                                             <img
                                                 src={item.image}
                                                 alt="content"
-                                                className="w-full h-full object-cover transition-transform duration-500"
+                                                className={cn(
+                                                    'w-full h-full transition-transform duration-500',
+                                                    item.isPhoto ? 'object-contain' : 'object-cover',
+                                                )}
                                                 referrerPolicy="no-referrer"
                                             />
                                         )}
@@ -532,7 +535,7 @@ export default function MyPageView({
                                                 ? '제작한 프레임이'
                                                 : likesSubTab === 'frames'
                                                     ? '좋아요한 프레임이'
-                                                    : '좋아요한 스티커가'}{' '}
+                                                    : '좋아요한 에셋이'}{' '}
                                         없어요
                                     </p>
                                 </div>
@@ -598,7 +601,7 @@ export default function MyPageView({
 
                             {activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length > 0 && (
                                 <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
-                                    <p className="text-sm font-bold">다음 스티커를 불러오지 못했어요</p>
+                                    <p className="text-sm font-bold">다음 에셋을 불러오지 못했어요</p>
                                     <button
                                         type="button"
                                         onClick={() => fetchNextLikedAssetsPage()}
