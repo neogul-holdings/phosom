@@ -80,6 +80,14 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const dialog = useDialog();
   const [step, setStep] = useState<Step>('source');
   const [croppedUri, setCroppedUri] = useState<string | null>(null);
+  // The picker output before any background-removal pass. Kept around so
+  // the user can reset to it after one or more recursive passes if they
+  // are unhappy with the cumulative result.
+  const [originalCroppedUri, setOriginalCroppedUri] = useState<string | null>(null);
+  // Number of background-removal passes applied to the current preview.
+  // Drives the count badge, the "한 번 더 제거" button label, and the
+  // `removedBackground` flag forwarded on completion.
+  const [bgPassCount, setBgPassCount] = useState(0);
   const [croppedAspect, setCroppedAspect] = useState<number>(1);
   const [busy, setBusy] = useState(false);
   const [bgRemoving, setBgRemoving] = useState(false);
@@ -90,6 +98,8 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     if (!visible) {
       setStep('source');
       setCroppedUri(null);
+      setOriginalCroppedUri(null);
+      setBgPassCount(0);
       setCroppedAspect(1);
       setBusy(false);
       setBgRemoving(false);
@@ -124,6 +134,8 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       const image = await ImageCropPicker.openPicker(CROPPER_OPTIONS);
       if (image?.path) {
         setCroppedUri(image.path);
+        setOriginalCroppedUri(image.path);
+        setBgPassCount(0);
         setStep('bg');
       }
     } catch (e: any) {
@@ -143,6 +155,8 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
       const image = await ImageCropPicker.openCamera(CROPPER_OPTIONS);
       if (image?.path) {
         setCroppedUri(image.path);
+        setOriginalCroppedUri(image.path);
+        setBgPassCount(0);
         setStep('bg');
       }
     } catch (e: any) {
@@ -159,6 +173,11 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     onComplete(croppedUri, { removedBackground: removed });
   };
 
+  // Each pass feeds the previous output back into the model. A
+  // transparent PNG decodes with the alpha dropped on the way to the
+  // float buffer, so RMBG sees the previous foreground silhouetted on a
+  // black canvas and trims any remaining halo. The modal stays open so
+  // the user can keep iterating until satisfied.
   const handleRemoveBackground = async () => {
     if (!croppedUri || busy || bgRemoving) return;
     if (!BG_REMOVAL_AVAILABLE) return;
@@ -166,17 +185,18 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
     setBgProgress(null);
     try {
       const result = await runRemoveBackground(croppedUri, (state) => setBgProgress(state));
-      onComplete(result.uri, { removedBackground: true });
+      setCroppedUri(result.uri);
+      setBgPassCount((c) => c + 1);
     } catch (e: any) {
       const reason = e?.message ?? '잠시 후 다시 시도해 주세요.';
       void dialog
         .confirm({
           title: '배경 제거 실패',
-          message: `${reason}\n\n원본 이미지를 그대로 저장할까요?`,
-          confirmText: '원본으로 저장',
+          message: `${reason}\n\n현재 결과 그대로 저장할까요?`,
+          confirmText: '이대로 저장',
         })
         .then((ok) => {
-          if (ok) completeWithCropped(false);
+          if (ok) completeWithCropped(bgPassCount > 0);
         });
     } finally {
       setBgRemoving(false);
@@ -187,7 +207,17 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
   const handleKeepAsIs = () => {
     if (!croppedUri || busy || bgRemoving) return;
     setBusy(true);
-    completeWithCropped(false);
+    completeWithCropped(bgPassCount > 0);
+  };
+
+  // Discard accumulated background-removal passes and revert the
+  // preview to the picker's freshly cropped output. Available only
+  // after at least one pass has been applied.
+  const handleResetToOriginal = () => {
+    if (!originalCroppedUri || busy || bgRemoving) return;
+    if (bgPassCount === 0) return;
+    setCroppedUri(originalCroppedUri);
+    setBgPassCount(0);
   };
 
   const stepIndex = step === 'source' ? 0 : 1;
@@ -255,8 +285,18 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
                 {croppedUri ? (
                   <ExpoImage source={{ uri: croppedUri }} style={styles.previewImg} contentFit="contain" />
                 ) : null}
+                {bgPassCount > 0 ? (
+                  <View style={styles.passBadge}>
+                    <Icon name="sparkle" size={11} color="#fff" />
+                    <Text style={styles.passBadgeText}>
+                      {bgPassCount === 1 ? '배경 제거됨' : `배경 제거 ×${bgPassCount}회`}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-              <Text style={styles.bgPrompt}>배경을 어떻게 할까요?</Text>
+              <Text style={styles.bgPrompt}>
+                {bgPassCount === 0 ? '배경을 어떻게 할까요?' : '결과가 만족스러우신가요?'}
+              </Text>
               <View style={styles.bgRow}>
                 <Pressable
                   style={[
@@ -266,7 +306,9 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
                   disabled={busy || bgRemoving || !BG_REMOVAL_AVAILABLE}
                   onPress={handleRemoveBackground}>
                   <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
-                  <Text style={styles.bgBtnText}>배경 제거</Text>
+                  <Text style={styles.bgBtnText}>
+                    {bgPassCount === 0 ? '배경 제거' : '한 번 더 제거'}
+                  </Text>
                   {!BG_REMOVAL_AVAILABLE ? (
                     <Text style={styles.bgBtnHint}>곧 지원</Text>
                   ) : null}
@@ -276,9 +318,19 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
                   disabled={busy || bgRemoving}
                   onPress={handleKeepAsIs}>
                   <Icon name="check" size={18} color={ThemeA.ink} />
-                  <Text style={styles.bgBtnText}>그대로 사용</Text>
+                  <Text style={styles.bgBtnText}>
+                    {bgPassCount === 0 ? '그대로 사용' : '이 결과로 사용'}
+                  </Text>
                 </Pressable>
               </View>
+              {bgPassCount > 0 ? (
+                <Pressable
+                  onPress={handleResetToOriginal}
+                  disabled={busy || bgRemoving}
+                  style={styles.resetLink}>
+                  <Text style={styles.resetLinkText}>원본으로 되돌리기</Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
         </View>
@@ -352,4 +404,27 @@ const styles = StyleSheet.create({
   },
   bgBtnText: { fontSize: 14, fontWeight: '700', color: ThemeA.ink },
   bgBtnHint: { fontSize: 10, color: ThemeA.muted },
+  passBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+  },
+  passBadgeText: { color: '#fff', fontWeight: '700', fontSize: 11 },
+  resetLink: {
+    alignSelf: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+  },
+  resetLinkText: {
+    fontSize: 12,
+    color: ThemeA.ink2,
+    textDecorationLine: 'underline',
+  },
 });
