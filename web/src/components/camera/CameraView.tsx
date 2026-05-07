@@ -472,7 +472,7 @@ export default function CameraView({
           (isNukkiMode && selectedSceneRef.current?.id === "custom-frame");
 
         const drawFrameOverlay = async () => {
-          // DSL 포맷이면 operations로 에셋을 직접 그리므로 오버레이 스킵
+          // DSL 포맷이면 operations로 스티커를 직접 그리므로 오버레이 스킵
           if (!frameOverlay || selectedFrameType?.operations) return;
 
           if (frameOverlay) {

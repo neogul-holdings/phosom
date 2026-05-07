@@ -102,8 +102,8 @@ export type AssetResponse = {
   isLiked: boolean;
 };
 
-// 서버에서 PublicStatus enum.name() 으로 직렬화된다 (프레임/에셋 모두).
-// 에셋은 LINK_ONLY 를 미지원 — 정책으로 막혀 있으니 UI 에서도 노출하지 않는다.
+// 서버에서 PublicStatus enum.name() 으로 직렬화된다 (프레임/스티커 모두).
+// 스티커는 LINK_ONLY 를 미지원 — 정책으로 막혀 있으니 UI 에서도 노출하지 않는다.
 // 위의 FrameResponse/AssetResponse.isPublic 은 호환성 위해 string 으로 두고,
 // 화면 단에서 비교/렌더링이 필요할 때 이 union 으로 좁혀서 사용한다.
 export type PublicStatus = 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';

@@ -62,7 +62,7 @@ export default function DeleteAccountPage() {
           <ul className="text-sm text-gray-600 space-y-2">
             {[
               '계정 정보 (이메일, 닉네임, 프로필 사진)',
-              '업로드한 프레임 및 에셋',
+              '업로드한 프레임 및 스티커',
               '저장된 사진',
               '좋아요 · 북마크 기록',
             ].map((item) => (

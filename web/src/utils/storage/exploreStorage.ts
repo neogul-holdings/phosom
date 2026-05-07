@@ -51,7 +51,7 @@ export const exploreStorage = {
     sessionStorage.removeItem(SCROLL_KEY);
   },
 
-  /** 에셋 등록 성공 시처럼 특정 탭으로 유도하고 목록만 리셋하고 싶을 때 */
+  /** 스티커 등록 성공 시처럼 특정 탭으로 유도하고 목록만 리셋하고 싶을 때 */
   setTabHint(tab: ExploreTab, filter: string = '전체') {
     if (typeof window === 'undefined') return;
     this.clear();

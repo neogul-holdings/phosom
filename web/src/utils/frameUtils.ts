@@ -29,7 +29,7 @@ export const parseFrameType = (frame: any) => {
             canvasSize: { width: canvasW, height: canvasH },
             ratio: canvasH / canvasW,
             category: 'custom',
-            operations: recipe.operations,  // CameraView에서 에셋 렌더링에 필요
+            operations: recipe.operations,  // CameraView에서 스티커 렌더링에 필요
           };
         }
       }

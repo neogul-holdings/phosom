@@ -143,7 +143,7 @@ export function ShotReviewOverlay({
               />
             )}
 
-            {/* DSL 에셋 렌더링 추가 */}
+            {/* DSL 스티커 렌더링 추가 */}
             {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
               const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
               return (
