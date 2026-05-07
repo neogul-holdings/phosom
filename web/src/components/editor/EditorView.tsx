@@ -311,7 +311,7 @@ export default function EditorView({
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} />}
-                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
+                {activeTab === "draw" && <DrawPanel brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} />}
                 {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
             </motion.div>
@@ -334,7 +334,17 @@ export default function EditorView({
           ].map((tab) => (
             <button 
               key={tab.id} 
-              onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} 
+              onClick={() => {
+                const isCurrentTab = activeTab === tab.id;
+                setActiveTab(isCurrentTab ? null : tab.id);
+                if (tab.id === "draw" && !isCurrentTab) {
+                  handleToggleDrawing(true);
+                } else if (tab.id === "draw" && isCurrentTab) {
+                  handleToggleDrawing(false);
+                } else if (isDrawing) {
+                  handleToggleDrawing(false);
+                }
+              }} 
               className={cn(
                 "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
                 activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"

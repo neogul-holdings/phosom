@@ -62,6 +62,28 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             });
             continue;
         }
+
+        if (obj.type === "path" || obj.type === "Path") {
+            const pathData = Array.isArray((obj as any).path) 
+                ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
+                : (obj as any).path;
+            
+            operations.push({
+                op: "drawPath",
+                id: name || `path-${Date.now()}`,
+                path: pathData,
+                stroke: (obj as any).stroke || "#000000",
+                strokeWidth: (obj as any).strokeWidth || 1,
+                opacity: obj.opacity ?? 1,
+                unscaledWidth: obj.width || 1,
+                unscaledHeight: obj.height || 1,
+                pathOffsetX: (obj as any).pathOffset?.x || 0,
+                pathOffsetY: (obj as any).pathOffset?.y || 0,
+                globalCompositeOperation: (obj as any).globalCompositeOperation || "source-over",
+                ...base,
+            });
+            continue;
+        }
     }
 
     return {

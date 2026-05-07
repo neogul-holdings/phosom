@@ -215,6 +215,18 @@ export function useFabricCanvas({
     canvas.on("selection:created", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:updated", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:cleared", () => setSelectedObject(null));
+    canvas.on("path:created", (e: any) => {
+      const path = e.path;
+      if (canvas.freeDrawingBrush && (canvas.freeDrawingBrush as any).globalCompositeOperation) {
+        path.globalCompositeOperation = (canvas.freeDrawingBrush as any).globalCompositeOperation;
+      }
+      path.setControlsVisibility({
+        mt: false,
+        mb: false,
+        ml: false,
+        mr: false,
+      });
+    });
 
     setFabricCanvas(canvas);
     fabricCanvasRef.current = canvas;
