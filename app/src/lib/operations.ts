@@ -188,6 +188,19 @@ export function uid(prefix = 'op') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * Fresh preset.meta.id for a new editor session. The combination of
+ * timestamp and random suffix prevents two presets created in the
+ * same millisecond (e.g. rapid taps on a starter template) from
+ * colliding. Bundled starter templates ship with a hardcoded id in
+ * their frame.json — every "new frame from this layout" call must
+ * overwrite it with a fresh value or two saves collide on the same
+ * archive path / preset_index row.
+ */
+export function freshPresetId(): string {
+  return `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 export type TransformableOp = DrawImageOp | DrawTextOp | TakeCameraOp;
 
 export function isTransformable(op: Operation): op is TransformableOp {

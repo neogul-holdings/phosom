@@ -20,8 +20,7 @@
 // on preset_index) is absent — fresh installs hit schema.ts directly and
 // land on v3 shape, with no data to translate.
 
-import type * as SQLite from 'expo-sqlite';
-
+import { columnExists } from './introspect';
 import {
   type V2BookmarkRow,
   type V2CapturedPhotoRow,
@@ -31,15 +30,8 @@ import {
 } from './legacy/v2';
 import type { MigrationStep } from './runner';
 
-async function isV2Shape(db: SQLite.SQLiteDatabase): Promise<boolean> {
-  const row = await db.getFirstAsync<{ name: string }>(
-    "SELECT name FROM pragma_table_info('preset_index') WHERE name = 'preset_path'",
-  );
-  return !!row;
-}
-
 export const v3: MigrationStep = async (db) => {
-  if (!(await isV2Shape(db))) {
+  if (!(await columnExists(db, 'preset_index', 'preset_path'))) {
     return;
   }
 

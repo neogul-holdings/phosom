@@ -19,8 +19,7 @@
 // on asset_refs) is absent — fresh installs hit schema.ts directly and
 // land on v2 shape, with no data to translate.
 
-import type * as SQLite from 'expo-sqlite';
-
+import { columnExists } from './introspect';
 import {
   type V1AssetRefsRow,
   type V1AssetsRow,
@@ -31,15 +30,8 @@ import {
 } from './legacy/v1';
 import type { MigrationStep } from './runner';
 
-async function isV1Shape(db: SQLite.SQLiteDatabase): Promise<boolean> {
-  const row = await db.getFirstAsync<{ name: string }>(
-    "SELECT name FROM pragma_table_info('asset_refs') WHERE name = 'preset_path'",
-  );
-  return !!row;
-}
-
 export const v2: MigrationStep = async (db) => {
-  if (!(await isV1Shape(db))) {
+  if (!(await columnExists(db, 'asset_refs', 'preset_path'))) {
     // Fresh install or a database that already advanced past v1 by some
     // other route. Nothing to migrate.
     return;
