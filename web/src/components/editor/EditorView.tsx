@@ -149,8 +149,6 @@ export default function EditorView({
     toggleDrawing(newDrawingMode, brushColor, brushWidth, brushType, frameColor);
     if (newDrawingMode) {
       setActiveTab("draw");
-    } else {
-      setActiveTab(null);
     }
   };
 
@@ -357,13 +355,12 @@ export default function EditorView({
               onClick={() => {
                 const isCurrentTab = activeTab === tab.id;
                 setActiveTab(isCurrentTab ? null : tab.id);
+                
                 if (tab.id === "draw" && !isCurrentTab) {
-                  handleToggleDrawing(true);
-                } else if (tab.id === "draw" && isCurrentTab) {
-                  handleToggleDrawing(false);
-                } else if (isDrawing) {
-                  handleToggleDrawing(false);
+                  setIsDrawing(true);
+                  toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
                 }
+                // When clicking other tabs, the useEffect handles turning off isDrawing automatically.
               }} 
               className={cn(
                 "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
