@@ -223,7 +223,7 @@ const BannerCard: React.FC<{ item: any, index: number, onClick: () => void }> = 
   const fallbackTexts = [
     { tag: "HOT", title: "친구 프레임으로\n네컷 찍어봤어? 📸" },
     { tag: "TREND", title: "요즘 유행하는\n밈 프레임 😆" },
-    { tag: "NEW", title: "에셋으로\n사진 꾸미기 ✨" }
+    { tag: "NEW", title: "스티커로\n사진 꾸미기 ✨" }
   ];
   const textInfo = fallbackTexts[index % fallbackTexts.length];
 

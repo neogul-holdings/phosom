@@ -139,7 +139,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
                 activeTab === tab ? 'bg-[#1A1A1A] text-white shadow-md' : 'bg-gray-50 text-gray-400 hover:bg-gray-100',
               )}
             >
-              <span>{tab === 'frames' ? '프레임' : '에셋'}</span>
+              <span>{tab === 'frames' ? '프레임' : '스티커'}</span>
               {total !== undefined && (
                 <span className="text-xs opacity-70">{total}개</span>
               )}
@@ -387,7 +387,7 @@ const FRAME_VISIBILITY_HINT: Record<PublicStatus, string> = {
 };
 
 const ASSET_VISIBILITY_HINT: Record<Exclude<PublicStatus, 'LINK_ONLY'>, string> = {
-  PUBLIC: '에셋 선택 시 누구나 사용할 수 있습니다.',
+  PUBLIC: '스티커 선택 시 누구나 사용할 수 있습니다.',
   PRIVATE: '나만 볼 수 있고 사용할 수 있습니다.',
 };
 
@@ -779,7 +779,7 @@ function DeleteConfirmDialog({
             className="bg-white rounded-2xl p-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10"
           >
             <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">
-              {target.kind === 'frame' ? '프레임' : '에셋'} 삭제
+              {target.kind === 'frame' ? '프레임' : '스티커'} 삭제
             </h3>
             <p className="text-sm text-gray-500 mb-6">
               정말 삭제하시겠습니까?

@@ -51,7 +51,7 @@ export default function StickerBrowserModal({
         >
           <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
             <h2 className="text-lg font-bold text-raccoon-dark">
-              에셋 탐색
+              스티커 탐색
             </h2>
             <button
               onClick={onClose}
@@ -62,11 +62,11 @@ export default function StickerBrowserModal({
           </header>
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-8 pb-32">
-              {/* 서버에서 가져온 내 에셋 목록 */}
+              {/* 서버에서 가져온 내 스티커 목록 */}
               {(serverAssets.length > 0 || isLoading) && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    내 에셋 (서버)
+                    내 스티커 (서버)
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     {isLoading ? (
@@ -98,7 +98,7 @@ export default function StickerBrowserModal({
               {myStickers.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    방금 만든 에셋
+                    방금 만든 스티커
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     {myStickers.map((src, i) => (
@@ -123,7 +123,7 @@ export default function StickerBrowserModal({
 
               <div className="space-y-4">
                 <h3 className="text-sm font-bold text-gray-400 ml-1">
-                  기본 에셋
+                  기본 스티커
                 </h3>
                 <div className="grid grid-cols-4 gap-4">
                   {STICKERS.map((emoji, i) => (
