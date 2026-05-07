@@ -17,11 +17,11 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
     for (const obj of objects) {
         const name = (obj as any).name || "";
         const base = {
-            x: Math.round((obj.left - obj.getScaledWidth() / 2) * scaleX),
-            y: Math.round((obj.top - obj.getScaledHeight() / 2) * scaleY),
-            width: Math.round(obj.getScaledWidth() * scaleX),
-            height: Math.round(obj.getScaledHeight() * scaleY),
-            rotation: obj.angle || 0,
+            x: parseFloat(((obj.left - obj.getScaledWidth() / 2) * scaleX).toFixed(2)),
+            y: parseFloat(((obj.top - obj.getScaledHeight() / 2) * scaleY).toFixed(2)),
+            width: parseFloat((obj.getScaledWidth() * scaleX).toFixed(2)),
+            height: parseFloat((obj.getScaledHeight() * scaleY).toFixed(2)),
+            rotation: parseFloat((obj.angle || 0).toFixed(2)),
         };
 
         if (name.startsWith("slot")) {
@@ -68,12 +68,22 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
+            // 해상도 저하(개 뚱뚱 현상)를 방지하기 위해 타겟 배율(scaleX)에 맞춰 고해상도로 굽습니다.
+            // multiplier를 최소 4 이상으로 설정하여 고해상도 결과물에서도 선명함을 유지합니다.
+            const captureMultiplier = Math.max(scaleX, 4);
+            const imageSource = obj.toDataURL({ 
+                format: 'png', 
+                multiplier: captureMultiplier,
+                enableRetinaScaling: false 
+            });
+
             operations.push({
                 op: "drawPath",
                 id: name || `path-${Date.now()}`,
                 path: pathData,
+                imageSource,
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: (obj as any).strokeWidth || 1,
+                strokeWidth: (obj as any).strokeWidth || 1, // 이중 스케일링 방지: 원본 굵기 보존
                 opacity: obj.opacity ?? 1,
                 unscaledWidth: obj.width || 1,
                 unscaledHeight: obj.height || 1,
