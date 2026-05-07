@@ -144,7 +144,7 @@ export function FinalResultOverlay({
             animate={{ y: 0, opacity: 1 }}
             className="text-white text-2xl font-black mb-8 font-jua tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
           >
-            인생네컷 완성! ✨
+            반짝이는 기록, 완성 ✨
           </motion.h2>
 
           <motion.div
