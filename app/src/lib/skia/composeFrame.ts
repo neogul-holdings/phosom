@@ -27,6 +27,11 @@ import {
 } from '@shopify/react-native-skia';
 
 import {
+  type ResolveCtx,
+  resolveAssetSource,
+} from '@/lib/assetResolve';
+import { asAssetSource, isAssetSource } from '@/lib/assetSource';
+import {
   type DrawImageOp,
   type DrawTextOp,
   type Operation,
@@ -250,6 +255,7 @@ export async function composeFrame(
   preset: Preset,
   captured: Record<string, string>,
   textOverrides?: Record<string, string>,
+  resolveCtx: ResolveCtx = {},
 ): Promise<string> {
   const canvasOp = getCanvas(preset);
   if (!canvasOp) throw new Error('composeFrame: preset has no createCanvas op');
@@ -287,12 +293,21 @@ export async function composeFrame(
     try {
       if (op.op === 'drawImage') {
         const draw = op as DrawImageOp;
-        if (!draw.source) continue;
-        const image = await loadSkiaImage(draw.source);
+        if (!draw.source || !isAssetSource(draw.source)) continue;
+        const uri = resolveAssetSource(asAssetSource(draw.source), resolveCtx);
+        const image = await loadSkiaImage(uri);
         drawDrawImageOp(skCanvas, draw, image);
       } else if (op.op === 'takeCamera') {
         const tk = op as TakeCameraOp;
-        const uri = captured[tk.id] ?? tk.source;
+        // Captured photos are runtime URIs (camera shutter output) and
+        // bypass the AssetSource invariant. The fallback static image
+        // (rare) must be a canonical AssetSource.
+        let uri: string | null = null;
+        if (captured[tk.id]) {
+          uri = captured[tk.id];
+        } else if (tk.source && isAssetSource(tk.source)) {
+          uri = resolveAssetSource(asAssetSource(tk.source), resolveCtx);
+        }
         if (!uri) continue;
         const image = await loadSkiaImage(uri);
         drawTakeCameraOp(skCanvas, tk, image);

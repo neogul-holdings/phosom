@@ -28,6 +28,7 @@ export default function CameraSession() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const [preset, setPreset] = useState<Preset | null>(null);
+  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
@@ -70,7 +71,8 @@ export default function CameraSession() {
         try {
           const loaded = await loadPreset(p.presetPath);
           if (!cancelled) {
-            setPreset({ ...loaded.preset, operations: loaded.resolvedOperations });
+            setPreset(loaded.preset);
+            setExtractDir(loaded.extractDir);
             return;
           }
         } catch (e) {
@@ -81,7 +83,10 @@ export default function CameraSession() {
         type: (p.type as any) ?? 'multi',
         layout: p.layout ?? 'mv',
       });
-      if (!cancelled) setPreset(starter);
+      if (!cancelled) {
+        setPreset(starter);
+        setExtractDir(undefined);
+      }
     }
     load();
     return () => {
@@ -107,7 +112,7 @@ export default function CameraSession() {
       // Off-screen Skia composite at canvas-native resolution. Source
       // photos are sampled from their full resolution into the final PNG,
       // unlike the previous view-shot path which was bound to display size.
-      const uri = await composeFrame(preset, captured, textOverrides);
+      const uri = await composeFrame(preset, captured, textOverrides, { extractDir });
       await saveCapturedPhoto({
         sourceUri: uri,
         presetId: preset.meta.id,
@@ -166,6 +171,7 @@ export default function CameraSession() {
                 onStartTextEdit={setEditingTextId}
                 onChangeTextOverride={onChangeTextOverride}
                 onCommitTextEdit={onCommitTextEdit}
+                resolveCtx={{ extractDir }}
               />
             ) : null
           }

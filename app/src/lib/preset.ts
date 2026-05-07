@@ -175,21 +175,19 @@ export async function packPreset(input: PackInput): Promise<string> {
 }
 
 export type LoadedPreset = {
+  /** Canonical preset — every drawImage / takeCamera source is an AssetSource. */
   preset: Preset;
-  /** Directory containing extracted assets and thumbnail. */
+  /**
+   * Directory the archive was extracted into. Pair this with the
+   * preset when constructing a {@link ResolveCtx} so render code can
+   * turn AssetSource values into file URIs at draw time.
+   */
   extractDir: string;
   /** URI for the thumbnail if present. */
   thumbnailUri?: string;
-  /**
-   * Rewritten operations: each drawImage / takeCamera source is a
-   * resolved file:// URI ready for <Image>. Use this when assigning
-   * to component props; the underlying preset.operations keeps the
-   * canonical AssetSource form.
-   */
-  resolvedOperations: Operation[];
 };
 
-/** Read a .frame.preset, extract to cache, and rewrite operation sources. */
+/** Read a .frame.preset, extract to cache, and return the canonical preset. */
 export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
   ensureDir(EXTRACT_DIR);
   const zipBytes = await readFileBytes(asFileUri(presetFileUri));
@@ -212,23 +210,7 @@ export async function loadPreset(presetFileUri: string): Promise<LoadedPreset> {
       ? extractDir + preset.meta.thumbnail
       : undefined;
 
-  const ctx: ResolveCtx = { extractDir };
-  const resolvedOperations: Operation[] = preset.operations.map((op) => {
-    const src = maybeSourceOf(op);
-    if (!src) return op;
-    if (!isAssetSource(src)) return op;
-    try {
-      const resolved = resolveAssetSource(asAssetSource(src), ctx);
-      return { ...op, source: resolved } as Operation;
-    } catch {
-      // Asset missing on this device. Leave the source as the canonical
-      // AssetSource so callers downstream can decide how to surface the
-      // miss; <Image> will simply render nothing for that uri.
-      return op;
-    }
-  });
-
-  return { preset, extractDir, thumbnailUri, resolvedOperations };
+  return { preset, extractDir, thumbnailUri };
 }
 
 export async function listPresets(): Promise<string[]> {
