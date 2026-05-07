@@ -98,12 +98,15 @@ export default function HomeView({
                     const offset = info.offset.x;
                     const velocity = info.velocity.x;
                     
-                    if (offset < -50 || velocity < -500) {
-                      if (currentBanner < banners.length - 1) {
+                    // 드래그 거리와 속도의 방향이 일치하거나, 속도가 아주 빠를 때만 이동
+                    if (offset < -50 && velocity <= 0) {
+                      if (currentBanner < banners.length - 1) setCurrentBanner(prev => prev + 1);
+                    } else if (offset > 50 && velocity >= 0) {
+                      if (currentBanner > 0) setCurrentBanner(prev => prev - 1);
+                    } else if (Math.abs(velocity) > 500) {
+                      if (velocity < 0 && currentBanner < banners.length - 1) {
                         setCurrentBanner(prev => prev + 1);
-                      }
-                    } else if (offset > 50 || velocity > 500) {
-                      if (currentBanner > 0) {
+                      } else if (velocity > 0 && currentBanner > 0) {
                         setCurrentBanner(prev => prev - 1);
                       }
                     }
@@ -123,7 +126,7 @@ export default function HomeView({
                     key={idx}
                     onClick={() => setCurrentBanner(idx)}
                     className={cn(
-                      "h-1.5 rounded-full transition-all duration-300 focus:outline-none",
+                      "h-1.5 rounded-full transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cotton-pink focus-visible:ring-offset-2",
                       currentBanner === idx ? "w-[18px] bg-cotton-pink" : "w-1.5 bg-cotton-blue/40"
                     )}
                   />
