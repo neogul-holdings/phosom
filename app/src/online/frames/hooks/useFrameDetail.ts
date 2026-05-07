@@ -1,7 +1,9 @@
+import { File } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 
 import { hasBundledPresetById } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
+import { presetPathOf } from '@/lib/paths';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
 import { locatePreset } from '@/lib/presetSource';
 
@@ -47,23 +49,19 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
   const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
   const [downloading, setDownloading] = useState(false);
-  // resolvedKind tracks the source we read the bytes from. Drives the
-  // isServerFrame flag without re-running locatePreset on every render.
-  const [resolvedKind, setResolvedKind] = useState<
-    'bundled' | 'local' | 'server-cached' | null
-  >(null);
   const user = useCurrentUser();
   const userId = user?.id ?? null;
   const online = useOnlineStatus();
 
-  // A server frame is one whose id isn't bundled and isn't a local
-  // archive. For an unresolved id (no local copy yet) we still treat
-  // it as server when it isn't bundled — that matches the historical
-  // behaviour of "show download button for unfamiliar ids".
+  // A server frame is one whose id isn't bundled and doesn't have a
+  // local user-preset archive on disk. The synchronous File.exists
+  // check is deliberate — react state for "the file appeared" would
+  // fight with the load-effect's resolution and add ordering
+  // questions for callers reading isServerFrame on first render.
   const isServerFrame = (() => {
     if (!presetId) return false;
     if (hasBundledPresetById(presetId)) return false;
-    if (resolvedKind === 'local') return false;
+    if (new File(presetPathOf(presetId)).exists) return false;
     return true;
   })();
 
@@ -110,7 +108,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
         const result = await loadPreset(loc.path);
         if (cancelled) return;
         setResolvedPath(loc.path);
-        setResolvedKind(loc.kind);
         setLoaded(result);
       } catch (e: any) {
         if (!cancelled) setError(e?.message ?? '불러오기 실패');
@@ -136,7 +133,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
       const path = await resolveServerPresetUri(presetId);
       const result = await loadPreset(path);
       setResolvedPath(path);
-      setResolvedKind('server-cached');
       setLoaded(result);
       // resolveServerPresetUri increments the server-side counter on a
       // cache miss; refresh the local stats so the chips update without
