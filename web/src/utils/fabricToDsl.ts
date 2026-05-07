@@ -68,12 +68,11 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            // 해상도 저하(개 뚱뚱 현상)를 방지하기 위해 타겟 배율(scaleX)에 맞춰 고해상도로 굽습니다.
-            // multiplier를 최소 4 이상으로 설정하여 고해상도 결과물에서도 선명함을 유지합니다.
-            const captureMultiplier = Math.max(scaleX, 4);
+            // 다른 AI의 조언대로, 벡터 렌더링 오차를 없애기 위해 고해상도 비트맵을 생성합니다.
+            // multiplier를 충분히 높여(4배 이상) 고해상도 결과물에서도 선명함을 유지합니다.
             const imageSource = obj.toDataURL({ 
                 format: 'png', 
-                multiplier: captureMultiplier,
+                multiplier: Math.max(scaleX, 4),
                 enableRetinaScaling: false 
             });
 
@@ -81,12 +80,15 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 op: "drawPath",
                 id: name || `path-${Date.now()}`,
                 path: pathData,
-                imageSource,
+                imageSource, // 고해상도 이미지 소스
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: (obj as any).strokeWidth || 1, // 이중 스케일링 방지: 원본 굵기 보존
+                strokeWidth: (obj as any).strokeWidth || 1,
                 opacity: obj.opacity ?? 1,
+                // 하이브리드 지원: 기존 렌더러를 위해 unscaledWidth/Height 복구, 새 렌더러를 위해 dslScale 추가
                 unscaledWidth: obj.width || 1,
                 unscaledHeight: obj.height || 1,
+                dslScaleX: (obj.scaleX || 1) * scaleX,
+                dslScaleY: (obj.scaleY || 1) * scaleY,
                 pathOffsetX: (obj as any).pathOffset?.x || 0,
                 pathOffsetY: (obj as any).pathOffset?.y || 0,
                 globalCompositeOperation: (obj as any).globalCompositeOperation || "source-over",

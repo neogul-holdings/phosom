@@ -41,30 +41,58 @@ export function ShotReviewOverlay({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-      for (const op of pathOps) {
-        ctx.save();
-        ctx.globalAlpha = op.opacity ?? 1;
-        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
-        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-        
-        const scaleXRatio = op.width / (op.unscaledWidth || 1);
-        const scaleYRatio = op.height / (op.unscaledHeight || 1);
-        ctx.scale(scaleXRatio, scaleYRatio);
-        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-        
-        const p = new Path2D(op.path);
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        if (op.globalCompositeOperation === "destination-out") {
-           ctx.strokeStyle = "rgba(0,0,0,1)"; 
-        } else {
-           ctx.strokeStyle = op.stroke || "#000000";
+      const drawAllPaths = async () => {
+        for (const op of pathOps) {
+          const dx = op.x;
+          const dy = op.y;
+          const dw = op.width;
+          const dh = op.height;
+
+          if (op.imageSource) {
+            // 고해상도 비트맵 방식 (권장)
+            const img = await new Promise<HTMLImageElement>((resolve) => {
+              const i = new Image();
+              i.onload = () => resolve(i);
+              i.src = op.imageSource;
+            });
+
+            ctx.save();
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            
+            // 샷 리뷰 오버레이는 이미 1080px 기준이므로 dslScaleX를 그대로 사용
+            const extra = (op.strokeWidth || 0) * (op.dslScaleX || 1);
+            ctx.drawImage(img, -(dw + extra) / 2, -(dh + extra) / 2, dw + extra, dh + extra);
+            ctx.restore();
+          } else {
+            // 벡터 방식 하위 호환
+            ctx.save();
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            
+            // unscaledWidth가 없을 경우를 대비해 dslScaleX를 우선 사용
+            const finalScaleX = op.dslScaleX || (dw / (op.unscaledWidth || 1));
+            const finalScaleY = op.dslScaleY || (dh / (op.unscaledHeight || 1));
+            
+            ctx.scale(finalScaleX, finalScaleY);
+            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+            
+            const p = new Path2D(op.path);
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            ctx.fillStyle = "transparent";
+            ctx.strokeStyle = op.stroke || "#000000";
+            ctx.lineWidth = op.strokeWidth;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.stroke(p);
+            ctx.restore();
+          }
         }
-        ctx.lineWidth = op.strokeWidth;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke(p);
-        ctx.restore();
-      }
+      };
+      drawAllPaths();
     }
   }, [selectedFrameType, pendingShot]);
 

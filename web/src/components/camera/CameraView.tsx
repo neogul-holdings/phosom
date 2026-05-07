@@ -590,7 +590,9 @@ export default function CameraView({
             }
           }
         }
+
         if (selectedFrameType.operations) {
+          // 텍스트 그리기 복구
           const textOps = selectedFrameType.operations.filter((op: any) => op.op === "drawText");
           for (const op of textOps) {
             const dx = op.x * scaleX;
@@ -610,6 +612,7 @@ export default function CameraView({
             ctx.restore();
           }
 
+          // 경로(그림) 그리기 최적화
           const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
           for (const op of pathOps) {
             try {
@@ -618,35 +621,50 @@ export default function CameraView({
               const dw = op.width * scaleX;
               const dh = op.height * scaleY;
 
-              // 분석 결과에 따라 벡터 방식(Path2D)으로 복구하되, 
-              // 이중 스케일링을 방지하기 위해 보정된 굵기를 사용합니다.
-              ctx.save();
-              ctx.globalAlpha = op.opacity ?? 1;
-              ctx.translate(dx + dw / 2, dy + dh / 2);
-              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-              
-              const scaleXRatio = dw / (op.unscaledWidth || 1);
-              const scaleYRatio = dh / (op.unscaledHeight || 1);
-              ctx.scale(scaleXRatio, scaleYRatio);
-              ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-              
-              const p = new Path2D(op.path);
-              ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-              ctx.fillStyle = "transparent";
-              if (op.globalCompositeOperation === "destination-out") {
-                 ctx.strokeStyle = "rgba(0,0,0,1)"; 
+              if (op.imageSource) {
+                // 고해상도 비트맵 방식
+                const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                  const i = new Image();
+                  i.onload = () => resolve(i);
+                  i.onerror = reject;
+                  i.src = op.imageSource;
+                });
+
+                ctx.save();
+                ctx.globalAlpha = op.opacity ?? 1;
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                
+                const visualScaleX = (op.dslScaleX || 1) * (outputWidth / totalW);
+                const extra = (op.strokeWidth || 0) * visualScaleX;
+                ctx.drawImage(img, -(dw + extra) / 2, -(dh + extra) / 2, dw + extra, dh + extra);
+                ctx.restore();
               } else {
-                 ctx.strokeStyle = op.stroke || "#000000";
+                // 벡터 방식 하위 호환
+                ctx.save();
+                ctx.globalAlpha = op.opacity ?? 1;
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                
+                const finalScaleX = (op.dslScaleX || 1) * (outputWidth / totalW);
+                const finalScaleY = (op.dslScaleY || 1) * (outputHeight / totalH);
+                
+                ctx.scale(finalScaleX, finalScaleY);
+                ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+                
+                const p = new Path2D(op.path);
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+                ctx.fillStyle = "transparent";
+                ctx.strokeStyle = op.stroke || "#000000";
+                ctx.lineWidth = op.strokeWidth; 
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                
+                ctx.beginPath();
+                ctx.stroke(p);
+                ctx.restore();
               }
-              
-              // 이중 스케일링 방지: DSL에 저장된 strokeWidth가 이미 원본 값이므로 그대로 사용합니다.
-              ctx.lineWidth = op.strokeWidth; 
-              ctx.lineCap = "round";
-              ctx.lineJoin = "round";
-              
-              ctx.beginPath();
-              ctx.stroke(p);
-              ctx.restore();
             } catch (e) {
               console.warn("Path draw failed:", e);
             }
