@@ -140,80 +140,51 @@ export function ShotReviewOverlay({
                 : {}),
             }}
           >
-            {/* Show current shot in its correct slot */}
-            <div className="absolute inset-0 z-10 overflow-hidden rounded-lg">
-              {Array.from({
-                length:
-                  selectedFrameType.slotData && selectedFrameType.slotData.length > 0
-                    ? selectedFrameType.slotData.length
-                    : Math.max(1, selectedFrameType.slots),
-              }).map((_, i) => {
-                const slotRect = getSlotRect(selectedFrameType, i);
-                if (!slotRect) return null;
-
-                const totalW = selectedFrameType.canvasSize?.width || 1080;
-                const totalH =
-                  selectedFrameType.canvasSize?.height ||
-                  Math.round(1080 * (selectedFrameType.ratio || 1.4));
-
-                const left = (slotRect.centerX / totalW) * 100;
-                const top = (slotRect.centerY / totalH) * 100;
-                const width = (slotRect.width / totalW) * 100;
-                const height = (slotRect.height / totalH) * 100;
-
-                const currentSlotIndex = shots.length;
-                const shotIndexForSlot = i;
-
-                return (
-                  <div
-                    key={i}
-                    className="absolute overflow-hidden"
-                    style={{
-                      left: `${left}%`,
-                      top: `${top}%`,
-                      width: `${width}%`,
-                      height: `${height}%`,
-                      transform: `translate(-50%, -50%) rotate(${slotRect.angle || 0}deg)`,
-                      borderRadius:
-                        slotRect.rx > 4 || slotRect.rx > slotRect.width / 4
-                          ? "9999px"
-                          : selectedFrameType.category === "none" ||
-                            selectedFrameType.id?.includes("none")
-                            ? "0"
-                            : "4px",
-                    }}
-                  >
-                    {shots[shotIndexForSlot] && (
-                      <img
-                        src={shots[shotIndexForSlot]}
-                        className="w-full h-full object-cover"
-                      />
-                    )}
-                    {currentSlotIndex === i && pendingShot && (
-                      <img
-                        src={pendingShot}
-                        className="w-full h-full object-cover"
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-
-
-            {/* operations 배열 순서대로 렌더링 (index = z-order) */}
+            {/* 통합 렌더링 엔진: operations 배열 순서대로 렌더링 (Z-Order 보장) */}
             {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
               const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
               const zIdx = opIdx + 1;
 
-              if (op.op === "takeCamera") return null; // 슬롯은 위에서 별도 렌더링
+              // [A] 사진 슬롯 (이미 찍은 사진 + 방금 찍은 사진)
+              if (op.op === "takeCamera") {
+                const slotIdx = op.slot ?? 0;
+                const hasShot = shots.length > slotIdx;
+                const isCurrentPending = shots.length === slotIdx;
+                const shotSrc = isCurrentPending ? pendingShot : hasShot ? shots[slotIdx] : null;
 
+                return (
+                  <div
+                    key={`slot-${slotIdx}`}
+                    className={`absolute overflow-hidden ${isNukkiMode ? "bg-transparent" : "bg-[#2A2A2A]"}`}
+                    style={{
+                      zIndex: zIdx,
+                      left: `${(op.x / canvasSize.width) * 100}%`,
+                      top: `${(op.y / canvasSize.height) * 100}%`,
+                      width: `${(op.width / canvasSize.width) * 100}%`,
+                      height: `${(op.height / canvasSize.height) * 100}%`,
+                      transform: `rotate(${op.angle || op.rotation || 0}deg)`,
+                      borderRadius: op.borderRadius ? `${op.borderRadius}px` : "0px",
+                    }}
+                  >
+                    {shotSrc && (
+                      <img
+                        src={shotSrc}
+                        className="w-full h-full object-cover"
+                        alt="shot"
+                      />
+                    )}
+                  </div>
+                );
+              }
+
+              // [B] 이미지 (스티커 / 오버레이)
               if (op.op === "drawImage") {
+                const src = op.source || op.image_url;
+                if (!src) return null;
                 return (
                   <img
-                    key={op.id || `img-${opIdx}`}
-                    src={op.source || op.image_url}
+                    key={`img-${opIdx}`}
+                    src={src}
                     className="absolute pointer-events-none"
                     style={{
                       zIndex: zIdx,
@@ -223,16 +194,18 @@ export function ShotReviewOverlay({
                       height: `${(op.height / canvasSize.height) * 100}%`,
                       transform: `rotate(${op.angle || op.rotation || 0}deg)`,
                       opacity: op.opacity ?? 1,
+                      objectFit: "contain", // 스티커 찌그러짐 방지
                     }}
                   />
                 );
               }
 
+              // [C] 텍스트
               if (op.op === "drawText") {
                 return (
                   <div
-                    key={op.id || `text-${opIdx}`}
-                    className="absolute pointer-events-none"
+                    key={`text-${opIdx}`}
+                    className="absolute pointer-events-none overflow-hidden"
                     style={{
                       zIndex: zIdx,
                       left: `${(op.x / canvasSize.width) * 100}%`,
@@ -243,8 +216,8 @@ export function ShotReviewOverlay({
                       color: op.color,
                       fontFamily: op.fontFamily || "inherit",
                       fontWeight: op.weight || "normal",
-                      textAlign: op.align as any || "center",
-                      transform: `rotate(${op.rotation || 0}deg)`,
+                      textAlign: (op.align as any) || "center",
+                      transform: `rotate(${op.rotation || op.angle || 0}deg)`,
                       transformOrigin: "center",
                       opacity: op.opacity ?? 1,
                       display: "flex",
@@ -265,7 +238,7 @@ export function ShotReviewOverlay({
             <canvas
                ref={pathCanvasRef}
                className="absolute inset-0 w-full h-full pointer-events-none"
-               style={{ zIndex: 50, width: "100%", height: "100%" }}
+               style={{ zIndex: 100, width: "100%", height: "100%" }}
             />
           </div>
         </div>
