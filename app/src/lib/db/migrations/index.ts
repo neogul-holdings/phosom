@@ -6,6 +6,7 @@
 // runMigrations() reads it as the upper bound.
 
 import type { MigrationStep } from './runner';
+import { v2 } from './v2';
 
 /**
  * v0 → v1 — baseline.
@@ -21,6 +22,7 @@ const v1: MigrationStep = async () => {
 
 export const MIGRATIONS: Record<number, MigrationStep> = {
   1: v1,
+  2: v2,
 };
 
 /**
@@ -28,4 +30,4 @@ export const MIGRATIONS: Record<number, MigrationStep> = {
  * DB will be migrated up to this number. Bumping this value without
  * adding a corresponding entry in MIGRATIONS is a runtime error.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;

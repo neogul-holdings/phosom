@@ -38,33 +38,37 @@ export const SCHEMA_SQL = `
     indexed_at INTEGER NOT NULL
   );
 
-  -- Content-addressed asset store. The hash uniquely identifies a
-  -- byte sequence; path points at documentDirectory/assets/<hash>.<ext>.
+  -- Content-addressed asset store. Path is computed from hash + ext
+  -- under documentDirectory/assets/ — no column for it.
   CREATE TABLE IF NOT EXISTS assets (
     hash TEXT PRIMARY KEY NOT NULL,
     ext TEXT NOT NULL,
-    path TEXT NOT NULL,
     byte_length INTEGER NOT NULL,
     created_at INTEGER NOT NULL
   );
 
-  -- Many-to-many between asset hashes and the presets that reference them.
-  -- A row's existence is the refcount: if no rows survive for a hash, the
-  -- file under assets/<hash>.<ext> can be reclaimed.
+  -- Asset pinning. Each row records that an owner (a preset, a draft,
+  -- or a single user sticker) holds a reference to a hash. Owners use
+  -- the format 'preset:<id>' / 'draft:<id>' / 'sticker:<id>'. When the
+  -- last row for a hash disappears, gcAssets is free to reclaim the
+  -- file and its assets row.
   CREATE TABLE IF NOT EXISTS asset_refs (
-    hash TEXT NOT NULL,
-    preset_path TEXT NOT NULL,
-    PRIMARY KEY (hash, preset_path)
+    hash TEXT NOT NULL REFERENCES assets(hash) ON DELETE CASCADE,
+    owner TEXT NOT NULL,
+    PRIMARY KEY (hash, owner)
   );
-  CREATE INDEX IF NOT EXISTS idx_asset_refs_preset ON asset_refs(preset_path);
+  CREATE INDEX IF NOT EXISTS idx_asset_refs_owner ON asset_refs(owner);
 
-  -- User-curated stickers. asset_ref points at the AssetStore copy of
-  -- the cropped (and optionally background-removed) image so the GC
-  -- treats every sticker as a live reference.
+  -- User-curated stickers. asset_hash + asset_ext together identify
+  -- the AssetStore entry; the row also pins it via a per-sticker
+  -- owner in asset_refs so deleting one sticker does not affect
+  -- others that happen to share the same bytes.
   CREATE TABLE IF NOT EXISTS user_stickers (
     id TEXT PRIMARY KEY NOT NULL,
-    asset_ref TEXT NOT NULL,
+    asset_hash TEXT NOT NULL REFERENCES assets(hash) ON DELETE CASCADE,
+    asset_ext TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_user_stickers_hash ON user_stickers(asset_hash);
 `;

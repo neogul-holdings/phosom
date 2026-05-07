@@ -16,25 +16,53 @@ import {
   type AssetSource,
   asAssetSource,
   filenameOf,
+  hashOfAssetSource,
   isAssetSource,
   isContentAddressedSource,
 } from './assetSource';
 import { resolveAssetSource, type ResolveCtx } from './assetResolve';
 import {
   gcAssets,
+  importAssetFromArchive,
   ingestAsset,
   pinAssets,
   storePathFor,
-  unpinPreset,
+  unpinOwner,
 } from './assets/AssetStore';
 import { asFileUri, type FileUri } from './fileUri';
 import { DrawImageOp, Operation, Preset, TakeCameraOp } from './operations';
+import { DRAFTS_DIR, PRESETS_DIR } from './paths';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPresetMeta, removeIndexEntry } from './presetIndex';
 import { resizeAssetForPack } from './resizeAsset';
 
-const PRESETS_DIR = Paths.document.uri + 'presets/';
 const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
+
+const FRAME_PRESET_SUFFIX = '.frame.preset';
+
+/**
+ * Map an archive's destination directory to its asset_refs owner
+ * namespace. PRESETS_DIR archives are canonical user frames; DRAFTS_DIR
+ * archives are autosaves. Throws when called with any other directory
+ * — that would mean a caller introduced a new preset destination
+ * without thinking through how its assets get pinned.
+ */
+function ownerForOutDir(outDir: string, presetId: string): string {
+  if (outDir === PRESETS_DIR) return `preset:${presetId}`;
+  if (outDir === DRAFTS_DIR) return `draft:${presetId}`;
+  throw new Error(`packPreset: unknown outDir for asset owner: ${outDir}`);
+}
+
+/** Extract `<id>` from `${PRESETS_DIR}<id>.frame.preset`. Null when shape mismatches. */
+function presetIdFromPath(presetPath: string): string | null {
+  if (!presetPath.startsWith(PRESETS_DIR)) return null;
+  if (!presetPath.endsWith(FRAME_PRESET_SUFFIX)) return null;
+  const id = presetPath.slice(
+    PRESETS_DIR.length,
+    presetPath.length - FRAME_PRESET_SUFFIX.length,
+  );
+  return id || null;
+}
 
 function ensureDir(uri: string): void {
   const dir = new Directory(uri);
@@ -168,7 +196,8 @@ export async function packPreset(input: PackInput): Promise<string> {
   if (!input.skipIndex) {
     await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
   }
-  await pinAssets(outPath, referencedSources).catch((err) => {
+  const owner = ownerForOutDir(outDir, preset.meta.id);
+  await pinAssets(owner, referencedSources).catch((err) => {
     console.warn('packPreset: pinAssets failed', err);
   });
   return outPath;
@@ -226,7 +255,10 @@ export async function deletePreset(presetFileUri: string): Promise<void> {
   const file = new File(presetFileUri);
   if (file.exists) file.delete();
   await removeIndexEntry(presetFileUri).catch(() => {});
-  await unpinPreset(presetFileUri).catch(() => {});
+  const id = presetIdFromPath(presetFileUri);
+  if (id) {
+    await unpinOwner(`preset:${id}`).catch(() => {});
+  }
   await gcAssets().catch(() => {});
 }
 
@@ -250,17 +282,34 @@ export async function importPreset(sourceUri: string): Promise<string> {
   const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
   await indexPresetMeta(candidate, preset, thumbnailBytes).catch(() => {});
 
-  // Pin every content-addressed source the imported preset declares so
-  // a future GC pass doesn't strip files referenced only by imports.
-  // Legacy basename sources have no hash and stay archive-only.
+  // Copy every archive-embedded content-addressed asset into the
+  // local AssetStore so subsequent renders, gc passes, and FK-checked
+  // pin rows all see them. Legacy basename sources have no hash and
+  // stay archive-only — they're served directly out of the extract
+  // dir at render time.
   const sources: AssetSource[] = [];
   for (const op of preset.operations) {
     const src = maybeSourceOf(op);
     if (!src || !isAssetSource(src)) continue;
-    sources.push(asAssetSource(src));
+    const branded = asAssetSource(src);
+    sources.push(branded);
+    if (!isContentAddressedSource(branded)) continue;
+    const hash = hashOfAssetSource(branded);
+    if (!hash) continue;
+    const filename = filenameOf(branded);
+    const dotIdx = filename.lastIndexOf('.');
+    if (dotIdx <= 0) continue;
+    const ext = filename.slice(dotIdx + 1);
+    const archiveKey = `assets/${filename}`;
+    const bytes = entries[archiveKey];
+    if (!bytes) continue;
+    await importAssetFromArchive(bytes, hash, ext).catch((err) => {
+      console.warn('importPreset: importAssetFromArchive failed', filename, err);
+    });
   }
-  if (sources.length > 0) {
-    await pinAssets(candidate, sources).catch((err) => {
+  const importedId = presetIdFromPath(candidate);
+  if (importedId && sources.length > 0) {
+    await pinAssets(`preset:${importedId}`, sources).catch((err) => {
       console.warn('importPreset: pinAssets failed', err);
     });
   }

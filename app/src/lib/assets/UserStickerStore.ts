@@ -2,29 +2,22 @@
 //
 // Stickers are first-class long-lived assets: they survive across
 // presets and across editor sessions. Each sticker row pins its
-// AssetStore entry against gc so the bytes never get reclaimed while
-// the row exists. Pinning piggybacks on the existing asset_refs table
-// using a synthetic preset_path key — there is no preset file behind
-// it, but the row keeps the asset alive.
+// AssetStore entry through asset_refs with a per-sticker owner
+// ('sticker:<id>'), so removing one sticker drops only that pin —
+// other stickers that happen to share the same bytes keep their own.
 //
-// The DB column `asset_ref` is kept for backwards compatibility; its
-// values may be a legacy `asset:HASH.EXT` string from earlier app
-// versions. parseStoredSource() migrates those on the fly so the
-// public API always exposes an AssetSource.
+// Both user_stickers.asset_hash and asset_refs.hash carry FK
+// constraints back to assets(hash) ON DELETE CASCADE, so a future
+// gcAssets that reclaims an orphaned hash will cascade into both.
 
-import { ingestAsset } from './AssetStore';
+import { ingestAsset, unpinOwner } from './AssetStore';
 import { tryResolveAssetSource } from '../assetResolve';
 import {
   type AssetSource,
-  asAssetSource,
-  hashOfAssetSource,
-  migrateLegacyAssetScheme,
+  makeContentAddressedSource,
 } from '../assetSource';
 import { getDb } from '../db';
 import { asFileUri } from '../fileUri';
-
-/** Synthetic preset_path used to pin assets owned by the sticker collection. */
-const STICKER_OWNER = 'sticker:user';
 
 export type UserSticker = {
   id: string;
@@ -36,27 +29,18 @@ export type UserSticker = {
 
 type Row = {
   id: string;
-  asset_ref: string;
+  asset_hash: string;
+  asset_ext: string;
   created_at: number;
 };
 
-function parseStoredSource(raw: string): AssetSource {
-  const migrated = migrateLegacyAssetScheme(raw);
-  return migrated ?? asAssetSource(raw);
-}
-
 /**
- * Hydrate a row, dropping it (returning null) when either the source
- * is malformed or the asset is no longer on disk. The caller filters
- * out the nulls so the public UserSticker has a usable uri.
+ * Hydrate a row, dropping it (returning null) when the asset is no
+ * longer on disk. The caller filters out the nulls so the public
+ * UserSticker has a usable uri.
  */
 function rowToSticker(row: Row): UserSticker | null {
-  let source: AssetSource;
-  try {
-    source = parseStoredSource(row.asset_ref);
-  } catch {
-    return null;
-  }
+  const source = makeContentAddressedSource(row.asset_hash, row.asset_ext);
   const uri = tryResolveAssetSource(source, {});
   if (!uri) return null;
   return { id: row.id, source, uri, createdAt: row.created_at };
@@ -64,6 +48,10 @@ function rowToSticker(row: Row): UserSticker | null {
 
 function makeId(): string {
   return `sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function ownerFor(stickerId: string): string {
+  return `sticker:${stickerId}`;
 }
 
 /**
@@ -77,15 +65,16 @@ export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
   const createdAt = Date.now();
   const db = await getDb();
   await db.runAsync(
-    'INSERT INTO user_stickers (id, asset_ref, created_at) VALUES (?, ?, ?)',
+    'INSERT INTO user_stickers (id, asset_hash, asset_ext, created_at) VALUES (?, ?, ?, ?)',
     id,
-    ingested.source,
+    ingested.hash,
+    ingested.ext,
     createdAt,
   );
   await db.runAsync(
-    'INSERT OR IGNORE INTO asset_refs (hash, preset_path) VALUES (?, ?)',
+    'INSERT OR IGNORE INTO asset_refs (hash, owner) VALUES (?, ?)',
     ingested.hash,
-    STICKER_OWNER,
+    ownerFor(id),
   );
   // We just ingested this asset; the store path is guaranteed to exist
   // until at least the next gc pass. resolveAssetSource throwing here
@@ -102,7 +91,7 @@ export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
 export async function listUserStickers(): Promise<UserSticker[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    'SELECT id, asset_ref, created_at FROM user_stickers ORDER BY created_at DESC',
+    'SELECT id, asset_hash, asset_ext, created_at FROM user_stickers ORDER BY created_at DESC',
   );
   return rows
     .map(rowToSticker)
@@ -110,35 +99,11 @@ export async function listUserStickers(): Promise<UserSticker[]> {
 }
 
 /**
- * Drop a sticker by id. The asset itself stays pinned until no other
- * sticker rows reference its hash; gc handles the eventual cleanup.
+ * Drop a sticker by id. The asset itself stays alive until no other
+ * pin references its hash; gcAssets handles the eventual cleanup.
  */
 export async function deleteUserSticker(id: string): Promise<void> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ asset_ref: string }>(
-    'SELECT asset_ref FROM user_stickers WHERE id = ?',
-    id,
-  );
   await db.runAsync('DELETE FROM user_stickers WHERE id = ?', id);
-  if (!row) return;
-  const remaining = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM user_stickers WHERE asset_ref = ?',
-    row.asset_ref,
-  );
-  if ((remaining?.count ?? 0) > 0) return;
-  let source: AssetSource;
-  try {
-    source = parseStoredSource(row.asset_ref);
-  } catch {
-    return;
-  }
-  const hash = hashOfAssetSource(source);
-  if (!hash) return;
-  await db.runAsync(
-    'DELETE FROM asset_refs WHERE hash = ? AND preset_path = ?',
-    hash,
-    STICKER_OWNER,
-  );
+  await unpinOwner(ownerFor(id));
 }
-
-export { STICKER_OWNER };

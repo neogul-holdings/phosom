@@ -13,14 +13,14 @@
 // While a flush is in flight only the latest pending preset is kept;
 // older queued snapshots are dropped.
 
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 
-import { gcAssets, unpinPreset } from './assets/AssetStore';
+import { gcAssets, unpinOwner } from './assets/AssetStore';
 import { asFileUri } from './fileUri';
 import { Preset } from './operations';
+import { DRAFTS_DIR } from './paths';
 import { loadPreset, packPreset, type LoadedPreset } from './preset';
 
-const DRAFTS_DIR = Paths.document.uri + 'drafts/';
 const INDEX_FILE = DRAFTS_DIR + 'index.json';
 const MAX_DRAFTS = 20;
 
@@ -136,7 +136,7 @@ export async function deleteDraft(id: string): Promise<void> {
   if (remaining.length !== idx.drafts.length) {
     writeIndex({ drafts: remaining });
   }
-  await unpinPreset(path).catch(() => {});
+  await unpinOwner(`draft:${id}`).catch(() => {});
   await gcAssets().catch(() => {});
 }
 
@@ -155,7 +155,7 @@ async function pruneIfNeeded(): Promise<void> {
   for (const d of drop) {
     const f = new File(d.path);
     if (f.exists) f.delete();
-    await unpinPreset(d.path).catch(() => {});
+    await unpinOwner(`draft:${d.id}`).catch(() => {});
   }
   await gcAssets().catch(() => {});
 }

@@ -7,8 +7,10 @@
 // rather than file paths so the on-disk layout can change without
 // touching preset archives.
 //
-// Lifetime is tracked in `asset_refs` (hash, preset_path). A pin is the
-// row's existence; gc() drops files whose hash has no surviving rows.
+// Lifetime is tracked in `asset_refs` (hash, owner). Owner strings use
+// the format 'preset:<id>' / 'draft:<id>' / 'sticker:<id>' so a single
+// table covers all pinning reasons. A pin is the row's existence;
+// gc() drops files whose hash has no surviving rows.
 
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
@@ -79,11 +81,15 @@ export async function ingestAsset(sourceUri: FileUri): Promise<IngestResult> {
     if (destFile.exists) destFile.delete();
     destFile.create();
     destFile.write(bytes);
+    // INSERT OR IGNORE rather than REPLACE: with FK ON DELETE CASCADE
+    // on asset_refs, a REPLACE here would cascade-delete every pin to
+    // this hash and silently lose them. The earlier `existing` lookup
+    // already covers the common case; OR IGNORE just hardens the
+    // race-condition tail.
     await db.runAsync(
-      'INSERT OR REPLACE INTO assets (hash, ext, path, byte_length, created_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT OR IGNORE INTO assets (hash, ext, byte_length, created_at) VALUES (?, ?, ?, ?)',
       hash,
       ext,
-      dest,
       bytes.length,
       Date.now(),
     );
@@ -94,6 +100,45 @@ export async function ingestAsset(sourceUri: FileUri): Promise<IngestResult> {
     ext,
     byteLength: bytes.length,
   };
+}
+
+/**
+ * Insert a verified hash/bytes pair directly, bypassing the SHA-256
+ * recomputation in `ingestAsset`. Used by importPreset when copying
+ * archive entries that already carry a hash-keyed filename — the
+ * archive's key is the trusted hash, no need to re-hash on import.
+ *
+ * Idempotent: a second call for the same hash skips the file write
+ * and the row insert. Not suitable for caller-supplied untrusted
+ * input — use ingestAsset for that.
+ */
+export async function importAssetFromArchive(
+  bytes: Uint8Array,
+  hash: string,
+  ext: string,
+): Promise<void> {
+  ensureDir();
+  const lowerExt = ext.toLowerCase();
+  const dest = asFileUri(`${ASSETS_DIR}${hash}.${lowerExt}`);
+
+  const db = await getDb();
+  const existing = await db.getFirstAsync<{ hash: string }>(
+    'SELECT hash FROM assets WHERE hash = ? LIMIT 1',
+    hash,
+  );
+  if (existing) return;
+
+  const destFile = new File(dest);
+  if (destFile.exists) destFile.delete();
+  destFile.create();
+  destFile.write(bytes);
+  await db.runAsync(
+    'INSERT OR IGNORE INTO assets (hash, ext, byte_length, created_at) VALUES (?, ?, ?, ?)',
+    hash,
+    lowerExt,
+    bytes.length,
+    Date.now(),
+  );
 }
 
 /** Read raw bytes for a previously ingested content-addressed source. */
@@ -112,33 +157,36 @@ export function storePathFor(src: AssetSource): FileUri | null {
 }
 
 /**
- * Record that `presetPath` references the given content-addressed
- * sources. Existing pins for the preset are replaced wholesale so the
- * row set always mirrors the preset's current `frame.json`. Legacy
- * basename sources have no hash and are skipped — they live inside the
- * archive itself.
+ * Record that `owner` references the given content-addressed sources.
+ * Owners use the format `preset:<id>` / `draft:<id>` / `sticker:<id>` —
+ * a single namespace handled by gcAssets via row-existence refcounting.
+ *
+ * Existing pins for the owner are replaced wholesale so the row set
+ * always mirrors the owner's current source list. Legacy basename
+ * sources have no hash and are skipped — they live inside the archive
+ * itself and are not subject to gc.
  */
 export async function pinAssets(
-  presetPath: string,
+  owner: string,
   sources: AssetSource[],
 ): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM asset_refs WHERE preset_path = ?', presetPath);
+  await db.runAsync('DELETE FROM asset_refs WHERE owner = ?', owner);
   for (const src of sources) {
     const hash = hashOfAssetSource(src);
     if (!hash) continue;
     await db.runAsync(
-      'INSERT OR IGNORE INTO asset_refs (hash, preset_path) VALUES (?, ?)',
+      'INSERT OR IGNORE INTO asset_refs (hash, owner) VALUES (?, ?)',
       hash,
-      presetPath,
+      owner,
     );
   }
 }
 
-/** Drop every pin held by `presetPath`. The asset rows survive until gc(). */
-export async function unpinPreset(presetPath: string): Promise<void> {
+/** Drop every pin held by `owner`. The asset rows survive until gc(). */
+export async function unpinOwner(owner: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM asset_refs WHERE preset_path = ?', presetPath);
+  await db.runAsync('DELETE FROM asset_refs WHERE owner = ?', owner);
 }
 
 /**
@@ -147,19 +195,20 @@ export async function unpinPreset(presetPath: string): Promise<void> {
  */
 export async function gcAssets(): Promise<number> {
   const db = await getDb();
-  const orphaned = await db.getAllAsync<{ hash: string; ext: string; path: string }>(
-    `SELECT a.hash, a.ext, a.path
+  const orphaned = await db.getAllAsync<{ hash: string; ext: string }>(
+    `SELECT a.hash, a.ext
      FROM assets a
      LEFT JOIN asset_refs r ON r.hash = a.hash
      WHERE r.hash IS NULL`,
   );
   for (const row of orphaned) {
-    const file = new File(row.path);
+    const path = `${ASSETS_DIR}${row.hash}.${row.ext}`;
+    const file = new File(path);
     if (file.exists) {
       try {
         file.delete();
       } catch (err) {
-        console.warn('gcAssets: failed to delete', row.path, err);
+        console.warn('gcAssets: failed to delete', path, err);
       }
     }
     await db.runAsync('DELETE FROM assets WHERE hash = ?', row.hash);
