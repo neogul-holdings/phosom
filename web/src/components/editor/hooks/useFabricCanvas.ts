@@ -275,6 +275,12 @@ export function useFabricCanvas({
       originY: "center",
       textAlign: "center",
     });
+    text.setControlsVisibility({
+      mt: false,
+      mb: false,
+      ml: false,
+      mr: false,
+    });
     fabricCanvas.add(text);
     fabricCanvas.setActiveObject(text);
     fabricCanvas.renderAll();
@@ -314,6 +320,12 @@ export function useFabricCanvas({
         originX: "center",
         originY: "center",
         name: "sticker",
+      });
+      text.setControlsVisibility({
+        mt: false,
+        mb: false,
+        ml: false,
+        mr: false,
       });
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);

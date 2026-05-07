@@ -47,11 +47,12 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         }
 
         if (obj.type === "i-text" || obj.type === "text" || obj.type === "IText") {
+            const objScaleY = obj.getScaledHeight() / (obj.height || 1);
             operations.push({
                 op: "drawText",
                 id: name || `text-${Date.now()}`,
                 text: (obj as any).text || "",
-                fontSize: Math.round((obj as any).fontSize * scaleX),  // ← 폰트도 스케일
+                fontSize: Math.round((obj as any).fontSize * objScaleY * scaleX),  // 실제 화면 렌더링 배율 반영
                 color: (obj as any).fill || "#000000",
                 fontFamily: (obj as any).fontFamily,
                 align: (obj as any).textAlign || "left",
