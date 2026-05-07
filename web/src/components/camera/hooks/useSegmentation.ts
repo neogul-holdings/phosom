@@ -34,7 +34,7 @@ export function useSegmentation({
         locateFile: (file) =>
           `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/${file}`,
       });
-      segmentation.setOptions({ modelSelection: 1, selfieMode: false });
+      segmentation.setOptions({ modelSelection: 0, selfieMode: false });
       
       // onResults is wrapped to clear loading state and set ready state internally,
       // and then call the provided onResults callback for drawing.

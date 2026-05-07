@@ -5,6 +5,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
 
     const objects = canvas.getObjects();
     const operations: any[] = [];
+    const pathOperations: any[] = [];
 
     operations.push({
         op: "createCanvas",
@@ -14,7 +15,8 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         background: canvas.backgroundColor || "#ffffff",
     });
 
-    for (const obj of objects) {
+    for (let i = 0; i < objects.length; i++) {
+        const obj = objects[i];
         const name = (obj as any).name || "";
         const base = {
             x: parseFloat(((obj.left - obj.getScaledWidth() / 2) * scaleX).toFixed(2)),
@@ -37,7 +39,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         if (obj.type === "image" || obj.type === "Image") {
             operations.push({
                 op: "drawImage",
-                id: name || `img-${Date.now()}`,
+                id: name || `img-${i}-${Date.now()}`,
                 source: (obj as any).getSrc?.() || (obj as any).src || (obj as any)._element?.src || "",
                 kind: name === "background" ? "background" : "sticker",
                 opacity: obj.opacity ?? 1,
@@ -50,7 +52,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             const objScaleY = obj.getScaledHeight() / (obj.height || 1);
             operations.push({
                 op: "drawText",
-                id: name || `text-${Date.now()}`,
+                id: name || `text-${i}-${Date.now()}`,
                 text: (obj as any).text || "",
                 fontSize: Math.round((obj as any).fontSize * objScaleY * scaleX),  // 실제 화면 렌더링 배율 반영
                 color: (obj as any).fill || "#000000",
@@ -68,21 +70,20 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            // 다른 AI의 조언대로, 벡터 렌더링 오차를 없애기 위해 고해상도 비트맵을 생성합니다.
-            // multiplier를 충분히 높여(4배 이상) 고해상도 결과물에서도 선명함을 유지합니다.
-            const imageSource = obj.toDataURL({ 
-                format: 'png', 
-                multiplier: Math.max(scaleX, 4),
-                enableRetinaScaling: false 
+            // 벡터 렌더링 오차를 없애기 위해 비트맵을 생성하되, 용량 최적화를 위해 배율을 2배로 조정합니다.
+            const imageSource = obj.toDataURL({
+                format: 'png',
+                multiplier: Math.max(scaleX, 2),
+                enableRetinaScaling: false
             });
 
-            operations.push({
+            pathOperations.push({
                 op: "drawPath",
-                id: name || `path-${Date.now()}`,
+                id: name || `path-${i}-${Date.now()}`,
                 path: pathData,
                 imageSource, // 고해상도 이미지 소스
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: (obj as any).strokeWidth || 1,
+                strokeWidth: Math.round(((obj as any).strokeWidth || 1) * scaleX),
                 opacity: obj.opacity ?? 1,
                 // 하이브리드 지원: 기존 렌더러를 위해 unscaledWidth/Height 복구, 새 렌더러를 위해 dslScale 추가
                 unscaledWidth: obj.width || 1,
@@ -97,6 +98,8 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             continue;
         }
     }
+
+    operations.push(...pathOperations);
 
     return {
         meta: {
