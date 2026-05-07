@@ -41,6 +41,34 @@ import { useEditorHistory } from "./hooks/useEditorHistory";
 import { useFrameMetadata } from "./hooks/useFrameMetadata";
 import { useFabricCanvas } from "./hooks/useFabricCanvas";
 
+interface SavedFrameData {
+  id: number;
+  shareId: string;
+  url: string;
+  backgroundColor: string;
+  backgroundImage?: string;
+  type: {
+    id: string;
+    name: string;
+    slots: number;
+    slotData: Array<{
+      centerX: number;
+      centerY: number;
+      width: number;
+      height: number;
+      angle: number;
+      rx: number;
+    }>;
+    canvasSize: {
+      width: number;
+      height: number;
+    };
+    ratio: number;
+    category: string;
+    operations: any[];
+  };
+}
+
 export default function EditorView({
   onBack,
   onGoToExplore,
@@ -126,7 +154,7 @@ export default function EditorView({
   const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
   const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [savedFrameInfo, setSavedFrameInfo] = useState<any>(null);
+  const [savedFrameInfo, setSavedFrameInfo] = useState<SavedFrameData | null>(null);
 
   useEffect(() => {
     const fetchAssets = async () => {
@@ -413,7 +441,7 @@ export default function EditorView({
             <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
               <h2 className="text-lg font-bold text-raccoon-dark">등록 완료</h2>
               <button
-                onClick={onBack}
+                onClick={onGoToExplore}
                 className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
               >
                 <X size={24} />
