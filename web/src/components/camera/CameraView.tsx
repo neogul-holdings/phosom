@@ -288,9 +288,7 @@ export default function CameraView({
         ctx.clearRect(0, 0, targetW, targetH);
 
         // 2. 배경 그리기
-        // 프레임 이미지가 투명할 경우를 대비해 설정된 배경색(또는 흰색)을 먼저 채움
-        ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
-        ctx.fillRect(0, 0, targetW, targetH);
+        // 누끼 모드에서 기본 배경을 투명하게 유지하기 위해 단색 배경 채우기(fillRect)를 하지 않습니다.
 
         const sceneId = selectedSceneRef.current?.id || "none";
         const bgImg = sceneImagesRef.current[sceneId];
@@ -401,17 +399,22 @@ export default function CameraView({
             vsx = 0;
             vsy = (videoH - vsh) / 2;
           }
-          offCtx.drawImage(results.image, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
-          offCtx.globalCompositeOperation = "destination-in";
+          // 경계를 부드럽게 만들기 위해 마스크를 먼저 그리고 블러를 적용합니다.
+          offCtx.filter = "blur(1.5px)";
           offCtx.drawImage(results.segmentationMask, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
+          offCtx.filter = "none";
+          
+          // 마스크 위에 원본 영상을 source-in 으로 덧씌웁니다.
+          offCtx.globalCompositeOperation = "source-in";
+          offCtx.drawImage(results.image, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
           offCtx.restore();
 
           ctx.drawImage(offscreen, 0, 0, targetW, targetH);
         }
       } else {
-        // 누끼 비활성 시 일반 영상 출력
+        // 누끼가 비활성이거나 AI 모델이 로딩 중일 때 원본 영상을 임시로 그립니다.
+        // NukkiPreview에서 자체적으로 CSS(scaleX)로 반전하므로 여기서는 캔버스 반전을 하지 않습니다.
         ctx.save();
-        if (isMirror) { ctx.translate(targetW, 0); ctx.scale(-1, 1); }
         ctx.drawImage(video, 0, 0, targetW, targetH);
         ctx.restore();
       }

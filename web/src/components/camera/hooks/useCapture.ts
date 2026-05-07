@@ -115,8 +115,10 @@ export function useCapture({
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!isNukkiMode) {
+      ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     // Calculate crop area from source to match targetRatio
     const inputRatio = vw / vh;
@@ -142,7 +144,7 @@ export function useCapture({
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     try {
-      const data = canvas.toDataURL("image/jpeg", 0.9);
+      const data = canvas.toDataURL(isNukkiMode ? "image/png" : "image/jpeg", 0.9);
       setPendingShot(data);
     } catch (err) {
       console.error("Failed to capture image:", err);
