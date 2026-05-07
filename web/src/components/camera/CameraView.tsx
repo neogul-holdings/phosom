@@ -630,16 +630,23 @@ export default function CameraView({
             
             const p = new Path2D(op.path);
             ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            
+            // 뚱뚱해지는 현상 방지: scaleXRatio만큼 lineWidth를 나누어 주어야 의도한 굵기가 나옵니다.
+            // 또한 fillStyle이 stroke에 간섭하지 않도록 투명하게 설정합니다.
+            ctx.fillStyle = "transparent";
             if (op.globalCompositeOperation === "destination-out") {
                ctx.strokeStyle = "rgba(0,0,0,1)"; 
             } else {
                ctx.strokeStyle = op.stroke || "#000000";
             }
-            ctx.lineWidth = op.strokeWidth;
+            
+            // scaleXRatio로 나누어 선 두께 왜곡을 방지합니다.
+            ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.stroke(p);
             
+            ctx.beginPath();
+            ctx.stroke(p);
             ctx.restore();
           }
         }
@@ -673,14 +680,19 @@ export default function CameraView({
         
         const p = new Path2D(op.path);
         ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+        ctx.fillStyle = "transparent";
         if (op.globalCompositeOperation === "destination-out") {
            ctx.strokeStyle = "rgba(0,0,0,1)"; 
         } else {
            ctx.strokeStyle = op.stroke || "#000000";
         }
-        ctx.lineWidth = op.strokeWidth;
+        
+        // 프리뷰에서도 동일하게 선 두께 보정
+        ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+        
+        ctx.beginPath();
         ctx.stroke(p);
         ctx.restore();
       }

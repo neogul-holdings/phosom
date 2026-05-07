@@ -17,11 +17,11 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
     for (const obj of objects) {
         const name = (obj as any).name || "";
         const base = {
-            x: Math.round((obj.left - obj.getScaledWidth() / 2) * scaleX),
-            y: Math.round((obj.top - obj.getScaledHeight() / 2) * scaleY),
-            width: Math.round(obj.getScaledWidth() * scaleX),
-            height: Math.round(obj.getScaledHeight() * scaleY),
-            rotation: obj.angle || 0,
+            x: parseFloat(((obj.left - obj.getScaledWidth() / 2) * scaleX).toFixed(2)),
+            y: parseFloat(((obj.top - obj.getScaledHeight() / 2) * scaleY).toFixed(2)),
+            width: parseFloat((obj.getScaledWidth() * scaleX).toFixed(2)),
+            height: parseFloat((obj.getScaledHeight() * scaleY).toFixed(2)),
+            rotation: parseFloat((obj.angle || 0).toFixed(2)),
         };
 
         if (name.startsWith("slot")) {
@@ -73,7 +73,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 id: name || `path-${Date.now()}`,
                 path: pathData,
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: (obj as any).strokeWidth || 1,
+                strokeWidth: parseFloat(((obj as any).strokeWidth * scaleX).toFixed(2)) || 1,
                 opacity: obj.opacity ?? 1,
                 unscaledWidth: obj.width || 1,
                 unscaledHeight: obj.height || 1,
