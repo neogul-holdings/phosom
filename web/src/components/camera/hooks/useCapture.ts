@@ -151,7 +151,7 @@ export function useCapture({
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
+  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode]);
 
   const capturePhoto = useCallback(() => {
     const hasBg = !!frameData?.backgroundImage;

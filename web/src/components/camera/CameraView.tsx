@@ -50,12 +50,7 @@ export default function CameraView({
   const [frameData, setFrameData] = useState(initialFrameData ?? null);
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
-  const [selectedScene, setSelectedScene] = useState<any>(null);
-  const selectedSceneRef = useRef<any>(null);
-
-  useEffect(() => {
-    selectedSceneRef.current = selectedScene;
-  }, [selectedScene]);
+  const [isComposing, setIsComposing] = useState(false);
 
   // DOM Refs
   const sourceVideoRef = useRef<HTMLVideoElement>(null);
@@ -64,11 +59,7 @@ export default function CameraView({
   const frameContainerRef = useRef<HTMLDivElement>(null);
   const pathCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Data Refs
-  const sceneImagesRef = useRef<Record<string, HTMLImageElement>>({});
-  const customBgRef = useRef<HTMLImageElement | null>(null);
-
-  // 커스텀 훅 사용
+  // 커스텀 훅 사용을 위한 사전 준비
   const {
     stream,
     cameraFacing,
@@ -94,12 +85,85 @@ export default function CameraView({
   }, []);
 
   const isLandscapeUI = deviceOrientation === "landscape";
-
-  // 거울 모드 상태 일원화
-  const [timer, setTimer] = useState<number>(0); // 0(Off), 2, 5, 10 (초)
+  const [timer, setTimer] = useState<number>(0);
   const isMirror = cameraFacing === "user";
 
-  const [isComposing, setIsComposing] = useState(false);
+  // shots 상태 및 Ref (Circular Dependency 방지)
+  const shotsRef = useRef<string[]>(initialShots);
+
+  // drawFrame 정의 (인물만 추출하여 투명 배경 유지)
+  const drawFrame = useCallback(
+    (results?: any) => {
+      const canvas = virtualCanvasRef.current;
+      const video = sourceVideoRef.current;
+      if (!canvas || !video) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const targetW = 1280;
+      const targetH = 720;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      // 캔버스 초기화 (완전 투명)
+      ctx.clearRect(0, 0, targetW, targetH);
+
+      if (results && results.segmentationMask && results.image && isNukkiMode) {
+        let offscreen = (window as any)._nukkiOffCanvas;
+        if (!offscreen) {
+          offscreen = document.createElement("canvas");
+          (window as any)._nukkiOffCanvas = offscreen;
+        }
+        if (offscreen.width !== targetW || offscreen.height !== targetH) {
+          offscreen.width = targetW; offscreen.height = targetH;
+        }
+        const offCtx = offscreen.getContext("2d");
+        if (offCtx) {
+          offCtx.clearRect(0, 0, targetW, targetH);
+          offCtx.save();
+          
+          const videoW = results.image.width;
+          const videoH = results.image.height;
+          const videoRatio = videoW / videoH;
+          const canvasRatio = targetW / targetH;
+          let vsw, vsh, vsx, vsy;
+          
+          if (videoRatio > canvasRatio) {
+            vsh = videoH; vsw = vsh * canvasRatio; vsx = (videoW - vsw) / 2; vsy = 0;
+          } else {
+            vsw = videoW; vsh = vsw / canvasRatio; vsx = 0; vsy = (videoH - vsh) / 2;
+          }
+
+          // 인물 마스크 생성 및 부드러운 경계 처리
+          offCtx.filter = "blur(1.5px)";
+          offCtx.drawImage(results.segmentationMask, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
+          offCtx.filter = "none";
+          
+          // 마스크 영역에만 원본 영상 덧씌우기
+          offCtx.globalCompositeOperation = "source-in";
+          offCtx.drawImage(results.image, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
+          offCtx.restore();
+          
+          // 메인 캔버스에 인물 결과물 전송 (배경은 clear 되어 있으므로 투명 유지)
+          ctx.drawImage(offscreen, 0, 0, targetW, targetH);
+        }
+      } else {
+        // 누끼 모드가 아니거나 모델 로딩 중일 때
+        ctx.save();
+        ctx.drawImage(video, 0, 0, targetW, targetH);
+        ctx.restore();
+      }
+    },
+    [isNukkiMode]
+  );
+
+  const { isModelLoading, segmentationReady } = useSegmentation({
+    isNukkiMode,
+    sourceVideoRef,
+    onResults: drawFrame,
+  });
 
   const {
     shots,
@@ -119,7 +183,7 @@ export default function CameraView({
     frameData,
     isMirror,
     isNukkiMode,
-    segmentationReady: true,
+    segmentationReady, // 직접 전달
     virtualCanvasRef,
     sourceVideoRef,
     timerDuration: timer,
@@ -128,6 +192,7 @@ export default function CameraView({
   });
 
   useEffect(() => {
+    shotsRef.current = shots;
     onStateChange?.({ shots, showResult });
   }, [shots, showResult, onStateChange]);
 
@@ -142,22 +207,16 @@ export default function CameraView({
           console.error("Failed to parse frameData.type:", e);
         }
       }
-      customType = { ...customType }; // 불변성 유지
-
-      // PRESET_DSL 규격인 경우 (operations 배열이 존재함)
+      customType = { ...customType };
       if (customType.operations) {
         const canvasOp = customType.operations.find((op: any) => op.op === "createCanvas");
         const cameraOps = customType.operations
           .filter((op: any) => op.op === "takeCamera")
           .sort((a: any, b: any) => a.slot - b.slot);
-
         customType.canvasSize = canvasOp
           ? { width: canvasOp.width, height: canvasOp.height }
           : { width: 1080, height: 1920 };
-
         customType.slots = cameraOps.length;
-
-        // DSL 좌표계를 slotData 규격으로 변환
         customType.slotData = cameraOps.map((op: any) => ({
           centerX: op.x + op.width / 2,
           centerY: op.y + op.height / 2,
@@ -166,14 +225,11 @@ export default function CameraView({
           angle: op.angle || op.rotation || 0,
           rx: op.borderRadius || 0
         }));
-
-        // operations 내의 개별 작업들도 angle 속성 보정
         customType.operations = customType.operations.map((op: any) => ({
           ...op,
           angle: op.angle || op.rotation || 0
         }));
       }
-      // 기존 자체 포맷 하위 호환
       else if (customType.slotData) {
         customType.slots = customType.slotData.length;
         customType.slotData = customType.slotData.map((s: any) => ({
@@ -184,27 +240,12 @@ export default function CameraView({
           rx: s.rx || 0
         }));
       }
-
       setSelectedFrameType(customType);
     }
   }, [frameData]);
 
-  // 커스텀 배경 이미지 로드
-  useEffect(() => {
-    const src = frameData?.backgroundImage ?? null;
-    if (src) {
-      const img = new Image();
-      if (!src.startsWith("data:")) {
-        img.crossOrigin = "anonymous";
-      }
-      img.src = src;
-      customBgRef.current = img;
-    } else {
-      customBgRef.current = null;
-    }
-  }, [frameData?.backgroundImage]);
 
-  // sourceVideo에 카메라 stream 연결 (누끼 처리를 위해 필수)
+  // sourceVideo에 카메라 stream 연결
   useEffect(() => {
     if (sourceVideoRef.current && stream) {
       if (sourceVideoRef.current.srcObject !== stream) {
@@ -216,219 +257,6 @@ export default function CameraView({
     }
   }, [stream]);
 
-  // 오버레이 및 씬 로드
-  useEffect(() => {
-    // 실제 누끼 배경으로 사용할 이미지를 로드
-    let bgUrl = null;
-    if (selectedFrameType?.operations) {
-      const drawImageOp = selectedFrameType.operations.find((op: any) => op.op === "drawImage");
-      if (drawImageOp?.url) bgUrl = drawImageOp.url;
-    }
-    if (frameData?.backgroundImage) bgUrl = frameData.backgroundImage;
-
-    if (bgUrl) {
-      const img = new Image();
-      if (!bgUrl.startsWith("data:")) img.crossOrigin = "anonymous";
-      img.onload = () => { sceneImagesRef.current["custom-frame"] = img; };
-      img.src = bgUrl;
-    }
-  }, [selectedFrameType, frameData?.backgroundImage]);
-
-  useEffect(() => {
-    SCENES.forEach((scene) => {
-      if (!scene.url) return;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onerror = () => { delete sceneImagesRef.current[scene.id]; };
-      img.src = scene.url;
-      sceneImagesRef.current[scene.id] = img;
-    });
-  }, []);
-
-  useEffect(() => {
-    // 사용자가 명시적으로 배경을 선택하지 않았을 때만 기본값 설정
-    if (isNukkiMode && !selectedScene) {
-      let bgUrl = frameData?.backgroundImage;
-
-      // DSL 내에 drawImage 작업이 있다면 해당 이미지(배경)를 우선 추출
-      if (selectedFrameType?.operations) {
-        const drawImageOp = selectedFrameType.operations.find((op: any) => op.op === "drawImage");
-        if (drawImageOp?.url) {
-          bgUrl = drawImageOp.url;
-        }
-      }
-
-      if (bgUrl) {
-        setSelectedScene({ id: "custom-frame", name: "내가 만든 프레임", url: bgUrl });
-      } else {
-        setSelectedScene(SCENES.find((s) => s.id === "none") || SCENES[0]);
-      }
-    }
-  }, [isNukkiMode, selectedScene, frameData?.backgroundImage, selectedFrameType]);
-
-  const drawFrame = useCallback(
-    (results?: any) => {
-      const canvas = virtualCanvasRef.current;
-      const video = sourceVideoRef.current;
-      if (!canvas || !video) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // 1. 고정 해상도 유지 (AI 중단 방지)
-      const targetW = 1280;
-      const targetH = 720;
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-      }
-
-      const activeSlotIndex = shots.length;
-      const slot = getSlotRect(selectedFrameType, activeSlotIndex);
-
-      // 누끼 모드일 때만 배경/인물 분리 렌더링
-      if (results && results.segmentationMask && results.image && isNukkiMode) {
-        ctx.clearRect(0, 0, targetW, targetH);
-
-        // 2. 배경 그리기
-        // 누끼 모드에서 기본 배경을 투명하게 유지하기 위해 단색 배경 채우기(fillRect)를 하지 않습니다.
-
-        const sceneId = selectedSceneRef.current?.id || "none";
-        const bgImg = sceneImagesRef.current[sceneId];
-
-        ctx.save();
-        if (bgImg && bgImg.complete && bgImg.naturalWidth !== 0) {
-          if (sceneId === "custom-frame" && selectedFrameType && slot) {
-            const isLandscape = selectedFrameType.ratio && selectedFrameType.ratio > 1;
-            const designW = selectedFrameType.canvasSize?.width || (isLandscape ? 1920 : 1080);
-            const designH = selectedFrameType.canvasSize?.height || (isLandscape ? 1080 : 1920);
-
-            let tempCanvas = (window as any)._nukkiTempCanvas;
-            if (!tempCanvas) {
-              tempCanvas = document.createElement("canvas");
-              (window as any)._nukkiTempCanvas = tempCanvas;
-            }
-            if (tempCanvas.width !== designW || tempCanvas.height !== designH) {
-              tempCanvas.width = designW;
-              tempCanvas.height = designH;
-            }
-            const tCtx = tempCanvas.getContext("2d");
-            if (tCtx) {
-              tCtx.clearRect(0, 0, designW, designH);
-              const imgRatio = bgImg.naturalWidth / bgImg.naturalHeight;
-              const dslRatio = designW / designH;
-              let dw, dh, dx, dy;
-
-              // 프레임 배경은 꽉 차게(Object-Cover) 렌더링되어야 함
-              if (imgRatio > dslRatio) {
-                // 이미지가 더 넓으므로 높이를 맞추고 가로를 자름
-                dh = designH;
-                dw = dh * imgRatio;
-                dx = (designW - dw) / 2;
-                dy = 0;
-              } else {
-                // 이미지가 더 길므로 가로를 맞추고 높이를 자름
-                dw = designW;
-                dh = dw / imgRatio;
-                dx = 0;
-                dy = (designH - dh) / 2;
-              }
-              tCtx.drawImage(bgImg, dx, dy, dw, dh);
-            }
-
-            ctx.save();
-            if (isMirror) {
-              ctx.translate(targetW, 0);
-              ctx.scale(-1, 1);
-            }
-            let visualCenterX = slot.centerX; // 거울 모드여도 배경은 실제 슬롯의 물리적 위치를 기준으로 크롭해야 함
-
-            // 수학적 역산: SlotVideo가 object-cover를 적용할 때 비율이 유지되도록,
-            // 슬롯 크기를 기준으로 16:9 비율(targetW/targetH)의 캔버스 영역을 역산하여 크롭합니다.
-            const scaleFactor = Math.max(slot.width / targetW, slot.height / targetH);
-            const cropW = targetW * scaleFactor;
-            const cropH = targetH * scaleFactor;
-            const sx = visualCenterX - cropW / 2;
-            const sy = slot.centerY - cropH / 2;
-
-            ctx.drawImage(tempCanvas, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
-            ctx.restore();
-          } else if (sceneId !== "none") {
-            // 일반 배경 (Object-Cover)
-            ctx.save();
-            if (isMirror) { ctx.translate(targetW, 0); ctx.scale(-1, 1); }
-            const imgRatio = bgImg.width / bgImg.height;
-            const canvasRatio = targetW / targetH;
-            let sw, sh, sx, sy;
-            if (imgRatio > canvasRatio) {
-              sh = bgImg.height; sw = sh * canvasRatio; sx = (bgImg.width - sw) / 2; sy = 0;
-            } else {
-              sw = bgImg.width; sh = sw / canvasRatio; sx = 0; sy = (bgImg.height - sh) / 2;
-            }
-            ctx.drawImage(bgImg, sx, sy, sw, sh, 0, 0, targetW, targetH);
-            ctx.restore();
-          }
-        }
-        ctx.restore();
-
-        // 3. 인물 추출 및 합성
-        let offscreen = (window as any)._nukkiOffCanvas;
-        if (!offscreen) {
-          offscreen = document.createElement("canvas");
-          (window as any)._nukkiOffCanvas = offscreen;
-        }
-        if (offscreen.width !== targetW || offscreen.height !== targetH) {
-          offscreen.width = targetW; offscreen.height = targetH;
-        }
-        const offCtx = offscreen.getContext("2d");
-        if (offCtx) {
-          offCtx.clearRect(0, 0, targetW, targetH);
-          offCtx.save();
-          // 인물은 항상 고정된 16:9(targetW/H) 캔버스 비율에 맞춰 Object-Cover로 렌더링
-          // (그래야 나중에 SlotVideo에서 다시 object-cover될 때 실제 비율이 유지됨)
-          const videoW = results.image.width;
-          const videoH = results.image.height;
-          const videoRatio = videoW / videoH;
-          const canvasRatio = targetW / targetH;
-          let vsw, vsh, vsx, vsy;
-          if (videoRatio > canvasRatio) {
-            vsh = videoH;
-            vsw = vsh * canvasRatio;
-            vsx = (videoW - vsw) / 2;
-            vsy = 0;
-          } else {
-            vsw = videoW;
-            vsh = vsw / canvasRatio;
-            vsx = 0;
-            vsy = (videoH - vsh) / 2;
-          }
-          // 경계를 부드럽게 만들기 위해 마스크를 먼저 그리고 블러를 적용합니다.
-          offCtx.filter = "blur(1.5px)";
-          offCtx.drawImage(results.segmentationMask, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
-          offCtx.filter = "none";
-          
-          // 마스크 위에 원본 영상을 source-in 으로 덧씌웁니다.
-          offCtx.globalCompositeOperation = "source-in";
-          offCtx.drawImage(results.image, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
-          offCtx.restore();
-
-          ctx.drawImage(offscreen, 0, 0, targetW, targetH);
-        }
-      } else {
-        // 누끼가 비활성이거나 AI 모델이 로딩 중일 때 원본 영상을 임시로 그립니다.
-        // NukkiPreview에서 자체적으로 CSS(scaleX)로 반전하므로 여기서는 캔버스 반전을 하지 않습니다.
-        ctx.save();
-        ctx.drawImage(video, 0, 0, targetW, targetH);
-        ctx.restore();
-      }
-    },
-    [isNukkiMode, isMirror, selectedFrameType, shots.length]
-  );
-
-  const { isModelLoading, segmentationReady } = useSegmentation({
-    isNukkiMode,
-    sourceVideoRef,
-    onResults: drawFrame,
-  });
 
   useEffect(() => {
     if (showResult && resultCanvasRef.current && shots.length > 0 && selectedFrameType) {
@@ -452,10 +280,26 @@ export default function CameraView({
           const scaleX = outputWidth / totalW;
           const scaleY = outputHeight / totalH;
 
-          // 배경색 채우기
+          // 1. 배경색 채우기 (항상 유지)
           ctx.clearRect(0, 0, outputWidth, outputHeight);
           ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
           ctx.fillRect(0, 0, outputWidth, outputHeight);
+
+          // 2. 프레임 배경 이미지 그리기
+          if (frameData?.backgroundImage) {
+            try {
+              const bgImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const img = new Image();
+                if (!frameData.backgroundImage!.startsWith("data:")) img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = frameData.backgroundImage!;
+              });
+              ctx.drawImage(bgImg, 0, 0, outputWidth, outputHeight);
+            } catch (err) {
+              console.warn("Failed to load frame background for drawResult:", err);
+            }
+          }
 
           // Painter's Algorithm: operations 배열 순서대로 렌더링
           const ops = selectedFrameType.operations || [];
@@ -563,7 +407,7 @@ export default function CameraView({
       };
       drawResult();
     }
-  }, [showResult, shots, selectedFrameType, frameData?.backgroundColor]);
+  }, [showResult, shots, selectedFrameType, frameData?.backgroundColor, isNukkiMode]);
 
   useEffect(() => {
     if (pathCanvasRef.current && selectedFrameType?.operations) {
@@ -667,7 +511,6 @@ export default function CameraView({
                   frameType={selectedFrameType}
                   shot={hasShot ? shots[slotIdx] : undefined}
                   isActive={isActive}
-                  selectedScene={selectedScene}
                   zIndex={zIdx}
                 />
               );
