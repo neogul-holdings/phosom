@@ -360,6 +360,10 @@ export default function App() {
             setSavedFrame(frameData);
             setCurrentView('camera');
           }}
+          onGoToExplore={() => {
+            setEditorInitialAction(null);
+            setCurrentView('explore');
+          }}
           initialAction={editorInitialAction}
         />
       );

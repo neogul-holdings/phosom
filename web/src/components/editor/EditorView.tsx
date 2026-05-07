@@ -43,6 +43,7 @@ import { useFabricCanvas } from "./hooks/useFabricCanvas";
 
 export default function EditorView({
   onBack,
+  onGoToExplore,
   onSaveFrame,
   initialAction,
 }: {
@@ -55,6 +56,7 @@ export default function EditorView({
     backgroundColor: string;
     backgroundImage?: string;
   }) => void;
+  onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -466,7 +468,7 @@ export default function EditorView({
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={onBack}
+                    onClick={onGoToExplore}
                     className="w-full rounded-2xl py-8 font-bold text-gray-400 hover:bg-gray-50 transition-colors"
                   >
                     탐색으로 돌아가기
