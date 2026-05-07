@@ -1,5 +1,5 @@
-import React from "react";
-import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowUp, ArrowDown, Scissors, Image as ImageIcon, Trash2, Plus, X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Canvas } from "fabric";
 import type { AssetResponse } from "@/lib/api/types";
@@ -10,7 +10,7 @@ interface StickerPanelProps {
   updateOrder: (direction: "up" | "down") => void;
   deleteSelected: () => void;
   onOpenStickerModal: () => void;
-  onOpenBgRemovalModal: () => void;
+  onOpenAssetCreation: (mode: "remove-bg" | "normal") => void;
   onAddSticker: (emojiOrUrl: string) => void;
   serverAssets: AssetResponse[];
   myStickers: string[];
@@ -23,12 +23,14 @@ export default function StickerPanel({
   updateOrder,
   deleteSelected,
   onOpenStickerModal,
-  onOpenBgRemovalModal,
+  onOpenAssetCreation,
   onAddSticker,
   serverAssets,
   myStickers,
   publicAssets,
 }: StickerPanelProps) {
+  const [showOptions, setShowOptions] = useState(false);
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center px-1">
@@ -71,12 +73,45 @@ export default function StickerPanel({
       </div>
       <ScrollArea className="w-full">
         <div className="flex gap-3 pb-2 items-center">
-          <button
-            onClick={onOpenBgRemovalModal}
-            className="w-16 h-16 bg-[#E55737]/10 rounded-2xl p-2 hover:bg-[#E55737]/20 transition-colors flex-shrink-0 border-2 border-dashed border-[#E55737]/30 flex flex-col items-center justify-center gap-1"
-          >
-            <Plus size={20} className="text-[#E55737]" />
-          </button>
+          <div className="flex-shrink-0">
+            {!showOptions ? (
+              <button
+                onClick={() => setShowOptions(true)}
+                className="w-16 h-16 bg-[#E55737]/10 rounded-2xl p-2 hover:bg-[#E55737]/20 transition-all border-2 border-dashed border-[#E55737]/30 flex flex-col items-center justify-center gap-1"
+              >
+                <Plus size={24} className="text-[#E55737]" />
+              </button>
+            ) : (
+              <div className="flex gap-2 bg-gray-50 p-1 rounded-2xl border border-gray-100 animate-in fade-in zoom-in duration-200">
+                <button
+                  onClick={() => {
+                    onOpenAssetCreation("remove-bg");
+                    setShowOptions(false);
+                  }}
+                  className="w-14 h-14 bg-white rounded-xl flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-colors"
+                >
+                  <Scissors size={16} className="text-[#E55737]" />
+                  <span className="text-[7px] font-black text-[#E55737]">배경 제거</span>
+                </button>
+                <button
+                  onClick={() => {
+                    onOpenAssetCreation("normal");
+                    setShowOptions(false);
+                  }}
+                  className="w-14 h-14 bg-white rounded-xl flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-colors"
+                >
+                  <ImageIcon size={16} className="text-gray-400" />
+                  <span className="text-[7px] font-black text-gray-400">그냥 등록</span>
+                </button>
+                <button
+                  onClick={() => setShowOptions(false)}
+                  className="px-1 text-gray-300 hover:text-gray-500"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
           {[
             ...myStickers.map(url => ({ id: url, imageUrl: url })),
             ...serverAssets,
@@ -92,7 +127,7 @@ export default function StickerPanel({
             </button>
           ))}
           {(myStickers.length === 0 && serverAssets.length === 0 && publicAssets.length === 0) && (
-             <div className="flex items-center text-xs text-gray-400 px-4 whitespace-nowrap">에셋이 없습니다.</div>
+            <div className="flex items-center text-xs text-gray-400 px-4 whitespace-nowrap">에셋이 없습니다.</div>
           )}
         </div>
       </ScrollArea>

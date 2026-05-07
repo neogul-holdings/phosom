@@ -68,10 +68,14 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
+            // 뚱뚱해지는 현상 및 왜곡을 방지하기 위해 해당 패스 객체만 이미지로 구워냅니다.
+            const imageSource = obj.toDataURL({ format: 'png', multiplier: 2 });
+
             operations.push({
                 op: "drawPath",
                 id: name || `path-${Date.now()}`,
                 path: pathData,
+                imageSource, // 이미지 소스 추가
                 stroke: (obj as any).stroke || "#000000",
                 strokeWidth: parseFloat(((obj as any).strokeWidth * scaleX).toFixed(2)) || 1,
                 opacity: obj.opacity ?? 1,

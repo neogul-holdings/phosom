@@ -612,42 +612,60 @@ export default function CameraView({
 
           const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
           for (const op of pathOps) {
-            const dx = op.x * scaleX;
-            const dy = op.y * scaleY;
-            const dw = op.width * scaleX;
-            const dh = op.height * scaleY;
+            try {
+              const dx = op.x * scaleX;
+              const dy = op.y * scaleY;
+              const dw = op.width * scaleX;
+              const dh = op.height * scaleY;
 
-            ctx.save();
-            ctx.globalAlpha = op.opacity ?? 1;
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-            
-            // Apply scale
-            const scaleXRatio = dw / (op.unscaledWidth || 1);
-            const scaleYRatio = dh / (op.unscaledHeight || 1);
-            ctx.scale(scaleXRatio, scaleYRatio);
-            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-            
-            const p = new Path2D(op.path);
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            
-            // 뚱뚱해지는 현상 방지: scaleXRatio만큼 lineWidth를 나누어 주어야 의도한 굵기가 나옵니다.
-            // 또한 fillStyle이 stroke에 간섭하지 않도록 투명하게 설정합니다.
-            ctx.fillStyle = "transparent";
-            if (op.globalCompositeOperation === "destination-out") {
-               ctx.strokeStyle = "rgba(0,0,0,1)"; 
-            } else {
-               ctx.strokeStyle = op.stroke || "#000000";
+              if (op.imageSource) {
+                // 이미지 소스가 있는 경우 (신규 방식): 이미지를 그려서 왜곡을 방지합니다.
+                const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                  const i = new Image();
+                  i.onload = () => resolve(i);
+                  i.onerror = reject;
+                  i.src = op.imageSource;
+                });
+
+                ctx.save();
+                ctx.globalAlpha = op.opacity ?? 1;
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+                ctx.restore();
+              } else {
+                // 이미지 소스가 없는 경우 (하위 호환): 기존 Path2D 방식으로 그립니다.
+                ctx.save();
+                ctx.globalAlpha = op.opacity ?? 1;
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                
+                const scaleXRatio = dw / (op.unscaledWidth || 1);
+                const scaleYRatio = dh / (op.unscaledHeight || 1);
+                ctx.scale(scaleXRatio, scaleYRatio);
+                ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+                
+                const p = new Path2D(op.path);
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+                ctx.fillStyle = "transparent";
+                if (op.globalCompositeOperation === "destination-out") {
+                   ctx.strokeStyle = "rgba(0,0,0,1)"; 
+                } else {
+                   ctx.strokeStyle = op.stroke || "#000000";
+                }
+                
+                ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                
+                ctx.beginPath();
+                ctx.stroke(p);
+                ctx.restore();
+              }
+            } catch (e) {
+              console.warn("Path draw failed:", e);
             }
-            
-            // scaleXRatio로 나누어 선 두께 왜곡을 방지합니다.
-            ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            
-            ctx.beginPath();
-            ctx.stroke(p);
-            ctx.restore();
           }
         }
       };
@@ -667,34 +685,52 @@ export default function CameraView({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-      for (const op of pathOps) {
-        ctx.save();
-        ctx.globalAlpha = op.opacity ?? 1;
-        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
-        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-        
-        const scaleXRatio = op.width / (op.unscaledWidth || 1);
-        const scaleYRatio = op.height / (op.unscaledHeight || 1);
-        ctx.scale(scaleXRatio, scaleYRatio);
-        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-        
-        const p = new Path2D(op.path);
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        ctx.fillStyle = "transparent";
-        if (op.globalCompositeOperation === "destination-out") {
-           ctx.strokeStyle = "rgba(0,0,0,1)"; 
+      
+      const renderPath = (op: any) => {
+        if (op.imageSource) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.save();
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            ctx.drawImage(img, -op.width / 2, -op.height / 2, op.width, op.height);
+            ctx.restore();
+          };
+          img.src = op.imageSource;
         } else {
-           ctx.strokeStyle = op.stroke || "#000000";
+          ctx.save();
+          ctx.globalAlpha = op.opacity ?? 1;
+          ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+          if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+          
+          const scaleXRatio = op.width / (op.unscaledWidth || 1);
+          const scaleYRatio = op.height / (op.unscaledHeight || 1);
+          ctx.scale(scaleXRatio, scaleYRatio);
+          ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+          
+          const p = new Path2D(op.path);
+          ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+          ctx.fillStyle = "transparent";
+          if (op.globalCompositeOperation === "destination-out") {
+             ctx.strokeStyle = "rgba(0,0,0,1)"; 
+          } else {
+             ctx.strokeStyle = op.stroke || "#000000";
+          }
+          
+          ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          
+          ctx.beginPath();
+          ctx.stroke(p);
+          ctx.restore();
         }
-        
-        // 프리뷰에서도 동일하게 선 두께 보정
-        ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        
-        ctx.beginPath();
-        ctx.stroke(p);
-        ctx.restore();
+      };
+
+      for (const op of pathOps) {
+        renderPath(op);
       }
     }
   }, [selectedFrameType]);
