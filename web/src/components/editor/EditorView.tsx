@@ -6,6 +6,9 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { assetsApi } from "@/lib/api/assets";
+import { fetchApi } from "@/lib/api";
+import type { AssetResponse } from "@/lib/api/types";
 import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -117,7 +120,24 @@ export default function EditorView({
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
   const [myStickers, setMyStickers] = useState<string[]>([]);
+  const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
+  const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
 
+  useEffect(() => {
+    const fetchAssets = async () => {
+      try {
+        const [myData, publicData] = await Promise.all([
+          assetsApi.getMyAssets(),
+          fetchApi<any>("/assets?size=30")
+        ]);
+        setServerAssets(myData.content || []);
+        setPublicAssets((publicData.content || publicData) || []);
+      } catch (error) {
+        console.error("Failed to fetch assets:", error);
+      }
+    };
+    fetchAssets();
+  }, []);
 
   // Canvas Initialization
   useEffect(() => {
@@ -129,8 +149,6 @@ export default function EditorView({
     toggleDrawing(newDrawingMode, brushColor, brushWidth, brushType, frameColor);
     if (newDrawingMode) {
       setActiveTab("draw");
-    } else {
-      setActiveTab(null);
     }
   };
 
@@ -314,8 +332,8 @@ export default function EditorView({
                 {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} />}
-                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
+                {activeTab === "draw" && <DrawPanel brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} />}
                 {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
             </motion.div>
@@ -338,7 +356,16 @@ export default function EditorView({
           ].map((tab) => (
             <button 
               key={tab.id} 
-              onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} 
+              onClick={() => {
+                const isCurrentTab = activeTab === tab.id;
+                setActiveTab(isCurrentTab ? null : tab.id);
+                
+                if (tab.id === "draw" && !isCurrentTab) {
+                  setIsDrawing(true);
+                  toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
+                }
+                // When clicking other tabs, the useEffect handles turning off isDrawing automatically.
+              }} 
               className={cn(
                 "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
                 activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"
@@ -352,7 +379,7 @@ export default function EditorView({
       </div>
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
-      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} />
+      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} />
       <AssetCreationModal 
         isOpen={showBgRemovalModal} 
         onClose={() => {

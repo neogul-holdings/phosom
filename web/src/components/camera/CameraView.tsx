@@ -66,6 +66,7 @@ export default function CameraView({
   const virtualCanvasRef = useRef<HTMLCanvasElement>(null);
   const resultCanvasRef = useRef<HTMLCanvasElement>(null);
   const frameContainerRef = useRef<HTMLDivElement>(null);
+  const pathCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // Data Refs
   const sceneImagesRef = useRef<Record<string, HTMLImageElement>>({});
@@ -608,11 +609,83 @@ export default function CameraView({
             ctx.fillText(op.text, 0, 0);
             ctx.restore();
           }
+
+          const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+          for (const op of pathOps) {
+            const dx = op.x * scaleX;
+            const dy = op.y * scaleY;
+            const dw = op.width * scaleX;
+            const dh = op.height * scaleY;
+
+            ctx.save();
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            
+            // Apply scale
+            const scaleXRatio = dw / (op.unscaledWidth || 1);
+            const scaleYRatio = dh / (op.unscaledHeight || 1);
+            ctx.scale(scaleXRatio, scaleYRatio);
+            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+            
+            const p = new Path2D(op.path);
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            if (op.globalCompositeOperation === "destination-out") {
+               ctx.strokeStyle = "rgba(0,0,0,1)"; 
+            } else {
+               ctx.strokeStyle = op.stroke || "#000000";
+            }
+            ctx.lineWidth = op.strokeWidth;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.stroke(p);
+            
+            ctx.restore();
+          }
         }
       };
       drawResult();
     }
   }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
+
+  useEffect(() => {
+    if (pathCanvasRef.current && selectedFrameType?.operations) {
+      const canvas = pathCanvasRef.current;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      
+      const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+      canvas.width = canvasSize.width;
+      canvas.height = canvasSize.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+      for (const op of pathOps) {
+        ctx.save();
+        ctx.globalAlpha = op.opacity ?? 1;
+        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+        
+        const scaleXRatio = op.width / (op.unscaledWidth || 1);
+        const scaleYRatio = op.height / (op.unscaledHeight || 1);
+        ctx.scale(scaleXRatio, scaleYRatio);
+        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+        
+        const p = new Path2D(op.path);
+        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+        if (op.globalCompositeOperation === "destination-out") {
+           ctx.strokeStyle = "rgba(0,0,0,1)"; 
+        } else {
+           ctx.strokeStyle = op.stroke || "#000000";
+        }
+        ctx.lineWidth = op.strokeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke(p);
+        ctx.restore();
+      }
+    }
+  }, [selectedFrameType]);
 
   return (
     <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden font-jua">
@@ -634,17 +707,19 @@ export default function CameraView({
         <div
           ref={frameContainerRef}
           className="relative shadow-2xl transition-all duration-300 overflow-hidden bg-white"
-          style={{
-            containerType: "inline-size",
-            aspectRatio: selectedFrameType?.canvasSize
-              ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-              : (selectedFrameType?.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4"),
-            width: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "90%" : "auto",
-            height: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "auto" : "100%",
-            maxWidth: isLandscapeUI ? "70vh" : "90vw",
-            maxHeight: isLandscapeUI ? "85vh" : "75vh",
-            backgroundColor: frameData?.backgroundColor || "#FFFFFF",
-          }}
+          style={(() => {
+            const ratioVal = selectedFrameType?.canvasSize
+              ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
+              : (selectedFrameType?.ratio ? 1 / selectedFrameType.ratio : 1 / 1.4);
+            const maxW = isLandscapeUI ? "70vh" : "90vw";
+            const maxH = isLandscapeUI ? "85vh" : "75vh";
+            return {
+              containerType: "inline-size",
+              width: `min(${maxW}, calc(${maxH} * ${ratioVal}))`,
+              height: `min(${maxH}, calc(${maxW} / ${ratioVal}))`,
+              backgroundColor: frameData?.backgroundColor || "#FFFFFF",
+            };
+          })()}
         >
           {frameData?.backgroundImage && (
             <div
@@ -741,6 +816,12 @@ export default function CameraView({
               </div>
             );
           })}
+
+          <canvas 
+             ref={pathCanvasRef}
+             className="absolute inset-0 w-full h-full z-30 pointer-events-none"
+             style={{ width: "100%", height: "100%" }}
+          />
 
           <AnimatePresence>
             {showFlash && (

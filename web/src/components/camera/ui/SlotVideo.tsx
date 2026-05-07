@@ -42,7 +42,7 @@ export const SlotVideo = ({
 
   // 캔버스 크기 기준으로 픽셀 좌표를 퍼센트로 변환
   const canvasW = frameType?.canvasSize?.width || 1080;
-  const canvasH = frameType?.canvasSize?.height || 1920;
+  const canvasH = frameType?.canvasSize?.height || Math.round(1080 * (frameType?.ratio || 1.4));
   const leftPct = ((slot.centerX - slot.width / 2) / canvasW) * 100;
   const topPct = ((slot.centerY - slot.height / 2) / canvasH) * 100;
   const widthPct = (slot.width / canvasW) * 100;
@@ -50,10 +50,7 @@ export const SlotVideo = ({
 
   // 누끼 모드이면서 배경을 '내가 만든 프레임'으로 선택한 경우, 
   // 슬롯 안에서 배경을 직접 그리기 때문에 디자인 오버레이보다 위(z-40)에 있어야 합니다.
-  const isSlotOnTop = 
-    frameType?.category === "none" || 
-    frameType?.id?.includes("none") ||
-    (isNukkiMode && selectedScene?.id === "custom-frame");
+  const isSlotOnTop = isNukkiMode && selectedScene?.id === "custom-frame";
 
   return (
     <div

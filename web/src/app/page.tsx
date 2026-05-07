@@ -7,6 +7,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
@@ -30,6 +31,7 @@ import { parseFrameType } from '@/utils/frameUtils';
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
 export default function App() {
+  const router = useRouter();
   const { isAuthenticated, logout } = useAuth();
   const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
@@ -157,8 +159,8 @@ export default function App() {
               type: parseFrameType(frame),
             });
             setCurrentView('camera');
-            // Clean up the URL after consumption
-            window.history.replaceState({}, '', '/');
+            // Clean up the URL after consumption so Next.js forgets it
+            router.replace('/', { scroll: false });
           })
           .catch(err => console.error("Failed to fetch frame for deep link:", err));
       }
