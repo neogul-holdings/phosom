@@ -70,18 +70,3 @@ export async function loadPresetById(
   if (!loc) return null;
   return loadPreset(loc.path);
 }
-
-/**
- * Load a preset by id and report its source kind alongside the
- * loaded data. Useful when the caller needs both the bytes and a
- * decision about how to treat the preset (e.g. is this a server
- * frame the user can fork into a local copy).
- */
-export async function loadPresetByIdWithKind(
-  presetId: string,
-): Promise<{ loaded: LoadedPreset; kind: PresetSourceKind; path: string } | null> {
-  const loc = await locatePreset(presetId);
-  if (!loc) return null;
-  const loaded = await loadPreset(loc.path);
-  return { loaded, kind: loc.kind, path: loc.path };
-}
