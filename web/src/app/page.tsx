@@ -40,6 +40,7 @@ export default function App() {
   );
   const showLoginModal = useAuthStore((s) => s.showLoginModal);
   const setShowLoginModal = useAuthStore((s) => s.setShowLoginModal);
+  const user = useAuthStore((s) => s.user);
 
   const [currentView, setCurrentView] = useState<View>('landing');
   const isHydrated = React.useRef(false);
@@ -152,6 +153,17 @@ export default function App() {
         fetchApi<any>(`/frames/${useFrameId}`)
           .then(res => {
             const frame = res?.data || res || {};
+            
+            // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
+            if (frame.isPublic === 'PRIVATE') {
+              if (!user || user.id !== (frame.creatorId || frame.creator?.id)) {
+                toast.error("접근 권한이 없는 비공개 프레임입니다.");
+                // URL 파라미터만 제거하고 홈에 머무름
+                router.replace('/', { scroll: false });
+                return;
+              }
+            }
+
             setSavedFrame({
               id: frame.id || frame.frameId || null,
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
@@ -162,7 +174,11 @@ export default function App() {
             // Clean up the URL after consumption so Next.js forgets it
             router.replace('/', { scroll: false });
           })
-          .catch(err => console.error("Failed to fetch frame for deep link:", err));
+          .catch(err => {
+            console.error("Failed to fetch frame for deep link:", err);
+            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+            router.replace('/', { scroll: false });
+          });
       }
     }
   }, []);

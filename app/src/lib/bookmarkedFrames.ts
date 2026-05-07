@@ -10,9 +10,8 @@ import {
 } from '@/online';
 
 import { BookmarkRecord, listBookmarks } from './bookmarks';
-import { resolveBundledPresetUri } from './bundledPresets';
-import { presetPathOf } from './paths';
 import { loadPreset } from './preset';
+import { loadPresetById } from './presetSource';
 
 export type BookmarkedFrame = {
   record: BookmarkRecord;
@@ -51,23 +50,20 @@ async function resolveServerBookmark(
   };
 }
 
-async function resolveLocalBookmark(
+/**
+ * Resolve a bookmark whose target is on disk (bundled or local user
+ * preset). Both paths share the same shape — just unpack the loaded
+ * preset for the tile fields. Server bookmarks with a populated
+ * cache also flow through here implicitly via {@link loadPresetById}
+ * picking the cached server path; the explicit
+ * {@link resolveServerBookmark} above stays for the case where the
+ * API is reachable and we want fresh metadata.
+ */
+async function resolveDiskBookmark(
   record: BookmarkRecord,
 ): Promise<BookmarkedFrame | null> {
-  const loaded = await loadPreset(presetPathOf(record.presetId));
-  return {
-    record,
-    name: loaded.preset.meta.name,
-    thumbnailUri: loaded.thumbnailUri,
-    openParams: { presetId: record.presetId },
-  };
-}
-
-async function resolveBundledBookmark(
-  record: BookmarkRecord,
-): Promise<BookmarkedFrame | null> {
-  const path = await resolveBundledPresetUri(record.presetId);
-  const loaded = await loadPreset(path);
+  const loaded = await loadPresetById(record.presetId);
+  if (!loaded) return null;
   return {
     record,
     name: loaded.preset.meta.name,
@@ -82,9 +78,9 @@ export async function listBookmarkedFrames(): Promise<BookmarkedFrame[]> {
   const settled = await Promise.allSettled(
     records.map(async (record): Promise<BookmarkedFrame | null> => {
       if (record.kind === 'server') return resolveServerBookmark(record);
-      if (record.kind === 'local') return resolveLocalBookmark(record);
-      if (record.kind === 'bundled') return resolveBundledBookmark(record);
-      return null;
+      // 'local' and 'bundled' both live on disk — the shared
+      // loadPresetById resolver picks the right kind.
+      return resolveDiskBookmark(record);
     }),
   );
   return settled

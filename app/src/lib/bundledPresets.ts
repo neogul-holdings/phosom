@@ -10,7 +10,7 @@
 
 import { Asset } from 'expo-asset';
 
-import { Preset } from './operations';
+import { Preset, freshPresetId } from './operations';
 import { loadPreset } from './preset';
 
 // Keys are `<type>/<layout>` where <layout> is the short id used by the
@@ -49,8 +49,19 @@ export function hasBundledPreset(type: string, layout: string): boolean {
 }
 
 /**
- * Resolve the bundled starter preset for a (type, layout) combo and return
- * the loaded preset with the loader's extract dir for resolveAssetSource.
+ * Resolve the bundled starter preset for a (type, layout) combo and
+ * return a fresh editor-ready preset.
+ *
+ * Starter templates are blueprints — the .frame.preset on disk has a
+ * hardcoded `meta.id` baked at build time. Returning that as-is would
+ * make every "new frame from this layout" call collide on save (same
+ * preset_id → same archive path → packPreset overwrites). We mint a
+ * unique id + fresh timestamps + the create-flow's default name on
+ * every call so each invocation seeds a distinct draft / archive.
+ *
+ * The extractDir stays as the bundled cache path — its contents are
+ * keyed by archive-relative filenames (assets/<...>) and don't depend
+ * on preset.meta.id.
  */
 export async function loadBundledPreset(
   type: string,
@@ -62,7 +73,18 @@ export async function loadBundledPreset(
   await asset.downloadAsync();
   const uri = asset.localUri ?? asset.uri;
   const loaded = await loadPreset(uri);
-  return { preset: loaded.preset, extractDir: loaded.extractDir };
+  const now = Date.now();
+  const preset: Preset = {
+    ...loaded.preset,
+    meta: {
+      ...loaded.preset.meta,
+      id: freshPresetId(),
+      name: '새 프레임',
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+  return { preset, extractDir: loaded.extractDir };
 }
 
 export function hasBundledPresetById(id: string): boolean {

@@ -157,6 +157,16 @@ export function storePathFor(src: AssetSource): FileUri | null {
 }
 
 /**
+ * Owner namespace builders for asset_refs.owner. Owner strings follow
+ * the format `<kind>:<id>` — using these helpers instead of inline
+ * template literals at every call site keeps the namespace consistent
+ * and makes "find usages" land on concrete symbols.
+ */
+export const ownerForPreset = (presetId: string) => `preset:${presetId}`;
+export const ownerForDraft = (draftId: string) => `draft:${draftId}`;
+export const ownerForSticker = (stickerId: string) => `sticker:${stickerId}`;
+
+/**
  * Record that `owner` references the given content-addressed sources.
  * Owners use the format `preset:<id>` / `draft:<id>` / `sticker:<id>` —
  * a single namespace handled by gcAssets via row-existence refcounting.
