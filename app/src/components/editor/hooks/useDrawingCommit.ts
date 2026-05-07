@@ -12,6 +12,8 @@ import { PixelRatio } from 'react-native';
 
 import type { DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import type { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
+import { ingestAsset } from '@/lib/assets/AssetStore';
+import { asFileUri } from '@/lib/fileUri';
 import { type Operation, uid } from '@/lib/operations';
 
 type Args = {
@@ -41,11 +43,15 @@ export function useDrawingCommit({ drawRef, canvasRef, addOp }: Args) {
       .renderAsync()
       .then((r) => r.saveAsync({ format: SaveFormat.PNG }));
 
+    // Ingest the cropped PNG into the asset store so op.source carries
+    // a canonical AssetSource ("assets/<hash>.png") from the moment it
+    // enters editor state — never a transient file URI.
+    const ingested = await ingestAsset(asFileUri(cropped.uri));
     const scale = canvasRef.current?.getScale() ?? 1;
     addOp({
       op: 'drawImage',
       id: uid('draw'),
-      source: cropped.uri,
+      source: ingested.source,
       kind: 'drawing',
       x: bbox.x / scale,
       y: bbox.y / scale,
