@@ -618,51 +618,35 @@ export default function CameraView({
               const dw = op.width * scaleX;
               const dh = op.height * scaleY;
 
-              if (op.imageSource) {
-                // 이미지 소스가 있는 경우 (신규 방식): 이미지를 그려서 왜곡을 방지합니다.
-                const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-                  const i = new Image();
-                  i.onload = () => resolve(i);
-                  i.onerror = reject;
-                  i.src = op.imageSource;
-                });
-
-                ctx.save();
-                ctx.globalAlpha = op.opacity ?? 1;
-                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-                ctx.translate(dx + dw / 2, dy + dh / 2);
-                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-                ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
-                ctx.restore();
+              // 분석 결과에 따라 벡터 방식(Path2D)으로 복구하되, 
+              // 이중 스케일링을 방지하기 위해 보정된 굵기를 사용합니다.
+              ctx.save();
+              ctx.globalAlpha = op.opacity ?? 1;
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+              
+              const scaleXRatio = dw / (op.unscaledWidth || 1);
+              const scaleYRatio = dh / (op.unscaledHeight || 1);
+              ctx.scale(scaleXRatio, scaleYRatio);
+              ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+              
+              const p = new Path2D(op.path);
+              ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+              ctx.fillStyle = "transparent";
+              if (op.globalCompositeOperation === "destination-out") {
+                 ctx.strokeStyle = "rgba(0,0,0,1)"; 
               } else {
-                // 이미지 소스가 없는 경우 (하위 호환): 기존 Path2D 방식으로 그립니다.
-                ctx.save();
-                ctx.globalAlpha = op.opacity ?? 1;
-                ctx.translate(dx + dw / 2, dy + dh / 2);
-                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-                
-                const scaleXRatio = dw / (op.unscaledWidth || 1);
-                const scaleYRatio = dh / (op.unscaledHeight || 1);
-                ctx.scale(scaleXRatio, scaleYRatio);
-                ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-                
-                const p = new Path2D(op.path);
-                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-                ctx.fillStyle = "transparent";
-                if (op.globalCompositeOperation === "destination-out") {
-                   ctx.strokeStyle = "rgba(0,0,0,1)"; 
-                } else {
-                   ctx.strokeStyle = op.stroke || "#000000";
-                }
-                
-                ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
-                ctx.lineCap = "round";
-                ctx.lineJoin = "round";
-                
-                ctx.beginPath();
-                ctx.stroke(p);
-                ctx.restore();
+                 ctx.strokeStyle = op.stroke || "#000000";
               }
+              
+              // 이중 스케일링 방지: DSL에 저장된 strokeWidth가 이미 원본 값이므로 그대로 사용합니다.
+              ctx.lineWidth = op.strokeWidth; 
+              ctx.lineCap = "round";
+              ctx.lineJoin = "round";
+              
+              ctx.beginPath();
+              ctx.stroke(p);
+              ctx.restore();
             } catch (e) {
               console.warn("Path draw failed:", e);
             }
@@ -687,46 +671,32 @@ export default function CameraView({
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
       
       const renderPath = (op: any) => {
-        if (op.imageSource) {
-          const img = new Image();
-          img.onload = () => {
-            ctx.save();
-            ctx.globalAlpha = op.opacity ?? 1;
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-            ctx.drawImage(img, -op.width / 2, -op.height / 2, op.width, op.height);
-            ctx.restore();
-          };
-          img.src = op.imageSource;
+        ctx.save();
+        ctx.globalAlpha = op.opacity ?? 1;
+        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+        
+        const scaleXRatio = op.width / (op.unscaledWidth || 1);
+        const scaleYRatio = op.height / (op.unscaledHeight || 1);
+        ctx.scale(scaleXRatio, scaleYRatio);
+        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+        
+        const p = new Path2D(op.path);
+        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+        ctx.fillStyle = "transparent";
+        if (op.globalCompositeOperation === "destination-out") {
+           ctx.strokeStyle = "rgba(0,0,0,1)"; 
         } else {
-          ctx.save();
-          ctx.globalAlpha = op.opacity ?? 1;
-          ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
-          if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-          
-          const scaleXRatio = op.width / (op.unscaledWidth || 1);
-          const scaleYRatio = op.height / (op.unscaledHeight || 1);
-          ctx.scale(scaleXRatio, scaleYRatio);
-          ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-          
-          const p = new Path2D(op.path);
-          ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-          ctx.fillStyle = "transparent";
-          if (op.globalCompositeOperation === "destination-out") {
-             ctx.strokeStyle = "rgba(0,0,0,1)"; 
-          } else {
-             ctx.strokeStyle = op.stroke || "#000000";
-          }
-          
-          ctx.lineWidth = op.strokeWidth / ((scaleXRatio + scaleYRatio) / 2);
-          ctx.lineCap = "round";
-          ctx.lineJoin = "round";
-          
-          ctx.beginPath();
-          ctx.stroke(p);
-          ctx.restore();
+           ctx.strokeStyle = op.stroke || "#000000";
         }
+        
+        ctx.lineWidth = op.strokeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        
+        ctx.beginPath();
+        ctx.stroke(p);
+        ctx.restore();
       };
 
       for (const op of pathOps) {

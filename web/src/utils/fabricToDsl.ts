@@ -68,16 +68,22 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            // 뚱뚱해지는 현상 및 왜곡을 방지하기 위해 해당 패스 객체만 이미지로 구워냅니다.
-            const imageSource = obj.toDataURL({ format: 'png', multiplier: 2 });
+            // 해상도 저하(개 뚱뚱 현상)를 방지하기 위해 타겟 배율(scaleX)에 맞춰 고해상도로 굽습니다.
+            // multiplier를 최소 4 이상으로 설정하여 고해상도 결과물에서도 선명함을 유지합니다.
+            const captureMultiplier = Math.max(scaleX, 4);
+            const imageSource = obj.toDataURL({ 
+                format: 'png', 
+                multiplier: captureMultiplier,
+                enableRetinaScaling: false 
+            });
 
             operations.push({
                 op: "drawPath",
                 id: name || `path-${Date.now()}`,
                 path: pathData,
-                imageSource, // 이미지 소스 추가
+                imageSource,
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: parseFloat(((obj as any).strokeWidth * scaleX).toFixed(2)) || 1,
+                strokeWidth: (obj as any).strokeWidth || 1, // 이중 스케일링 방지: 원본 굵기 보존
                 opacity: obj.opacity ?? 1,
                 unscaledWidth: obj.width || 1,
                 unscaledHeight: obj.height || 1,
