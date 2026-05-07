@@ -397,7 +397,7 @@ export default function EditorView({
                 {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
-                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
                 {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
                 {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
@@ -412,7 +412,7 @@ export default function EditorView({
         */}
         <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
-            { id: "image", label: "이미지", icon: <ImageIcon size={22} /> },
+            { id: "image", label: "사진첩", icon: <ImageIcon size={22} /> },
             { id: "camera", label: "슬롯", icon: <Square size={22} /> },
             { id: "text", label: "텍스트", icon: <Type size={22} /> },
             { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
@@ -454,6 +454,7 @@ export default function EditorView({
           }
         }}
         initialAction={initialAction}
+        forcedMode={stickerUploadMode}
         onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])}
         onAddStickerToCanvas={addSticker}
       />
