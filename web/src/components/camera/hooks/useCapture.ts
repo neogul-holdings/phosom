@@ -11,6 +11,8 @@ interface UseCaptureProps {
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   sourceVideoRef: React.RefObject<HTMLVideoElement>;
   timerDuration: number;
+  initialShots?: string[];
+  initialShowResult?: boolean;
 }
 
 export function useCapture({
@@ -22,13 +24,15 @@ export function useCapture({
   virtualCanvasRef,
   sourceVideoRef,
   timerDuration,
+  initialShots = [],
+  initialShowResult = false,
 }: UseCaptureProps) {
-  const [shots, setShots] = useState<string[]>([]);
+  const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [showFlash, setShowFlash] = useState(false);
-  const [showResult, setShowResult] = useState(false);
+  const [showResult, setShowResult] = useState(initialShowResult);
   const [isSaved, setIsSaved] = useState(false);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);

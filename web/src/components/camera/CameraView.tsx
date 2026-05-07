@@ -35,6 +35,9 @@ interface CameraViewProps {
   onComplete?: (shots: string[]) => void;
   onBack: () => void;
   onGoToMyPage: () => void;
+  initialShots?: string[];
+  initialShowResult?: boolean;
+  onStateChange?: (state: { shots: string[]; showResult: boolean }) => void;
 }
 
 export default function CameraView({
@@ -42,6 +45,9 @@ export default function CameraView({
   onComplete,
   onBack,
   onGoToMyPage,
+  initialShots = [],
+  initialShowResult = false,
+  onStateChange,
 }: CameraViewProps) {
   // 상태 관리
   const [frameData, setFrameData] = useState(initialFrameData ?? null);
@@ -118,7 +124,13 @@ export default function CameraView({
     virtualCanvasRef,
     sourceVideoRef,
     timerDuration: timer,
+    initialShots,
+    initialShowResult,
   });
+ 
+  useEffect(() => {
+    onStateChange?.({ shots, showResult });
+  }, [shots, showResult, onStateChange]);
 
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {
