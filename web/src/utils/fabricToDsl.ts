@@ -70,11 +70,10 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            // 다른 AI의 조언대로, 벡터 렌더링 오차를 없애기 위해 고해상도 비트맵을 생성합니다.
-            // multiplier를 충분히 높여(4배 이상) 고해상도 결과물에서도 선명함을 유지합니다.
+            // 벡터 렌더링 오차를 없애기 위해 비트맵을 생성하되, 용량 최적화를 위해 배율을 2배로 조정합니다.
             const imageSource = obj.toDataURL({
                 format: 'png',
-                multiplier: Math.max(scaleX, 4),
+                multiplier: Math.max(scaleX, 2),
                 enableRetinaScaling: false
             });
 
