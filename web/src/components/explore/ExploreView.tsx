@@ -46,7 +46,7 @@ export default function ExploreView({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
 
-  // 무한 스크롤 상태 (프레임/에셋 독립 관리)
+  // 무한 스크롤 상태 (프레임/스티커 독립 관리)
   const [framePage, setFramePage] = useState(0);
   const [assetPage, setAssetPage] = useState(0);
   const [frameHasMore, setFrameHasMore] = useState(true);
@@ -390,7 +390,7 @@ export default function ExploreView({
                   />
                 )}
                 <Sticker size={16} />
-                에셋
+                스티커
               </button>
             </div>
 
@@ -398,7 +398,7 @@ export default function ExploreView({
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input
-                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "에셋 이름이나 제작자 검색..."}
+                  placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "스티커 이름이나 제작자 검색..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm"
@@ -408,7 +408,7 @@ export default function ExploreView({
                 <button
                   onClick={() => onStartEditor?.('sticker-upload')}
                   className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
-                  aria-label="에셋 만들기"
+                  aria-label="스티커 만들기"
                 >
                   <Plus size={24} />
                 </button>
@@ -461,7 +461,7 @@ export default function ExploreView({
                     <div className="mt-2 px-1">
                       <div className="flex justify-between items-start gap-1">
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '에셋'}</h4>
+                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '스티커'}</h4>
                           <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
                         <button
@@ -483,7 +483,7 @@ export default function ExploreView({
               })}
               {assets.length === 0 && !isAssetLoading && (
                 <div className="col-span-3 py-20 text-center text-gray-400 font-bold">
-                  에셋을 찾을 수 없어요.
+                  스티커를 찾을 수 없어요.
                 </div>
               )}
             </div>

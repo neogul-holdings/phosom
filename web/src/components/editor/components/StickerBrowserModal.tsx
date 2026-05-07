@@ -38,7 +38,7 @@ export default function StickerBrowserModal({
   }, [publicAssets, publicPage]);
 
   const observerRef = React.useRef<HTMLDivElement>(null);
-  
+
   const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
     const target = entries[0];
     if (target.isIntersecting && publicHasMore && !isFetchingPublic) {
@@ -61,10 +61,10 @@ export default function StickerBrowserModal({
       try {
         const response = await fetchApi<any>(`/assets?size=30&page=${publicPage}`);
         if (!isMounted) return;
-        
+
         const data = response.content || response;
         const isLast = response.last ?? true;
-        
+
         if (Array.isArray(data) && data.length > 0) {
           setLocalPublicAssets(prev => {
             const newItems = data.filter((newItem: any) => !prev.some((p: any) => p.id === newItem.id));
@@ -102,7 +102,7 @@ export default function StickerBrowserModal({
         >
           <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
             <h2 className="text-lg font-bold text-raccoon-dark">
-              에셋 탐색
+              스티커 탐색
             </h2>
             <button
               onClick={onClose}
@@ -113,11 +113,11 @@ export default function StickerBrowserModal({
           </header>
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-8 pb-32">
-              {/* 서버에서 가져온 내 에셋 목록 */}
+              {/* 서버에서 가져온 내 스티커 목록 */}
               {myCombinedStickers.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    내 에셋
+                    내 스티커
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     {myCombinedStickers.map((asset, i) => (
@@ -143,7 +143,7 @@ export default function StickerBrowserModal({
               {publicFilteredStickers.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    전체 에셋
+                    전체 스티커
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
                     {publicFilteredStickers.map((asset, i) => (
@@ -168,7 +168,7 @@ export default function StickerBrowserModal({
 
               {(myCombinedStickers.length === 0 && publicFilteredStickers.length === 0) && (
                 <div className="py-20 text-center text-gray-400 text-sm font-medium">
-                  표시할 에셋이 없습니다.
+                  표시할 스티커가 없습니다.
                 </div>
               )}
 
