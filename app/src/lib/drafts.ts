@@ -14,7 +14,7 @@
 
 import { Directory, File } from 'expo-file-system';
 
-import { gcAssets, unpinOwner } from './assets/AssetStore';
+import { gcAssets, ownerForDraft, unpinOwner } from './assets/AssetStore';
 import { getDb } from './db';
 import { Preset } from './operations';
 import { DRAFTS_DIR, draftPathOf } from './paths';
@@ -130,7 +130,7 @@ export async function deleteDraft(id: string): Promise<void> {
   if (file.exists) file.delete();
   const db = await getDb();
   await db.runAsync('DELETE FROM drafts WHERE id = ?', id);
-  await unpinOwner(`draft:${id}`).catch(() => {});
+  await unpinOwner(ownerForDraft(id)).catch(() => {});
   await gcAssets().catch(() => {});
 }
 
@@ -152,7 +152,7 @@ async function pruneIfNeeded(): Promise<void> {
     const file = new File(draftPathOf(row.id));
     if (file.exists) file.delete();
     await db.runAsync('DELETE FROM drafts WHERE id = ?', row.id);
-    await unpinOwner(`draft:${row.id}`).catch(() => {});
+    await unpinOwner(ownerForDraft(row.id)).catch(() => {});
   }
   await gcAssets().catch(() => {});
 }

@@ -10,7 +10,7 @@
 // constraints back to assets(hash) ON DELETE CASCADE, so a future
 // gcAssets that reclaims an orphaned hash will cascade into both.
 
-import { ingestAsset, unpinOwner } from './AssetStore';
+import { ingestAsset, ownerForSticker, unpinOwner } from './AssetStore';
 import { tryResolveAssetSource } from '../assetResolve';
 import {
   type AssetSource,
@@ -50,10 +50,6 @@ function makeId(): string {
   return `sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function ownerFor(stickerId: string): string {
-  return `sticker:${stickerId}`;
-}
-
 /**
  * Ingest the file at `sourceUri` into the AssetStore and record a
  * sticker row for it. Returns the new sticker including a resolved
@@ -74,7 +70,7 @@ export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
   await db.runAsync(
     'INSERT OR IGNORE INTO asset_refs (hash, owner) VALUES (?, ?)',
     ingested.hash,
-    ownerFor(id),
+    ownerForSticker(id),
   );
   // We just ingested this asset; the store path is guaranteed to exist
   // until at least the next gc pass. resolveAssetSource throwing here
@@ -105,5 +101,5 @@ export async function listUserStickers(): Promise<UserSticker[]> {
 export async function deleteUserSticker(id: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM user_stickers WHERE id = ?', id);
-  await unpinOwner(ownerFor(id));
+  await unpinOwner(ownerForSticker(id));
 }

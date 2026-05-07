@@ -25,6 +25,8 @@ import {
   gcAssets,
   importAssetFromArchive,
   ingestAsset,
+  ownerForDraft,
+  ownerForPreset,
   pinAssets,
   storePathFor,
   unpinOwner,
@@ -48,8 +50,8 @@ const FRAME_PRESET_SUFFIX = '.frame.preset';
  * without thinking through how its assets get pinned.
  */
 function ownerForOutDir(outDir: string, presetId: string): string {
-  if (outDir === PRESETS_DIR) return `preset:${presetId}`;
-  if (outDir === DRAFTS_DIR) return `draft:${presetId}`;
+  if (outDir === PRESETS_DIR) return ownerForPreset(presetId);
+  if (outDir === DRAFTS_DIR) return ownerForDraft(presetId);
   throw new Error(`packPreset: unknown outDir for asset owner: ${outDir}`);
 }
 
@@ -259,7 +261,7 @@ export async function deletePreset(presetId: string): Promise<void> {
   const file = new File(presetPathOf(presetId));
   if (file.exists) file.delete();
   await removeIndexEntry(presetId).catch(() => {});
-  await unpinOwner(`preset:${presetId}`).catch(() => {});
+  await unpinOwner(ownerForPreset(presetId)).catch(() => {});
   await gcAssets().catch(() => {});
 }
 
@@ -310,7 +312,7 @@ export async function importPreset(sourceUri: string): Promise<string> {
   }
   const importedId = presetIdFromPath(candidate);
   if (importedId && sources.length > 0) {
-    await pinAssets(`preset:${importedId}`, sources).catch((err) => {
+    await pinAssets(ownerForPreset(importedId), sources).catch((err) => {
       console.warn('importPreset: pinAssets failed', err);
     });
   }
