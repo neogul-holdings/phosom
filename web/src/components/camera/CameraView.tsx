@@ -434,223 +434,196 @@ export default function CameraView({
   });
 
   useEffect(() => {
-    if (showResult && resultCanvasRef.current && shots.length > 0 && selectedFrameType) {
-      const canvas = resultCanvasRef.current;
+    const canvas = resultCanvasRef.current;
+    if (showResult && canvas && selectedFrameType) {
+      const isLandscape = selectedFrameType.ratio < 1;
+      const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+      const totalW = canvasSize.width;
+      const totalH = canvasSize.height;
+
+      const actualRatio = totalH / totalW;
+      const outputWidth = 1200;
+      const outputHeight = Math.round(outputWidth * actualRatio);
+
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const isFullImageFrame =
+        selectedFrameType.category === "none" ||
+        selectedFrameType.id?.includes("none") ||
+        (selectedFrameType.slots === 1 &&
+          selectedFrameType.slotData?.[0] &&
+          (selectedFrameType.slotData[0].width * selectedFrameType.slotData[0].height) / (totalW * totalH) > 0.8);
+
+      const isSlotOnTop =
+        isFullImageFrame ||
+        (isNukkiMode && selectedSceneRef.current?.id === "custom-frame");
+
       const drawResult = async () => {
-        const isLandscape = selectedFrameType.ratio < 1;
-        const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
-        const totalW = canvasSize.width;
-        const totalH = canvasSize.height;
-
-        const actualRatio = totalH / totalW;
-        const outputWidth = 1200;
-        const outputHeight = Math.round(outputWidth * actualRatio);
-
-        canvas.width = outputWidth;
-        canvas.height = outputHeight;
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
         ctx.clearRect(0, 0, outputWidth, outputHeight);
+
+        // 1. 배경 설정
         ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
         ctx.fillRect(0, 0, outputWidth, outputHeight);
 
-        const scaleX = outputWidth / totalW;
-        const scaleY = outputHeight / totalH;
+        if (frameData?.backgroundImage) {
+          try {
+            const bgImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const img = new Image();
+              img.crossOrigin = "anonymous";
+              img.onload = () => resolve(img);
+              img.onerror = reject;
+              img.src = frameData.backgroundImage!;
+            });
+            ctx.drawImage(bgImg, 0, 0, outputWidth, outputHeight);
+          } catch (e) { console.warn("BG image failed:", e); }
+        }
 
-        // "프레임 없음" 타입인지 확인
-        const isFullImageFrame =
-          selectedFrameType.category === "none" ||
-          selectedFrameType.id?.includes("none") ||
-          (selectedFrameType.slots === 1 &&
-            selectedFrameType.slotData?.[0] &&
-            (selectedFrameType.slotData[0].width * selectedFrameType.slotData[0].height) / (totalW * totalH) > 0.8);
-
-        // "프레임 없음" 타입이거나, 누끼 모드 커스텀 프레임인 경우 슬롯이 오버레이보다 위에 있어야 함
-        const isSlotOnTop =
-          isFullImageFrame ||
-          (isNukkiMode && selectedSceneRef.current?.id === "custom-frame");
-
-        const drawFrameOverlay = async () => {
-          // DSL 포맷이면 operations로 스티커를 직접 그리므로 오버레이 스킵
-          if (!frameOverlay || selectedFrameType?.operations) return;
-
-          if (frameOverlay) {
+        // 2. 사진 레이어 (프레임 설정에 따라 위/아래 결정)
+        const drawShots = async () => {
+          const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
+          for (let i = 0; i < totalSlots && i < shots.length; i++) {
+            const slotRect = getSlotRect(selectedFrameType, i);
+            if (!slotRect || !shots[i]) continue;
             try {
-              const frameImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+              const shotImg = await new Promise<HTMLImageElement>((resolve, reject) => {
                 const img = new Image();
-                if (!frameOverlay.startsWith("data:")) {
-                  img.crossOrigin = "anonymous";
-                  img.onload = () => resolve(img);
-                  img.onerror = () => reject(new Error("Failed to load frame overlay"));
-                  img.src = frameOverlay.includes('?') ? `${frameOverlay}&t=${Date.now()}` : `${frameOverlay}?t=${Date.now()}`;
-                } else {
-                  img.onload = () => resolve(img);
-                  img.onerror = () => reject(new Error("Failed to load data frame overlay"));
-                  img.src = frameOverlay;
-                }
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = shots[i];
               });
-              ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
-            } catch (e) {
-              console.error("Frame overlay draw failed:", e);
-            }
+              const dx = (slotRect.centerX / totalW) * outputWidth;
+              const dy = (slotRect.centerY / totalH) * outputHeight;
+              const dw = (slotRect.width / totalW) * outputWidth;
+              const dh = (slotRect.height / totalH) * outputHeight;
+
+              ctx.save();
+              ctx.translate(dx, dy);
+              if (slotRect.angle) ctx.rotate((slotRect.angle * Math.PI) / 180);
+              if (slotRect.rx > 0) {
+                const r = (slotRect.rx / totalW) * outputWidth;
+                ctx.beginPath();
+                ctx.roundRect(-dw / 2, -dh / 2, dw, dh, r);
+                ctx.clip();
+              }
+              ctx.drawImage(shotImg, -dw / 2, -dh / 2, dw, dh);
+              ctx.restore();
+            } catch (e) { console.warn(`Shot ${i} failed:`, e); }
           }
         };
 
-        // 일반 프레임은 배경 -> 사진 -> 프레임(테두리) 순서
-        // 풀 이미지 프레임이거나 누끼 커스텀 프레임이면 프레임(이미지) -> 사진(인물) 순서
-        if (isSlotOnTop) {
-          await drawFrameOverlay();
-        }
-
-        const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
-
-        for (let i = 0; i < totalSlots && i < shots.length; i++) {
-          const slotRect = getSlotRect(selectedFrameType, i);
-          const shot = shots[i];
-          if (!slotRect || !shot) continue;
-
-          try {
-            const shotImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-              const img = new Image();
-              img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error("Failed to load shot"));
-              img.src = shot;
-            });
-
-            const dx = (slotRect.centerX - slotRect.width / 2) * scaleX;
-            const dy = (slotRect.centerY - slotRect.height / 2) * scaleY;
-            const dw = slotRect.width * scaleX;
-            const dh = slotRect.height * scaleY;
-
-            ctx.save();
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (slotRect.angle) ctx.rotate((slotRect.angle * Math.PI) / 180);
-
-            const imgRatio = shotImg.width / shotImg.height;
-            const slotRatio = dw / dh;
-            let sw, sh, sx, sy;
-            if (imgRatio > slotRatio) {
-              sh = shotImg.height;
-              sw = sh * slotRatio;
-              sx = (shotImg.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = shotImg.width;
-              sh = sw / slotRatio;
-              sx = 0;
-              sy = (shotImg.height - sh) / 2;
-            }
-            ctx.drawImage(shotImg, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
-            ctx.restore();
-          } catch (e) {
-            console.error(`Shot[${i}] draw failed:`, e);
+        const drawFrameImage = async () => {
+          if (frameOverlay) {
+            try {
+              const overlayImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = frameOverlay;
+              });
+              ctx.drawImage(overlayImg, 0, 0, outputWidth, outputHeight);
+            } catch (e) { console.warn("Overlay failed:", e); }
           }
-        }
+        };
 
-        if (!isSlotOnTop) {
-          await drawFrameOverlay();
-        }
+        if (isSlotOnTop) { await drawFrameImage(); await drawShots(); }
+        else { await drawShots(); await drawFrameImage(); }
 
+        // 3. DSL 오퍼레이션
         if (selectedFrameType.operations) {
+          // 스티커
           const stickerOps = selectedFrameType.operations.filter((op: any) => op.op === "drawImage");
           for (const op of stickerOps) {
             try {
-              const src = op.source || op.image_url;
-              if (src) {
-                const opImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-                  const img = new Image();
-                  if (!src.startsWith("data:")) {
-                    img.crossOrigin = "anonymous";
-                    img.onload = () => resolve(img);
-                    img.onerror = () => reject(new Error("Failed to load operation image"));
-                    img.src = src.includes('?') ? `${src}&t=${Date.now()}` : `${src}?t=${Date.now()}`;
-                  } else {
-                    img.onload = () => resolve(img);
-                    img.onerror = () => reject(new Error("Failed to load data operation image"));
-                    img.src = src;
-                  }
-                });
-
-                const dx = op.x * scaleX;
-                const dy = op.y * scaleY;
-                const dw = op.width * scaleX;
-                const dh = op.height * scaleY;
-
-                ctx.save();
-                ctx.translate(dx + dw / 2, dy + dh / 2);
-                const rotationAngle = op.angle || op.rotation || 0;
-                if (rotationAngle) ctx.rotate((rotationAngle * Math.PI) / 180);
-                ctx.drawImage(opImg, -dw / 2, -dh / 2, dw, dh);
-                ctx.restore();
-              }
-            } catch (e) {
-              console.warn("Sticker draw failed:", op, e);
-            }
+              const opImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = op.source || op.image_url;
+              });
+              const dx = (op.x / totalW) * outputWidth;
+              const dy = (op.y / totalH) * outputHeight;
+              const dw = (op.width / totalW) * outputWidth;
+              const dh = (op.height / totalH) * outputHeight;
+              ctx.save();
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation || op.angle) ctx.rotate(((op.rotation || op.angle) * Math.PI) / 180);
+              ctx.drawImage(opImg, -dw / 2, -dh / 2, dw, dh);
+              ctx.restore();
+            } catch (e) { console.warn("Sticker failed:", e); }
           }
-        }
-        if (selectedFrameType.operations) {
+
+          // 텍스트
           const textOps = selectedFrameType.operations.filter((op: any) => op.op === "drawText");
           for (const op of textOps) {
-            const dx = op.x * scaleX;
-            const dy = op.y * scaleY;
-            const dw = op.width * scaleX;
-            const dh = op.height * scaleY;
-
+            const dx = (op.x / totalW) * outputWidth;
+            const dy = (op.y / totalH) * outputHeight;
             ctx.save();
-            ctx.font = `${op.weight || "normal"} ${op.fontSize * scaleX}px ${op.fontFamily || "sans-serif"}`;
+            ctx.font = `${op.weight || "normal"} ${(op.fontSize / totalW) * outputWidth}px ${op.fontFamily || "sans-serif"}`;
             ctx.fillStyle = op.color || "#000000";
             ctx.globalAlpha = op.opacity ?? 1;
             ctx.textAlign = (op.align as CanvasTextAlign) || "center";
             ctx.textBaseline = "middle";
-            ctx.translate(dx + dw / 2, dy + dh / 2);
+            ctx.translate(dx + ((op.width / totalW) * outputWidth) / 2, dy + ((op.height / totalH) * outputHeight) / 2);
             if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
             ctx.fillText(op.text, 0, 0);
             ctx.restore();
           }
 
-          const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-          for (const op of pathOps) {
-            try {
-              const dx = op.x * scaleX;
-              const dy = op.y * scaleY;
-              const dw = op.width * scaleX;
-              const dh = op.height * scaleY;
+            const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+            for (const op of pathOps) {
+              const dx = (op.x / totalW) * outputWidth;
+              const dy = (op.y / totalH) * outputHeight;
+              const dw = (op.width / totalW) * outputWidth;
+              const dh = (op.height / totalH) * outputHeight;
 
-              // 분석 결과에 따라 벡터 방식(Path2D)으로 복구하되, 
-              // 이중 스케일링을 방지하기 위해 보정된 굵기를 사용합니다.
-              ctx.save();
-              ctx.globalAlpha = op.opacity ?? 1;
-              ctx.translate(dx + dw / 2, dy + dh / 2);
-              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-              
-              const scaleXRatio = dw / (op.unscaledWidth || 1);
-              const scaleYRatio = dh / (op.unscaledHeight || 1);
-              ctx.scale(scaleXRatio, scaleYRatio);
-              ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-              
-              const p = new Path2D(op.path);
-              ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-              ctx.fillStyle = "transparent";
-              if (op.globalCompositeOperation === "destination-out") {
-                 ctx.strokeStyle = "rgba(0,0,0,1)"; 
+              // 배율 계산: unscaledWidth가 있으면 그것을 우선, 없으면 현재 캔버스 대비 출력 해상도 비율 사용
+              const currentCanvasScale = outputWidth / totalW;
+              let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (op.width / op.unscaledWidth) : 1));
+              finalScale *= currentCanvasScale;
+
+              if (op.imageSource) {
+                try {
+                  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                    const i = new Image();
+                    i.onload = () => resolve(i);
+                    i.onerror = reject;
+                    i.src = op.imageSource;
+                  });
+                  ctx.save();
+                  ctx.globalAlpha = op.opacity ?? 1;
+                  ctx.translate(dx + dw / 2, dy + dh / 2);
+                  if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                  // 비트맵은 이미 스트로크를 포함하므로 extra 없이 정사이즈로 렌더링
+                  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+                  ctx.restore();
+                } catch (e) { console.warn("Path image failed:", e); }
               } else {
-                 ctx.strokeStyle = op.stroke || "#000000";
+                ctx.save();
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+                ctx.globalAlpha = op.opacity ?? 1;
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                
+                // 폭주 방지 (배율이 비정상적으로 크면 현재 캔버스 스케일로 보정)
+                if (finalScale > 15 || isNaN(finalScale)) finalScale = currentCanvasScale * 2.7; // 2.7은 약 1080/400
+
+                ctx.scale(finalScale, finalScale);
+                ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+                const p = new Path2D(op.path);
+                ctx.strokeStyle = op.stroke || "#000000";
+                ctx.lineWidth = op.strokeWidth;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.stroke(p);
+                ctx.restore();
               }
-              
-              // 이중 스케일링 방지: DSL에 저장된 strokeWidth가 이미 원본 값이므로 그대로 사용합니다.
-              ctx.lineWidth = op.strokeWidth; 
-              ctx.lineCap = "round";
-              ctx.lineJoin = "round";
-              
-              ctx.beginPath();
-              ctx.stroke(p);
-              ctx.restore();
-            } catch (e) {
-              console.warn("Path draw failed:", e);
             }
-          }
         }
       };
       drawResult();
@@ -671,25 +644,26 @@ export default function CameraView({
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
       
       const renderPath = (op: any) => {
+        const dx = op.x;
+        const dy = op.y;
+        const dw = op.width;
+        const dh = op.height;
+
+        // 배율 폭주 방지: 데이터가 깨졌을 때만 현재 캔버스 대비 기본 배율 적용
+        let finalScale = op.dslScaleX || (dw / (op.unscaledWidth > 1 ? op.unscaledWidth : 1));
+        if (finalScale > 15 || isNaN(finalScale)) finalScale = 1080 / 400;
+
         ctx.save();
+        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
         ctx.globalAlpha = op.opacity ?? 1;
-        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+        ctx.translate(dx + dw / 2, dy + dh / 2);
         if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
         
-        const scaleXRatio = op.width / (op.unscaledWidth || 1);
-        const scaleYRatio = op.height / (op.unscaledHeight || 1);
-        ctx.scale(scaleXRatio, scaleYRatio);
+        ctx.scale(finalScale, finalScale);
         ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
         
         const p = new Path2D(op.path);
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        ctx.fillStyle = "transparent";
-        if (op.globalCompositeOperation === "destination-out") {
-           ctx.strokeStyle = "rgba(0,0,0,1)"; 
-        } else {
-           ctx.strokeStyle = op.stroke || "#000000";
-        }
-        
+        ctx.strokeStyle = op.stroke || "#000000";
         ctx.lineWidth = op.strokeWidth;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
