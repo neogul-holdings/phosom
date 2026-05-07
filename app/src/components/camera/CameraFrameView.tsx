@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { OpRenderer } from '@/components/editor/OpRenderer';
 import { ThemeA } from '@/constants/theme';
+import { type ResolveCtx } from '@/lib/assetResolve';
 import {
   CreateCanvasOp,
   DrawTextOp,
@@ -50,6 +51,8 @@ type Props = {
   onChangeTextOverride?: (id: string, value: string) => void;
   /** TextInput onBlur — clears the editing state. */
   onCommitTextEdit?: () => void;
+  /** Asset source resolution context — forwarded to OpRenderer. */
+  resolveCtx?: ResolveCtx;
 };
 
 export function CameraFrameView({
@@ -66,6 +69,7 @@ export function CameraFrameView({
   onStartTextEdit,
   onChangeTextOverride,
   onCommitTextEdit,
+  resolveCtx,
 }: Props) {
   const canvas: CreateCanvasOp = getCanvas(preset);
   const ops = getRenderOps(preset);
@@ -174,6 +178,7 @@ export function CameraFrameView({
                       }
                     : undefined
                 }
+                resolveCtx={resolveCtx}
               />
             </Pressable>
           );
@@ -181,7 +186,7 @@ export function CameraFrameView({
         // drawImage — render normally.
         return (
           <View key={op.id} style={layerStyle}>
-            <OpRenderer op={op as Operation} displayScale={scale} />
+            <OpRenderer op={op as Operation} displayScale={scale} resolveCtx={resolveCtx} />
           </View>
         );
       })}

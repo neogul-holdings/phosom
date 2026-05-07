@@ -2,6 +2,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useCallback } from 'react';
 import { Image as RNImage } from 'react-native';
 
+import { ingestAsset } from '@/lib/assets/AssetStore';
+import { asFileUri } from '@/lib/fileUri';
 import { CreateCanvasOp, DrawImageOp, Operation, TakeCameraOp, uid } from '@/lib/operations';
 
 /**
@@ -47,12 +49,16 @@ export function useMediaActions({ canvasOp, currentOps, addOp }: Params) {
     const res = await ImagePicker.launchCameraAsync({ quality: 0.9, allowsEditing: false });
     if (res.canceled || !res.assets?.length) return;
     const asset = res.assets[0];
+    // Ingest into the content-addressed store so op.source enters
+    // editor state already as an AssetSource. The transient file URI
+    // never lands on the preset.
+    const ingested = await ingestAsset(asFileUri(asset.uri));
     const w = canvasOp.width * 0.5;
     const h = (w * (asset.height || 1)) / (asset.width || 1);
     addOp({
       op: 'drawImage',
       id: uid('img'),
-      source: asset.uri,
+      source: ingested.source,
       kind: 'image',
       x: canvasOp.width * 0.25,
       y: canvasOp.height * 0.25,
@@ -72,12 +78,13 @@ export function useMediaActions({ canvasOp, currentOps, addOp }: Params) {
     });
     if (res.canceled || !res.assets?.length) return;
     const asset = res.assets[0];
+    const ingested = await ingestAsset(asFileUri(asset.uri));
     const w = canvasOp.width * 0.5;
     const h = (w * (asset.height || 1)) / (asset.width || 1);
     addOp({
       op: 'drawImage',
       id: uid('img'),
-      source: asset.uri,
+      source: ingested.source,
       kind,
       x: canvasOp.width * 0.25,
       y: canvasOp.height * 0.25,
@@ -89,6 +96,11 @@ export function useMediaActions({ canvasOp, currentOps, addOp }: Params) {
 
   const addSticker = useCallback(
     async (uri: string) => {
+      // The caller may pass a transient file URI (gallery pick) or an
+      // already-ingested store path. Ingest unconditionally — store is
+      // content-addressed so re-ingest is a no-op for matching bytes,
+      // and either way op.source ends up as a canonical AssetSource.
+      const ingested = await ingestAsset(asFileUri(uri));
       // Anchor the sticker's longer side to a fixed slice of the canvas
       // (25% of the canvas width) and derive the shorter side from the
       // image's intrinsic aspect. Falls back to a square when the
@@ -102,7 +114,7 @@ export function useMediaActions({ canvasOp, currentOps, addOp }: Params) {
       addOp({
         op: 'drawImage',
         id: uid('sticker'),
-        source: uri,
+        source: ingested.source,
         kind: 'sticker',
         x: (canvasOp.width - width) / 2,
         y: (canvasOp.height - height) / 2,

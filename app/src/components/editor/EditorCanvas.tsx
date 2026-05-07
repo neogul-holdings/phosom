@@ -18,6 +18,7 @@ import { ResizeCorner, Corner } from './ResizeCorner';
 import { RotationHandle } from './RotationHandle';
 import { SelectionPopover } from './SelectionPopover';
 
+import { type ResolveCtx } from '@/lib/assetResolve';
 import {
   CreateCanvasOp,
   Operation,
@@ -66,6 +67,8 @@ type Props = {
   onReorderSelectedDown?: () => void;
   onCropSelected?: () => void;
   onDeleteSelected?: () => void;
+  /** Asset source resolution context — passed to OpRenderer at render time. */
+  resolveCtx?: ResolveCtx;
 };
 
 export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function EditorCanvas(
@@ -87,6 +90,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
     onReorderSelectedDown,
     onCropSelected,
     onDeleteSelected,
+    resolveCtx,
   },
   ref,
 ) {
@@ -186,6 +190,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
                     }
                   : undefined
               }
+              resolveCtx={resolveCtx}
             />
           </EditableElement>
         );
