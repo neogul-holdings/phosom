@@ -4,9 +4,8 @@
 // crash-resume from the create tab. Each draft is a full
 // .frame.preset zip stored under <documents>/drafts/, the same format
 // as a published preset — the existing pack/load codec handles asset
-// embedding and resolution. A side-car index.json keeps a small
-// summary so listing the create-tab cards does not require unzipping
-// every archive.
+// embedding and resolution. The summary used by the create-tab list
+// lives in the SQLite `drafts` table, mirroring the archive on disk.
 //
 // Concurrency: saveDraft coalesces rapid back-to-back calls per id so
 // a burst of edits during a single tick lands as a single zip write.
@@ -16,54 +15,40 @@
 import { Directory, File } from 'expo-file-system';
 
 import { gcAssets, unpinOwner } from './assets/AssetStore';
-import { asFileUri } from './fileUri';
+import { getDb } from './db';
 import { Preset } from './operations';
-import { DRAFTS_DIR } from './paths';
+import { DRAFTS_DIR, draftPathOf } from './paths';
 import { loadPreset, packPreset, type LoadedPreset } from './preset';
 
-const INDEX_FILE = DRAFTS_DIR + 'index.json';
 const MAX_DRAFTS = 20;
 
 export type DraftSummary = {
   id: string;
-  /** Resolved file URI to the draft archive. */
-  path: string;
-  /** preset.meta.name at save time; may be empty for unnamed drafts. */
+  /** preset.meta.name at save time; empty string for unnamed drafts. */
   name: string;
   updatedAt: number;
   operationCount: number;
 };
 
-type IndexFile = { drafts: DraftSummary[] };
+type Row = {
+  id: string;
+  name: string;
+  operation_count: number;
+  updated_at: number;
+};
+
+function rowToSummary(row: Row): DraftSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    updatedAt: row.updated_at,
+    operationCount: row.operation_count,
+  };
+}
 
 function ensureDraftsDir(): void {
   const dir = new Directory(DRAFTS_DIR);
   if (!dir.exists) dir.create({ intermediates: true });
-}
-
-async function readIndex(): Promise<IndexFile> {
-  const file = new File(INDEX_FILE);
-  if (!file.exists) return { drafts: [] };
-  try {
-    const text = await file.text();
-    const parsed = JSON.parse(text);
-    if (!parsed || !Array.isArray(parsed.drafts)) return { drafts: [] };
-    return parsed as IndexFile;
-  } catch {
-    return { drafts: [] };
-  }
-}
-
-function writeIndex(idx: IndexFile): void {
-  ensureDraftsDir();
-  const file = new File(INDEX_FILE);
-  if (file.exists) file.delete();
-  file.create();
-  file.write(JSON.stringify(idx));
-}
-
-function draftPath(id: string): string {
-  return asFileUri(`${DRAFTS_DIR}${id}.frame.preset`);
 }
 
 /**
@@ -72,15 +57,18 @@ function draftPath(id: string): string {
  * not show dead cards.
  */
 export async function listDrafts(): Promise<DraftSummary[]> {
-  const idx = await readIndex();
-  return idx.drafts
-    .filter((d) => new File(d.path).exists)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+  const db = await getDb();
+  const rows = await db.getAllAsync<Row>(
+    'SELECT id, name, operation_count, updated_at FROM drafts ORDER BY updated_at DESC',
+  );
+  return rows
+    .filter((r) => new File(draftPathOf(r.id)).exists)
+    .map(rowToSummary);
 }
 
 /** Resolve a draft id to a loaded preset (operations + extracted assets). */
 export async function loadDraft(id: string): Promise<LoadedPreset> {
-  return loadPreset(draftPath(id));
+  return loadPreset(draftPathOf(id));
 }
 
 // --- Coalescing save dispatcher ---------------------------------------
@@ -93,17 +81,27 @@ async function flushDraft(id: string): Promise<void> {
     const preset = pendingByDraft.get(id)!;
     pendingByDraft.delete(id);
     try {
+      ensureDraftsDir();
       await packPreset({ preset, outDir: DRAFTS_DIR, skipIndex: true });
-      const summary: DraftSummary = {
+      const db = await getDb();
+      const now = Date.now();
+      const updatedAt = preset.meta.updatedAt ?? now;
+      // ON CONFLICT keeps the row's created_at intact; only the
+      // mutable summary fields and updated_at get refreshed.
+      await db.runAsync(
+        `INSERT INTO drafts
+          (id, name, operation_count, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           operation_count = excluded.operation_count,
+           updated_at = excluded.updated_at`,
         id,
-        path: draftPath(id),
-        name: preset.meta.name ?? '',
-        updatedAt: preset.meta.updatedAt ?? Date.now(),
-        operationCount: preset.operations.length,
-      };
-      const idx = await readIndex();
-      const others = idx.drafts.filter((d) => d.id !== id);
-      writeIndex({ drafts: [summary, ...others] });
+        preset.meta.name ?? '',
+        preset.operations.length,
+        updatedAt,
+        updatedAt,
+      );
       await pruneIfNeeded();
     } catch (e) {
       console.warn('drafts.saveDraft: write failed', e);
@@ -128,14 +126,10 @@ export function saveDraft(preset: Preset): void {
 /** Drop a draft and its asset pins. Safe to call for unknown ids. */
 export async function deleteDraft(id: string): Promise<void> {
   pendingByDraft.delete(id);
-  const path = draftPath(id);
-  const file = new File(path);
+  const file = new File(draftPathOf(id));
   if (file.exists) file.delete();
-  const idx = await readIndex();
-  const remaining = idx.drafts.filter((d) => d.id !== id);
-  if (remaining.length !== idx.drafts.length) {
-    writeIndex({ drafts: remaining });
-  }
+  const db = await getDb();
+  await db.runAsync('DELETE FROM drafts WHERE id = ?', id);
   await unpinOwner(`draft:${id}`).catch(() => {});
   await gcAssets().catch(() => {});
 }
@@ -146,16 +140,19 @@ export async function deleteDraft(id: string): Promise<void> {
  * successful write.
  */
 async function pruneIfNeeded(): Promise<void> {
-  const idx = await readIndex();
-  if (idx.drafts.length <= MAX_DRAFTS) return;
-  const sorted = [...idx.drafts].sort((a, b) => b.updatedAt - a.updatedAt);
-  const keep = sorted.slice(0, MAX_DRAFTS);
-  const drop = sorted.slice(MAX_DRAFTS);
-  writeIndex({ drafts: keep });
-  for (const d of drop) {
-    const f = new File(d.path);
-    if (f.exists) f.delete();
-    await unpinOwner(`draft:${d.id}`).catch(() => {});
+  const db = await getDb();
+  const overflow = await db.getAllAsync<{ id: string }>(
+    `SELECT id FROM drafts
+     ORDER BY updated_at DESC
+     LIMIT -1 OFFSET ?`,
+    MAX_DRAFTS,
+  );
+  if (overflow.length === 0) return;
+  for (const row of overflow) {
+    const file = new File(draftPathOf(row.id));
+    if (file.exists) file.delete();
+    await db.runAsync('DELETE FROM drafts WHERE id = ?', row.id);
+    await unpinOwner(`draft:${row.id}`).catch(() => {});
   }
   await gcAssets().catch(() => {});
 }

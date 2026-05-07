@@ -79,4 +79,18 @@ export const SCHEMA_SQL = `
   );
   CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_user_stickers_hash ON user_stickers(asset_hash);
+
+  -- Editor drafts. Each row mirrors a .frame.preset zip under
+  -- documentDirectory/drafts/<id>.frame.preset; the row carries the
+  -- summary fields the create-tab needs without unzipping every
+  -- archive. Asset pinning (asset_refs) keeps the draft's referenced
+  -- assets alive across gc passes.
+  CREATE TABLE IF NOT EXISTS drafts (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    operation_count INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_drafts_updated_at ON drafts(updated_at DESC);
 `;
