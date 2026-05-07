@@ -51,10 +51,55 @@ export function SettingsModal({
       case 'terms':
         return (
           <SimpleDoc onBack={() => setCurrentView('menu')} title="이용약관">
-            <p className="font-bold text-gray-800">제1조 (목적)</p>
-            <p>이 약관은 PHOSOM 서비스의 이용조건 및 절차에 관한 사항을 규정함을 목적으로 합니다.</p>
-            <p className="font-bold text-gray-800 mt-4">제2조 (약관의 효력)</p>
-            <p>본 약관은 서비스를 이용하고자 하는 모든 회원에 대하여 그 효력을 발생합니다. 회사는 본 약관의 내용을 회원이 쉽게 알 수 있도록 서비스 초기 화면에 게시합니다.</p>
+            <div className="space-y-6">
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제1조 (목적)</h3>
+                <p>본 약관은 PHOSOM(이하 "회사")이 제공하는 서비스 및 관련 제반 서비스의 이용과 관련하여 회사와 회원과의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.</p>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제2조 (용어의 정의)</h3>
+                <p>1. "서비스"라 함은 회사가 제공하는 사진 편집, 프레임 제작, 공유 등의 제반 기능을 의미합니다.</p>
+                <p>2. "회원"이라 함은 회사의 서비스에 접속하여 이 약관에 따라 회사와 이용계약을 체결하고 회사가 제공하는 서비스를 이용하는 고객을 의미합니다.</p>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제3조 (약관의 효력 및 변경)</h3>
+                <p>1. 본 약관은 회원이 쉽게 알 수 있도록 서비스 화면에 게시함으로써 효력이 발생합니다.</p>
+                <p>2. 회사는 관련 법령을 위배하지 않는 범위에서 본 약관을 개정할 수 있으며, 변경된 약관은 적용일자 7일 전부터 공지합니다.</p>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제4조 (회원의 의무)</h3>
+                <p>회원은 다음 행위를 하여서는 안 됩니다.</p>
+                <ul className="list-disc ml-4 space-y-1">
+                  <li>타인의 정보 도용</li>
+                  <li>회사가 게시한 정보의 변경</li>
+                  <li>회사가 정한 정보 이외의 정보(컴퓨터 프로그램 등)의 송신 또는 게시</li>
+                  <li>회사와 기타 제3자의 저작권 등 지적재산권에 대한 침해</li>
+                  <li>회사 및 기타 제3자의 명예를 손상시키거나 업무를 방해하는 행위</li>
+                </ul>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제5조 (게시물의 저작권)</h3>
+                <p>1. 회원이 서비스 내에 게시한 게시물의 저작권은 해당 게시물의 저작자에게 귀속됩니다.</p>
+                <p>2. 회원은 자신이 제작한 프레임이나 사진이 제3자의 저작권을 침해하지 않도록 해야 하며, 이와 관련한 모든 책임은 회원 본인에게 있습니다.</p>
+                <p>3. 회사는 서비스의 운영, 홍보 등을 위해 필요한 범위 내에서 회원의 게시물을 이용할 수 있습니다.</p>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제6조 (서비스 이용 제한 및 중단)</h3>
+                <p>1. 회사는 천재지변, 서비스 설비의 보수, 점검, 교체 및 고장 등 부득이한 사유가 발생한 경우에는 서비스의 제공을 일시적으로 중단할 수 있습니다.</p>
+                <p>2. 회원이 본 약관의 의무를 위반하거나 서비스의 정상적인 운영을 방해하는 경우, 회사는 이용을 제한할 수 있습니다.</p>
+              </section>
+
+              <section>
+                <h3 className="font-bold text-gray-800 text-base mb-2">제7조 (책임 제한)</h3>
+                <p>1. 회사는 천재지변 또는 이에 준하는 불가항력으로 인하여 서비스를 제공할 수 없는 경우에는 서비스 제공에 관한 책임이 면제됩니다.</p>
+                <p>2. 회사는 회원의 귀책사유로 인한 서비스 이용의 장애에 대하여는 책임을 지지 않습니다.</p>
+              </section>
+            </div>
           </SimpleDoc>
         );
       case 'privacy':
@@ -68,7 +113,7 @@ export function SettingsModal({
           <SimpleDoc onBack={() => setCurrentView('menu')} title="고객센터">
             <div>
               <p className="font-bold text-gray-800 mb-1">이메일 문의</p>
-              <p>support@phosom.com</p>
+              <p>phosom201@ouor.in</p>
             </div>
           </SimpleDoc>
         );
