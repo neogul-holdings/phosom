@@ -34,7 +34,7 @@ export default function App() {
   const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
   const setWelcomeBannerPending = useAuthStore(
-      (s) => s.setWelcomeBannerPending,
+    (s) => s.setWelcomeBannerPending,
   );
   const showLoginModal = useAuthStore((s) => s.showLoginModal);
   const setShowLoginModal = useAuthStore((s) => s.setShowLoginModal);
@@ -73,7 +73,7 @@ export default function App() {
       setLikedFrames([]);
       setSavedAssetIds([]);
       setCurrentView((prev) =>
-          prev === 'mypage' || prev === 'manage-frames' ? 'home' : prev,
+        prev === 'mypage' || prev === 'manage-frames' ? 'home' : prev,
       );
     }
   }, [isAuthenticated]);
@@ -133,19 +133,19 @@ export default function App() {
       const useFrameId = searchParams.get('use_frame_id');
       if (useFrameId) {
         fetchApi<any>(`/frames/${useFrameId}`)
-            .then(res => {
-              const frame = res?.data || res || {};
-              setSavedFrame({
-                id: frame.id || frame.frameId || null,
-                url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                backgroundColor: '#FFFFFF',
-                type: parseFrameType(frame),
-              });
-              setCurrentView('camera');
-              // Clean up the URL after consumption
-              window.history.replaceState({}, '', '/');
-            })
-            .catch(err => console.error("Failed to fetch frame for deep link:", err));
+          .then(res => {
+            const frame = res?.data || res || {};
+            setSavedFrame({
+              id: frame.id || frame.frameId || null,
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: '#FFFFFF',
+              type: parseFrameType(frame),
+            });
+            setCurrentView('camera');
+            // Clean up the URL after consumption
+            window.history.replaceState({}, '', '/');
+          })
+          .catch(err => console.error("Failed to fetch frame for deep link:", err));
       }
     }
   }, []);
@@ -172,7 +172,7 @@ export default function App() {
 
     // Optimistic Update
     setSavedAssetIds(prev =>
-        isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
+      isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
     );
 
     try {
@@ -186,7 +186,7 @@ export default function App() {
       console.error("Failed to toggle asset like", err);
       // Revert Optimistic Update
       setSavedAssetIds(prev =>
-          !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
+        !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
       );
     }
   };
@@ -194,8 +194,8 @@ export default function App() {
   const startKakaoLogin = () => {
     if (pendingView) {
       sessionStorage.setItem(
-          STORAGE_KEYS.PENDING_INTENT,
-          JSON.stringify({ view: pendingView, action: pendingAction }),
+        STORAGE_KEYS.PENDING_INTENT,
+        JSON.stringify({ view: pendingView, action: pendingAction }),
       );
     }
     window.location.href = buildKakaoAuthUrl();
@@ -211,7 +211,7 @@ export default function App() {
 
     // Optimistic Update
     setLikedFrames(prev =>
-        isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
+      isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
     );
 
     try {
@@ -225,7 +225,7 @@ export default function App() {
       console.error("Failed to toggle frame like", err);
       // Revert Optimistic Update
       setLikedFrames(prev =>
-          !isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
+        !isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
       );
     }
   };
@@ -257,89 +257,89 @@ export default function App() {
   const renderView = () => {
     switch (currentView) {
       case 'landing': return (
-          <LandingView
-              onStart={() => setCurrentView('home')}
-          />
+        <LandingView
+          onStart={() => setCurrentView('home')}
+        />
       );
       case 'home': return (
-          <HomeView
-              onStartEditor={() => handleViewChange('editor')}
-              onUseFrame={(frame) => {
-                setSavedFrame({
-                  id: frame.id || frame.frameId || null,
-                  url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                  backgroundColor: '#FFFFFF',
-                  type: {
-                    id: 'polaroid-standard',
-                    name: frame.name,
-                    ratio: 1.2,
-                    slots: 1,
-                    paddingX: 0.08,
-                    paddingY: 0.08,
-                    footer: 0.22,
-                    category: 'polaroid'
-                  }
-                });
-                setCurrentView('camera');
-              }}
-              onExplore={(category) => {
-                setExploreCategory(category);
-                setCurrentView('explore');
-              }}
-              onLogoClick={() => setCurrentView('landing')}
-              likedFrames={likedFrames}
-              toggleLike={toggleLike}
-              syncLikedFrames={syncLikedFrames}
-          />
+        <HomeView
+          onStartEditor={() => handleViewChange('editor')}
+          onUseFrame={(frame) => {
+            setSavedFrame({
+              id: frame.id || frame.frameId || null,
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: '#FFFFFF',
+              type: {
+                id: 'polaroid-standard',
+                name: frame.name,
+                ratio: 1.2,
+                slots: 1,
+                paddingX: 0.08,
+                paddingY: 0.08,
+                footer: 0.22,
+                category: 'polaroid'
+              }
+            });
+            setCurrentView('camera');
+          }}
+          onExplore={(category) => {
+            setExploreCategory(category);
+            setCurrentView('explore');
+          }}
+          onLogoClick={() => setCurrentView('landing')}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
+        />
       );
       case 'explore': return (
-          <ExploreView
-              initialCategory={exploreCategory}
-              savedAssetIds={savedAssetIds}
-              onToggleSaveAsset={handleToggleSaveAsset}
-              onStartEditor={(action) => handleViewChange('editor', action)}
-              likedFrames={likedFrames}
-              toggleLike={toggleLike}
-              syncLikedFrames={syncLikedFrames}
-              syncLikedAssets={syncLikedAssets}
-              onUseFrame={(frame) => {
-                framesApi.getByShareId(frame.shareId)
-                  .then((detail) => {
-                    setSavedFrame({
-                      id: detail.id,
-                      url: detail.imageUrl,
-                      backgroundColor: '#FFFFFF',
-                      type: parseFrameType(detail),
-                    });
-                    setCurrentView('camera');
-                  })
-                  .catch(() => {
-                    // 상세 조회 실패 시 기본값으로 폴백
-                    setSavedFrame({
-                      id: frame.id || null,
-                      url: frame.imageUrl || null,
-                      backgroundColor: '#FFFFFF',
-                      type: parseFrameType(frame),
-                    });
-                    setCurrentView('camera');
-                  });
-              }}
-          />
+        <ExploreView
+          initialCategory={exploreCategory}
+          savedAssetIds={savedAssetIds}
+          onToggleSaveAsset={handleToggleSaveAsset}
+          onStartEditor={(action) => handleViewChange('editor', action)}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+          syncLikedFrames={syncLikedFrames}
+          syncLikedAssets={syncLikedAssets}
+          onUseFrame={(frame) => {
+            framesApi.getByShareId(frame.shareId)
+              .then((detail) => {
+                setSavedFrame({
+                  id: detail.id,
+                  url: detail.imageUrl,
+                  backgroundColor: '#FFFFFF',
+                  type: parseFrameType(detail),
+                });
+                setCurrentView('camera');
+              })
+              .catch(() => {
+                // 상세 조회 실패 시 기본값으로 폴백
+                setSavedFrame({
+                  id: frame.id || null,
+                  url: frame.imageUrl || null,
+                  backgroundColor: '#FFFFFF',
+                  type: parseFrameType(frame),
+                });
+                setCurrentView('camera');
+              });
+          }}
+        />
       );
       case 'editor': return (
-          <EditorView
-              onBack={() => {
-                const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
-                setEditorInitialAction(null);
-                setCurrentView(returnView);
-              }}
-              onSaveFrame={(frameData) => {
-                setEditorInitialAction(null);
-                setSavedFrame(frameData);
-                setCurrentView('camera');
-              }}
-              initialAction={editorInitialAction}
-          />
+        <EditorView
+          onBack={() => {
+            const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
+            setEditorInitialAction(null);
+            setCurrentView(returnView);
+          }}
+          onSaveFrame={(frameData) => {
+            setEditorInitialAction(null);
+            setSavedFrame(frameData);
+            setCurrentView('camera');
+          }}
+          initialAction={editorInitialAction}
+        />
       );
       case 'camera': return (
           <CameraView
@@ -353,234 +353,234 @@ export default function App() {
           />
       );
       case 'mypage': return (
-          <MyPageView
-              onUseFrame={(frame) => {
-                framesApi.getByShareId(frame.shareId)
-                  .then((detail) => {
-                    setSavedFrame({
-                      id: detail.id,
-                      url: detail.imageUrl,
-                      backgroundColor: '#FFFFFF',
-                      type: parseFrameType(detail),
-                    });
-                    setCurrentView('camera');
-                  })
-                  .catch(() => {
-                    // 상세 조회 실패 시 기본값으로 폴백
-                    setSavedFrame({
-                      id: frame.id || null,
-                      url: frame.imageUrl || null,
-                      backgroundColor: '#FFFFFF',
-                      type: parseFrameType(frame),
-                    });
-                    setCurrentView('camera');
-                  });
-              }}
-              onManageFrames={() => setCurrentView('manage-frames')}
-              onLogout={async () => {
-                await logout();
-                setCurrentView('landing');
-              }}
-          />
+        <MyPageView
+          onUseFrame={(frame) => {
+            framesApi.getByShareId(frame.shareId)
+              .then((detail) => {
+                setSavedFrame({
+                  id: detail.id,
+                  url: detail.imageUrl,
+                  backgroundColor: '#FFFFFF',
+                  type: parseFrameType(detail),
+                });
+                setCurrentView('camera');
+              })
+              .catch(() => {
+                // 상세 조회 실패 시 기본값으로 폴백
+                setSavedFrame({
+                  id: frame.id || null,
+                  url: frame.imageUrl || null,
+                  backgroundColor: '#FFFFFF',
+                  type: parseFrameType(frame),
+                });
+                setCurrentView('camera');
+              });
+          }}
+          onManageFrames={() => setCurrentView('manage-frames')}
+          onLogout={async () => {
+            await logout();
+            setCurrentView('landing');
+          }}
+        />
       );
       case 'manage-frames': return (
-          <ManageFramesView onBack={() => setCurrentView('mypage')} />
+        <ManageFramesView onBack={() => setCurrentView('mypage')} />
       );
       default: return (
-          <HomeView
-              onStartEditor={() => handleViewChange('editor')}
-              onUseFrame={() => { }}
-              onExplore={(category) => {
-                setExploreCategory(category);
-                handleViewChange('explore');
-              }}
-              likedFrames={likedFrames}
-              toggleLike={toggleLike}
-          />
+        <HomeView
+          onStartEditor={() => handleViewChange('editor')}
+          onUseFrame={() => { }}
+          onExplore={(category) => {
+            setExploreCategory(category);
+            handleViewChange('explore');
+          }}
+          likedFrames={likedFrames}
+          toggleLike={toggleLike}
+        />
       );
     }
   };
 
   return (
-      <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
-        <div className="flex-1 relative bg-bg-main overflow-hidden">
-          <AnimatePresence>
-            <motion.div
-                key={currentView}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3, ease: "easeOut" }}
-                className="absolute inset-0"
-            >
-              {renderView()}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-
-        {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
-            <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 py-4 flex justify-around items-center z-50 safe-area-bottom shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
-              <NavButton
-                  active={currentView === 'home'}
-                  onClick={() => handleViewChange('home')}
-                  icon={<HomeIcon active={currentView === 'home'} />}
-                  label="홈"
-              />
-              <NavButton
-                  active={currentView === 'explore'}
-                  onClick={() => handleViewChange('explore')}
-                  icon={<SearchIcon active={currentView === 'explore'} />}
-                  label="탐색"
-              />
-              <NavButton
-                  active={(currentView as string) === 'editor'}
-                  onClick={() => handleViewChange('editor')}
-                  icon={<EditorIcon active={(currentView as string) === 'editor'} />}
-                  label="제작"
-              />
-              <NavButton
-                  active={currentView === 'mypage'}
-                  onClick={() => handleViewChange('mypage')}
-                  icon={<UserIcon active={currentView === 'mypage'} />}
-                  label="마이"
-              />
-            </nav>
-        )}
-
+    <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+      <div className="flex-1 relative bg-bg-main overflow-hidden">
         <AnimatePresence>
-          {showLoginModal && (
-              <div className="absolute inset-0 z-[100] flex items-center justify-center p-6">
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    onClick={() => setShowLoginModal(false)}
-                    className="absolute inset-0 bg-black/20 backdrop-blur-sm"
-                />
-                <motion.div
-                    initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                    className="bg-white/70 backdrop-blur-2xl rounded-3xl p-10 w-full max-w-xs border border-white/50 shadow-2xl relative flex flex-col items-center text-center"
-                >
-                  {loginModalView === 'prompt' ? (
-                      <>
-                        <div className="w-20 h-20 cotton-gradient rounded-2xl flex items-center justify-center mb-6 shadow-xl bg-white">
-                          <img src="/logo.png" alt="logo" className="w-16 h-16 object-contain" />
-                        </div>
-                        <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>
-                        <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
-                          제작하기와 마이페이지 기능은<br />로그인 후 이용하실 수 있습니다.
-                        </p>
-                        <div className="flex flex-col gap-3 w-full">
-                          <button
-                              onClick={() => setLoginModalView('methods')}
-                              className="w-full py-4 cotton-gradient text-white rounded-xl font-bold shadow-xl transition-transform active:scale-95"
-                          >
-                            로그인하기
-                          </button>
-                          <button
-                              onClick={() => setShowLoginModal(false)}
-                              className="w-full py-4 bg-white/50 text-gray-400 rounded-xl font-bold transition-colors hover:bg-white/80"
-                          >
-                            나중에 하기
-                          </button>
-                        </div>
-                      </>
-                  ) : (
-                      <>
-                        <div className="w-full flex justify-start mb-4">
-                          <button
-                              onClick={() => setLoginModalView('prompt')}
-                              className="p-2 text-gray-400 hover:text-raccoon-dark transition-colors"
-                          >
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                          </button>
-                        </div>
-                        <h3 className="text-2xl font-black text-raccoon-dark mb-2">반가워요!</h3>
-                        <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
-                          소셜 계정으로 간편하게 시작하세요.
-                        </p>
-                        <div className="flex flex-col gap-4 w-full">
-                          <button
-                              disabled
-                              className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
-                          >
-                            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
-                            <span className="text-raccoon-dark text-sm">구글로 시작하기 (준비 중)</span>
-                          </button>
-                          <button
-                              onClick={startKakaoLogin}
-                              className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
-                          >
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                              <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E" />
-                            </svg>
-                            <span className="text-[#3C1E1E] text-sm">카카오로 시작하기</span>
-                          </button>
-                        </div>
-                      </>
-                  )}
-                </motion.div>
-              </div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {welcomeBannerPending && (
-              <motion.div
-                  key="welcome-toast"
-                  initial={{ opacity: 0, y: -20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-cotton-pink/20"
-              >
-                <p className="text-sm font-black text-raccoon-dark">환영합니다!</p>
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  마이페이지에서 닉네임을 자유롭게 변경할 수 있어요.
-                </p>
-              </motion.div>
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {loginError && (
-              <motion.div
-                  key="login-error-toast"
-                  initial={{ opacity: 0, y: -20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-red-50/95 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-red-200"
-              >
-                <p className="text-sm font-medium text-red-700">{loginError}</p>
-              </motion.div>
-          )}
+          <motion.div
+            key={currentView}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
+            className="absolute inset-0"
+          >
+            {renderView()}
+          </motion.div>
         </AnimatePresence>
       </div>
+
+      {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
+        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 py-4 flex justify-around items-center z-50 safe-area-bottom shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
+          <NavButton
+            active={currentView === 'home'}
+            onClick={() => handleViewChange('home')}
+            icon={<HomeIcon active={currentView === 'home'} />}
+            label="홈"
+          />
+          <NavButton
+            active={currentView === 'explore'}
+            onClick={() => handleViewChange('explore')}
+            icon={<SearchIcon active={currentView === 'explore'} />}
+            label="탐색"
+          />
+          <NavButton
+            active={(currentView as string) === 'editor'}
+            onClick={() => handleViewChange('editor')}
+            icon={<EditorIcon active={(currentView as string) === 'editor'} />}
+            label="제작"
+          />
+          <NavButton
+            active={currentView === 'mypage'}
+            onClick={() => handleViewChange('mypage')}
+            icon={<UserIcon active={currentView === 'mypage'} />}
+            label="마이"
+          />
+        </nav>
+      )}
+
+      <AnimatePresence>
+        {showLoginModal && (
+          <div className="absolute inset-0 z-[100] flex items-center justify-center p-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowLoginModal(false)}
+              className="absolute inset-0 bg-black/20 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="bg-white/70 backdrop-blur-2xl rounded-3xl p-10 w-full max-w-xs border border-white/50 shadow-2xl relative flex flex-col items-center text-center"
+            >
+              {loginModalView === 'prompt' ? (
+                <>
+                  <div className="w-20 h-20 cotton-gradient rounded-2xl flex items-center justify-center mb-6 shadow-xl bg-white">
+                    <img src="/logo.png" alt="logo" className="w-16 h-16 object-contain" />
+                  </div>
+                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>
+                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
+                    제작하기와 마이페이지 기능은<br />로그인 후 이용하실 수 있습니다.
+                  </p>
+                  <div className="flex flex-col gap-3 w-full">
+                    <button
+                      onClick={() => setLoginModalView('methods')}
+                      className="w-full py-4 cotton-gradient text-white rounded-xl font-bold shadow-xl transition-transform active:scale-95"
+                    >
+                      로그인하기
+                    </button>
+                    <button
+                      onClick={() => setShowLoginModal(false)}
+                      className="w-full py-4 bg-white/50 text-gray-400 rounded-xl font-bold transition-colors hover:bg-white/80"
+                    >
+                      나중에 하기
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="w-full flex justify-start mb-4">
+                    <button
+                      onClick={() => setLoginModalView('prompt')}
+                      className="p-2 text-gray-400 hover:text-raccoon-dark transition-colors"
+                    >
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
+                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">반가워요!</h3>
+                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
+                    소셜 계정으로 간편하게 시작하세요.
+                  </p>
+                  <div className="flex flex-col gap-4 w-full">
+                    <button
+                      disabled
+                      className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
+                    >
+                      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
+                      <span className="text-raccoon-dark text-sm">구글로 시작하기 (준비 중)</span>
+                    </button>
+                    <button
+                      onClick={startKakaoLogin}
+                      className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
+                    >
+                      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E" />
+                      </svg>
+                      <span className="text-[#3C1E1E] text-sm">카카오로 시작하기</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {welcomeBannerPending && (
+          <motion.div
+            key="welcome-toast"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-cotton-pink/20"
+          >
+            <p className="text-sm font-black text-raccoon-dark">환영합니다!</p>
+            <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+              마이페이지에서 닉네임을 자유롭게 변경할 수 있어요.
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {loginError && (
+          <motion.div
+            key="login-error-toast"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="absolute top-6 left-1/2 -translate-x-1/2 z-[110] bg-red-50/95 backdrop-blur-xl rounded-2xl shadow-xl px-5 py-4 max-w-xs border border-red-200"
+          >
+            <p className="text-sm font-medium text-red-700">{loginError}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
 function NavButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
   return (
-      <button
-          onClick={onClick}
-          className={cn(
-              "flex flex-col items-center gap-1.5 transition-all duration-300",
-              active ? "scale-110" : "text-gray-300"
-          )}
-      >
-        <div className={cn(
-            "p-1 rounded-xl transition-all duration-300",
-            active ? "cotton-icon-glow" : "bg-transparent"
-        )}>
-          {icon}
-        </div>
-        <span className={cn(
-            "text-[10px] font-bold tracking-tight transition-all",
-            active ? "text-cotton-pink opacity-100" : "text-gray-400 opacity-60"
-        )}>{label}</span>
-      </button>
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex flex-col items-center gap-1.5 transition-all duration-300",
+        active ? "scale-110" : "text-gray-300"
+      )}
+    >
+      <div className={cn(
+        "p-1 rounded-xl transition-all duration-300",
+        active ? "cotton-icon-glow" : "bg-transparent"
+      )}>
+        {icon}
+      </div>
+      <span className={cn(
+        "text-[10px] font-bold tracking-tight transition-all",
+        active ? "text-cotton-pink opacity-100" : "text-gray-400 opacity-60"
+      )}>{label}</span>
+    </button>
   );
 }

@@ -1,12 +1,40 @@
-/**
- * 서버 응답의 recipeJson을 파싱해 슬롯 레이아웃 정보를 복원한다.
- * recipeJson은 fabric.js 캔버스 JSON으로, 슬롯 객체(name: "slot-*")의
- * 위치/크기와 저장 당시 캔버스 크기(_canvasWidth, _canvasHeight)를 포함한다.
- */
 export const parseFrameType = (frame: any) => {
   try {
     if (frame.recipeJson) {
       const recipe = JSON.parse(frame.recipeJson);
+
+      // DSL 포맷 (operations 배열)
+      if (recipe.operations) {
+        const canvasOp = recipe.operations.find((op: any) => op.op === "createCanvas");
+        const cameraOps = recipe.operations
+          .filter((op: any) => op.op === "takeCamera")
+          .sort((a: any, b: any) => a.slot - b.slot);
+
+        if (cameraOps.length > 0) {
+          const canvasW = canvasOp?.width || 1080;
+          const canvasH = canvasOp?.height || 1920;
+
+          return {
+            id: `custom-${frame.shareId || frame.id}`,
+            name: frame.title || frame.name || '프레임',
+            slots: cameraOps.length,
+            slotData: cameraOps.map((op: any) => ({
+              centerX: op.x + op.width / 2,
+              centerY: op.y + op.height / 2,
+              width: op.width,
+              height: op.height,
+              angle: op.rotation || 0,
+              rx: op.borderRadius || 0,
+            })),
+            canvasSize: { width: canvasW, height: canvasH },
+            ratio: canvasH / canvasW,
+            category: 'custom',
+            operations: recipe.operations,  // CameraView에서 에셋 렌더링에 필요
+          };
+        }
+      }
+
+      // Fabric 포맷 (기존 코드 유지)
       const canvasW: number = recipe._canvasWidth || 1080;
       const canvasH: number = recipe._canvasHeight || Math.round(1080 * 1.4);
       const slotObjects = (recipe.objects || []).filter(
@@ -14,28 +42,24 @@ export const parseFrameType = (frame: any) => {
       );
 
       if (slotObjects.length > 0) {
-        // top → left 기준 정렬: 위→아래, 왼→오른쪽 순서(읽기 순서) 보장
         const sorted = [...slotObjects].sort((a: any, b: any) => {
           const topDiff = (a.top ?? 0) - (b.top ?? 0);
           return Math.abs(topDiff) > 5 ? topDiff : (a.left ?? 0) - (b.left ?? 0);
         });
 
-        const slotsData = sorted.map((o: any) => ({
-          // fabric에서 originX: "center"이면 left/top이 중심 좌표임
-          left: o.left,
-          top: o.top,
-          width: (o.width ?? 0) * (o.scaleX ?? 1),
-          height: (o.height ?? 0) * (o.scaleY ?? 1),
-          rx: o.rx || 0,
-          ry: o.ry || 0,
-          angle: o.angle || 0,
-        }));
-
         return {
           id: `custom-${frame.shareId || frame.id}`,
           name: frame.title || frame.name || '프레임',
-          slots: slotsData.length,
-          slotData: slotsData,
+          slots: sorted.length,
+          slotData: sorted.map((o: any) => ({
+            left: o.left,
+            top: o.top,
+            width: (o.width ?? 0) * (o.scaleX ?? 1),
+            height: (o.height ?? 0) * (o.scaleY ?? 1),
+            rx: o.rx || 0,
+            ry: o.ry || 0,
+            angle: o.angle || 0,
+          })),
           canvasSize: { width: canvasW, height: canvasH },
           ratio: canvasH / canvasW,
           category: 'custom',
@@ -46,7 +70,6 @@ export const parseFrameType = (frame: any) => {
     console.error('[parseFrameType] recipeJson 파싱 실패:', e);
   }
 
-  // recipeJson 없거나 슬롯 정보가 없으면 기본값 사용
   return {
     id: 'polaroid-standard',
     name: frame.title || frame.name || '프레임',

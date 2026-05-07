@@ -12,6 +12,7 @@ import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { assetsApi } from "@/lib/api/assets";
 import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
+import { TERMS } from "@/lib/constants/terms";
 
 export type AssetVisibility = "public" | "private";
 
@@ -163,14 +164,9 @@ export default function AssetCreationModal({
 
       // 3. S3 업로드를 위한 Presigned URL 발급 (Prefix: ASSETS)
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("ASSETS", fileType);
-      
-      console.log(`[주소 체크] 업로드용(S3): ${presignedUrl.substring(0, 50)}...`);
-      console.log(`[주소 체크] 등록용(CloudFront): ${fileUrl}`);
 
       // 4. S3에 실제 파일 업로드 (PUT 요청) - presignedUrl 사용
-      console.log(`[Step 1] S3 창고 입고 시도: ${file.name}`);
       await uploadToPresignedUrl(presignedUrl, file);
-      console.log("[Step 1] S3 창고 입고 성공! (200 OK)");
 
       // 5. 에셋 등록 API 호출 - fileUrl(CloudFront) 사용
       const assetRequest = {
@@ -179,18 +175,8 @@ export default function AssetCreationModal({
         imageUrl: fileUrl,
         isPublic: mappedStatus,
       };
-      
-      // CloudFront 주소인지 최종 검증 로그
-      if (fileUrl.includes("cloudfront.net")) {
-        console.log("[검증 완료] 주소가 CloudFront 고속도로 주소(cloudfront.net)로 확인되었습니다. ✅");
-      } else {
-        console.warn("[주의] 주소가 S3 원본 주소로 보입니다. 백엔드 설정을 확인해주세요. ⚠️");
-      }
-      
-      console.log("[Step 2] DB 장부 기록 요청 (imageUrl = CloudFront 주소):", assetRequest);
 
       const response = await assetsApi.create(assetRequest);
-      console.log("[Step 3] 최종 장부 기록 완료 (Server Response):", response);
 
       toast.success("에셋이 안전하게 보관되었습니다!", { id: "asset-upload" });
       
@@ -232,7 +218,7 @@ export default function AssetCreationModal({
                 </button>
               )}
               <h2 className="text-lg font-bold text-raccoon-dark">
-                {bgRemovalState === "success" ? "등록 완료" : (bgRemovalStep === "info" ? "스티커 정보 입력" : "나만의 스티커 만들기")}
+                {bgRemovalState === "success" ? "등록 완료" : (bgRemovalStep === "info" ? TERMS.ASSET.INFO : TERMS.ASSET.CREATE)}
               </h2>
             </div>
             <button
@@ -317,7 +303,7 @@ export default function AssetCreationModal({
                             "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
                             bgCompareMode === "after" ? "bg-cotton-pink text-white" : "text-gray-500 hover:text-cotton-pink"
                           )}
-                        >누끼 제거</button>
+                        >{TERMS.BG_REMOVAL.LABEL}</button>
                       </div>
                     </div>
                     <div className="w-full flex gap-3 pt-4">
@@ -339,7 +325,7 @@ export default function AssetCreationModal({
                 ) : (
                   <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
                     <div className="space-y-3">
-                      <label className="text-sm font-bold text-gray-400 ml-1">스티커 이름</label>
+                      <label className="text-sm font-bold text-gray-400 ml-1">{TERMS.ASSET.TITLE}</label>
                       <Input
                         placeholder="예: 귀여운 너구리"
                         value={stickerName}
@@ -350,7 +336,7 @@ export default function AssetCreationModal({
                     <div className="space-y-3">
                       <label className="text-sm font-bold text-gray-400 ml-1">상세 설명</label>
                       <textarea
-                        placeholder="스티커에 대한 설명을 적어주세요."
+                        placeholder={`${TERMS.ASSET.NAME}에 대한 설명을 적어주세요.`}
                         value={stickerDesc}
                         onChange={(e) => setStickerDesc(e.target.value)}
                         className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-32 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
@@ -429,7 +415,7 @@ export default function AssetCreationModal({
                 
                 <h3 className="text-2xl font-black text-raccoon-dark mb-2">등록 완료!</h3>
                 <p className="text-gray-500 text-center mb-10 leading-relaxed px-4">
-                  나만의 스티커가 안전하게 보관되었습니다.<br />
+                  {TERMS.ASSET.SUCCESS}<br />
                   이제 탐색 화면이나 제작소에서 사용할 수 있어요.
                 </p>
 
