@@ -15,21 +15,9 @@
 // rows, or once the legacy index.json is gone — fresh installs hit
 // schema.ts directly and have neither side-car nor legacy rows.
 
-import type * as SQLite from 'expo-sqlite';
-
+import { tableExists } from './introspect';
 import { readV3DraftIndex, deleteV3DraftIndex } from './legacy/v3';
 import type { MigrationStep } from './runner';
-
-async function tableExists(
-  db: SQLite.SQLiteDatabase,
-  name: string,
-): Promise<boolean> {
-  const row = await db.getFirstAsync<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name = ?",
-    name,
-  );
-  return !!row;
-}
 
 export const v4: MigrationStep = async (db) => {
   // schema.ts has already run by the time the runner gets here, so the
