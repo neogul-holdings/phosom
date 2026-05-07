@@ -113,7 +113,7 @@ export default function EditorView({
   const [brushWidth, setBrushWidth] = useState(5);
   const [brushType, setBrushType] = useState<"pen" | "pencil" | "eraser">("pen");
   const [eraserMode, setEraserMode] = useState<"stroke" | "area">("stroke");
-  const [keywords, setKeywords] = useState<string[]>(["러블리", "시크", "봄", "네컷", "감성", "빈티지"]);
+  const [keywords, setKeywords] = useState<string[]>([]);
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
   const [myStickers, setMyStickers] = useState<string[]>([]);

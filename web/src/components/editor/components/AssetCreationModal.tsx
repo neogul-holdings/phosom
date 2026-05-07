@@ -353,8 +353,15 @@ export default function AssetCreationModal({
                               stickerKeywords.includes(tag) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
                             )}
                             onClick={() => {
-                              if (stickerKeywords.includes(tag)) setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
-                              else setStickerKeywords([...stickerKeywords, tag]);
+                              if (stickerKeywords.includes(tag)) {
+                                setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
+                              } else {
+                                if (stickerKeywords.length >= 2) {
+                                  toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                                  return;
+                                }
+                                setStickerKeywords([...stickerKeywords, tag]);
+                              }
                             }}
                           >#{tag}</Badge>
                         ))}
