@@ -61,11 +61,12 @@ export default function HomeView({
   }, []);
 
   useEffect(() => {
+    if (banners.length <= 1) return;
     const timer = setInterval(() => {
-      setCurrentBanner((prev) => (prev + 1) % Math.max(1, banners.length));
+      setCurrentBanner((prev) => (prev + 1) % banners.length);
     }, 4000);
     return () => clearInterval(timer);
-  }, [banners.length]);
+  }, [banners.length, currentBanner]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -90,6 +91,23 @@ export default function HomeView({
               <div className="flex gap-3 overflow-hidden">
                 <motion.div
                   className="flex gap-3 w-full"
+                  drag="x"
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.2}
+                  onDragEnd={(_, info) => {
+                    const offset = info.offset.x;
+                    const velocity = info.velocity.x;
+                    
+                    if (offset < -50 || velocity < -500) {
+                      if (currentBanner < banners.length - 1) {
+                        setCurrentBanner(prev => prev + 1);
+                      }
+                    } else if (offset > 50 || velocity > 500) {
+                      if (currentBanner > 0) {
+                        setCurrentBanner(prev => prev - 1);
+                      }
+                    }
+                  }}
                   animate={{ x: `calc(-${currentBanner * 100}% - ${currentBanner * 12}px)` }}
                   transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
                 >
@@ -99,14 +117,14 @@ export default function HomeView({
                 </motion.div>
               </div>
 
-              {/* 도트 인디케이터 */}
               <div className="flex justify-center gap-1.5 mt-3">
                 {banners.map((_, idx) => (
-                  <div
+                  <button
                     key={idx}
+                    onClick={() => setCurrentBanner(idx)}
                     className={cn(
-                      "h-1.5 rounded-full transition-all duration-300",
-                      currentBanner === idx ? "w-[18px] bg-cotton-pink" : "w-1.5 bg-cotton-blue"
+                      "h-1.5 rounded-full transition-all duration-300 focus:outline-none",
+                      currentBanner === idx ? "w-[18px] bg-cotton-pink" : "w-1.5 bg-cotton-blue/40"
                     )}
                   />
                 ))}
