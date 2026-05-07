@@ -50,7 +50,7 @@ export default function FrameDetailPage() {
   }
 
   const handleUseFrame = () => {
-    router.push(`/?use_frame_id=${id}`);
+    router.replace(`/?use_frame_id=${id}`);
   };
 
   const handleShare = async () => {

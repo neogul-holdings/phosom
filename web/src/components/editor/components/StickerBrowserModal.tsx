@@ -2,15 +2,16 @@ import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { STICKERS } from "../constants";
-import { assetsApi } from "@/lib/api/assets";
 import type { AssetResponse } from "@/lib/api/types";
+import { fetchApi } from "@/lib/api";
 
 interface StickerBrowserModalProps {
   isOpen: boolean;
   onClose: () => void;
   myStickers: string[];
   onSelectSticker: (sticker: string) => void;
+  serverAssets: AssetResponse[];
+  publicAssets: AssetResponse[];
 }
 
 export default function StickerBrowserModal({
@@ -18,27 +19,77 @@ export default function StickerBrowserModal({
   onClose,
   myStickers,
   onSelectSticker,
+  serverAssets,
+  publicAssets,
 }: StickerBrowserModalProps) {
-  const [serverAssets, setServerAssets] = React.useState<AssetResponse[]>([]);
-  const [isLoading, setIsLoading] = React.useState(false);
+  // "내 에셋" = 방금 만든 에셋 + 서버의 내 에셋
+  const myCombinedStickers = [
+    ...myStickers.map(url => ({ id: url, imageUrl: url })),
+    ...serverAssets
+  ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i); // deduplicate
+
+  const [localPublicAssets, setLocalPublicAssets] = React.useState<AssetResponse[]>(publicAssets);
+  const [publicPage, setPublicPage] = React.useState(0);
+  const [publicHasMore, setPublicHasMore] = React.useState(true);
+  const [isFetchingPublic, setIsFetchingPublic] = React.useState(false);
 
   React.useEffect(() => {
-    if (isOpen) {
-      fetchMyAssets();
-    }
-  }, [isOpen]);
+    if (publicPage === 0) setLocalPublicAssets(publicAssets);
+  }, [publicAssets, publicPage]);
 
-  const fetchMyAssets = async () => {
-    try {
-      setIsLoading(true);
-      const data = await assetsApi.getMyAssets();
-      setServerAssets(data.content);
-    } catch (error) {
-      console.error("Failed to fetch assets:", error);
-    } finally {
-      setIsLoading(false);
+  const observerRef = React.useRef<HTMLDivElement>(null);
+
+  const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
+    const target = entries[0];
+    if (target.isIntersecting && publicHasMore && !isFetchingPublic) {
+      setPublicPage(prev => prev + 1);
     }
-  };
+  }, [publicHasMore, isFetchingPublic]);
+
+  React.useEffect(() => {
+    const observer = new IntersectionObserver(handleObserver, { threshold: 0.1 });
+    if (observerRef.current) observer.observe(observerRef.current);
+    return () => observer.disconnect();
+  }, [handleObserver]);
+
+  React.useEffect(() => {
+    if (publicPage === 0 || !publicHasMore || isFetchingPublic) return;
+
+    let isMounted = true;
+    const fetchMore = async () => {
+      setIsFetchingPublic(true);
+      try {
+        const response = await fetchApi<any>(`/assets?size=30&page=${publicPage}`);
+        if (!isMounted) return;
+
+        const data = response.content || response;
+        const isLast = response.last ?? true;
+
+        if (Array.isArray(data) && data.length > 0) {
+          setLocalPublicAssets(prev => {
+            const newItems = data.filter((newItem: any) => !prev.some((p: any) => p.id === newItem.id));
+            return [...prev, ...newItems];
+          });
+          setPublicHasMore(!isLast);
+        } else {
+          setPublicHasMore(false);
+        }
+      } catch (err) {
+        console.error("Failed to fetch more public assets:", err);
+      } finally {
+        if (isMounted) setIsFetchingPublic(false);
+      }
+    };
+
+    fetchMore();
+    return () => { isMounted = false; };
+  }, [publicPage]);
+
+  // "전체 에셋" = 서버의 모든 에셋 중 내 에셋에 없는 것들만
+  const publicFilteredStickers = localPublicAssets.filter(
+    (pub) => !myCombinedStickers.some((mine) => mine.id === pub.id)
+  ).filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i); // deduplicate
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -63,57 +114,25 @@ export default function StickerBrowserModal({
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-8 pb-32">
               {/* 서버에서 가져온 내 스티커 목록 */}
-              {(serverAssets.length > 0 || isLoading) && (
+              {myCombinedStickers.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    내 스티커 (서버)
+                    내 스티커
                   </h3>
                   <div className="grid grid-cols-4 gap-4">
-                    {isLoading ? (
-                      [...Array(4)].map((_, i) => (
-                        <div key={`skeleton-${i}`} className="aspect-square bg-gray-50 animate-pulse rounded-2xl" />
-                      ))
-                    ) : (
-                      serverAssets.map((asset) => (
-                        <button
-                          key={asset.id}
-                          onClick={() => {
-                            onSelectSticker(asset.imageUrl);
-                            onClose();
-                          }}
-                          className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-50 hover:border-cotton-pink flex items-center justify-center shadow-sm p-1 group"
-                        >
-                          <img
-                            src={asset.imageUrl}
-                            alt={asset.title}
-                            className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
-                          />
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {myStickers.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-400 ml-1">
-                    방금 만든 스티커
-                  </h3>
-                  <div className="grid grid-cols-4 gap-4">
-                    {myStickers.map((src, i) => (
+                    {myCombinedStickers.map((asset, i) => (
                       <button
-                        key={`my-${i}`}
+                        key={asset.id || `mine-${i}`}
                         onClick={() => {
-                          onSelectSticker(src);
+                          onSelectSticker(asset.imageUrl);
                           onClose();
                         }}
-                        className="aspect-square bg-white rounded-2xl overflow-hidden transition-colors border border-gray-50 flex items-center justify-center shadow-sm p-1"
+                        className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-50 hover:border-cotton-pink flex items-center justify-center shadow-sm p-1 group"
                       >
                         <img
-                          src={src}
-                          alt=""
-                          className="max-w-full max-h-full object-contain"
+                          src={asset.imageUrl}
+                          alt={asset.title || "asset"}
+                          className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
                         />
                       </button>
                     ))}
@@ -121,25 +140,45 @@ export default function StickerBrowserModal({
                 </div>
               )}
 
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-gray-400 ml-1">
-                  기본 스티커
-                </h3>
-                <div className="grid grid-cols-4 gap-4">
-                  {STICKERS.map((emoji, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        onSelectSticker(emoji);
-                        onClose();
-                      }}
-                      className="aspect-square bg-white rounded-2xl text-4xl transition-colors border border-gray-50 flex items-center justify-center shadow-sm"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
+              {publicFilteredStickers.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-gray-400 ml-1">
+                    전체 스티커
+                  </h3>
+                  <div className="grid grid-cols-4 gap-4">
+                    {publicFilteredStickers.map((asset, i) => (
+                      <button
+                        key={asset.id || `pub-${i}`}
+                        onClick={() => {
+                          onSelectSticker(asset.imageUrl);
+                          onClose();
+                        }}
+                        className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-50 hover:border-cotton-pink flex items-center justify-center shadow-sm p-1 group"
+                      >
+                        <img
+                          src={asset.imageUrl}
+                          alt={asset.title || "asset"}
+                          className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {(myCombinedStickers.length === 0 && publicFilteredStickers.length === 0) && (
+                <div className="py-20 text-center text-gray-400 text-sm font-medium">
+                  표시할 스티커가 없습니다.
+                </div>
+              )}
+
+              {publicHasMore && (
+                <div ref={observerRef} className="h-10 w-full flex items-center justify-center">
+                  {isFetchingPublic && (
+                    <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />
+                  )}
+                </div>
+              )}
             </div>
           </ScrollArea>
         </motion.div>

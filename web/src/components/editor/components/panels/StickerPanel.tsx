@@ -1,8 +1,8 @@
 import React from "react";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { STICKERS } from "../../constants";
 import { Canvas } from "fabric";
+import type { AssetResponse } from "@/lib/api/types";
 
 interface StickerPanelProps {
   fabricCanvas: Canvas | null;
@@ -11,7 +11,10 @@ interface StickerPanelProps {
   deleteSelected: () => void;
   onOpenStickerModal: () => void;
   onOpenBgRemovalModal: () => void;
-  onAddSticker: (emoji: string) => void;
+  onAddSticker: (emojiOrUrl: string) => void;
+  serverAssets: AssetResponse[];
+  myStickers: string[];
+  publicAssets: AssetResponse[];
 }
 
 export default function StickerPanel({
@@ -22,6 +25,9 @@ export default function StickerPanel({
   onOpenStickerModal,
   onOpenBgRemovalModal,
   onAddSticker,
+  serverAssets,
+  myStickers,
+  publicAssets,
 }: StickerPanelProps) {
   return (
     <div className="space-y-4">
@@ -71,15 +77,23 @@ export default function StickerPanel({
           >
             <Plus size={20} className="text-[#E55737]" />
           </button>
-          {STICKERS.slice(0, 10).map((emoji, i) => (
+          {[
+            ...myStickers.map(url => ({ id: url, imageUrl: url })),
+            ...serverAssets,
+            ...publicAssets
+          ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i) // deduplicate
+           .slice(0, 10).map((asset, i) => (
             <button
-              key={i}
-              onClick={() => onAddSticker(emoji)}
-              className="w-16 h-16 bg-gray-50 rounded-2xl text-3xl hover:bg-gray-100 flex-shrink-0 flex items-center justify-center shadow-sm"
+              key={asset.id || i}
+              onClick={() => onAddSticker(asset.imageUrl)}
+              className="w-16 h-16 bg-white border border-gray-50 rounded-2xl hover:border-cotton-pink flex-shrink-0 flex items-center justify-center shadow-sm p-1 overflow-hidden"
             >
-              {emoji}
+              <img src={asset.imageUrl} alt={"sticker"} className="w-full h-full object-contain" />
             </button>
           ))}
+          {(myStickers.length === 0 && serverAssets.length === 0 && publicAssets.length === 0) && (
+             <div className="flex items-center text-xs text-gray-400 px-4 whitespace-nowrap">에셋이 없습니다.</div>
+          )}
         </div>
       </ScrollArea>
     </div>
