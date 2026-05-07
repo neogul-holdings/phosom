@@ -1,0 +1,131 @@
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+
+import { deleteFrame, type Frame } from '@/online';
+import { useDialog } from '@/components/dialog/DialogProvider';
+import { toggleBookmark } from '@/lib/bookmarks';
+import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { exportPresetFile, SharingUnavailableError } from '@/lib/exportPreset';
+import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
+import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
+
+type Args = {
+  loaded: LoadedPreset | null;
+  resolvedPath: string | null;
+  serverFrame: Frame | null;
+  displayName: string;
+  isLocalUserPreset: boolean;
+  canEditThumbnail: boolean;
+  presetId: string | undefined;
+  presetPath: string | undefined;
+  setBookmarked: (v: boolean) => void;
+  // The screen owns thumbnailOverride so the view-model can fold it into
+  // displayThumbnail. We just publish the setter here.
+  setThumbnailOverride: (v: string | null) => void;
+};
+
+export type FrameDetailMutations = {
+  deleting: boolean;
+  handleDelete: () => void;
+  updatingThumbnail: boolean;
+  editThumbnail: () => Promise<void>;
+  exportFrame: () => Promise<void>;
+  handleToggleBookmark: () => Promise<void>;
+};
+
+export function useFrameDetailMutations({
+  loaded,
+  resolvedPath,
+  serverFrame,
+  displayName,
+  isLocalUserPreset,
+  canEditThumbnail,
+  presetId,
+  presetPath,
+  setBookmarked,
+  setThumbnailOverride,
+}: Args): FrameDetailMutations {
+  const dialog = useDialog();
+  const [deleting, setDeleting] = useState(false);
+  const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
+
+  const handleToggleBookmark = useCallback(async () => {
+    const target = presetId
+      ? { presetId }
+      : presetPath
+        ? { presetPath }
+        : resolvedPath
+          ? { presetPath: resolvedPath }
+          : null;
+    if (!target) return;
+    const next = await toggleBookmark(target);
+    setBookmarked(next);
+  }, [presetId, presetPath, resolvedPath, setBookmarked]);
+
+  const editThumbnail = useCallback(async () => {
+    if (!canEditThumbnail || !resolvedPath || updatingThumbnail || !loaded) return;
+    const newUri = await pickThumbnailFromGallery();
+    if (!newUri) return;
+    setUpdatingThumbnail(true);
+    try {
+      // Repack the existing preset zip with the new thumbnail. The preset
+      // body is unchanged; only the thumbnail.png inside the archive is
+      // replaced.
+      await packPreset({ preset: loaded.preset, thumbnailUri: newUri });
+      setThumbnailOverride(newUri);
+    } catch (e) {
+      alertActionFailed('썸네일 변경 실패', e);
+    } finally {
+      setUpdatingThumbnail(false);
+    }
+  }, [canEditThumbnail, resolvedPath, updatingThumbnail, loaded, setThumbnailOverride]);
+
+  const handleDelete = useCallback(() => {
+    if (deleting) return;
+    if (!serverFrame && !isLocalUserPreset) return;
+    const targetName = serverFrame?.name ?? displayName;
+    confirmDeleteFrame({
+      name: targetName,
+      onDelete: async () => {
+        setDeleting(true);
+        try {
+          if (serverFrame) {
+            await deleteFrame(serverFrame.id);
+          } else if (resolvedPath) {
+            await deletePreset(resolvedPath);
+          }
+          router.back();
+        } catch (e) {
+          alertActionFailed('삭제 실패', e);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
+  }, [deleting, serverFrame, isLocalUserPreset, resolvedPath, displayName]);
+
+  const exportFrame = useCallback(async () => {
+    if (!resolvedPath) return;
+    try {
+      await exportPresetFile({ presetPath: resolvedPath, displayName });
+    } catch (e) {
+      if (e instanceof SharingUnavailableError) {
+        void dialog.alert({
+          title: '공유 불가',
+          message: '이 기기에서는 파일 공유를 지원하지 않아요.',
+        });
+        return;
+      }
+      alertActionFailed('내보내기 실패', e);
+    }
+  }, [resolvedPath, displayName, dialog]);
+
+  return {
+    deleting,
+    handleDelete,
+    updatingThumbnail,
+    editThumbnail,
+    exportFrame,
+    handleToggleBookmark,
+  };
+}

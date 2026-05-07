@@ -1,0 +1,49 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { RoundIconButton } from '@/components/RoundIconButton';
+import { Spacing, ThemeA } from '@/constants/theme';
+
+type Props = {
+  title: string;
+  bookmarked: boolean;
+  onToggleBookmark: () => void;
+};
+
+export function FrameDetailHeader({ title, bookmarked, onToggleBookmark }: Props) {
+  return (
+    <View style={styles.topBar}>
+      <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
+      <Text style={styles.topTitle} numberOfLines={1}>
+        {title}
+      </Text>
+      <RoundIconButton
+        icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
+        onPress={onToggleBookmark}
+        accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}
+        color={bookmarked ? ThemeA.accent : ThemeA.ink}
+        iconSize={18}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: ThemeA.line,
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '700',
+    color: ThemeA.ink,
+  },
+});
