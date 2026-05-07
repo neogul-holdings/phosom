@@ -1,7 +1,7 @@
 // Build a starter Preset for a (type, layout) combo from the create flow.
 // Returns a preset with a createCanvas op + slot(s) as takeCamera ops.
 
-import { Operation, Preset, SCHEMA_VERSION, uid } from './operations';
+import { Operation, Preset, SCHEMA_VERSION, freshPresetId, uid } from './operations';
 
 export type CreateParams = {
   type: 'empty' | 'polaroid' | 'multi';
@@ -194,7 +194,7 @@ export function buildStarterPreset(params: CreateParams, name = '새 프레임')
 
   return {
     meta: {
-      id: `preset-${now}`,
+      id: freshPresetId(),
       name,
       createdAt: now,
       updatedAt: now,
