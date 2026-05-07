@@ -6,42 +6,11 @@ import { Heart, Sparkle, Sparkles } from 'lucide-react';
 import { AppHeader } from '../common/AppHeader';
 import { exploreStorage } from '@/utils/storage/exploreStorage';
 
-// =============================================
-// 데이터 모델
-// =============================================
-
-
-export const ALL_FRAMES = [
-  {
-    id: 11,
-    name: 'SAMSUNG Special',
-    creator: 'SAMSUNG',
-    instagram: '@samsungkorea',
-    likes: '9.9k',
-    image: 'https://picsum.photos/seed/samsung/300/400',
-    overlayImage: 'https://picsum.photos/seed/samsungframe/300/400',
-    tag: '신상',
-    description: '삼성과 함께하는 특별한 네컷 순간을 기록해보세요.'
-  },
-  { id: 1, name: '빈티지 폴라로이드', creator: '너굴대장', instagram: '@raccoon_king', likes: '1.2k', image: 'https://picsum.photos/seed/frame1/300/400', tag: '빈티지', description: '오래된 폴라로이드의 따뜻한 감성을 담았습니다.' },
-  { id: 2, name: 'Y2K 감성 스타', creator: '솜사탕킬러', instagram: '@cotton_killer', likes: '850', image: 'https://picsum.photos/seed/frame2/300/400', tag: '시크', description: '2000년대 감성 그대로, 반짝 편집. 별과 함께.' },
-  { id: 3, name: '구름 둥둥 프레임', creator: '하늘너굴', instagram: '@sky_raccoon', likes: '2.1k', image: 'https://picsum.photos/seed/frame3/300/400', tag: '러블리', description: '하늘 위를 걷는 듯한 몽글몽글한 구름 프레임.' },
-  { id: 4, name: '네온 시티', creator: '밤너굴', instagram: '@night_raccoon', likes: '500', image: 'https://picsum.photos/seed/frame4/300/400', tag: '시크', description: '도시의 밤을 닮은 시크한 네온 프레임.' },
-  { id: 5, name: '체리 블라썸', creator: '봄의요정', likes: '3.4k', image: 'https://picsum.photos/seed/frame5/300/400', tag: '러블리', description: '봄바람 휘날리며~ 흩날리는 벚꽃 잎이~' },
-  { id: 6, name: '레트로 게임', creator: '도트장인', likes: '920', image: 'https://picsum.photos/seed/frame6/300/400', tag: '빈티지', description: '8비트 감성의 픽셀 아트 프레임입니다.' },
-  { id: 7, name: '러블리 하트', creator: '하트뿅뿅', likes: '1.5k', image: 'https://picsum.photos/seed/frame7/300/400', tag: '러블리', description: '사랑스러운 하트가 가득한 프레임.' },
-  { id: 8, name: '시크 블랙', creator: '블랙잭', likes: '2.3k', image: 'https://picsum.photos/seed/frame8/300/400', tag: '시크', description: '깔끔하고 시크한 블랙 프레임.' },
-  { id: 9, name: '빈티지 페이퍼', creator: '종이학', likes: '1.1k', image: 'https://picsum.photos/seed/frame9/300/400', tag: '빈티지', description: '오래된 종이 질감의 빈티지 프레임.' },
-  { id: 10, name: '핑크 클라우드', creator: '핑크구름', likes: '3.1k', image: 'https://picsum.photos/seed/frame10/300/400', tag: '러블리', description: '핑크빛 구름이 둥실둥실.' },
-];
-
 export default function HomeView({
   onStartEditor,
   onUseFrame,
   onExplore,
   onLogoClick,
-  likedFrames,
-  toggleLike,
   syncLikedFrames
 }: {
   onStartEditor: () => void,
