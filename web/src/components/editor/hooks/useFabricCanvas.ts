@@ -451,6 +451,16 @@ export function useFabricCanvas({
     fabricCanvas.renderAll();
   }, [fabricCanvas]);
 
+  const updateTextProperty = useCallback((property: string, value: any) => {
+    if (!fabricCanvas) return;
+    const activeObject = fabricCanvas.getActiveObject();
+    if (!activeObject || !(activeObject instanceof IText)) return;
+
+    activeObject.set(property as any, value);
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
+
   return {
     fabricCanvas,
     canvasSize,
@@ -462,5 +472,6 @@ export function useFabricCanvas({
     updateOrder,
     deleteSelected,
     toggleDrawing,
+    updateTextProperty,
   };
 }

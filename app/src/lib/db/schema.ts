@@ -1,0 +1,74 @@
+// Canonical schema for the latest version. Always reflects the schema
+// the app code expects — when SCHEMA_VERSION bumps, this file is
+// updated alongside the migration that transforms older databases
+// into this shape.
+//
+// `CREATE TABLE IF NOT EXISTS` makes this safe to run on every open:
+// fresh installs get the canonical tables in one shot, existing
+// installs already have them and skip. The migration runner handles
+// the case where existing installs hold an older shape.
+
+export const SCHEMA_SQL = `
+  CREATE TABLE IF NOT EXISTS bookmarks (
+    key TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    preset_id TEXT,
+    preset_path TEXT,
+    added_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bookmarks_added_at ON bookmarks(added_at DESC);
+
+  CREATE TABLE IF NOT EXISTS captured_photos (
+    id TEXT PRIMARY KEY NOT NULL,
+    uri TEXT NOT NULL,
+    preset_id TEXT,
+    preset_name TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_captured_photos_created_at ON captured_photos(created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS preset_index (
+    preset_path TEXT PRIMARY KEY NOT NULL,
+    preset_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    author TEXT,
+    thumbnail_uri TEXT,
+    updated_at INTEGER NOT NULL,
+    indexed_at INTEGER NOT NULL
+  );
+
+  -- Content-addressed asset store. Path is computed from hash + ext
+  -- under documentDirectory/assets/ — no column for it.
+  CREATE TABLE IF NOT EXISTS assets (
+    hash TEXT PRIMARY KEY NOT NULL,
+    ext TEXT NOT NULL,
+    byte_length INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  -- Asset pinning. Each row records that an owner (a preset, a draft,
+  -- or a single user sticker) holds a reference to a hash. Owners use
+  -- the format 'preset:<id>' / 'draft:<id>' / 'sticker:<id>'. When the
+  -- last row for a hash disappears, gcAssets is free to reclaim the
+  -- file and its assets row.
+  CREATE TABLE IF NOT EXISTS asset_refs (
+    hash TEXT NOT NULL REFERENCES assets(hash) ON DELETE CASCADE,
+    owner TEXT NOT NULL,
+    PRIMARY KEY (hash, owner)
+  );
+  CREATE INDEX IF NOT EXISTS idx_asset_refs_owner ON asset_refs(owner);
+
+  -- User-curated stickers. asset_hash + asset_ext together identify
+  -- the AssetStore entry; the row also pins it via a per-sticker
+  -- owner in asset_refs so deleting one sticker does not affect
+  -- others that happen to share the same bytes.
+  CREATE TABLE IF NOT EXISTS user_stickers (
+    id TEXT PRIMARY KEY NOT NULL,
+    asset_hash TEXT NOT NULL REFERENCES assets(hash) ON DELETE CASCADE,
+    asset_ext TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_user_stickers_hash ON user_stickers(asset_hash);
+`;

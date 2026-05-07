@@ -2,42 +2,56 @@
 //
 // Stickers are first-class long-lived assets: they survive across
 // presets and across editor sessions. Each sticker row pins its
-// AssetStore entry against gc so the bytes never get reclaimed while
-// the row exists. Pinning piggybacks on the existing asset_refs table
-// using a synthetic preset_path key — there is no preset file behind
-// it, but the row keeps the asset alive.
+// AssetStore entry through asset_refs with a per-sticker owner
+// ('sticker:<id>'), so removing one sticker drops only that pin —
+// other stickers that happen to share the same bytes keep their own.
+//
+// Both user_stickers.asset_hash and asset_refs.hash carry FK
+// constraints back to assets(hash) ON DELETE CASCADE, so a future
+// gcAssets that reclaims an orphaned hash will cascade into both.
 
-import { ingestAsset, type AssetRef, resolveAssetRef } from './AssetStore';
+import { ingestAsset, unpinOwner } from './AssetStore';
+import { tryResolveAssetSource } from '../assetResolve';
+import {
+  type AssetSource,
+  makeContentAddressedSource,
+} from '../assetSource';
 import { getDb } from '../db';
 import { asFileUri } from '../fileUri';
 
-/** Synthetic preset_path used to pin assets owned by the sticker collection. */
-const STICKER_OWNER = 'sticker:user';
-
 export type UserSticker = {
   id: string;
-  ref: AssetRef;
+  source: AssetSource;
+  /** Resolved file URI for ExpoImage. */
   uri: string;
   createdAt: number;
 };
 
 type Row = {
   id: string;
-  asset_ref: string;
+  asset_hash: string;
+  asset_ext: string;
   created_at: number;
 };
 
-function rowToSticker(row: Row): UserSticker {
-  return {
-    id: row.id,
-    ref: row.asset_ref,
-    uri: resolveAssetRef(row.asset_ref),
-    createdAt: row.created_at,
-  };
+/**
+ * Hydrate a row, dropping it (returning null) when the asset is no
+ * longer on disk. The caller filters out the nulls so the public
+ * UserSticker has a usable uri.
+ */
+function rowToSticker(row: Row): UserSticker | null {
+  const source = makeContentAddressedSource(row.asset_hash, row.asset_ext);
+  const uri = tryResolveAssetSource(source, {});
+  if (!uri) return null;
+  return { id: row.id, source, uri, createdAt: row.created_at };
 }
 
 function makeId(): string {
   return `sticker-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function ownerFor(stickerId: string): string {
+  return `sticker:${stickerId}`;
 }
 
 /**
@@ -51,54 +65,45 @@ export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
   const createdAt = Date.now();
   const db = await getDb();
   await db.runAsync(
-    'INSERT INTO user_stickers (id, asset_ref, created_at) VALUES (?, ?, ?)',
+    'INSERT INTO user_stickers (id, asset_hash, asset_ext, created_at) VALUES (?, ?, ?, ?)',
     id,
-    ingested.ref,
+    ingested.hash,
+    ingested.ext,
     createdAt,
   );
   await db.runAsync(
-    'INSERT OR IGNORE INTO asset_refs (hash, preset_path) VALUES (?, ?)',
+    'INSERT OR IGNORE INTO asset_refs (hash, owner) VALUES (?, ?)',
     ingested.hash,
-    STICKER_OWNER,
+    ownerFor(id),
   );
-  return { id, ref: ingested.ref, uri: resolveAssetRef(ingested.ref), createdAt };
+  // We just ingested this asset; the store path is guaranteed to exist
+  // until at least the next gc pass. resolveAssetSource throwing here
+  // would mean the filesystem write that ingestAsset just performed is
+  // already gone — bubble it up instead of silently masking.
+  const uri = tryResolveAssetSource(ingested.source, {});
+  if (!uri) {
+    throw new Error('addUserSticker: ingested asset disappeared mid-call');
+  }
+  return { id, source: ingested.source, uri, createdAt };
 }
 
-/** Newest-first list of user-added stickers. */
+/** Newest-first list of user-added stickers. Skips rows whose assets are unreadable. */
 export async function listUserStickers(): Promise<UserSticker[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    'SELECT id, asset_ref, created_at FROM user_stickers ORDER BY created_at DESC',
+    'SELECT id, asset_hash, asset_ext, created_at FROM user_stickers ORDER BY created_at DESC',
   );
-  return rows.map(rowToSticker);
+  return rows
+    .map(rowToSticker)
+    .filter((s): s is UserSticker => !!s);
 }
 
 /**
- * Drop a sticker by id. The asset itself stays pinned until no other
- * sticker rows reference its hash; gc handles the eventual cleanup.
+ * Drop a sticker by id. The asset itself stays alive until no other
+ * pin references its hash; gcAssets handles the eventual cleanup.
  */
 export async function deleteUserSticker(id: string): Promise<void> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ asset_ref: string }>(
-    'SELECT asset_ref FROM user_stickers WHERE id = ?',
-    id,
-  );
   await db.runAsync('DELETE FROM user_stickers WHERE id = ?', id);
-  if (!row) return;
-  // Only release the sticker-collection pin when no other sticker still
-  // points at this hash (e.g. the user duplicated a sticker bytes-wise).
-  const remaining = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM user_stickers WHERE asset_ref = ?',
-    row.asset_ref,
-  );
-  if ((remaining?.count ?? 0) === 0) {
-    const hash = row.asset_ref.replace(/^asset:/, '').replace(/\.[^./]+$/, '');
-    await db.runAsync(
-      'DELETE FROM asset_refs WHERE hash = ? AND preset_path = ?',
-      hash,
-      STICKER_OWNER,
-    );
-  }
+  await unpinOwner(ownerFor(id));
 }
-
-export { STICKER_OWNER };

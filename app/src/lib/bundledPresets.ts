@@ -10,7 +10,7 @@
 
 import { Asset } from 'expo-asset';
 
-import { Operation, Preset } from './operations';
+import { Preset } from './operations';
 import { loadPreset } from './preset';
 
 // Keys are `<type>/<layout>` where <layout> is the short id used by the
@@ -50,19 +50,19 @@ export function hasBundledPreset(type: string, layout: string): boolean {
 
 /**
  * Resolve the bundled starter preset for a (type, layout) combo and return
- * the loaded preset with asset paths rewritten to local file URIs.
+ * the loaded preset with the loader's extract dir for resolveAssetSource.
  */
 export async function loadBundledPreset(
   type: string,
   layout: string,
-): Promise<{ preset: Preset; operations: Operation[] }> {
+): Promise<{ preset: Preset; extractDir: string }> {
   const mod = STARTER_SOURCES[`${type}/${layout}`];
   if (!mod) throw new Error(`No bundled preset for ${type}/${layout}`);
   const asset = Asset.fromModule(mod);
   await asset.downloadAsync();
   const uri = asset.localUri ?? asset.uri;
   const loaded = await loadPreset(uri);
-  return { preset: loaded.preset, operations: loaded.resolvedOperations };
+  return { preset: loaded.preset, extractDir: loaded.extractDir };
 }
 
 export function hasBundledPresetById(id: string): boolean {
