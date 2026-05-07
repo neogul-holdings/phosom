@@ -72,12 +72,8 @@ export function FinalResultOverlay({
     }
 
     if (!isAuthenticated) {
-      toast.error("사진을 저장하려면 로그인이 필요해요! 😊", {
-        action: {
-          label: "로그인하기",
-          onClick: () => setShowLoginModal(true),
-        },
-      });
+      setShowLoginModal(true);
+      toast.error("로그인이 필요한 기능이에요! 😊");
       return;
     }
 
