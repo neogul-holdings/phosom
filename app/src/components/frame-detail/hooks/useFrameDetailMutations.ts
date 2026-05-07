@@ -3,7 +3,8 @@ import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
-import { toggleBookmark } from '@/lib/bookmarks';
+import { hasBundledPresetById } from '@/lib/bundledPresets';
+import { toggleBookmark, type BookmarkKind } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { exportPresetFile, SharingUnavailableError } from '@/lib/exportPreset';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
@@ -17,7 +18,6 @@ type Args = {
   isLocalUserPreset: boolean;
   canEditThumbnail: boolean;
   presetId: string | undefined;
-  presetPath: string | undefined;
   setBookmarked: (v: boolean) => void;
   // The screen owns thumbnailOverride so the view-model can fold it into
   // displayThumbnail. We just publish the setter here.
@@ -33,6 +33,15 @@ export type FrameDetailMutations = {
   handleToggleBookmark: () => Promise<void>;
 };
 
+function bookmarkKindFor(
+  presetId: string,
+  isLocalUserPreset: boolean,
+): BookmarkKind {
+  if (isLocalUserPreset) return 'local';
+  if (hasBundledPresetById(presetId)) return 'bundled';
+  return 'server';
+}
+
 export function useFrameDetailMutations({
   loaded,
   resolvedPath,
@@ -41,7 +50,6 @@ export function useFrameDetailMutations({
   isLocalUserPreset,
   canEditThumbnail,
   presetId,
-  presetPath,
   setBookmarked,
   setThumbnailOverride,
 }: Args): FrameDetailMutations {
@@ -50,17 +58,11 @@ export function useFrameDetailMutations({
   const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
 
   const handleToggleBookmark = useCallback(async () => {
-    const target = presetId
-      ? { presetId }
-      : presetPath
-        ? { presetPath }
-        : resolvedPath
-          ? { presetPath: resolvedPath }
-          : null;
-    if (!target) return;
-    const next = await toggleBookmark(target);
+    if (!presetId) return;
+    const kind = bookmarkKindFor(presetId, isLocalUserPreset);
+    const next = await toggleBookmark(presetId, kind);
     setBookmarked(next);
-  }, [presetId, presetPath, resolvedPath, setBookmarked]);
+  }, [presetId, isLocalUserPreset, setBookmarked]);
 
   const editThumbnail = useCallback(async () => {
     if (!canEditThumbnail || !resolvedPath || updatingThumbnail || !loaded) return;
@@ -91,8 +93,8 @@ export function useFrameDetailMutations({
         try {
           if (serverFrame) {
             await deleteFrame(serverFrame.id);
-          } else if (resolvedPath) {
-            await deletePreset(resolvedPath);
+          } else if (presetId) {
+            await deletePreset(presetId);
           }
           router.back();
         } catch (e) {
@@ -102,7 +104,7 @@ export function useFrameDetailMutations({
         }
       },
     });
-  }, [deleting, serverFrame, isLocalUserPreset, resolvedPath, displayName]);
+  }, [deleting, serverFrame, isLocalUserPreset, presetId, displayName]);
 
   const exportFrame = useCallback(async () => {
     if (!resolvedPath) return;

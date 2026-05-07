@@ -3,6 +3,7 @@ import React from 'react';
 import { EmptyState } from '@/components/mypage/EmptyState';
 import { GridTile } from '@/components/mypage/GridTile';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
+import { capturedPhotoUri } from '@/lib/paths';
 
 type Props = {
   photos: CapturedPhotoRecord[];
@@ -19,7 +20,7 @@ export function PhotosTab({ photos, onPress }: Props) {
         <GridTile
           key={photo.id}
           name={photo.presetName ?? ''}
-          thumbnailUri={photo.uri}
+          thumbnailUri={capturedPhotoUri(photo.filename)}
           onPress={() => onPress(photo)}
           showLabel={!!photo.presetName}
         />

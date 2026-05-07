@@ -7,6 +7,7 @@
 
 import type { MigrationStep } from './runner';
 import { v2 } from './v2';
+import { v3 } from './v3';
 
 /**
  * v0 → v1 — baseline.
@@ -23,6 +24,7 @@ const v1: MigrationStep = async () => {
 export const MIGRATIONS: Record<number, MigrationStep> = {
   1: v1,
   2: v2,
+  3: v3,
 };
 
 /**
@@ -30,4 +32,4 @@ export const MIGRATIONS: Record<number, MigrationStep> = {
  * DB will be migrated up to this number. Bumping this value without
  * adding a corresponding entry in MIGRATIONS is a runtime error.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;

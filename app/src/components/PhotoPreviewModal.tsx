@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
 import { CapturedPhotoRecord } from '@/lib/capturedPhotos';
+import { capturedPhotoUri } from '@/lib/paths';
 
 type Props = {
   photo: CapturedPhotoRecord | null;
@@ -44,7 +45,7 @@ export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
 
         {photo && (
           <ExpoImage
-            source={{ uri: photo.uri }}
+            source={{ uri: capturedPhotoUri(photo.filename) }}
             style={styles.image}
             contentFit="contain"
           />

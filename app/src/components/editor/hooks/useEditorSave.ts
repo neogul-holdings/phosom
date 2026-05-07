@@ -1,7 +1,7 @@
 // Editor save flow.
 //
 // Two paths:
-//   - Edit (presetPath given): pack the updated preset locally and
+//   - Edit (presetId given): pack the updated preset locally and
 //     route to frame-detail with promptUpload=1 so the user can
 //     decide whether to publish the result as a new (forked) frame.
 //   - New: stash the in-progress preset in EditorSession and push to
@@ -21,13 +21,13 @@ import { packPreset } from '@/lib/preset';
 
 type Args = {
   preset: Preset;
-  presetPath: string | undefined;
+  presetId: string | undefined;
   canvasRef: React.RefObject<EditorCanvasHandle | null>;
   /** Clear selection so SelectionFrame/handles/popover are not in the thumbnail. */
   clearSelection: () => void;
 };
 
-export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }: Args) {
+export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: Args) {
   return useCallback(async () => {
     try {
       // Drop the selection chrome before capturing — otherwise the bbox
@@ -41,14 +41,14 @@ export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }:
         meta: { ...preset.meta, updatedAt: Date.now() },
       };
 
-      if (presetPath) {
-        const path = await packPreset({
+      if (presetId) {
+        await packPreset({
           preset: updatedPreset,
           thumbnailUri: thumb ?? undefined,
         });
         router.replace({
           pathname: '/frame-detail',
-          params: { presetPath: path, promptUpload: '1' },
+          params: { presetId: updatedPreset.meta.id, promptUpload: '1' },
         });
       } else {
         EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
@@ -58,5 +58,5 @@ export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }:
       console.warn('save failed', e);
       alertActionFailed('저장 실패', e);
     }
-  }, [preset, presetPath, canvasRef, clearSelection]);
+  }, [preset, presetId, canvasRef, clearSelection]);
 }

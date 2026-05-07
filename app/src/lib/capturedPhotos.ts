@@ -1,24 +1,24 @@
-// Captured photos storage: composited preset + photo renders saved after a
-// camera session. The image file lives under documentDirectory/captured-photos/
-// and its metadata lives in SQLite (captured_photos table).
+// Captured photos storage: composited preset + photo renders saved
+// after a camera session. The image file lives under
+// documentDirectory/captured-photos/ and the row carries only its
+// basename — render-time URI is computed via capturedPhotoUri().
 
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File } from 'expo-file-system';
 
 import { getDb } from './db';
-
-const DIR = Paths.document.uri + 'captured-photos/';
+import { CAPTURED_PHOTOS_DIR, capturedPhotoUri } from './paths';
 
 export type CapturedPhotoRecord = {
   id: string;
+  /** Basename inside CAPTURED_PHOTOS_DIR. Render with capturedPhotoUri(). */
+  filename: string;
   presetId?: string;
   presetName?: string;
   createdAt: number;
-  /** file:// URI to the image. */
-  uri: string;
 };
 
 function ensureDir() {
-  const dir = new Directory(DIR);
+  const dir = new Directory(CAPTURED_PHOTOS_DIR);
   if (!dir.exists) dir.create({ intermediates: true });
 }
 
@@ -39,7 +39,7 @@ export type SaveInput = {
 
 type Row = {
   id: string;
-  uri: string;
+  filename: string;
   preset_id: string | null;
   preset_name: string | null;
   created_at: number;
@@ -48,7 +48,7 @@ type Row = {
 function rowToRecord(row: Row): CapturedPhotoRecord {
   return {
     id: row.id,
-    uri: row.uri,
+    filename: row.filename,
     presetId: row.preset_id ?? undefined,
     presetName: row.preset_name ?? undefined,
     createdAt: row.created_at,
@@ -60,22 +60,23 @@ export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhoto
   ensureDir();
   const id = makeId();
   const ext = guessExt(input.sourceUri);
-  const dest = `${DIR}${id}.${ext}`;
+  const filename = `${id}.${ext}`;
+  const dest = capturedPhotoUri(filename);
   new File(input.sourceUri).copy(new File(dest));
 
   const record: CapturedPhotoRecord = {
     id,
+    filename,
     presetId: input.presetId,
     presetName: input.presetName,
     createdAt: Date.now(),
-    uri: dest,
   };
 
   const db = await getDb();
   await db.runAsync(
-    'INSERT INTO captured_photos (id, uri, preset_id, preset_name, created_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO captured_photos (id, filename, preset_id, preset_name, created_at) VALUES (?, ?, ?, ?, ?)',
     record.id,
-    record.uri,
+    record.filename,
     record.presetId ?? null,
     record.presetName ?? null,
     record.createdAt,
@@ -87,22 +88,22 @@ export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhoto
 export async function listCapturedPhotos(): Promise<CapturedPhotoRecord[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    'SELECT id, uri, preset_id, preset_name, created_at FROM captured_photos ORDER BY created_at DESC',
+    'SELECT id, filename, preset_id, preset_name, created_at FROM captured_photos ORDER BY created_at DESC',
   );
   return rows.map(rowToRecord);
 }
 
 export async function deleteCapturedPhoto(id: string): Promise<void> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ uri: string }>(
-    'SELECT uri FROM captured_photos WHERE id = ?',
+  const row = await db.getFirstAsync<{ filename: string }>(
+    'SELECT filename FROM captured_photos WHERE id = ?',
     id,
   );
-  if (row?.uri) {
-    const f = new File(row.uri);
+  if (row?.filename) {
+    const f = new File(capturedPhotoUri(row.filename));
     if (f.exists) f.delete();
   }
   await db.runAsync('DELETE FROM captured_photos WHERE id = ?', id);
 }
 
-export { DIR as CAPTURED_PHOTOS_DIR };
+export { CAPTURED_PHOTOS_DIR };

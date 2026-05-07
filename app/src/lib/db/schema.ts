@@ -9,31 +9,39 @@
 // the case where existing installs hold an older shape.
 
 export const SCHEMA_SQL = `
+  -- Bookmark targets identified by preset_id. Local presets resolve
+  -- through preset_index; bundled IDs come from bundledPresets.ts;
+  -- server IDs come from the backend. The discriminator stays in
+  -- 'kind' so consumers can tell apart the three identity sources
+  -- without re-running existence checks.
   CREATE TABLE IF NOT EXISTS bookmarks (
-    key TEXT PRIMARY KEY NOT NULL,
-    kind TEXT NOT NULL,
-    preset_id TEXT,
-    preset_path TEXT,
+    preset_id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('bundled', 'server', 'local')),
     added_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_bookmarks_added_at ON bookmarks(added_at DESC);
 
+  -- Captured composite photos. filename is the basename inside
+  -- documentDirectory/captured-photos/ — joined with the dir at
+  -- render time via capturedPhotoUri().
   CREATE TABLE IF NOT EXISTS captured_photos (
     id TEXT PRIMARY KEY NOT NULL,
-    uri TEXT NOT NULL,
+    filename TEXT NOT NULL,
     preset_id TEXT,
     preset_name TEXT,
     created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_captured_photos_created_at ON captured_photos(created_at DESC);
 
+  -- Preset metadata cache. preset_id is the canonical identifier;
+  -- the on-disk archive lives at presetPathOf(preset_id). The
+  -- thumbnail extract is reproduced in cache by writeThumbnailToCache,
+  -- so the DB does not record its path.
   CREATE TABLE IF NOT EXISTS preset_index (
-    preset_path TEXT PRIMARY KEY NOT NULL,
-    preset_id TEXT NOT NULL,
+    preset_id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
     author TEXT,
-    thumbnail_uri TEXT,
     updated_at INTEGER NOT NULL,
     indexed_at INTEGER NOT NULL
   );
