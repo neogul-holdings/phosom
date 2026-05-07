@@ -28,9 +28,12 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
 import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
 import { ThemeA } from '@/constants/theme';
+import { resolveAssetSource } from '@/lib/assetResolve';
+import { ingestAsset } from '@/lib/assets/AssetStore';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
 import { loadDraft, saveDraft } from '@/lib/drafts';
+import { asFileUri } from '@/lib/fileUri';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -305,15 +308,22 @@ function EditorBody({
   const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
     const targetId = selectedOp.id;
-    const sourceUri = (selectedOp as DrawImageOp).source;
-    if (!sourceUri) return;
+    const opSource = (selectedOp as DrawImageOp).source;
+    if (!opSource) return;
+    // ImageCropPicker needs a file URI; resolve the AssetSource first.
+    let cropperPath: string;
+    try {
+      cropperPath = resolveAssetSource(opSource, { extractDir });
+    } catch {
+      return;
+    }
     const prevW = (selectedOp as DrawImageOp).width;
     const prevH = (selectedOp as DrawImageOp).height;
     const prevX = (selectedOp as DrawImageOp).x;
     const prevY = (selectedOp as DrawImageOp).y;
     try {
       const result = await ImageCropPicker.openCropper({
-        path: sourceUri,
+        path: cropperPath,
         mediaType: 'photo',
         freeStyleCropEnabled: true,
         compressImageQuality: 0.95,
@@ -323,6 +333,8 @@ function EditorBody({
         cropperCancelText: '취소',
       });
       if (result?.path) {
+        // Ingest the cropped output so op.source stays canonical.
+        const ingested = await ingestAsset(asFileUri(result.path));
         const newAspect =
           result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
         // Largest box with newAspect that fits inside the previous bbox.
@@ -339,7 +351,7 @@ function EditorBody({
         const nextX = prevX + (prevW - nextW) / 2;
         const nextY = prevY + (prevH - nextH) / 2;
         updateOp(targetId, {
-          source: result.path,
+          source: ingested.source,
           x: nextX,
           y: nextY,
           width: nextW,
