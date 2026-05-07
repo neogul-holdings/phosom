@@ -13,9 +13,9 @@ import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
 import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, getCameraSlots } from '@/lib/operations';
-import { capturedPhotoUri, presetPathOf } from '@/lib/paths';
-import { loadPreset } from '@/lib/preset';
+import { capturedPhotoUri } from '@/lib/paths';
 import { buildStarterPreset } from '@/lib/presetFactory';
+import { loadPresetById } from '@/lib/presetSource';
 import { composeFrame } from '@/lib/skia/composeFrame';
 
 export default function CameraSession() {
@@ -67,18 +67,25 @@ export default function CameraSession() {
     });
   }, []);
 
-  // Load preset: from a saved preset id, else build from type/layout.
+  // Load preset: from a saved preset id (any kind — bundled, local
+  // user, or cached-server), else build from type/layout. The shared
+  // loadPresetById resolver handles the kind branching; if it returns
+  // null the preset isn't on disk yet (e.g. server frame opened
+  // without a prior download) and we degrade to a starter.
   useEffect(() => {
     let cancelled = false;
     async function load() {
       if (p.presetId) {
         try {
-          const loaded = await loadPreset(presetPathOf(p.presetId));
-          if (!cancelled) {
-            setPreset(loaded.preset);
-            setExtractDir(loaded.extractDir);
+          const loaded = await loadPresetById(p.presetId);
+          if (loaded) {
+            if (!cancelled) {
+              setPreset(loaded.preset);
+              setExtractDir(loaded.extractDir);
+            }
             return;
           }
+          console.warn('camera-session: preset not on disk, falling back', p.presetId);
         } catch (e) {
           console.warn('Failed to load preset, falling back', e);
         }

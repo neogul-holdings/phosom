@@ -30,7 +30,7 @@ import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackCo
 import { ThemeA } from '@/constants/theme';
 import { resolveAssetSource } from '@/lib/assetResolve';
 import { ingestAsset } from '@/lib/assets/AssetStore';
-import { presetPathOf } from '@/lib/paths';
+import { loadPresetById } from '@/lib/presetSource';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
 import { loadDraft, saveDraft } from '@/lib/drafts';
@@ -42,7 +42,6 @@ import {
   Preset,
   uid,
 } from '@/lib/operations';
-import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
@@ -94,7 +93,16 @@ export default function EditorScreen() {
           return;
         }
         if (params.presetId) {
-          const loaded = await loadPreset(presetPathOf(params.presetId));
+          // loadPresetById covers bundled / local / cached-server in
+          // a single resolver — see lib/presetSource.ts for the
+          // canonical resolution order.
+          const loaded = await loadPresetById(params.presetId);
+          if (!loaded) {
+            if (!cancelled) {
+              setError('프리셋을 찾을 수 없어요. 먼저 다운로드해주세요.');
+            }
+            return;
+          }
           if (!cancelled) {
             setInitial(loaded.preset);
             setExtractDir(loaded.extractDir);
