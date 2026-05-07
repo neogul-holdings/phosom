@@ -8,6 +8,7 @@ type AuthState = {
   isAuthenticated: boolean;
   isInitialized: boolean;
   welcomeBannerPending: boolean;
+  showLoginModal: boolean;
 };
 
 type AuthActions = {
@@ -16,6 +17,7 @@ type AuthActions = {
   setUser: (user: User) => void;
   setInitialized: (isInitialized: boolean) => void;
   setWelcomeBannerPending: (welcomeBannerPending: boolean) => void;
+  setShowLoginModal: (show: boolean) => void;
   clearAuth: () => void;
 };
 
@@ -27,6 +29,7 @@ const INITIAL_STATE: AuthState = {
   isAuthenticated: false,
   isInitialized: false,
   welcomeBannerPending: false,
+  showLoginModal: false,
 };
 
 export const useAuthStore = create<AuthStore>()((set) => ({
@@ -39,12 +42,14 @@ export const useAuthStore = create<AuthStore>()((set) => ({
   setInitialized: (isInitialized) => set({ isInitialized }),
   setWelcomeBannerPending: (welcomeBannerPending) =>
     set({ welcomeBannerPending }),
+  setShowLoginModal: (showLoginModal) => set({ showLoginModal }),
   clearAuth: () => {
     set({
       accessToken: null,
       user: null,
       isAuthenticated: false,
       welcomeBannerPending: false,
+      showLoginModal: false,
     });
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
