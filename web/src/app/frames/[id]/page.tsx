@@ -8,11 +8,14 @@ import { fetchApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth';
+import { toast } from 'sonner';
 
 export default function FrameDetailPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
+  const user = useAuthStore(s => s.user);
 
   const [frame, setFrame] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +31,16 @@ export default function FrameDetailPage() {
     fetchApi<any>(fetchUrl)
       .then(res => {
         const data = res?.data || res;
+        
+        // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
+        if (data.isPublic === 'PRIVATE') {
+          if (!user || user.id !== data.creator?.id) {
+            toast.error("접근 권한이 없는 비공개 프레임입니다.");
+            router.replace('/');
+            return;
+          }
+        }
+        
         setFrame(data);
         setLoading(false);
       })
@@ -166,13 +179,15 @@ export default function FrameDetailPage() {
                   <div className="h-20" /> /* Space for content while loading */
                 )}
               </div>
-              <button
-                onClick={handleShare}
-                disabled={loading}
-                className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
-              >
-                <Share2 size={18} />
-              </button>
+              {frame?.isPublic !== 'PRIVATE' && (
+                <button
+                  onClick={handleShare}
+                  disabled={loading}
+                  className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
+                >
+                  <Share2 size={18} />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-3 py-4 border-y border-gray-50">
