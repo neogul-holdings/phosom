@@ -19,6 +19,7 @@ interface FinalResultOverlayProps {
   resultCanvasRef: RefObject<HTMLCanvasElement>;
   frameData: { id: number | null; url: string; type: any } | null;
   isSaved: boolean;
+  isComposing?: boolean;
   onBack: () => void;
   resetCapture: () => void;
   setIsSaved: (saved: boolean) => void;
@@ -32,6 +33,7 @@ export function FinalResultOverlay({
   resultCanvasRef,
   frameData,
   isSaved,
+  isComposing = false,
   onBack,
   resetCapture,
   setIsSaved,
@@ -127,6 +129,13 @@ export function FinalResultOverlay({
         exit={{ opacity: 0 }}
         className="absolute inset-0 bg-black/95 z-[100] flex flex-col items-center p-6 backdrop-blur-xl"
       >
+        {/* 합성 중 로딩 오버레이 — 터치 차단 */}
+        {isComposing && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/60 pointer-events-auto">
+            <div className="w-12 h-12 rounded-full border-4 border-white/20 border-t-white animate-spin mb-4" />
+            <p className="text-white/70 text-sm font-medium">사진 합성 중...</p>
+          </div>
+        )}
         {/* Top Navigation Bar */}
         <div className="w-full flex items-center justify-between mt-2 mb-4 shrink-0">
           <button

@@ -173,59 +173,70 @@ export function ShotReviewOverlay({
 
 
 
-            {/* DSL 스티커 렌더링 추가 */}
-            {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
+            {/* operations 배열 순서대로 렌더링 (index = z-order) */}
+            {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
               const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-              return (
-                <img
-                  key={`sticker-${i}`}
-                  src={op.source || op.image_url}
-                  className="absolute z-40 pointer-events-none"
-                  style={{
-                    left: `${(op.x / canvasSize.width) * 100}%`,
-                    top: `${(op.y / canvasSize.height) * 100}%`,
-                    width: `${(op.width / canvasSize.width) * 100}%`,
-                    height: `${(op.height / canvasSize.height) * 100}%`,
-                    transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                  }}
-                />
-              );
+              const zIdx = opIdx + 1;
+
+              if (op.op === "takeCamera") return null; // 슬롯은 위에서 별도 렌더링
+
+              if (op.op === "drawImage") {
+                return (
+                  <img
+                    key={op.id || `img-${opIdx}`}
+                    src={op.source || op.image_url}
+                    className="absolute pointer-events-none"
+                    style={{
+                      zIndex: zIdx,
+                      left: `${(op.x / canvasSize.width) * 100}%`,
+                      top: `${(op.y / canvasSize.height) * 100}%`,
+                      width: `${(op.width / canvasSize.width) * 100}%`,
+                      height: `${(op.height / canvasSize.height) * 100}%`,
+                      transform: `rotate(${op.angle || op.rotation || 0}deg)`,
+                      opacity: op.opacity ?? 1,
+                    }}
+                  />
+                );
+              }
+
+              if (op.op === "drawText") {
+                return (
+                  <div
+                    key={op.id || `text-${opIdx}`}
+                    className="absolute pointer-events-none"
+                    style={{
+                      zIndex: zIdx,
+                      left: `${(op.x / canvasSize.width) * 100}%`,
+                      top: `${(op.y / canvasSize.height) * 100}%`,
+                      width: `${(op.width / canvasSize.width) * 100}%`,
+                      height: `${(op.height / canvasSize.height) * 100}%`,
+                      fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
+                      color: op.color,
+                      fontFamily: op.fontFamily || "inherit",
+                      fontWeight: op.weight || "normal",
+                      textAlign: op.align as any || "center",
+                      transform: `rotate(${op.rotation || 0}deg)`,
+                      transformOrigin: "center",
+                      opacity: op.opacity ?? 1,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {op.text}
+                  </div>
+                );
+              }
+
+              return null;
             })}
 
-            {selectedFrameType?.operations?.filter((op: any) => op.op === "drawText").map((op: any, i: number) => {
-              const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-              return (
-                <div
-                  key={`text-${i}`}
-                  className="absolute z-40 pointer-events-none"
-                  style={{
-                    left: `${(op.x / canvasSize.width) * 100}%`,
-                    top: `${(op.y / canvasSize.height) * 100}%`,
-                    width: `${(op.width / canvasSize.width) * 100}%`,
-                    height: `${(op.height / canvasSize.height) * 100}%`,
-                    fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
-                    color: op.color,
-                    fontFamily: op.fontFamily || "inherit",
-                    fontWeight: op.weight || "normal",
-                    textAlign: op.align as any || "center",
-                    transform: `rotate(${op.rotation || 0}deg)`,
-                    transformOrigin: "center",
-                    opacity: op.opacity ?? 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {op.text}
-                </div>
-              );
-            })}
-
-            <canvas 
+            {/* pathCanvas: drawPath 전용 — 항상 최상단 고정 (z-50) */}
+            <canvas
                ref={pathCanvasRef}
-               className="absolute inset-0 w-full h-full z-30 pointer-events-none"
-               style={{ width: "100%", height: "100%" }}
+               className="absolute inset-0 w-full h-full pointer-events-none"
+               style={{ zIndex: 50, width: "100%", height: "100%" }}
             />
           </div>
         </div>

@@ -11,6 +11,7 @@ export const SlotVideo = ({
   shot,
   isActive,
   selectedScene,
+  zIndex,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -21,6 +22,7 @@ export const SlotVideo = ({
   shot?: string;
   isActive?: boolean;
   selectedScene?: any;
+  zIndex?: number;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -54,10 +56,9 @@ export const SlotVideo = ({
 
   return (
     <div
-      className={`absolute overflow-hidden ${isNukkiMode ? "bg-transparent" : "bg-[#2A2A2A]"} ${
-        isSlotOnTop ? "z-40" : "z-10"
-      }`}
+      className={`absolute overflow-hidden ${isNukkiMode ? "bg-transparent" : "bg-[#2A2A2A]"}`}
       style={{
+        zIndex: zIndex ?? (isSlotOnTop ? 40 : 10),
         left: `${leftPct}%`,
         top: `${topPct}%`,
         width: `${widthPct}%`,

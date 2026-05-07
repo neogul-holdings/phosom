@@ -99,6 +99,8 @@ export default function CameraView({
   const [timer, setTimer] = useState<number>(0); // 0(Off), 2, 5, 10 (초)
   const isMirror = cameraFacing === "user";
 
+  const [isComposing, setIsComposing] = useState(false);
+
   const {
     shots,
     pendingShot,
@@ -432,162 +434,131 @@ export default function CameraView({
     if (showResult && resultCanvasRef.current && shots.length > 0 && selectedFrameType) {
       const canvas = resultCanvasRef.current;
       const drawResult = async () => {
-        const isLandscape = selectedFrameType.ratio < 1;
-        const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
-        const totalW = canvasSize.width;
-        const totalH = canvasSize.height;
+        setIsComposing(true);
+        try {
+          const isLandscape = selectedFrameType.ratio < 1;
+          const canvasSize = selectedFrameType.canvasSize || (isLandscape ? { width: 1920, height: 1080 } : { width: 1080, height: 1920 });
+          const totalW = canvasSize.width;
+          const totalH = canvasSize.height;
+          const outputWidth = 1200;
+          const outputHeight = Math.round(outputWidth * (totalH / totalW));
 
-        const actualRatio = totalH / totalW;
-        const outputWidth = 1200;
-        const outputHeight = Math.round(outputWidth * actualRatio);
+          canvas.width = outputWidth;
+          canvas.height = outputHeight;
 
-        canvas.width = outputWidth;
-        canvas.height = outputHeight;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
 
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
+          const scaleX = outputWidth / totalW;
+          const scaleY = outputHeight / totalH;
 
-        ctx.clearRect(0, 0, outputWidth, outputHeight);
-        ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
-        ctx.fillRect(0, 0, outputWidth, outputHeight);
+          // 배경색 채우기
+          ctx.clearRect(0, 0, outputWidth, outputHeight);
+          ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
+          ctx.fillRect(0, 0, outputWidth, outputHeight);
 
-        const scaleX = outputWidth / totalW;
-        const scaleY = outputHeight / totalH;
+          // Painter's Algorithm: operations 배열 순서대로 렌더링
+          const ops = selectedFrameType.operations || [];
+          for (const op of ops) {
+            if (op.op === "createCanvas") continue;
 
-        const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
-
-        for (let i = 0; i < totalSlots && i < shots.length; i++) {
-          const slotRect = getSlotRect(selectedFrameType, i);
-          const shot = shots[i];
-          if (!slotRect || !shot) continue;
-
-          try {
-            const shotImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-              const img = new Image();
-              img.onload = () => resolve(img);
-              img.onerror = () => reject(new Error("Failed to load shot"));
-              img.src = shot;
-            });
-
-            const dx = (slotRect.centerX - slotRect.width / 2) * scaleX;
-            const dy = (slotRect.centerY - slotRect.height / 2) * scaleY;
-            const dw = slotRect.width * scaleX;
-            const dh = slotRect.height * scaleY;
-
-            ctx.save();
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (slotRect.angle) ctx.rotate((slotRect.angle * Math.PI) / 180);
-
-            const imgRatio = shotImg.width / shotImg.height;
-            const slotRatio = dw / dh;
-            let sw, sh, sx, sy;
-            if (imgRatio > slotRatio) {
-              sh = shotImg.height;
-              sw = sh * slotRatio;
-              sx = (shotImg.width - sw) / 2;
-              sy = 0;
-            } else {
-              sw = shotImg.width;
-              sh = sw / slotRatio;
-              sx = 0;
-              sy = (shotImg.height - sh) / 2;
+            if (op.op === "takeCamera") {
+              const slotIdx = op.slot ?? 0;
+              const shot = shots[slotIdx];
+              const slotRect = getSlotRect(selectedFrameType, slotIdx);
+              if (!shot || !slotRect) continue;
+              try {
+                const shotImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+                  const img = new Image();
+                  img.onload = () => resolve(img);
+                  img.onerror = () => reject(new Error("shot load fail"));
+                  img.src = shot;
+                });
+                const dx = (slotRect.centerX - slotRect.width / 2) * scaleX;
+                const dy = (slotRect.centerY - slotRect.height / 2) * scaleY;
+                const dw = slotRect.width * scaleX;
+                const dh = slotRect.height * scaleY;
+                ctx.save();
+                ctx.translate(dx + dw / 2, dy + dh / 2);
+                if (slotRect.angle) ctx.rotate((slotRect.angle * Math.PI) / 180);
+                const imgRatio = shotImg.width / shotImg.height;
+                const slotRatio = dw / dh;
+                let sw, sh, sx, sy;
+                if (imgRatio > slotRatio) { sh = shotImg.height; sw = sh * slotRatio; sx = (shotImg.width - sw) / 2; sy = 0; }
+                else { sw = shotImg.width; sh = sw / slotRatio; sx = 0; sy = (shotImg.height - sh) / 2; }
+                ctx.drawImage(shotImg, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+                ctx.restore();
+              } catch (e) { console.error(`Shot[${slotIdx}] draw failed:`, e); }
+              continue;
             }
-            ctx.drawImage(shotImg, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
-            ctx.restore();
-          } catch (e) {
-            console.error(`Shot[${i}] draw failed:`, e);
-          }
-        }
 
-        if (selectedFrameType.operations) {
-          const stickerOps = selectedFrameType.operations.filter((op: any) => op.op === "drawImage");
-          for (const op of stickerOps) {
-            try {
-              const src = op.source || op.image_url;
-              if (src) {
+            if (op.op === "drawImage") {
+              try {
+                const src = op.source || op.image_url;
+                if (!src) continue;
                 const opImg = await new Promise<HTMLImageElement>((resolve, reject) => {
                   const img = new Image();
                   if (!src.startsWith("data:")) {
                     img.crossOrigin = "anonymous";
                     img.onload = () => resolve(img);
-                    img.onerror = () => reject(new Error("Failed to load operation image"));
+                    img.onerror = () => reject(new Error("img load fail"));
                     img.src = src.includes('?') ? `${src}&t=${Date.now()}` : `${src}?t=${Date.now()}`;
                   } else {
                     img.onload = () => resolve(img);
-                    img.onerror = () => reject(new Error("Failed to load data operation image"));
+                    img.onerror = () => reject(new Error("data img load fail"));
                     img.src = src;
                   }
                 });
-
-                const dx = op.x * scaleX;
-                const dy = op.y * scaleY;
-                const dw = op.width * scaleX;
-                const dh = op.height * scaleY;
-
+                const dx = op.x * scaleX; const dy = op.y * scaleY;
+                const dw = op.width * scaleX; const dh = op.height * scaleY;
                 ctx.save();
+                ctx.globalAlpha = op.opacity ?? 1;
                 ctx.translate(dx + dw / 2, dy + dh / 2);
-                const rotationAngle = op.angle || op.rotation || 0;
-                if (rotationAngle) ctx.rotate((rotationAngle * Math.PI) / 180);
+                const rot = op.angle || op.rotation || 0;
+                if (rot) ctx.rotate((rot * Math.PI) / 180);
                 ctx.drawImage(opImg, -dw / 2, -dh / 2, dw, dh);
                 ctx.restore();
-              }
-            } catch (e) {
-              console.warn("Sticker draw failed:", op, e);
+              } catch (e) { console.warn("drawImage failed:", op, e); }
+              continue;
             }
-          }
-        }
-        if (selectedFrameType.operations) {
-          const textOps = selectedFrameType.operations.filter((op: any) => op.op === "drawText");
-          for (const op of textOps) {
-            const dx = op.x * scaleX;
-            const dy = op.y * scaleY;
-            const dw = op.width * scaleX;
-            const dh = op.height * scaleY;
 
-            ctx.save();
-            ctx.font = `${op.weight || "normal"} ${op.fontSize * scaleX}px ${op.fontFamily || "sans-serif"}`;
-            ctx.fillStyle = op.color || "#000000";
-            ctx.globalAlpha = op.opacity ?? 1;
-            ctx.textAlign = (op.align as CanvasTextAlign) || "center";
-            ctx.textBaseline = "middle";
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-            ctx.fillText(op.text, 0, 0);
-            ctx.restore();
-          }
+            if (op.op === "drawText") {
+              const dx = op.x * scaleX; const dy = op.y * scaleY;
+              const dw = op.width * scaleX; const dh = op.height * scaleY;
+              ctx.save();
+              ctx.font = `${op.weight || "normal"} ${op.fontSize * scaleX}px ${op.fontFamily || "sans-serif"}`;
+              ctx.fillStyle = op.color || "#000000";
+              ctx.globalAlpha = op.opacity ?? 1;
+              ctx.textAlign = (op.align as CanvasTextAlign) || "center";
+              ctx.textBaseline = "middle";
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+              ctx.fillText(op.text, 0, 0);
+              ctx.restore();
+              continue;
+            }
 
-          const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-          for (const op of pathOps) {
-            const dx = op.x * scaleX;
-            const dy = op.y * scaleY;
-            const dw = op.width * scaleX;
-            const dh = op.height * scaleY;
-
-            ctx.save();
-            ctx.globalAlpha = op.opacity ?? 1;
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-
-            // Apply scale
-            const scaleXRatio = dw / (op.unscaledWidth || 1);
-            const scaleYRatio = dh / (op.unscaledHeight || 1);
-            ctx.scale(scaleXRatio, scaleYRatio);
-            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-
-            const p = new Path2D(op.path);
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            if (op.globalCompositeOperation === "destination-out") {
-              ctx.strokeStyle = "rgba(0,0,0,1)";
-            } else {
+            if (op.op === "drawPath") {
+              const dx = op.x * scaleX; const dy = op.y * scaleY;
+              const dw = op.width * scaleX; const dh = op.height * scaleY;
+              ctx.save();
+              ctx.globalAlpha = op.opacity ?? 1;
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+              ctx.scale(dw / (op.unscaledWidth || 1), dh / (op.unscaledHeight || 1));
+              ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+              const p = new Path2D(op.path);
               ctx.strokeStyle = op.stroke || "#000000";
+              ctx.lineWidth = op.strokeWidth;
+              ctx.lineCap = "round";
+              ctx.lineJoin = "round";
+              ctx.stroke(p);
+              ctx.restore();
+              continue;
             }
-            ctx.lineWidth = op.strokeWidth;
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            ctx.stroke(p);
-
-            ctx.restore();
           }
+        } finally {
+          setIsComposing(false);
         }
       };
       drawResult();
@@ -674,92 +645,91 @@ export default function CameraView({
             />
           )}
 
-          {selectedFrameType &&
-            Array.from({
-              length:
-                selectedFrameType.slotData && selectedFrameType.slotData.length > 0
-                  ? selectedFrameType.slotData.length
-                  : Math.max(1, selectedFrameType.slots),
-            }).map((_, i) => {
-              const slot = getSlotRect(selectedFrameType, i);
+          {/* operations 배열 순서대로 렌더링 (index = z-order) */}
+          {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
+            const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+            const zIdx = opIdx + 1;
+
+            if (op.op === "takeCamera") {
+              const slotIdx = op.slot ?? 0;
+              const slot = getSlotRect(selectedFrameType, slotIdx);
               if (!slot) return null;
-
-              const isActive = shots.length === i;
-              const hasShot = shots.length > i;
-
+              const isActive = shots.length === slotIdx;
+              const hasShot = shots.length > slotIdx;
               return (
                 <SlotVideo
-                  key={i}
+                  key={op.id || `slot-${opIdx}`}
                   stream={stream}
                   isMirror={isMirror}
                   isNukkiMode={isNukkiMode}
                   virtualCanvasRef={virtualCanvasRef}
                   slot={slot}
                   frameType={selectedFrameType}
-                  shot={hasShot ? shots[i] : undefined}
+                  shot={hasShot ? shots[slotIdx] : undefined}
                   isActive={isActive}
                   selectedScene={selectedScene}
+                  zIndex={zIdx}
                 />
               );
-            })}
+            }
 
-          {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
-            const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-            return (
-              <img
-                key={`sticker-${i}`}
-                src={op.source || op.image_url}
-                className="absolute z-40 pointer-events-none"
-                style={{
-                  left: `${(op.x / canvasSize.width) * 100}%`,
-                  top: `${(op.y / canvasSize.height) * 100}%`,
-                  width: `${(op.width / canvasSize.width) * 100}%`,
-                  height: `${(op.height / canvasSize.height) * 100}%`,
-                  transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                }}
-              />
-            );
+            if (op.op === "drawImage") {
+              return (
+                <img
+                  key={op.id || `img-${opIdx}`}
+                  src={op.source || op.image_url}
+                  className="absolute pointer-events-none"
+                  style={{
+                    zIndex: zIdx,
+                    left: `${(op.x / canvasSize.width) * 100}%`,
+                    top: `${(op.y / canvasSize.height) * 100}%`,
+                    width: `${(op.width / canvasSize.width) * 100}%`,
+                    height: `${(op.height / canvasSize.height) * 100}%`,
+                    transform: `rotate(${op.angle || op.rotation || 0}deg)`,
+                    opacity: op.opacity ?? 1,
+                  }}
+                />
+              );
+            }
+
+            if (op.op === "drawText") {
+              return (
+                <div
+                  key={op.id || `text-${opIdx}`}
+                  className="absolute pointer-events-none overflow-hidden"
+                  style={{
+                    zIndex: zIdx,
+                    left: `${(op.x / canvasSize.width) * 100}%`,
+                    top: `${(op.y / canvasSize.height) * 100}%`,
+                    width: `${(op.width / canvasSize.width) * 100}%`,
+                    height: `${(op.height / canvasSize.height) * 100}%`,
+                    fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
+                    color: op.color,
+                    fontFamily: op.fontFamily || "inherit",
+                    fontWeight: op.weight || "normal",
+                    textAlign: op.align as any || "center",
+                    transform: `rotate(${op.rotation || 0}deg)`,
+                    transformOrigin: "center",
+                    opacity: op.opacity ?? 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {op.text}
+                </div>
+              );
+            }
+
+            return null;
           })}
 
-          {selectedFrameType?.operations?.filter((op: any) => op.op === "drawText").map((op: any, i: number) => {
-            const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-
-            // 컨테이너 실제 너비 기준으로 스케일 계산
-            const containerWidth = frameContainerRef.current?.clientWidth || canvasSize.width;
-            const scale = containerWidth / canvasSize.width;
-
-            return (
-              <div
-                key={`text-${i}`}
-                className="absolute z-40 pointer-events-none overflow-hidden"
-                style={{
-                  left: `${(op.x / canvasSize.width) * 100}%`,
-                  top: `${(op.y / canvasSize.height) * 100}%`,
-                  width: `${(op.width / canvasSize.width) * 100}%`,
-                  height: `${(op.height / canvasSize.height) * 100}%`,
-                  fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
-                  color: op.color,
-                  fontFamily: op.fontFamily || "inherit",
-                  fontWeight: op.weight || "normal",
-                  textAlign: op.align as any || "center",
-                  transform: `rotate(${op.rotation || 0}deg)`,
-                  transformOrigin: "center",
-                  opacity: op.opacity ?? 1,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {op.text}
-              </div>
-            );
-          })}
-
+          {/* pathCanvas: drawPath 전용 — 항상 최상단 고정 (z-50) */}
           <canvas
             ref={pathCanvasRef}
-            className="absolute inset-0 w-full h-full z-30 pointer-events-none"
-            style={{ width: "100%", height: "100%" }}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+            style={{ zIndex: 50, width: "100%", height: "100%" }}
           />
 
           <AnimatePresence>
@@ -820,6 +790,7 @@ export default function CameraView({
         resultCanvasRef={resultCanvasRef}
         frameData={frameData}
         isSaved={isSaved}
+        isComposing={isComposing}
         setIsSaved={setIsSaved}
         onBack={onBack}
         resetCapture={resetCapture}
