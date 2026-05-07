@@ -622,17 +622,19 @@ export default function CameraView({
         <div
           ref={frameContainerRef}
           className="relative shadow-2xl transition-all duration-300 overflow-hidden bg-white"
-          style={{
-            containerType: "inline-size",
-            aspectRatio: selectedFrameType?.canvasSize
-              ? `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`
-              : (selectedFrameType?.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4"),
-            width: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "90%" : "auto",
-            height: (selectedFrameType?.canvasSize ? selectedFrameType.canvasSize.width > selectedFrameType.canvasSize.height : isFrameLandscape) ? "auto" : "100%",
-            maxWidth: isLandscapeUI ? "70vh" : "90vw",
-            maxHeight: isLandscapeUI ? "85vh" : "75vh",
-            backgroundColor: frameData?.backgroundColor || "#FFFFFF",
-          }}
+          style={(() => {
+            const ratioVal = selectedFrameType?.canvasSize
+              ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
+              : (selectedFrameType?.ratio ? 1 / selectedFrameType.ratio : 1 / 1.4);
+            const maxW = isLandscapeUI ? "70vh" : "90vw";
+            const maxH = isLandscapeUI ? "85vh" : "75vh";
+            return {
+              containerType: "inline-size",
+              width: `min(${maxW}, calc(${maxH} * ${ratioVal}))`,
+              height: `min(${maxH}, calc(${maxW} / ${ratioVal}))`,
+              backgroundColor: frameData?.backgroundColor || "#FFFFFF",
+            };
+          })()}
         >
           {frameData?.backgroundImage && (
             <div
