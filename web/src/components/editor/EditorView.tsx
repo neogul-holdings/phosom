@@ -116,7 +116,7 @@ export default function EditorView({
   const [brushWidth, setBrushWidth] = useState(5);
   const [brushType, setBrushType] = useState<"pen" | "pencil" | "eraser">("pen");
   const [eraserMode, setEraserMode] = useState<"stroke" | "area">("stroke");
-  const [keywords, setKeywords] = useState<string[]>(["러블리", "시크", "봄", "네컷", "감성", "빈티지"]);
+  const [keywords, setKeywords] = useState<string[]>([]);
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
   const [myStickers, setMyStickers] = useState<string[]>([]);
@@ -170,6 +170,10 @@ export default function EditorView({
       fabricCanvas.discardActiveObject();
 
       // 0. 유효성 검사
+      if (!visibility) {
+        toast.error("공개 범위를 선택해주세요.", { id: "frame-save" });
+        return;
+      }
       const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
       if (mappedStatus === "PUBLIC" && !frameName.trim()) {
         toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });

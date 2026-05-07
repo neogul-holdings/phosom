@@ -46,7 +46,7 @@ export default function AssetCreationModal({
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility>("public");
+  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility | null>(null);
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -136,7 +136,7 @@ export default function AssetCreationModal({
     setStickerName("");
     setStickerDesc("");
     setStickerKeywords([]);
-    setStickerVisibility("public");
+    setStickerVisibility(null);
     setRawFile(null);
     setApiResponse(null);
     onClose();
@@ -146,6 +146,11 @@ export default function AssetCreationModal({
     if (!processedImage) return;
 
     // 1. 유효성 검사
+    if (!stickerVisibility) {
+      toast.error("공개 범위를 선택해주세요.");
+      return;
+    }
+
     const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : "PRIVATE";
     
     if (mappedStatus === "PUBLIC" && !stickerName.trim()) {
@@ -353,8 +358,15 @@ export default function AssetCreationModal({
                               stickerKeywords.includes(tag) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
                             )}
                             onClick={() => {
-                              if (stickerKeywords.includes(tag)) setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
-                              else setStickerKeywords([...stickerKeywords, tag]);
+                              if (stickerKeywords.includes(tag)) {
+                                setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
+                              } else {
+                                if (stickerKeywords.length >= 2) {
+                                  toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                                  return;
+                                }
+                                setStickerKeywords([...stickerKeywords, tag]);
+                              }
                             }}
                           >#{tag}</Badge>
                         ))}

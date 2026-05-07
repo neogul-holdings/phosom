@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface FrameRegistrationModalProps {
   isOpen: boolean;
@@ -97,9 +98,15 @@ export default function FrameRegistrationModal({
                         : "bg-white text-gray-400 hover:bg-gray-50",
                     )}
                     onClick={() => {
-                      if (keywords.includes(tag))
+                      if (keywords.includes(tag)) {
                         setKeywords(keywords.filter((k) => k !== tag));
-                      else setKeywords([...keywords, tag]);
+                      } else {
+                        if (keywords.length >= 2) {
+                          toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                          return;
+                        }
+                        setKeywords([...keywords, tag]);
+                      }
                     }}
                   >
                     #{tag}
