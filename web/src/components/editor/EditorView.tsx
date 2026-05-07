@@ -152,6 +152,10 @@ export default function EditorView({
       fabricCanvas.discardActiveObject();
 
       // 0. 유효성 검사
+      if (!visibility) {
+        toast.error("공개 범위를 선택해주세요.", { id: "frame-save" });
+        return;
+      }
       const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
       if (mappedStatus === "PUBLIC" && !frameName.trim()) {
         toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });

@@ -8,7 +8,7 @@ export function useFrameMetadata(initialAction: any) {
   const [frameType, setFrameType] = useState<FrameType>(FRAME_TYPES[0]);
   const [frameName, setFrameName] = useState("");
   const [frameDesc, setFrameDesc] = useState("");
-  const [visibility, setVisibility] = useState("public");
+  const [visibility, setVisibility] = useState<string | null>(null);
   
   // Registration modal state
   const [showRegistration, setShowRegistration] = useState(false);

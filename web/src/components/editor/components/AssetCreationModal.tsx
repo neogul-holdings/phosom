@@ -46,7 +46,7 @@ export default function AssetCreationModal({
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility>("public");
+  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility | null>(null);
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -136,7 +136,7 @@ export default function AssetCreationModal({
     setStickerName("");
     setStickerDesc("");
     setStickerKeywords([]);
-    setStickerVisibility("public");
+    setStickerVisibility(null);
     setRawFile(null);
     setApiResponse(null);
     onClose();
@@ -146,6 +146,11 @@ export default function AssetCreationModal({
     if (!processedImage) return;
 
     // 1. 유효성 검사
+    if (!stickerVisibility) {
+      toast.error("공개 범위를 선택해주세요.");
+      return;
+    }
+
     const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : "PRIVATE";
     
     if (mappedStatus === "PUBLIC" && !stickerName.trim()) {
