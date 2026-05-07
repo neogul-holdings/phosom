@@ -10,7 +10,6 @@ interface ShotReviewOverlayProps {
   frameData: FrameData | null;
   shots: string[];
   isFrameLandscape: boolean;
-  frameOverlay: string | null;
   confirmShot: () => void;
   retakeShot: () => void;
   isNukkiMode?: boolean;
@@ -22,7 +21,6 @@ export function ShotReviewOverlay({
   frameData,
   shots,
   isFrameLandscape,
-  frameOverlay,
   confirmShot,
   retakeShot,
   isNukkiMode,
@@ -173,17 +171,7 @@ export function ShotReviewOverlay({
               })}
             </div>
 
-            {/* Background Frame Review on top of shots */}
-            {frameOverlay && (
-              <img
-                src={frameOverlay}
-                alt="frame"
-                className={`absolute inset-0 w-full h-full pointer-events-none ${isNukkiMode || selectedFrameType.category === "none" || selectedFrameType.id?.includes("none")
-                    ? "z-0"
-                    : "z-20"
-                  }`}
-              />
-            )}
+
 
             {/* DSL 스티커 렌더링 추가 */}
             {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {

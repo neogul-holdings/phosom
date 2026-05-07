@@ -8,9 +8,8 @@ import React, {
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
-import { FRAME_TYPES, SCENES } from "./constants";
+import { SCENES } from "./constants";
 import { useCamera } from "./hooks/useCamera";
 import { useCapture } from "./hooks/useCapture";
 import { useSegmentation } from "./hooks/useSegmentation";
@@ -18,10 +17,8 @@ import { getSlotRect } from "./utils/slotUtils";
 
 import { TopControls } from "./ui/TopControls";
 import { CaptureButtonControls } from "./ui/CaptureButtonControls";
-import { FrameSelectorOverlay } from "./ui/FrameSelectorOverlay";
 import { ShotReviewOverlay } from "./ui/ShotReviewOverlay";
 import { FinalResultOverlay } from "./ui/FinalResultOverlay";
-import { NukkiPreview } from "./ui/NukkiPreview";
 import { SlotVideo } from "./ui/SlotVideo";
 
 interface CameraViewProps {
@@ -52,7 +49,6 @@ export default function CameraView({
   // 상태 관리
   const [frameData, setFrameData] = useState(initialFrameData ?? null);
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
-  const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
   const [selectedScene, setSelectedScene] = useState<any>(null);
   const selectedSceneRef = useRef<any>(null);
@@ -128,7 +124,7 @@ export default function CameraView({
     initialShots,
     initialShowResult,
   });
- 
+
   useEffect(() => {
     onStateChange?.({ shots, showResult });
   }, [shots, showResult, onStateChange]);
@@ -136,10 +132,6 @@ export default function CameraView({
   // 프레임 데이터 연동 (PRESET_DSL 파싱 포함)
   useEffect(() => {
     if (frameData) {
-      if (!frameData.type?.operations) {
-        setFrameOverlay(frameData.url);
-      }
-
       let customType = frameData.type;
       if (typeof customType === "string") {
         try {
@@ -225,7 +217,7 @@ export default function CameraView({
   // 오버레이 및 씬 로드
   useEffect(() => {
     // 실제 누끼 배경으로 사용할 이미지를 로드
-    let bgUrl = frameOverlay;
+    let bgUrl = null;
     if (selectedFrameType?.operations) {
       const drawImageOp = selectedFrameType.operations.find((op: any) => op.op === "drawImage");
       if (drawImageOp?.url) bgUrl = drawImageOp.url;
@@ -238,7 +230,7 @@ export default function CameraView({
       img.onload = () => { sceneImagesRef.current["custom-frame"] = img; };
       img.src = bgUrl;
     }
-  }, [frameOverlay, selectedFrameType, frameData?.backgroundImage]);
+  }, [selectedFrameType, frameData?.backgroundImage]);
 
   useEffect(() => {
     SCENES.forEach((scene) => {
@@ -254,7 +246,7 @@ export default function CameraView({
   useEffect(() => {
     // 사용자가 명시적으로 배경을 선택하지 않았을 때만 기본값 설정
     if (isNukkiMode && !selectedScene) {
-      let bgUrl = frameData?.backgroundImage || frameOverlay;
+      let bgUrl = frameData?.backgroundImage;
 
       // DSL 내에 drawImage 작업이 있다면 해당 이미지(배경)를 우선 추출
       if (selectedFrameType?.operations) {
@@ -270,7 +262,7 @@ export default function CameraView({
         setSelectedScene(SCENES.find((s) => s.id === "none") || SCENES[0]);
       }
     }
-  }, [frameOverlay, isNukkiMode, selectedScene, frameData?.backgroundImage, selectedFrameType]);
+  }, [isNukkiMode, selectedScene, frameData?.backgroundImage, selectedFrameType]);
 
   const drawFrame = useCallback(
     (results?: any) => {
@@ -459,51 +451,6 @@ export default function CameraView({
         const scaleX = outputWidth / totalW;
         const scaleY = outputHeight / totalH;
 
-        // "프레임 없음" 타입인지 확인
-        const isFullImageFrame =
-          selectedFrameType.category === "none" ||
-          selectedFrameType.id?.includes("none") ||
-          (selectedFrameType.slots === 1 &&
-            selectedFrameType.slotData?.[0] &&
-            (selectedFrameType.slotData[0].width * selectedFrameType.slotData[0].height) / (totalW * totalH) > 0.8);
-
-        // "프레임 없음" 타입이거나, 누끼 모드 커스텀 프레임인 경우 슬롯이 오버레이보다 위에 있어야 함
-        const isSlotOnTop =
-          isFullImageFrame ||
-          (isNukkiMode && selectedSceneRef.current?.id === "custom-frame");
-
-        const drawFrameOverlay = async () => {
-          // DSL 포맷이면 operations로 스티커를 직접 그리므로 오버레이 스킵
-          if (!frameOverlay || selectedFrameType?.operations) return;
-
-          if (frameOverlay) {
-            try {
-              const frameImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-                const img = new Image();
-                if (!frameOverlay.startsWith("data:")) {
-                  img.crossOrigin = "anonymous";
-                  img.onload = () => resolve(img);
-                  img.onerror = () => reject(new Error("Failed to load frame overlay"));
-                  img.src = frameOverlay.includes('?') ? `${frameOverlay}&t=${Date.now()}` : `${frameOverlay}?t=${Date.now()}`;
-                } else {
-                  img.onload = () => resolve(img);
-                  img.onerror = () => reject(new Error("Failed to load data frame overlay"));
-                  img.src = frameOverlay;
-                }
-              });
-              ctx.drawImage(frameImg, 0, 0, outputWidth, outputHeight);
-            } catch (e) {
-              console.error("Frame overlay draw failed:", e);
-            }
-          }
-        };
-
-        // 일반 프레임은 배경 -> 사진 -> 프레임(테두리) 순서
-        // 풀 이미지 프레임이거나 누끼 커스텀 프레임이면 프레임(이미지) -> 사진(인물) 순서
-        if (isSlotOnTop) {
-          await drawFrameOverlay();
-        }
-
         const totalSlots = selectedFrameType.slots || selectedFrameType.slotData?.length || 1;
 
         for (let i = 0; i < totalSlots && i < shots.length; i++) {
@@ -547,10 +494,6 @@ export default function CameraView({
           } catch (e) {
             console.error(`Shot[${i}] draw failed:`, e);
           }
-        }
-
-        if (!isSlotOnTop) {
-          await drawFrameOverlay();
         }
 
         if (selectedFrameType.operations) {
@@ -621,62 +564,62 @@ export default function CameraView({
             ctx.globalAlpha = op.opacity ?? 1;
             ctx.translate(dx + dw / 2, dy + dh / 2);
             if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-            
+
             // Apply scale
             const scaleXRatio = dw / (op.unscaledWidth || 1);
             const scaleYRatio = dh / (op.unscaledHeight || 1);
             ctx.scale(scaleXRatio, scaleYRatio);
             ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-            
+
             const p = new Path2D(op.path);
             ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
             if (op.globalCompositeOperation === "destination-out") {
-               ctx.strokeStyle = "rgba(0,0,0,1)"; 
+              ctx.strokeStyle = "rgba(0,0,0,1)";
             } else {
-               ctx.strokeStyle = op.stroke || "#000000";
+              ctx.strokeStyle = op.stroke || "#000000";
             }
             ctx.lineWidth = op.strokeWidth;
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
             ctx.stroke(p);
-            
+
             ctx.restore();
           }
         }
       };
       drawResult();
     }
-  }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
+  }, [showResult, shots, selectedFrameType, frameData?.backgroundColor]);
 
   useEffect(() => {
     if (pathCanvasRef.current && selectedFrameType?.operations) {
       const canvas = pathCanvasRef.current;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      
+
       const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
       canvas.width = canvasSize.width;
       canvas.height = canvasSize.height;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
+
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
       for (const op of pathOps) {
         ctx.save();
         ctx.globalAlpha = op.opacity ?? 1;
         ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
         if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-        
+
         const scaleXRatio = op.width / (op.unscaledWidth || 1);
         const scaleYRatio = op.height / (op.unscaledHeight || 1);
         ctx.scale(scaleXRatio, scaleYRatio);
         ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-        
+
         const p = new Path2D(op.path);
         ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
         if (op.globalCompositeOperation === "destination-out") {
-           ctx.strokeStyle = "rgba(0,0,0,1)"; 
+          ctx.strokeStyle = "rgba(0,0,0,1)";
         } else {
-           ctx.strokeStyle = op.stroke || "#000000";
+          ctx.strokeStyle = op.stroke || "#000000";
         }
         ctx.lineWidth = op.strokeWidth;
         ctx.lineCap = "round";
@@ -757,13 +700,6 @@ export default function CameraView({
               );
             })}
 
-          {/* {frameOverlay && (
-            <div
-              className="absolute inset-0 z-30 bg-center bg-contain bg-no-repeat pointer-events-none"
-              style={{ backgroundImage: `url(${frameOverlay})` }}
-            />
-          )} */}
-
           {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
             const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
             return (
@@ -817,10 +753,10 @@ export default function CameraView({
             );
           })}
 
-          <canvas 
-             ref={pathCanvasRef}
-             className="absolute inset-0 w-full h-full z-30 pointer-events-none"
-             style={{ width: "100%", height: "100%" }}
+          <canvas
+            ref={pathCanvasRef}
+            className="absolute inset-0 w-full h-full z-30 pointer-events-none"
+            style={{ width: "100%", height: "100%" }}
           />
 
           <AnimatePresence>
@@ -869,7 +805,6 @@ export default function CameraView({
         frameData={frameData}
         shots={shots}
         isFrameLandscape={isFrameLandscape}
-        frameOverlay={frameOverlay}
         confirmShot={confirmShot}
         retakeShot={retakeShot}
         isNukkiMode={isNukkiMode}
