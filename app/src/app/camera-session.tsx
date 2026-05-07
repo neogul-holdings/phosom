@@ -13,13 +13,14 @@ import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
 import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
 import { Preset, getCameraSlots } from '@/lib/operations';
+import { capturedPhotoUri, presetPathOf } from '@/lib/paths';
 import { loadPreset } from '@/lib/preset';
 import { buildStarterPreset } from '@/lib/presetFactory';
 import { composeFrame } from '@/lib/skia/composeFrame';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
-    presetPath?: string;
+    presetId?: string;
     type?: string;
     layout?: string;
     title?: string;
@@ -28,6 +29,7 @@ export default function CameraSession() {
 
   const [permission, requestPermission] = useCameraPermissions();
   const [preset, setPreset] = useState<Preset | null>(null);
+  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
@@ -59,18 +61,22 @@ export default function CameraSession() {
 
   // Load the most recent captured photo for the gallery-shortcut thumbnail.
   useEffect(() => {
-    listCapturedPhotos().then((rows) => setLatestPhotoUri(rows[0]?.uri ?? null));
+    listCapturedPhotos().then((rows) => {
+      const first = rows[0];
+      setLatestPhotoUri(first ? capturedPhotoUri(first.filename) : null);
+    });
   }, []);
 
-  // Load preset: from a saved preset path, else build from type/layout.
+  // Load preset: from a saved preset id, else build from type/layout.
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      if (p.presetPath) {
+      if (p.presetId) {
         try {
-          const loaded = await loadPreset(p.presetPath);
+          const loaded = await loadPreset(presetPathOf(p.presetId));
           if (!cancelled) {
-            setPreset({ ...loaded.preset, operations: loaded.resolvedOperations });
+            setPreset(loaded.preset);
+            setExtractDir(loaded.extractDir);
             return;
           }
         } catch (e) {
@@ -81,13 +87,16 @@ export default function CameraSession() {
         type: (p.type as any) ?? 'multi',
         layout: p.layout ?? 'mv',
       });
-      if (!cancelled) setPreset(starter);
+      if (!cancelled) {
+        setPreset(starter);
+        setExtractDir(undefined);
+      }
     }
     load();
     return () => {
       cancelled = true;
     };
-  }, [p.presetPath]);
+  }, [p.presetId]);
 
   const slots = useMemo(() => (preset ? getCameraSlots(preset) : []), [preset]);
 
@@ -107,7 +116,7 @@ export default function CameraSession() {
       // Off-screen Skia composite at canvas-native resolution. Source
       // photos are sampled from their full resolution into the final PNG,
       // unlike the previous view-shot path which was bound to display size.
-      const uri = await composeFrame(preset, captured, textOverrides);
+      const uri = await composeFrame(preset, captured, textOverrides, { extractDir });
       await saveCapturedPhoto({
         sourceUri: uri,
         presetId: preset.meta.id,
@@ -166,6 +175,7 @@ export default function CameraSession() {
                 onStartTextEdit={setEditingTextId}
                 onChangeTextOverride={onChangeTextOverride}
                 onCommitTextEdit={onCommitTextEdit}
+                resolveCtx={{ extractDir }}
               />
             ) : null
           }

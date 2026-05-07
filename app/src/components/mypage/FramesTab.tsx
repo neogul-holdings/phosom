@@ -4,7 +4,7 @@ import type { Frame } from '@/online';
 import { EmptyState } from '@/components/mypage/EmptyState';
 import { GridTile } from '@/components/mypage/GridTile';
 
-type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
+type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
 
 type Props = {
   myFrames: Frame[] | null;
@@ -47,7 +47,7 @@ export function FramesTab({
       {hasLocal &&
         localFrames.map((frame) => (
           <GridTile
-            key={`local:${frame.presetPath}`}
+            key={`local:${frame.presetId}`}
             name={frame.name}
             thumbnailUri={frame.thumbnailUri}
             onPress={() => onOpenLocal(frame)}

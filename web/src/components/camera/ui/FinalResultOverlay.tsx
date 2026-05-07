@@ -106,7 +106,7 @@ export function FinalResultOverlay({
         imageUrl: fileUrl
       });
 
-      toast.success("내 사진첩에 소중하게 저장되었습니다! ✨");
+      toast.success("사진첩에 소중하게 저장되었습니다! ✨");
 
       // 사진첩 캐시 무효화 (즉시 반영을 위해)
       queryClient.invalidateQueries({ queryKey: ["users", "me", "photos"] });
@@ -153,7 +153,7 @@ export function FinalResultOverlay({
             animate={{ y: 0, opacity: 1 }}
             className="text-white text-2xl font-black mb-8 font-jua tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
           >
-            인생네컷 완성! ✨
+            반짝이는 기록, 완성 ✨
           </motion.h2>
 
           <motion.div
@@ -208,7 +208,7 @@ export function FinalResultOverlay({
             ) : (
               <CloudUpload size={24} />
             )}
-            {isSaving ? "저장 중..." : isServerSaved ? "✨ 사진첩으로 이동하기" : "내 사진첩에 저장하기"}
+            {isSaving ? "저장 중..." : isServerSaved ? "✨ 사진첩으로 이동하기" : "사진첩에 저장하기"}
           </Button>
 
           <Button

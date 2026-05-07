@@ -73,7 +73,7 @@ export default function SlotPanel({
         <p className="text-[11px] text-gray-500 font-medium leading-relaxed">
           영역을 자유롭게 배치하고 우측 상단 '저장' 버튼을 눌러
           <br />
-          나만의 인생네컷 촬영을 시작해보세요!
+          나만의 네 컷 촬영을 시작해보세요!
         </p>
       </div>
     </div>

@@ -39,7 +39,7 @@ const LAYOUTS: Record<string, LayoutOpt[]> = {
     { id: 'ph', name: '가로', desc: '와이드 폴라', render: 'polaroid-h' },
   ],
   multi: [
-    { id: 'mv', name: '세로 (4x1)', desc: '인생네컷 스타일', render: 'm-v4' },
+    { id: 'mv', name: '세로 (4x1)', desc: '클래식 네 컷 스타일', render: 'm-v4' },
     { id: 'msq', name: '정방형 (2x2)', desc: '2x2 그리드', render: 'm-sq' },
     { id: 'mh', name: '가로 (1x4)', desc: '와이드 스트립', render: 'm-h4' },
   ],

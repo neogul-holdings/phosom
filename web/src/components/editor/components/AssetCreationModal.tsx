@@ -20,6 +20,7 @@ interface AssetCreationModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialAction?: "sticker-upload" | null;
+  forcedMode?: "remove-bg" | "normal";
   onStickerCreated: (url: string) => void;
   onAddStickerToCanvas: (url: string) => void;
 }
@@ -30,6 +31,7 @@ export default function AssetCreationModal({
   isOpen,
   onClose,
   initialAction,
+  forcedMode = "remove-bg",
   onStickerCreated,
   onAddStickerToCanvas,
 }: AssetCreationModalProps) {
@@ -80,11 +82,20 @@ export default function AssetCreationModal({
     // 원본 미리보기 설정 (리사이즈된 결과 기준 — 누끼 비교 시 좌표/크기 일관성 유지)
     const reader = new FileReader();
     reader.onload = (event) => {
-      setOriginalImage(event.target?.result as string);
+      const result = event.target?.result as string;
+      setOriginalImage(result);
+      
+      if (forcedMode === "normal") {
+        setProcessedImage(result);
+        setBgRemovalState("result");
+        setBgRemovalStep("info"); // 결과 확인 단계를 건너뛰고 바로 정보 입력으로 이동
+      }
     };
     reader.readAsDataURL(uploadFile);
 
     setRawFile(uploadFile);
+
+    if (forcedMode === "normal") return;
 
     try {
       // 3. FormData 준비
@@ -216,7 +227,14 @@ export default function AssetCreationModal({
             <div className="flex items-center gap-3">
               {bgRemovalStep === "info" && (
                 <button
-                  onClick={() => setBgRemovalStep("result")}
+                  onClick={() => {
+                    if (forcedMode === "normal") {
+                      setBgRemovalState("upload");
+                      setBgRemovalStep("result");
+                    } else {
+                      setBgRemovalStep("result");
+                    }
+                  }}
                   className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
                 >
                   <ArrowLeft size={24} />
@@ -249,7 +267,11 @@ export default function AssetCreationModal({
                   </div>
                   <h3 className="text-lg font-bold text-raccoon-dark mb-2">이미지 업로드</h3>
                   <p className="text-sm text-gray-400">
-                    앨범에서 사진을 선택하면<br />자동으로 배경이 제거됩니다.
+                    {forcedMode === "normal" ? (
+                      <>앨범에서 사진을 선택하면<br />바로 스티커로 등록할 수 있습니다.</>
+                    ) : (
+                      <>앨범에서 사진을 선택하면<br />자동으로 배경이 제거됩니다.</>
+                    )}
                   </p>
                 </div>
               </div>

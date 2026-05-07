@@ -8,6 +8,11 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
 import {
+  type ResolveCtx,
+  tryResolveAssetSource,
+} from '@/lib/assetResolve';
+import { asAssetSource, isAssetSource } from '@/lib/assetSource';
+import {
   DrawImageOp,
   DrawTextOp,
   Operation,
@@ -33,30 +38,42 @@ type Props = {
   displayScale?: number;
   /** When set on a drawText op, render an inline TextInput instead of Text. */
   editing?: TextEditingProps;
+  /**
+   * Context for resolving op.source (an AssetSource) to a renderable
+   * file URI. The store and the loader's extractDir together cover all
+   * preset bytes; resolution happens here at render time and is never
+   * written back to op.source.
+   */
+  resolveCtx?: ResolveCtx;
 };
 
-export function OpRenderer({ op, capturedPhoto, displayScale = 1, editing }: Props) {
-  if (op.op === 'drawImage') return <DrawImage op={op as DrawImageOp} />;
+export function OpRenderer({ op, capturedPhoto, displayScale = 1, editing, resolveCtx }: Props) {
+  if (op.op === 'drawImage') return <DrawImage op={op as DrawImageOp} resolveCtx={resolveCtx} />;
   if (op.op === 'drawText')
     return <DrawText op={op as DrawTextOp} displayScale={displayScale} editing={editing} />;
   if (op.op === 'takeCamera') return <TakeCamera op={op as TakeCameraOp} capturedPhoto={capturedPhoto} />;
   return null;
 }
 
-function DrawImage({ op }: { op: DrawImageOp }) {
+function DrawImage({ op, resolveCtx }: { op: DrawImageOp; resolveCtx?: ResolveCtx }) {
   // `fill` stretches the image to the bbox so corner-drag resize works
   // as a free (non-uniform) resize for user-imported photos. Drawings
   // were captured at canvas aspect already so either mode is fine, but
   // `fill` keeps behaviour uniform across kinds.
   const fit: 'fill' | 'contain' | 'cover' =
     op.kind === 'background' ? 'cover' : 'fill';
+  // op.source must be an AssetSource per the system invariant. Resolve
+  // here only — never persist the result back to op.source. Sources
+  // that fail to resolve render as nothing rather than crashing the
+  // entire canvas.
+  const uri = isAssetSource(op.source)
+    ? tryResolveAssetSource(asAssetSource(op.source), resolveCtx ?? {})
+    : null;
   return (
     <View style={{ width: '100%', height: '100%', opacity: op.opacity ?? 1 }}>
-      <Image
-        source={{ uri: op.source }}
-        style={StyleSheet.absoluteFill}
-        contentFit={fit}
-      />
+      {uri ? (
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit={fit} />
+      ) : null}
     </View>
   );
 }

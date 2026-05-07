@@ -17,7 +17,7 @@ export function BookmarksTab({ bookmarks, onPress }: Props) {
     <>
       {bookmarks.map((bm) => (
         <GridTile
-          key={bm.key}
+          key={`${bm.record.kind}:${bm.record.presetId}`}
           name={bm.name}
           thumbnailUri={bm.thumbnailUri}
           onPress={() => onPress(bm)}

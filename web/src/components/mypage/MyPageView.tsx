@@ -351,7 +351,7 @@ export default function MyPageView({
 
             <div className="sticky top-0 bg-white z-30 border-t border-gray-100">
                 <div className="flex px-6">
-                    <TabButton label="내 사진" isActive={activeTab === 'photos'} onClick={() => setActiveTab('photos')} />
+                    <TabButton label="사진첩" isActive={activeTab === 'photos'} onClick={() => setActiveTab('photos')} />
                     <TabButton label="내 프레임" isActive={activeTab === 'frames'} onClick={() => setActiveTab('frames')} />
                     <TabButton label="좋아요" isActive={activeTab === 'likes'} onClick={() => setActiveTab('likes')} />
                 </div>

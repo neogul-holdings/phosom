@@ -28,9 +28,13 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
 import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
 import { ThemeA } from '@/constants/theme';
+import { resolveAssetSource } from '@/lib/assetResolve';
+import { ingestAsset } from '@/lib/assets/AssetStore';
+import { presetPathOf } from '@/lib/paths';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
 import { loadDraft, saveDraft } from '@/lib/drafts';
+import { asFileUri } from '@/lib/fileUri';
 import {
   CreateCanvasOp,
   DrawImageOp,
@@ -54,7 +58,8 @@ export default function EditorScreen() {
     layout?: string;
     width?: string;
     height?: string;
-    presetPath?: string;
+    /** Open an existing canonical preset by id (lives under PRESETS_DIR). */
+    presetId?: string;
     /** Resume an autosaved draft by its preset.meta.id. */
     draftId?: string;
   }>();
@@ -62,6 +67,7 @@ export default function EditorScreen() {
   const layout = params.layout ?? 'v';
 
   const [initial, setInitial] = useState<Preset | null>(null);
+  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const dialog = useDialog();
   const toast = useToast();
@@ -80,18 +86,27 @@ export default function EditorScreen() {
           // draftId so subsequent saveDraft calls overwrite the same
           // archive, letting the user pick up where they left off
           // without forking a new draft on every resume.
-          const { preset, resolvedOperations } = await loadDraft(params.draftId);
-          if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
+          const loaded = await loadDraft(params.draftId);
+          if (!cancelled) {
+            setInitial(loaded.preset);
+            setExtractDir(loaded.extractDir);
+          }
           return;
         }
-        if (params.presetPath) {
-          const { preset, resolvedOperations } = await loadPreset(params.presetPath);
-          if (!cancelled) setInitial({ ...preset, operations: resolvedOperations });
+        if (params.presetId) {
+          const loaded = await loadPreset(presetPathOf(params.presetId));
+          if (!cancelled) {
+            setInitial(loaded.preset);
+            setExtractDir(loaded.extractDir);
+          }
           return;
         }
         if (hasBundledPreset(type, layout)) {
-          const { preset, operations } = await loadBundledPreset(type, layout);
-          if (!cancelled) setInitial({ ...preset, operations });
+          const { preset, extractDir: bundledDir } = await loadBundledPreset(type, layout);
+          if (!cancelled) {
+            setInitial(preset);
+            setExtractDir(bundledDir);
+          }
           return;
         }
         const built = buildStarterPreset({
@@ -100,7 +115,10 @@ export default function EditorScreen() {
           width: params.width ? Number(params.width) : undefined,
           height: params.height ? Number(params.height) : undefined,
         });
-        if (!cancelled) setInitial(built);
+        if (!cancelled) {
+          setInitial(built);
+          setExtractDir(undefined);
+        }
       } catch (e: any) {
         if (!cancelled) setError(e?.message ?? 'failed to load preset');
       }
@@ -109,7 +127,7 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.width, params.height, params.presetPath, params.draftId]);
+  }, [type, layout, params.width, params.height, params.presetId, params.draftId]);
 
   // Offer the bulk font download once per device. Without it, the
   // catalog entries only fetch when the user picks a chip — and an
@@ -180,7 +198,7 @@ export default function EditorScreen() {
   }
   return (
     <>
-      <EditorBody initial={initial} presetPath={params.presetPath} />
+      <EditorBody initial={initial} extractDir={extractDir} presetId={params.presetId} />
       <FontPackProgressModal
         visible={fontDownload.visible}
         loaded={fontDownload.loaded}
@@ -197,19 +215,27 @@ export default function EditorScreen() {
 const TOP_BAR_HEIGHT = 62;
 const BOTTOM_PANEL_RESERVE = 220;
 
-function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: string }) {
+function EditorBody({
+  initial,
+  extractDir,
+  presetId,
+}: {
+  initial: Preset;
+  extractDir?: string;
+  presetId?: string;
+}) {
   const insets = useSafeAreaInsets();
   // Autosave fires once per do (per usePresetHistory's onCommit
   // contract). We only stage drafts for new frames — edits to an
-  // existing on-disk preset (presetPath) trust the explicit save flow
+  // existing on-disk preset (presetId) trust the explicit save flow
   // and would otherwise leak duplicate drafts that mirror published
   // frames.
   const handleCommit = useCallback(
     (next: Preset) => {
-      if (presetPath) return;
+      if (presetId) return;
       saveDraft(next);
     },
-    [presetPath],
+    [presetId],
   );
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
@@ -284,15 +310,22 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
   const openCropForSelection = async () => {
     if (!selectedOp || selectedOp.op !== 'drawImage') return;
     const targetId = selectedOp.id;
-    const sourceUri = (selectedOp as DrawImageOp).source;
-    if (!sourceUri) return;
+    const opSource = (selectedOp as DrawImageOp).source;
+    if (!opSource) return;
+    // ImageCropPicker needs a file URI; resolve the AssetSource first.
+    let cropperPath: string;
+    try {
+      cropperPath = resolveAssetSource(opSource, { extractDir });
+    } catch {
+      return;
+    }
     const prevW = (selectedOp as DrawImageOp).width;
     const prevH = (selectedOp as DrawImageOp).height;
     const prevX = (selectedOp as DrawImageOp).x;
     const prevY = (selectedOp as DrawImageOp).y;
     try {
       const result = await ImageCropPicker.openCropper({
-        path: sourceUri,
+        path: cropperPath,
         mediaType: 'photo',
         freeStyleCropEnabled: true,
         compressImageQuality: 0.95,
@@ -302,6 +335,8 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         cropperCancelText: '취소',
       });
       if (result?.path) {
+        // Ingest the cropped output so op.source stays canonical.
+        const ingested = await ingestAsset(asFileUri(result.path));
         const newAspect =
           result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
         // Largest box with newAspect that fits inside the previous bbox.
@@ -318,7 +353,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
         const nextX = prevX + (prevW - nextW) / 2;
         const nextY = prevY + (prevH - nextH) / 2;
         updateOp(targetId, {
-          source: result.path,
+          source: ingested.source,
           x: nextX,
           y: nextY,
           width: nextW,
@@ -368,7 +403,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
 
   const save = useEditorSave({
     preset,
-    presetPath,
+    presetId,
     canvasRef,
     clearSelection: () => setSelectedId(null),
   });
@@ -419,6 +454,7 @@ function EditorBody({ initial, presetPath }: { initial: Preset; presetPath?: str
                     />
                   ) : undefined
                 }
+                resolveCtx={{ extractDir }}
               />
             </CanvasViewport>
           )}

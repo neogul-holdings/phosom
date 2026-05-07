@@ -39,30 +39,59 @@ export function ShotReviewOverlay({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-      for (const op of pathOps) {
-        ctx.save();
-        ctx.globalAlpha = op.opacity ?? 1;
-        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
-        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-        
-        const scaleXRatio = op.width / (op.unscaledWidth || 1);
-        const scaleYRatio = op.height / (op.unscaledHeight || 1);
-        ctx.scale(scaleXRatio, scaleYRatio);
-        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-        
-        const p = new Path2D(op.path);
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        if (op.globalCompositeOperation === "destination-out") {
-           ctx.strokeStyle = "rgba(0,0,0,1)"; 
-        } else {
-           ctx.strokeStyle = op.stroke || "#000000";
+      const totalW = canvas.width;
+      const totalH = canvas.height;
+
+      const drawAllPaths = async () => {
+        for (const op of pathOps) {
+          const dx = op.x;
+          const dy = op.y;
+          const dw = op.width;
+          const dh = op.height;
+
+          // 배율 계산
+          const currentCanvasScale = totalW / (selectedFrameType.canvasSize?.width || 1080);
+          let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (dw / op.unscaledWidth) : 1));
+          finalScale *= currentCanvasScale;
+
+          if (op.imageSource) {
+            try {
+              const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = reject;
+                i.src = op.imageSource!;
+              });
+              ctx.save();
+              ctx.globalAlpha = op.opacity ?? 1;
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+              ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+              ctx.restore();
+            } catch (e) { console.warn("Path image load failed in review:", e); }
+          } else {
+            ctx.save();
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+            ctx.globalAlpha = op.opacity ?? 1;
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+            
+            // 배율 폭주 방지 (현재 캔버스 스케일 기반 보정)
+            if (finalScale > 15 || isNaN(finalScale)) finalScale = currentCanvasScale * 2.7;
+
+            ctx.scale(finalScale, finalScale);
+            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+            const p = new Path2D(op.path);
+            ctx.strokeStyle = op.stroke || "#000000";
+            ctx.lineWidth = op.strokeWidth;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.stroke(p);
+            ctx.restore();
+          }
         }
-        ctx.lineWidth = op.strokeWidth;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.stroke(p);
-        ctx.restore();
-      }
+      };
+      drawAllPaths();
     }
   }, [selectedFrameType, pendingShot]);
 

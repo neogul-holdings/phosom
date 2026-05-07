@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { assetsApi } from "@/lib/api/assets";
 import { fetchApi } from "@/lib/api";
 import type { AssetResponse } from "@/lib/api/types";
@@ -40,8 +41,37 @@ import { useEditorHistory } from "./hooks/useEditorHistory";
 import { useFrameMetadata } from "./hooks/useFrameMetadata";
 import { useFabricCanvas } from "./hooks/useFabricCanvas";
 
+interface SavedFrameData {
+  id: number;
+  shareId: string;
+  url: string;
+  backgroundColor: string;
+  backgroundImage?: string;
+  type: {
+    id: string;
+    name: string;
+    slots: number;
+    slotData: Array<{
+      centerX: number;
+      centerY: number;
+      width: number;
+      height: number;
+      angle: number;
+      rx: number;
+    }>;
+    canvasSize: {
+      width: number;
+      height: number;
+    };
+    ratio: number;
+    category: string;
+    operations: any[];
+  };
+}
+
 export default function EditorView({
   onBack,
+  onGoToExplore,
   onSaveFrame,
   initialAction,
 }: {
@@ -54,6 +84,7 @@ export default function EditorView({
     backgroundColor: string;
     backgroundImage?: string;
   }) => void;
+  onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -89,6 +120,7 @@ export default function EditorView({
     updateOrder,
     deleteSelected,
     toggleDrawing,
+    updateTextProperty,
   } = useFabricCanvas({
     canvasRef,
     containerRef,
@@ -119,9 +151,12 @@ export default function EditorView({
   const [keywords, setKeywords] = useState<string[]>([]);
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
+  const [stickerUploadMode, setStickerUploadMode] = useState<"remove-bg" | "normal">("remove-bg");
   const [myStickers, setMyStickers] = useState<string[]>([]);
   const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
   const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [savedFrameInfo, setSavedFrameInfo] = useState<SavedFrameData | null>(null);
 
   useEffect(() => {
     const fetchAssets = async () => {
@@ -226,8 +261,8 @@ export default function EditorView({
         angle: o.angle || 0,
       }));
 
-      // 6. 부모에 전달
-      onSaveFrame({
+      // 6. 부모에 전달 대신 상태 저장
+      const frameData = {
         id: response.id,
         shareId,
         url: fileUrl,
@@ -257,8 +292,10 @@ export default function EditorView({
           category: 'custom',
           operations: (dsl as any).operations,
         },
-      });
+      };
 
+      setSavedFrameInfo(frameData);
+      setSaveSuccess(true);
       setShowRegistration(false);
     } catch (error: any) {
       console.error("Frame save failed:", error);
@@ -266,23 +303,45 @@ export default function EditorView({
     }
   };
 
+  // 패널 높이 조절을 위한 상태 및 로직
+  const [panelHeight, setPanelHeight] = useState(300); // 기본 높이
+  const isResizing = useRef(false);
+
+  const startResizing = useCallback((e: React.MouseEvent | React.TouchEvent) => {
+    isResizing.current = true;
+    document.addEventListener("mousemove", handleResizing);
+    document.addEventListener("mouseup", stopResizing);
+    document.addEventListener("touchmove", handleResizing);
+    document.addEventListener("touchend", stopResizing);
+  }, []);
+
+  const stopResizing = useCallback(() => {
+    isResizing.current = false;
+    document.removeEventListener("mousemove", handleResizing);
+    document.removeEventListener("mouseup", stopResizing);
+    document.removeEventListener("touchmove", handleResizing);
+    document.removeEventListener("touchend", stopResizing);
+  }, []);
+
+  const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {
+    if (!isResizing.current) return;
+
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    // 하단 네비게이션 높이(88px)와 여백(16px)을 고려하여 높이 계산
+    const newHeight = window.innerHeight - clientY - 104;
+
+    // 최소 150px, 최대 화면의 70%로 제한
+    if (newHeight > 150 && newHeight < window.innerHeight * 0.7) {
+      setPanelHeight(newHeight);
+    }
+  }, []);
+
   return (
-    /* 
-       최상위 컨테이너: 
-       웹에서도 모바일 앱 같은 느낌을 주기 위해 항상 flex-col 구조를 유지하며, 
-       배경색을 깔아 전체적인 통일감을 줍니다.
-    */
     <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
-      {/* 
-          중앙 집중형 컨테이너: 
-          화면이 넓어질 때 컴포넌트들이 양옆으로 찢어지지 않게 max-width를 500px로 제한하고 
-          margin: 0 auto를 걸어 중앙에 정렬합니다. 
-          containerRef를 이곳으로 옮겨 캔버스 크기 계산이 이 너비 안에서 이루어지도록 합니다.
-      */}
-      <div 
+      <div
         ref={containerRef}
         className={cn(
-          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl", 
+          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl",
           initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
         )}
       >
@@ -313,27 +372,33 @@ export default function EditorView({
 
         <AnimatePresence>
           {activeTab && (
-            /* 
-               도구 패널: 
-               기존에 가로 모드일 때 우측에 붙던 로직을 제거하고, 
-               웹에서도 모바일처럼 하단에서 올라오는 플로팅 레이아웃을 유지합니다.
-            */
-            <motion.div 
-              initial={{ y: 20, opacity: 0 }} 
-              animate={{ y: 0, opacity: 1 }} 
-              exit={{ y: 20, opacity: 0 }} 
-              className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] max-h-[60vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]"
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              style={{ height: panelHeight }}
+              className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] shadow-[0_-10px_40px_rgba(0,0,0,0.1)] flex flex-col"
             >
-              <div className="p-6 h-full overflow-y-auto scrollbar-hide">
-                <div className="flex items-center justify-between mb-6">
+              {/* 드래그 핸들러: 사용자가 패널 높이를 조절할 수 있는 영역 */}
+              <div
+                onMouseDown={startResizing}
+                onTouchStart={startResizing}
+                className="w-full h-6 flex items-center justify-center cursor-ns-resize hover:bg-gray-50/50 transition-colors group flex-shrink-0"
+              >
+                <div className="w-12 h-1 bg-gray-300 rounded-full group-hover:bg-gray-400 transition-colors" />
+              </div>
+
+              {/* 패널 내부 콘텐츠: 높이가 낮아지면 스크롤이 생기도록 설정 */}
+              <div className="p-6 pt-2 h-full overflow-y-auto scrollbar-hide">
+                <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
-                {activeTab === "draw" && <DrawPanel brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
+                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
                 {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
             </motion.div>
@@ -347,27 +412,27 @@ export default function EditorView({
         */}
         <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
-            { id: "image", label: "이미지", icon: <ImageIcon size={22} /> },
+            { id: "image", label: "사진첩", icon: <ImageIcon size={22} /> },
             { id: "camera", label: "슬롯", icon: <Square size={22} /> },
             { id: "text", label: "텍스트", icon: <Type size={22} /> },
             { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
             { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
             { id: "background", label: "배경", icon: <Plus className="rotate-45" size={22} /> },
           ].map((tab) => (
-            <button 
-              key={tab.id} 
+            <button
+              key={tab.id}
               onClick={() => {
                 const isCurrentTab = activeTab === tab.id;
                 setActiveTab(isCurrentTab ? null : tab.id);
-                
+
                 if (tab.id === "draw" && !isCurrentTab) {
                   setIsDrawing(true);
                   toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
                 }
                 // When clicking other tabs, the useEffect handles turning off isDrawing automatically.
-              }} 
+              }}
               className={cn(
-                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
+                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1",
                 activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"
               )}
             >
@@ -380,19 +445,99 @@ export default function EditorView({
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} />
-      <AssetCreationModal 
-        isOpen={showBgRemovalModal} 
+      <AssetCreationModal
+        isOpen={showBgRemovalModal}
         onClose={() => {
           setShowBgRemovalModal(false);
           if (initialAction === "sticker-upload") {
             onBack();
           }
-        }} 
-        initialAction={initialAction} 
-        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} 
-        onAddStickerToCanvas={addSticker} 
+        }}
+        initialAction={initialAction}
+        forcedMode={stickerUploadMode}
+        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])}
+        onAddStickerToCanvas={addSticker}
       />
       <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
+
+      <AnimatePresence>
+        {saveSuccess && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+            className="absolute inset-0 z-[120] flex flex-col bg-white"
+          >
+            <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white/80 backdrop-blur-md sticky top-0 z-20">
+              <h2 className="text-lg font-bold text-raccoon-dark">등록 완료</h2>
+              <button
+                onClick={onGoToExplore}
+                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
+              >
+                <X size={24} />
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center">
+              <div className="flex-1 flex flex-col items-center justify-center w-full max-w-sm animate-in fade-in zoom-in duration-500 pb-10">
+                <div className="w-24 h-24 bg-emerald-50 rounded-full flex items-center justify-center mb-8 shadow-inner">
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", damping: 12, stiffness: 200, delay: 0.2 }}
+                  >
+                    <svg className="w-12 h-12 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <motion.path
+                        initial={{ pathLength: 0 }}
+                        animate={{ pathLength: 1 }}
+                        transition={{ duration: 0.5, delay: 0.5 }}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M5 13l4 4L19 7"
+                      />
+                    </svg>
+                  </motion.div>
+                </div>
+
+                <h3 className="text-2xl font-black text-raccoon-dark mb-2">프레임 등록 완료!</h3>
+                <p className="text-gray-500 text-center mb-10 leading-relaxed px-4">
+                  나만의 멋진 프레임이 완성되었습니다!<br />
+                  이제 이 프레임으로 사진을 찍으러 가볼까요?
+                </p>
+
+                <div className="w-full aspect-[2/3] max-w-[200px] rounded-[2rem] bg-gray-50 p-4 mb-12 shadow-sm border border-gray-100 flex items-center justify-center relative overflow-hidden">
+                  <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(#E8603C 1px, transparent 1px)", backgroundSize: "16px 16px" }} />
+                  {savedFrameInfo?.url && (
+                    <img src={savedFrameInfo.url} alt="registered frame" className="w-full h-full object-contain relative z-10 drop-shadow-xl" />
+                  )}
+                </div>
+
+                <div className="w-full space-y-3">
+                  <Button
+                    onClick={() => {
+                      if (savedFrameInfo) {
+                        onSaveFrame(savedFrameInfo);
+                      }
+                    }}
+                    className="w-full rounded-2xl py-8 font-black text-lg cotton-gradient text-white shadow-[0_10px_30px_rgba(232,96,60,0.3)] active:scale-95 transition-transform"
+                  >
+                    바로 촬영하기
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={onGoToExplore}
+                    className="w-full rounded-2xl py-8 font-bold text-gray-400 hover:bg-gray-50 transition-colors"
+                  >
+                    탐색으로 돌아가기
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
