@@ -575,50 +575,55 @@ export default function CameraView({
             ctx.restore();
           }
 
-          // 그림 (Paths)
-          const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-          for (const op of pathOps) {
-            const dx = (op.x / totalW) * outputWidth;
-            const dy = (op.y / totalH) * outputHeight;
-            const dw = (op.width / totalW) * outputWidth;
-            const dh = (op.height / totalH) * outputHeight;
+            const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+            for (const op of pathOps) {
+              const dx = (op.x / totalW) * outputWidth;
+              const dy = (op.y / totalH) * outputHeight;
+              const dw = (op.width / totalW) * outputWidth;
+              const dh = (op.height / totalH) * outputHeight;
 
-            const defaultRatio = 1080 / 400;
-            let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (op.width / op.unscaledWidth) : defaultRatio));
-            finalScale *= (outputWidth / totalW);
+              // 배율 계산: unscaledWidth가 있으면 그것을 우선, 없으면 현재 캔버스 대비 출력 해상도 비율 사용
+              const currentCanvasScale = outputWidth / totalW;
+              let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (op.width / op.unscaledWidth) : 1));
+              finalScale *= currentCanvasScale;
 
-            if (op.imageSource) {
-              try {
-                const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-                  const i = new Image();
-                  i.onload = () => resolve(i);
-                  i.onerror = reject;
-                  i.src = op.imageSource;
-                });
+              if (op.imageSource) {
+                try {
+                  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                    const i = new Image();
+                    i.onload = () => resolve(i);
+                    i.onerror = reject;
+                    i.src = op.imageSource;
+                  });
+                  ctx.save();
+                  ctx.globalAlpha = op.opacity ?? 1;
+                  ctx.translate(dx + dw / 2, dy + dh / 2);
+                  if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+                  // 비트맵은 이미 스트로크를 포함하므로 extra 없이 정사이즈로 렌더링
+                  ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+                  ctx.restore();
+                } catch (e) { console.warn("Path image failed:", e); }
+              } else {
                 ctx.save();
+                ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
                 ctx.globalAlpha = op.opacity ?? 1;
                 ctx.translate(dx + dw / 2, dy + dh / 2);
                 if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-                const extra = (op.strokeWidth || 0) * finalScale;
-                ctx.drawImage(img, -(dw + extra) / 2, -(dh + extra) / 2, dw + extra, dh + extra);
+                
+                // 폭주 방지 (배율이 비정상적으로 크면 현재 캔버스 스케일로 보정)
+                if (finalScale > 15 || isNaN(finalScale)) finalScale = currentCanvasScale * 2.7; // 2.7은 약 1080/400
+
+                ctx.scale(finalScale, finalScale);
+                ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+                const p = new Path2D(op.path);
+                ctx.strokeStyle = op.stroke || "#000000";
+                ctx.lineWidth = op.strokeWidth;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                ctx.stroke(p);
                 ctx.restore();
-              } catch (e) { console.warn("Path image failed:", e); }
-            } else {
-              ctx.save();
-              ctx.globalAlpha = op.opacity ?? 1;
-              ctx.translate(dx + dw / 2, dy + dh / 2);
-              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-              ctx.scale(finalScale, finalScale);
-              ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-              const p = new Path2D(op.path);
-              ctx.strokeStyle = op.stroke || "#000000";
-              ctx.lineWidth = op.strokeWidth;
-              ctx.lineCap = "round";
-              ctx.lineJoin = "round";
-              ctx.stroke(p);
-              ctx.restore();
+              }
             }
-          }
         }
       };
       drawResult();
@@ -644,25 +649,20 @@ export default function CameraView({
         const dw = op.width;
         const dh = op.height;
 
-        // 배율 폭주 방지: 15배 이상 튀면 비정상으로 간주하고 기본 배율(1080/400) 사용
-        const defaultRatio = 1080 / 400;
-        let finalScaleX = op.dslScaleX || (dw / (op.unscaledWidth > 1 ? op.unscaledWidth : 1));
-        let finalScaleY = op.dslScaleY || (dh / (op.unscaledHeight > 1 ? op.unscaledHeight : 1));
-
-        if (finalScaleX > 15 || isNaN(finalScaleX)) finalScaleX = defaultRatio;
-        if (finalScaleY > 15 || isNaN(finalScaleY)) finalScaleY = defaultRatio;
+        // 배율 폭주 방지: 데이터가 깨졌을 때만 현재 캔버스 대비 기본 배율 적용
+        let finalScale = op.dslScaleX || (dw / (op.unscaledWidth > 1 ? op.unscaledWidth : 1));
+        if (finalScale > 15 || isNaN(finalScale)) finalScale = 1080 / 400;
 
         ctx.save();
+        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
         ctx.globalAlpha = op.opacity ?? 1;
         ctx.translate(dx + dw / 2, dy + dh / 2);
         if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
         
-        ctx.scale(finalScaleX, finalScaleY);
+        ctx.scale(finalScale, finalScale);
         ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
         
         const p = new Path2D(op.path);
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        ctx.fillStyle = "transparent";
         ctx.strokeStyle = op.stroke || "#000000";
         ctx.lineWidth = op.strokeWidth;
         ctx.lineCap = "round";

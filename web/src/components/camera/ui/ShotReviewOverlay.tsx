@@ -41,6 +41,9 @@ export function ShotReviewOverlay({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+      const totalW = canvas.width;
+      const totalH = canvas.height;
+
       const drawAllPaths = async () => {
         for (const op of pathOps) {
           const dx = op.x;
@@ -48,46 +51,39 @@ export function ShotReviewOverlay({
           const dw = op.width;
           const dh = op.height;
 
+          // 배율 계산
+          const currentCanvasScale = totalW / (selectedFrameType.canvasSize?.width || 1080);
+          let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (dw / op.unscaledWidth) : 1));
+          finalScale *= currentCanvasScale;
+
           if (op.imageSource) {
-            // 고해상도 비트맵 방식 (권장)
-            const img = await new Promise<HTMLImageElement>((resolve) => {
-              const i = new Image();
-              i.onload = () => resolve(i);
-              i.src = op.imageSource;
-            });
-
-            ctx.save();
-            ctx.globalAlpha = op.opacity ?? 1;
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-            
-            // 샷 리뷰 오버레이는 이미 1080px 기준이므로 dslScaleX를 그대로 사용
-            const extra = (op.strokeWidth || 0) * (op.dslScaleX || 1);
-            ctx.drawImage(img, -(dw + extra) / 2, -(dh + extra) / 2, dw + extra, dh + extra);
-            ctx.restore();
+            try {
+              const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = reject;
+                i.src = op.imageSource!;
+              });
+              ctx.save();
+              ctx.globalAlpha = op.opacity ?? 1;
+              ctx.translate(dx + dw / 2, dy + dh / 2);
+              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+              ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+              ctx.restore();
+            } catch (e) { console.warn("Path image load failed in review:", e); }
           } else {
-            // 벡터 방식 하위 호환
             ctx.save();
+            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
             ctx.globalAlpha = op.opacity ?? 1;
             ctx.translate(dx + dw / 2, dy + dh / 2);
             if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
             
-            // unscaledWidth가 없거나 비정상적일 경우를 대비해 안전장치 추가
-            const defaultRatio = 1080 / 400;
-            let finalScaleX = op.dslScaleX || (dw / (op.unscaledWidth > 1 ? op.unscaledWidth : 1));
-            let finalScaleY = op.dslScaleY || (dh / (op.unscaledHeight > 1 ? op.unscaledHeight : 1));
+            // 배율 폭주 방지 (현재 캔버스 스케일 기반 보정)
+            if (finalScale > 15 || isNaN(finalScale)) finalScale = currentCanvasScale * 2.7;
 
-            // 배율 폭주 방지 (15배 이상이면 기본 배율 사용)
-            if (finalScaleX > 15 || isNaN(finalScaleX)) finalScaleX = defaultRatio;
-            if (finalScaleY > 15 || isNaN(finalScaleY)) finalScaleY = defaultRatio;
-            
-            ctx.scale(finalScaleX, finalScaleY);
+            ctx.scale(finalScale, finalScale);
             ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-            
             const p = new Path2D(op.path);
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            ctx.fillStyle = "transparent";
             ctx.strokeStyle = op.stroke || "#000000";
             ctx.lineWidth = op.strokeWidth;
             ctx.lineCap = "round";
