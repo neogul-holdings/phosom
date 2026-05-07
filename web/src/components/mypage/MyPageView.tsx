@@ -375,7 +375,7 @@ export default function MyPageView({
                             likesSubTab === 'stickers' ? 'bg-cotton-pink text-white shadow-sm' : 'bg-gray-50 text-gray-400',
                         )}
                     >
-                        에셋
+                        스티커
                     </button>
                 </div>
             )}
@@ -410,7 +410,7 @@ export default function MyPageView({
                     </div>
                 ) : activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-                        <p className="text-sm font-bold">좋아요한 에셋을 불러오지 못했어요</p>
+                        <p className="text-sm font-bold">좋아요한 스티커를 불러오지 못했어요</p>
                     </div>
                 ) : (
                     <AnimatePresence mode="wait">
@@ -532,7 +532,7 @@ export default function MyPageView({
                                                 ? '제작한 프레임이'
                                                 : likesSubTab === 'frames'
                                                     ? '좋아요한 프레임이'
-                                                    : '좋아요한 에셋이'}{' '}
+                                                    : '좋아요한 스티커가'}{' '}
                                         없어요
                                     </p>
                                 </div>
@@ -598,7 +598,7 @@ export default function MyPageView({
 
                             {activeTab === 'likes' && likesSubTab === 'stickers' && isMyLikedAssetsError && myLikedStickers.length > 0 && (
                                 <div className="col-span-full flex flex-col items-center justify-center py-6 gap-2 text-gray-400">
-                                    <p className="text-sm font-bold">다음 에셋을 불러오지 못했어요</p>
+                                    <p className="text-sm font-bold">다음 스티커를 불러오지 못했어요</p>
                                     <button
                                         type="button"
                                         onClick={() => fetchNextLikedAssetsPage()}
@@ -680,7 +680,7 @@ function StudioTourCoachmark({ show, onDismiss }: { show: boolean; onDismiss: ()
                         <div className="absolute -top-1.5 right-[60px] w-3 h-3 rotate-45 bg-white" />
                         <p className="relative text-sm font-bold text-raccoon-dark mb-1.5">내 제작소 관리</p>
                         <p className="relative text-xs text-gray-500 leading-relaxed mb-3">
-                            여기서 직접 만든 프레임과 에셋을
+                            여기서 직접 만든 프레임과 스티커를
                             <br />
                             편집하거나 삭제할 수 있어요.
                         </p>

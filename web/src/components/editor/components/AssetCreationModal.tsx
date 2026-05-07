@@ -46,7 +46,7 @@ export default function AssetCreationModal({
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
-  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility>("public");
+  const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility | null>(null);
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -136,7 +136,7 @@ export default function AssetCreationModal({
     setStickerName("");
     setStickerDesc("");
     setStickerKeywords([]);
-    setStickerVisibility("public");
+    setStickerVisibility(null);
     setRawFile(null);
     setApiResponse(null);
     onClose();
@@ -146,15 +146,20 @@ export default function AssetCreationModal({
     if (!processedImage) return;
 
     // 1. 유효성 검사
+    if (!stickerVisibility) {
+      toast.error("공개 범위를 선택해주세요.");
+      return;
+    }
+
     const mappedStatus = stickerVisibility === "public" ? "PUBLIC" : "PRIVATE";
     
     if (mappedStatus === "PUBLIC" && !stickerName.trim()) {
-      toast.error("전체 공개 시 에셋 제목은 필수입니다.");
+      toast.error("전체 공개 시 스티커 제목은 필수입니다.");
       return;
     }
 
     try {
-      toast.loading("에셋을 서버에 저장 중입니다...", { id: "asset-upload" });
+      toast.loading("스티커를 서버에 저장 중입니다...", { id: "asset-upload" });
 
       // 2. Data URL을 Blob으로 변환 (더 안정적인 방식)
       const res = await fetch(processedImage);
@@ -168,9 +173,9 @@ export default function AssetCreationModal({
       // 4. S3에 실제 파일 업로드 (PUT 요청) - presignedUrl 사용
       await uploadToPresignedUrl(presignedUrl, file);
 
-      // 5. 에셋 등록 API 호출 - fileUrl(CloudFront) 사용
+      // 5. 스티커 등록 API 호출 - fileUrl(CloudFront) 사용
       const assetRequest = {
-        title: stickerName || "이름 없는 에셋",
+        title: stickerName || "이름 없는 스티커",
         description: stickerDesc,
         imageUrl: fileUrl,
         isPublic: mappedStatus,
@@ -178,9 +183,9 @@ export default function AssetCreationModal({
 
       const response = await assetsApi.create(assetRequest);
 
-      toast.success("에셋이 안전하게 보관되었습니다!", { id: "asset-upload" });
+      toast.success("스티커가 안전하게 보관되었습니다!", { id: "asset-upload" });
       
-      // 탐색 화면 및 관련 캐시 초기화 및 에셋 탭 힌트 설정
+      // 탐색 화면 및 관련 캐시 초기화 및 스티커 탭 힌트 설정
       exploreStorage.setTabHint("assets", "전체");
       
       // 6. 성공 후 처리
@@ -193,7 +198,7 @@ export default function AssetCreationModal({
       }
     } catch (error: any) {
       console.error("Asset registration failed:", error);
-      toast.error(error.message || "에셋 등록 중 오류가 발생했습니다.", { id: "asset-upload" });
+      toast.error(error.message || "스티커 등록 중 오류가 발생했습니다.", { id: "asset-upload" });
     }
   };
 
@@ -353,8 +358,15 @@ export default function AssetCreationModal({
                               stickerKeywords.includes(tag) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
                             )}
                             onClick={() => {
-                              if (stickerKeywords.includes(tag)) setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
-                              else setStickerKeywords([...stickerKeywords, tag]);
+                              if (stickerKeywords.includes(tag)) {
+                                setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
+                              } else {
+                                if (stickerKeywords.length >= 2) {
+                                  toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                                  return;
+                                }
+                                setStickerKeywords([...stickerKeywords, tag]);
+                              }
                             }}
                           >#{tag}</Badge>
                         ))}

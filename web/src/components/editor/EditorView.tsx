@@ -6,6 +6,9 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { assetsApi } from "@/lib/api/assets";
+import { fetchApi } from "@/lib/api";
+import type { AssetResponse } from "@/lib/api/types";
 import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -114,11 +117,28 @@ export default function EditorView({
   const [brushWidth, setBrushWidth] = useState(5);
   const [brushType, setBrushType] = useState<"pen" | "pencil" | "eraser">("pen");
   const [eraserMode, setEraserMode] = useState<"stroke" | "area">("stroke");
-  const [keywords, setKeywords] = useState<string[]>(["러블리", "시크", "봄", "네컷", "감성", "빈티지"]);
+  const [keywords, setKeywords] = useState<string[]>([]);
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
   const [myStickers, setMyStickers] = useState<string[]>([]);
+  const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
+  const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
 
+  useEffect(() => {
+    const fetchAssets = async () => {
+      try {
+        const [myData, publicData] = await Promise.all([
+          assetsApi.getMyAssets(),
+          fetchApi<any>("/assets?size=30")
+        ]);
+        setServerAssets(myData.content || []);
+        setPublicAssets((publicData.content || publicData) || []);
+      } catch (error) {
+        console.error("Failed to fetch assets:", error);
+      }
+    };
+    fetchAssets();
+  }, []);
 
   // Canvas Initialization
   useEffect(() => {
@@ -130,8 +150,6 @@ export default function EditorView({
     toggleDrawing(newDrawingMode, brushColor, brushWidth, brushType, frameColor);
     if (newDrawingMode) {
       setActiveTab("draw");
-    } else {
-      setActiveTab(null);
     }
   };
 
@@ -153,6 +171,10 @@ export default function EditorView({
       fabricCanvas.discardActiveObject();
 
       // 0. 유효성 검사
+      if (!visibility) {
+        toast.error("공개 범위를 선택해주세요.", { id: "frame-save" });
+        return;
+      }
       const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
       if (mappedStatus === "PUBLIC" && !frameName.trim()) {
         toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });
@@ -267,11 +289,11 @@ export default function EditorView({
 
   const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {
     if (!isResizing.current) return;
-    
+
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
     // 하단 네비게이션 높이(88px)와 여백(16px)을 고려하여 높이 계산
-    const newHeight = window.innerHeight - clientY - 104; 
-    
+    const newHeight = window.innerHeight - clientY - 104;
+
     // 최소 150px, 최대 화면의 70%로 제한
     if (newHeight > 150 && newHeight < window.innerHeight * 0.7) {
       setPanelHeight(newHeight);
@@ -280,10 +302,10 @@ export default function EditorView({
 
   return (
     <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
-      <div 
+      <div
         ref={containerRef}
         className={cn(
-          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl", 
+          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl",
           initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
         )}
       >
@@ -314,15 +336,15 @@ export default function EditorView({
 
         <AnimatePresence>
           {activeTab && (
-            <motion.div 
-              initial={{ y: 20, opacity: 0 }} 
-              animate={{ y: 0, opacity: 1 }} 
-              exit={{ y: 20, opacity: 0 }} 
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
               style={{ height: panelHeight }}
               className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] shadow-[0_-10px_40px_rgba(0,0,0,0.1)] flex flex-col"
             >
               {/* 드래그 핸들러: 사용자가 패널 높이를 조절할 수 있는 영역 */}
-              <div 
+              <div
                 onMouseDown={startResizing}
                 onTouchStart={startResizing}
                 className="w-full h-6 flex items-center justify-center cursor-ns-resize hover:bg-gray-50/50 transition-colors group flex-shrink-0"
@@ -336,14 +358,12 @@ export default function EditorView({
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
-                <div className="pb-4">
-                  {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
-                  {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
-                  {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
-                  {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} />}
-                  {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
-                  {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
-                </div>
+                {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
+                {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
+                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
+                {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
             </motion.div>
           )}
@@ -363,11 +383,20 @@ export default function EditorView({
             { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
             { id: "background", label: "배경", icon: <Plus className="rotate-45" size={22} /> },
           ].map((tab) => (
-            <button 
-              key={tab.id} 
-              onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} 
+            <button
+              key={tab.id}
+              onClick={() => {
+                const isCurrentTab = activeTab === tab.id;
+                setActiveTab(isCurrentTab ? null : tab.id);
+
+                if (tab.id === "draw" && !isCurrentTab) {
+                  setIsDrawing(true);
+                  toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
+                }
+                // When clicking other tabs, the useEffect handles turning off isDrawing automatically.
+              }}
               className={cn(
-                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
+                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1",
                 activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"
               )}
             >
@@ -379,18 +408,18 @@ export default function EditorView({
       </div>
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
-      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} />
-      <AssetCreationModal 
-        isOpen={showBgRemovalModal} 
+      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} />
+      <AssetCreationModal
+        isOpen={showBgRemovalModal}
         onClose={() => {
           setShowBgRemovalModal(false);
           if (initialAction === "sticker-upload") {
             onBack();
           }
-        }} 
-        initialAction={initialAction} 
-        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} 
-        onAddStickerToCanvas={addSticker} 
+        }}
+        initialAction={initialAction}
+        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])}
+        onAddStickerToCanvas={addSticker}
       />
       <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
     </div>

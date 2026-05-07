@@ -114,6 +114,69 @@ export function useFabricCanvas({
       selectable: true,
     });
 
+    group.on('scaling', () => {
+      const sx = group.scaleX || 1;
+      const sy = group.scaleY || 1;
+      const minScale = Math.min(sx, sy);
+      const maxScale = Math.max(sx, sy);
+      
+      icon.set({
+        scaleX: minScale / sx,
+        scaleY: minScale / sy,
+        top: (-Math.min(group.width, group.height) * 0.07) * (sy !== 0 ? minScale / sy : 1)
+      });
+      
+      label.set({
+        scaleX: minScale / sx,
+        scaleY: minScale / sy,
+        top: (Math.min(group.width, group.height) * 0.17) * (sy !== 0 ? minScale / sy : 1)
+      });
+      
+      rect.set({
+        strokeWidth: 2 / maxScale
+      });
+    });
+
+    group.on('modified', () => {
+      const sx = group.scaleX || 1;
+      const sy = group.scaleY || 1;
+      
+      if (sx === 1 && sy === 1) return;
+
+      const newWidth = group.width * sx;
+      const newHeight = group.height * sy;
+      
+      group.set({
+        width: newWidth,
+        height: newHeight,
+        scaleX: 1,
+        scaleY: 1
+      });
+      
+      rect.set({
+        width: newWidth,
+        height: newHeight,
+        strokeWidth: 2
+      });
+
+      const minDim = Math.min(newWidth, newHeight);
+      icon.set({
+        fontSize: minDim * 0.25,
+        top: -minDim * 0.07,
+        scaleX: 1,
+        scaleY: 1
+      });
+      
+      label.set({
+        fontSize: minDim * 0.1,
+        top: minDim * 0.17,
+        scaleX: 1,
+        scaleY: 1
+      });
+      
+      group.setCoords();
+    });
+
     (group as any).name = name;  // ← 생성 후 별도 할당
     return group;
   };
@@ -215,6 +278,18 @@ export function useFabricCanvas({
     canvas.on("selection:created", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:updated", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:cleared", () => setSelectedObject(null));
+    canvas.on("path:created", (e: any) => {
+      const path = e.path;
+      if (canvas.freeDrawingBrush && (canvas.freeDrawingBrush as any).globalCompositeOperation) {
+        path.globalCompositeOperation = (canvas.freeDrawingBrush as any).globalCompositeOperation;
+      }
+      path.setControlsVisibility({
+        mt: false,
+        mb: false,
+        ml: false,
+        mr: false,
+      });
+    });
 
     setFabricCanvas(canvas);
     fabricCanvasRef.current = canvas;
@@ -275,6 +350,12 @@ export function useFabricCanvas({
       originY: "center",
       textAlign: "center",
     });
+    text.setControlsVisibility({
+      mt: false,
+      mb: false,
+      ml: false,
+      mr: false,
+    });
     fabricCanvas.add(text);
     fabricCanvas.setActiveObject(text);
     fabricCanvas.renderAll();
@@ -314,6 +395,12 @@ export function useFabricCanvas({
         originX: "center",
         originY: "center",
         name: "sticker",
+      });
+      text.setControlsVisibility({
+        mt: false,
+        mb: false,
+        ml: false,
+        mr: false,
       });
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);

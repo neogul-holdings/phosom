@@ -1,3 +1,4 @@
+import { useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
@@ -26,6 +27,47 @@ export function ShotReviewOverlay({
   retakeShot,
   isNukkiMode,
 }: ShotReviewOverlayProps) {
+  const pathCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (pathCanvasRef.current && selectedFrameType?.operations) {
+      const canvas = pathCanvasRef.current;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      
+      const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+      canvas.width = canvasSize.width;
+      canvas.height = canvasSize.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
+      for (const op of pathOps) {
+        ctx.save();
+        ctx.globalAlpha = op.opacity ?? 1;
+        ctx.translate(op.x + op.width / 2, op.y + op.height / 2);
+        if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
+        
+        const scaleXRatio = op.width / (op.unscaledWidth || 1);
+        const scaleYRatio = op.height / (op.unscaledHeight || 1);
+        ctx.scale(scaleXRatio, scaleYRatio);
+        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+        
+        const p = new Path2D(op.path);
+        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
+        if (op.globalCompositeOperation === "destination-out") {
+           ctx.strokeStyle = "rgba(0,0,0,1)"; 
+        } else {
+           ctx.strokeStyle = op.stroke || "#000000";
+        }
+        ctx.lineWidth = op.strokeWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke(p);
+        ctx.restore();
+      }
+    }
+  }, [selectedFrameType, pendingShot]);
+
   if (!selectedFrameType || !pendingShot) return null;
 
   return (
@@ -143,7 +185,7 @@ export function ShotReviewOverlay({
               />
             )}
 
-            {/* DSL 에셋 렌더링 추가 */}
+            {/* DSL 스티커 렌더링 추가 */}
             {selectedFrameType?.operations?.filter((op: any) => op.op === "drawImage").map((op: any, i: number) => {
               const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
               return (
@@ -191,6 +233,12 @@ export function ShotReviewOverlay({
                 </div>
               );
             })}
+
+            <canvas 
+               ref={pathCanvasRef}
+               className="absolute inset-0 w-full h-full z-30 pointer-events-none"
+               style={{ width: "100%", height: "100%" }}
+            />
           </div>
         </div>
 

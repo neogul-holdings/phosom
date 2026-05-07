@@ -7,6 +7,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
@@ -30,12 +31,15 @@ import { parseFrameType } from '@/utils/frameUtils';
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
 export default function App() {
+  const router = useRouter();
   const { isAuthenticated, logout } = useAuth();
   const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
   const setWelcomeBannerPending = useAuthStore(
     (s) => s.setWelcomeBannerPending,
   );
+  const showLoginModal = useAuthStore((s) => s.showLoginModal);
+  const setShowLoginModal = useAuthStore((s) => s.setShowLoginModal);
 
   const [currentView, setCurrentView] = useState<View>('landing');
   const isHydrated = React.useRef(false);
@@ -58,7 +62,6 @@ export default function App() {
     }
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
-  const [showLoginModal, setShowLoginModal] = useState(false);
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
@@ -77,6 +80,9 @@ export default function App() {
     }
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+  const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
+  const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
+  const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
   const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
   const [loginError, setLoginError] = useState<string | null>(null);
   const intentRestoredRef = useRef(false);
@@ -116,8 +122,20 @@ export default function App() {
       const intent = JSON.parse(raw) as {
         view?: View;
         action?: 'sticker-upload' | null;
+        savedFrame?: any;
+        shots?: string[];
+        showResult?: boolean;
       };
-      if (intent.view === 'editor' || intent.view === 'mypage') {
+      if (intent.view === 'editor' || intent.view === 'mypage' || intent.view === 'camera') {
+        if (intent.savedFrame) {
+          setSavedFrame(intent.savedFrame);
+        }
+        if (intent.shots) {
+          setInitialCameraShots(intent.shots);
+        }
+        if (intent.showResult) {
+          setInitialCameraShowResult(intent.showResult);
+        }
         setEditorInitialAction(intent.action ?? null);
         setCurrentView(intent.view);
       }
@@ -141,8 +159,8 @@ export default function App() {
               type: parseFrameType(frame),
             });
             setCurrentView('camera');
-            // Clean up the URL after consumption
-            window.history.replaceState({}, '', '/');
+            // Clean up the URL after consumption so Next.js forgets it
+            router.replace('/', { scroll: false });
           })
           .catch(err => console.error("Failed to fetch frame for deep link:", err));
       }
@@ -191,12 +209,17 @@ export default function App() {
   };
 
   const startKakaoLogin = () => {
-    if (pendingView) {
-      sessionStorage.setItem(
-        STORAGE_KEYS.PENDING_INTENT,
-        JSON.stringify({ view: pendingView, action: pendingAction }),
-      );
-    }
+    const intent = {
+      view: pendingView || currentView,
+      action: pendingAction,
+      savedFrame: savedFrame,
+      shots: cameraStateRef.current.shots,
+      showResult: cameraStateRef.current.showResult
+    };
+    sessionStorage.setItem(
+      STORAGE_KEYS.PENDING_INTENT,
+      JSON.stringify(intent),
+    );
     window.location.href = buildKakaoAuthUrl();
   };
 
@@ -343,6 +366,11 @@ export default function App() {
       case 'camera': return (
           <CameraView
               frameData={savedFrame}
+              initialShots={initialCameraShots}
+              initialShowResult={initialCameraShowResult}
+              onStateChange={(state) => {
+                cameraStateRef.current = state;
+              }}
               onComplete={(shots) => {
                 setLastShots(shots);
                 setCurrentView('home');
