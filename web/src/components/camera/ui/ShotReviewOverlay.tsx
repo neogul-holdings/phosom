@@ -73,9 +73,14 @@ export function ShotReviewOverlay({
             ctx.translate(dx + dw / 2, dy + dh / 2);
             if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
             
-            // unscaledWidth가 없을 경우를 대비해 dslScaleX를 우선 사용
-            const finalScaleX = op.dslScaleX || (dw / (op.unscaledWidth || 1));
-            const finalScaleY = op.dslScaleY || (dh / (op.unscaledHeight || 1));
+            // unscaledWidth가 없거나 비정상적일 경우를 대비해 안전장치 추가
+            const defaultRatio = 1080 / 400;
+            let finalScaleX = op.dslScaleX || (dw / (op.unscaledWidth > 1 ? op.unscaledWidth : 1));
+            let finalScaleY = op.dslScaleY || (dh / (op.unscaledHeight > 1 ? op.unscaledHeight : 1));
+
+            // 배율 폭주 방지 (15배 이상이면 기본 배율 사용)
+            if (finalScaleX > 15 || isNaN(finalScaleX)) finalScaleX = defaultRatio;
+            if (finalScaleY > 15 || isNaN(finalScaleY)) finalScaleY = defaultRatio;
             
             ctx.scale(finalScaleX, finalScaleY);
             ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
