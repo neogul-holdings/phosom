@@ -13,7 +13,6 @@ import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Type,
-  Image as ImageIcon,
   Sticker,
   Square,
   Pencil,
@@ -26,7 +25,6 @@ import FrameTypeSelector from "./components/FrameTypeSelector";
 import FrameRegistrationModal from "./components/FrameRegistrationModal";
 import StickerBrowserModal from "./components/StickerBrowserModal";
 import AssetCreationModal from "./components/AssetCreationModal";
-import ImagePanel from "./components/panels/ImagePanel";
 import SlotPanel from "./components/panels/SlotPanel";
 import TextPanel from "./components/panels/TextPanel";
 import StickerPanel from "./components/panels/StickerPanel";
@@ -329,7 +327,6 @@ export default function EditorView({
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
-                {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
@@ -347,7 +344,6 @@ export default function EditorView({
         */}
         <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
-            { id: "image", label: "이미지", icon: <ImageIcon size={22} /> },
             { id: "camera", label: "슬롯", icon: <Square size={22} /> },
             { id: "text", label: "텍스트", icon: <Type size={22} /> },
             { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
