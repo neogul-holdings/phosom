@@ -1,18 +1,20 @@
+import { File } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 
 import { hasBundledPresetById, resolveBundledPresetUri } from '@/lib/bundledPresets';
 import { isBookmarked } from '@/lib/bookmarks';
+import { presetPathOf } from '@/lib/paths';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
 
 import { useOnlineStatus } from '../../status/useOnlineStatus';
 import { useCurrentUser } from '../../auth/session';
-import { getFrame, recordDownload, type Frame } from '../api';
+import { getFrame, type Frame } from '../api';
 import {
   getCachedServerPresetUri,
   resolveServerPresetUri,
 } from '../presetDownload';
 
-type Args = { presetId?: string; presetPath?: string };
+type Args = { presetId?: string };
 
 export type FrameDetailData = {
   loaded: LoadedPreset | null;
@@ -22,6 +24,7 @@ export type FrameDetailData = {
   setServerFrame: (f: Frame | ((prev: Frame | null) => Frame | null) | null) => void;
   bookmarked: boolean;
   setBookmarked: (v: boolean) => void;
+  /** True when the preset is a server-hosted frame (id not in bundled set, not on local disk). */
   isServerFrame: boolean;
   /**
    * True when the preset bytes for this frame are available locally —
@@ -41,7 +44,12 @@ export type FrameDetailData = {
   download: () => Promise<void>;
 };
 
-export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData {
+function isLocalUserPresetId(presetId: string): boolean {
+  if (hasBundledPresetById(presetId)) return false;
+  return new File(presetPathOf(presetId)).exists;
+}
+
+export function useFrameDetail({ presetId }: Args): FrameDetailData {
   const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +60,9 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
   const userId = user?.id ?? null;
   const online = useOnlineStatus();
 
-  const isServerFrame = !!presetId && !hasBundledPresetById(presetId);
+  // A server frame is one whose id isn't bundled and isn't a local archive.
+  const isServerFrame =
+    !!presetId && !hasBundledPresetById(presetId) && !isLocalUserPresetId(presetId);
 
   // Server-side metadata (likes, downloads, owner). Only fetched when the
   // frame is server-hosted AND we're online — bundled presets render
@@ -78,10 +88,9 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
   }, [presetId, isServerFrame, userId, online]);
 
   useEffect(() => {
-    const target = presetId ? { presetId } : presetPath ? { presetPath } : null;
-    if (!target) return;
-    isBookmarked(target).then(setBookmarked);
-  }, [presetId, presetPath]);
+    if (!presetId) return;
+    isBookmarked(presetId).then(setBookmarked);
+  }, [presetId]);
 
   // Resolve preset bytes WITHOUT triggering a server download. Bundled
   // presets unpack from the app bundle, on-disk user presets load from
@@ -89,20 +98,22 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
   // already in the cache — otherwise we leave `loaded` null and let the
   // user request a download explicitly via the action button.
   useEffect(() => {
+    if (!presetId) return;
     let cancelled = false;
     async function load() {
       try {
         let path: string | null = null;
-        if (presetPath) {
-          path = presetPath;
-        } else if (presetId) {
-          if (hasBundledPresetById(presetId)) {
-            path = await resolveBundledPresetUri(presetId);
+        if (hasBundledPresetById(presetId!)) {
+          path = await resolveBundledPresetUri(presetId!);
+        } else {
+          const localPath = presetPathOf(presetId!);
+          if (new File(localPath).exists) {
+            path = localPath;
           } else {
             // Server frame — only load if we already have the bytes on
             // disk. The download button is what fetches the rest; this
             // effect must remain side-effect-free over the network.
-            path = getCachedServerPresetUri(presetId);
+            path = getCachedServerPresetUri(presetId!);
           }
         }
         if (!path) return;
@@ -118,7 +129,7 @@ export function useFrameDetail({ presetId, presetPath }: Args): FrameDetailData 
     return () => {
       cancelled = true;
     };
-  }, [presetPath, presetId]);
+  }, [presetId]);
 
   const setServerFrame: FrameDetailData['setServerFrame'] = (f) => {
     if (typeof f === 'function') setServerFrameState(f as any);

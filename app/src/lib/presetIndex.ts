@@ -6,47 +6,48 @@
 // importPreset, and deletePreset keep it in sync, and reconcileIndex()
 // heals divergences (e.g. files that appeared without going through our
 // API, or rows whose files have been deleted out-of-band).
+//
+// preset_id is the canonical identifier. The on-disk archive lives at
+// presetPathOf(id); thumbnail extracts live at deterministic cache
+// paths and are reproduced on demand. The DB stores neither path.
+
+import { File } from 'expo-file-system';
 
 import { Preset } from './operations';
 import { getDb } from './db';
+import { presetPathOf } from './paths';
 import { LoadedPreset, listPresets, loadPreset, writeThumbnailToCache } from './preset';
 
 export type PresetIndexEntry = {
-  presetPath: string;
   presetId: string;
   name: string;
   description?: string;
   author?: string;
-  thumbnailUri?: string;
   updatedAt: number;
 };
 
 type Row = {
-  preset_path: string;
   preset_id: string;
   name: string;
   description: string | null;
   author: string | null;
-  thumbnail_uri: string | null;
   updated_at: number;
 };
 
 function rowToEntry(row: Row): PresetIndexEntry {
   return {
-    presetPath: row.preset_path,
     presetId: row.preset_id,
     name: row.name,
     description: row.description ?? undefined,
     author: row.author ?? undefined,
-    thumbnailUri: row.thumbnail_uri ?? undefined,
     updatedAt: row.updated_at,
   };
 }
 
 /** Insert or replace the index row for a preset, using a freshly loaded copy. */
-export async function indexPreset(presetPath: string, loaded?: LoadedPreset): Promise<void> {
-  const l = loaded ?? (await loadPreset(presetPath));
-  await writeIndexRow(presetPath, l.preset, l.thumbnailUri);
+export async function indexPreset(presetId: string, loaded?: LoadedPreset): Promise<void> {
+  const l = loaded ?? (await loadPreset(presetPathOf(presetId)));
+  await writeIndexRow(l.preset);
 }
 
 /**
@@ -56,49 +57,41 @@ export async function indexPreset(presetPath: string, loaded?: LoadedPreset): Pr
  * the mypage grid can render it.
  */
 export async function indexPresetMeta(
-  presetPath: string,
   preset: Preset,
   thumbnailBytes?: Uint8Array,
 ): Promise<void> {
-  let thumbnailUri: string | undefined;
   if (thumbnailBytes && preset.meta.thumbnail) {
-    thumbnailUri = writeThumbnailToCache(preset.meta.id, preset.meta.thumbnail, thumbnailBytes);
+    writeThumbnailToCache(preset.meta.id, preset.meta.thumbnail, thumbnailBytes);
   }
-  await writeIndexRow(presetPath, preset, thumbnailUri);
+  await writeIndexRow(preset);
 }
 
-async function writeIndexRow(
-  presetPath: string,
-  preset: Preset,
-  thumbnailUri: string | undefined,
-): Promise<void> {
+async function writeIndexRow(preset: Preset): Promise<void> {
   const meta = preset.meta;
   const db = await getDb();
   await db.runAsync(
     `INSERT OR REPLACE INTO preset_index
-       (preset_path, preset_id, name, description, author, thumbnail_uri, updated_at, indexed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    presetPath,
+       (preset_id, name, description, author, updated_at, indexed_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     meta.id,
     meta.name,
     meta.description ?? null,
     meta.author ?? null,
-    thumbnailUri ?? null,
     meta.updatedAt ?? Date.now(),
     Date.now(),
   );
 }
 
-export async function removeIndexEntry(presetPath: string): Promise<void> {
+export async function removeIndexEntry(presetId: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync('DELETE FROM preset_index WHERE preset_path = ?', presetPath);
+  await db.runAsync('DELETE FROM preset_index WHERE preset_id = ?', presetId);
 }
 
 /** Return all indexed presets, newest `updated_at` first. */
 export async function listIndexedPresets(): Promise<PresetIndexEntry[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    `SELECT preset_path, preset_id, name, description, author, thumbnail_uri, updated_at
+    `SELECT preset_id, name, description, author, updated_at
      FROM preset_index
      ORDER BY updated_at DESC`,
   );
@@ -112,24 +105,36 @@ export async function listIndexedPresets(): Promise<PresetIndexEntry[]> {
  */
 export async function reconcileIndex(): Promise<PresetIndexEntry[]> {
   const paths = await listPresets();
-  const pathSet = new Set(paths);
+  const presetIds = paths.map((p) => idFromPath(p)).filter((id): id is string => !!id);
+  const idSet = new Set(presetIds);
 
   const db = await getDb();
-  const existing = await db.getAllAsync<{ preset_path: string }>(
-    'SELECT preset_path FROM preset_index',
+  const existing = await db.getAllAsync<{ preset_id: string }>(
+    'SELECT preset_id FROM preset_index',
   );
-  const indexed = new Set(existing.map((r) => r.preset_path));
+  const indexed = new Set(existing.map((r) => r.preset_id));
 
   // Drop orphaned rows.
-  const orphaned = existing.filter((r) => !pathSet.has(r.preset_path));
-  for (const r of orphaned) {
-    await db.runAsync('DELETE FROM preset_index WHERE preset_path = ?', r.preset_path);
+  for (const r of existing) {
+    if (idSet.has(r.preset_id)) continue;
+    // Verify the archive really is gone — listPresets reads the dir.
+    if (new File(presetPathOf(r.preset_id)).exists) continue;
+    await db.runAsync('DELETE FROM preset_index WHERE preset_id = ?', r.preset_id);
   }
 
   // Add missing rows.
-  const missing = paths.filter((p) => !indexed.has(p));
-  await Promise.allSettled(missing.map((p) => indexPreset(p)));
+  const missing = presetIds.filter((id) => !indexed.has(id));
+  await Promise.allSettled(missing.map((id) => indexPreset(id)));
 
   return listIndexedPresets();
 }
 
+const FRAME_PRESET_SUFFIX = '.frame.preset';
+
+function idFromPath(presetPath: string): string | null {
+  const idx = presetPath.lastIndexOf('/');
+  const filename = idx >= 0 ? presetPath.slice(idx + 1) : presetPath;
+  if (!filename.endsWith(FRAME_PRESET_SUFFIX)) return null;
+  const id = filename.slice(0, filename.length - FRAME_PRESET_SUFFIX.length);
+  return id || null;
+}

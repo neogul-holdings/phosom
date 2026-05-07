@@ -17,8 +17,7 @@ import { ThemeA } from '@/constants/theme';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetPath, presetId, promptUpload } = useLocalSearchParams<{
-    presetPath?: string;
+  const { presetId, promptUpload } = useLocalSearchParams<{
     presetId?: string;
     promptUpload?: string;
   }>();
@@ -34,7 +33,7 @@ export default function FrameDetail() {
     isDownloaded,
     downloading,
     download,
-  } = useFrameDetail({ presetId, presetPath });
+  } = useFrameDetail({ presetId });
   // After updating the thumbnail we keep the picked URI here so the screen
   // shows the new image immediately. The cache from useFrameDetail would
   // still hold the old file until the user re-enters the screen.
@@ -91,7 +90,6 @@ export default function FrameDetail() {
     isLocalUserPreset,
     canEditThumbnail,
     presetId,
-    presetPath,
     setBookmarked,
     setThumbnailOverride,
   });
@@ -137,15 +135,15 @@ export default function FrameDetail() {
   }
 
   const editFrame = () => {
-    if (!resolvedPath) return;
-    router.push({ pathname: '/editor', params: { presetPath: resolvedPath } });
+    if (!presetId || !resolvedPath) return;
+    router.push({ pathname: '/editor', params: { presetId } });
   };
 
   const shootFrame = () => {
-    if (!resolvedPath) return;
+    if (!presetId || !resolvedPath) return;
     router.push({
       pathname: '/camera-session',
-      params: { presetPath: resolvedPath, title: displayName },
+      params: { presetId, title: displayName },
     });
   };
 

@@ -73,7 +73,7 @@ export default function FrameRegister() {
       };
       // Save locally first; frame-detail handles the upload prompt so
       // users who decide "나중에" still keep a usable on-device copy.
-      const path = await packPreset({
+      await packPreset({
         preset,
         thumbnailUri,
       });
@@ -90,7 +90,7 @@ export default function FrameRegister() {
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
       router.push({
         pathname: '/frame-detail',
-        params: { presetPath: path, promptUpload: '1' },
+        params: { presetId: preset.meta.id, promptUpload: '1' },
       });
     } catch (e) {
       console.warn('register failed', e);

@@ -31,7 +31,7 @@ import {
 } from './assets/AssetStore';
 import { asFileUri, type FileUri } from './fileUri';
 import { DrawImageOp, Operation, Preset, TakeCameraOp } from './operations';
-import { DRAFTS_DIR, PRESETS_DIR } from './paths';
+import { DRAFTS_DIR, PRESETS_DIR, presetPathOf } from './paths';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPresetMeta, removeIndexEntry } from './presetIndex';
 import { resizeAssetForPack } from './resizeAsset';
@@ -194,7 +194,7 @@ export async function packPreset(input: PackInput): Promise<string> {
   const outPath = asFileUri(`${outDir}${preset.meta.id}.frame.preset`);
   writeFileBytes(outPath, zipBytes);
   if (!input.skipIndex) {
-    await indexPresetMeta(outPath, preset, thumbnailBytes).catch(() => {});
+    await indexPresetMeta(preset, thumbnailBytes).catch(() => {});
   }
   const owner = ownerForOutDir(outDir, preset.meta.id);
   await pinAssets(owner, referencedSources).catch((err) => {
@@ -251,14 +251,15 @@ export async function listPresets(): Promise<string[]> {
     .map((f) => f.uri);
 }
 
-export async function deletePreset(presetFileUri: string): Promise<void> {
-  const file = new File(presetFileUri);
+/**
+ * Delete a canonical user preset by id. Removes the on-disk archive,
+ * the preset_index row, and any asset pins it held; then runs gc.
+ */
+export async function deletePreset(presetId: string): Promise<void> {
+  const file = new File(presetPathOf(presetId));
   if (file.exists) file.delete();
-  await removeIndexEntry(presetFileUri).catch(() => {});
-  const id = presetIdFromPath(presetFileUri);
-  if (id) {
-    await unpinOwner(`preset:${id}`).catch(() => {});
-  }
+  await removeIndexEntry(presetId).catch(() => {});
+  await unpinOwner(`preset:${presetId}`).catch(() => {});
   await gcAssets().catch(() => {});
 }
 
@@ -280,7 +281,7 @@ export async function importPreset(sourceUri: string): Promise<string> {
   sourceFile.copy(new File(candidate));
 
   const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
-  await indexPresetMeta(candidate, preset, thumbnailBytes).catch(() => {});
+  await indexPresetMeta(preset, thumbnailBytes).catch(() => {});
 
   // Copy every archive-embedded content-addressed asset into the
   // local AssetStore so subsequent renders, gc passes, and FK-checked
@@ -313,7 +314,7 @@ export async function importPreset(sourceUri: string): Promise<string> {
       console.warn('importPreset: pinAssets failed', err);
     });
   }
-  return candidate;
+  return importedId ?? preset.meta.id;
 }
 
 /**

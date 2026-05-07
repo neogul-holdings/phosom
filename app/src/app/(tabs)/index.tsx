@@ -24,7 +24,7 @@ import { FeedCard } from '@/components/home/FeedCard';
 import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { bookmarkKey, listBookmarks, toggleBookmark } from '@/lib/bookmarks';
+import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 
 // NOTE: Search button + CategoryChips were removed from this screen
 // because neither was wired to anything: the search icon had no
@@ -43,7 +43,7 @@ function openFrame(frame: { presetId?: string }) {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [featured, setFeatured] = useState<FrameDetail | null>(null);
-  const [bookmarkKeys, setBookmarkKeys] = useState<Set<string>>(new Set());
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const online = useOnlineStatus();
   const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
 
@@ -64,7 +64,7 @@ export default function HomeScreen() {
         setFeatured(null);
       }
       listBookmarks().then((records) => {
-        if (!cancelled) setBookmarkKeys(new Set(records.map(bookmarkKey)));
+        if (!cancelled) setBookmarkedIds(new Set(records.map((r) => r.presetId)));
       });
       return () => {
         cancelled = true;
@@ -74,14 +74,14 @@ export default function HomeScreen() {
 
   const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
     if (!frame.presetId) return;
-    const key = `id:${frame.presetId}`;
-    setBookmarkKeys((prev) => {
+    const id = frame.presetId;
+    setBookmarkedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
-    await toggleBookmark({ presetId: frame.presetId });
+    await toggleBookmark(id, 'server');
   }, []);
 
   const summaries = useMemo(() => trending.items.map(toFrameSummary), [trending.items]);
@@ -136,7 +136,7 @@ export default function HomeScreen() {
         <View style={{ paddingHorizontal: Spacing.five }}>
           <FeedCard
             frame={item}
-            bookmarked={item.presetId ? bookmarkKeys.has(`id:${item.presetId}`) : false}
+            bookmarked={item.presetId ? bookmarkedIds.has(item.presetId) : false}
             onPress={() => openFrame(item)}
             onToggleBookmark={() => handleToggleBookmark(item)}
           />

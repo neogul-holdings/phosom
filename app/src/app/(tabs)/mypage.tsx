@@ -1,4 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { presetThumbnailCachePath } from '@/lib/paths';
 import { deletePreset } from '@/lib/preset';
 import {
   deleteFrame,
@@ -37,7 +39,12 @@ import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/
 import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
-type LocalFrame = { presetPath: string; name: string; thumbnailUri?: string };
+type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
+
+function thumbnailUriFor(presetId: string): string | undefined {
+  const path = presetThumbnailCachePath(presetId);
+  return new File(path).exists ? path : undefined;
+}
 
 export default function MyPage() {
   const insets = useSafeAreaInsets();
@@ -64,9 +71,9 @@ export default function MyPage() {
   const reloadLocalFrames = useCallback(async () => {
     const entries = await reconcileIndex();
     const next = entries.map((e) => ({
-      presetPath: e.presetPath,
+      presetId: e.presetId,
       name: e.name,
-      thumbnailUri: e.thumbnailUri,
+      thumbnailUri: thumbnailUriFor(e.presetId),
     }));
     setLocalFrames(next);
     return next;
@@ -90,10 +97,10 @@ export default function MyPage() {
         });
         return;
       }
-      const path = await importPreset(asset.uri);
+      const importedId = await importPreset(asset.uri);
       const entries = await reloadLocalFrames();
       setTab('frames');
-      const importedName = entries.find((e) => e.presetPath === path)?.name ?? '프레임';
+      const importedName = entries.find((e) => e.presetId === importedId)?.name ?? '프레임';
       toast.show({
         kind: 'success',
         message: `"${importedName}" 프레임이 추가되었어요.`,
@@ -116,8 +123,8 @@ export default function MyPage() {
     }, [reloadLocalFrames, user, online, myFramesState.refresh]),
   );
 
-  const openFrameDetail = (params: { presetId?: string; presetPath?: string }) =>
-    router.push({ pathname: '/frame-detail', params });
+  const openFrameDetail = (presetId: string) =>
+    router.push({ pathname: '/frame-detail', params: { presetId } });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDeleteFrame({
@@ -135,13 +142,13 @@ export default function MyPage() {
     });
   };
 
-  const confirmDeleteLocalFrame = (frame: { presetPath: string; name: string }) => {
+  const confirmDeleteLocalFrame = (frame: { presetId: string; name: string }) => {
     confirmDeleteFrame({
       name: frame.name,
       onDelete: async () => {
-        setLocalFrames((prev) => prev.filter((f) => f.presetPath !== frame.presetPath));
+        setLocalFrames((prev) => prev.filter((f) => f.presetId !== frame.presetId));
         try {
-          await deletePreset(frame.presetPath);
+          await deletePreset(frame.presetId);
         } catch (e) {
           alertActionFailed('삭제 실패', e);
           reloadLocalFrames();
@@ -226,15 +233,15 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
-              onOpenLocal={(f) => openFrameDetail({ presetPath: f.presetPath })}
+              onOpenServer={(f) => openFrameDetail(f.id)}
+              onOpenLocal={(f) => openFrameDetail(f.presetId)}
               onLongPressServer={confirmDeleteMyFrame}
               onLongPressLocal={confirmDeleteLocalFrame}
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
           {tab === 'bookmarks' && (
-            <BookmarksTab bookmarks={bookmarks} onPress={(bm) => openFrameDetail(bm.openParams)} />
+            <BookmarksTab bookmarks={bookmarks} onPress={(bm) => openFrameDetail(bm.openParams.presetId)} />
           )}
         </View>
       </ScrollView>

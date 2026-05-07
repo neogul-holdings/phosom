@@ -30,6 +30,7 @@ import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackCo
 import { ThemeA } from '@/constants/theme';
 import { resolveAssetSource } from '@/lib/assetResolve';
 import { ingestAsset } from '@/lib/assets/AssetStore';
+import { presetPathOf } from '@/lib/paths';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
 import { loadDraft, saveDraft } from '@/lib/drafts';
@@ -57,7 +58,8 @@ export default function EditorScreen() {
     layout?: string;
     width?: string;
     height?: string;
-    presetPath?: string;
+    /** Open an existing canonical preset by id (lives under PRESETS_DIR). */
+    presetId?: string;
     /** Resume an autosaved draft by its preset.meta.id. */
     draftId?: string;
   }>();
@@ -91,8 +93,8 @@ export default function EditorScreen() {
           }
           return;
         }
-        if (params.presetPath) {
-          const loaded = await loadPreset(params.presetPath);
+        if (params.presetId) {
+          const loaded = await loadPreset(presetPathOf(params.presetId));
           if (!cancelled) {
             setInitial(loaded.preset);
             setExtractDir(loaded.extractDir);
@@ -125,7 +127,7 @@ export default function EditorScreen() {
     return () => {
       cancelled = true;
     };
-  }, [type, layout, params.width, params.height, params.presetPath, params.draftId]);
+  }, [type, layout, params.width, params.height, params.presetId, params.draftId]);
 
   // Offer the bulk font download once per device. Without it, the
   // catalog entries only fetch when the user picks a chip — and an
@@ -196,7 +198,7 @@ export default function EditorScreen() {
   }
   return (
     <>
-      <EditorBody initial={initial} extractDir={extractDir} presetPath={params.presetPath} />
+      <EditorBody initial={initial} extractDir={extractDir} presetId={params.presetId} />
       <FontPackProgressModal
         visible={fontDownload.visible}
         loaded={fontDownload.loaded}
@@ -216,24 +218,24 @@ const BOTTOM_PANEL_RESERVE = 220;
 function EditorBody({
   initial,
   extractDir,
-  presetPath,
+  presetId,
 }: {
   initial: Preset;
   extractDir?: string;
-  presetPath?: string;
+  presetId?: string;
 }) {
   const insets = useSafeAreaInsets();
   // Autosave fires once per do (per usePresetHistory's onCommit
   // contract). We only stage drafts for new frames — edits to an
-  // existing on-disk preset (presetPath) trust the explicit save flow
+  // existing on-disk preset (presetId) trust the explicit save flow
   // and would otherwise leak duplicate drafts that mirror published
   // frames.
   const handleCommit = useCallback(
     (next: Preset) => {
-      if (presetPath) return;
+      if (presetId) return;
       saveDraft(next);
     },
-    [presetPath],
+    [presetId],
   );
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
@@ -401,7 +403,7 @@ function EditorBody({
 
   const save = useEditorSave({
     preset,
-    presetPath,
+    presetId,
     canvasRef,
     clearSelection: () => setSelectedId(null),
   });
