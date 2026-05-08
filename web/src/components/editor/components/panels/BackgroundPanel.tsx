@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 interface BackgroundPanelProps {
   frameColor: string;
   setFrameColor: (color: string) => void;
+  onOpenPicker: () => void;
 }
 
 export default function BackgroundPanel({
   frameColor,
   setFrameColor,
+  onOpenPicker,
 }: BackgroundPanelProps) {
   return (
     <div className="space-y-6">
@@ -23,11 +25,16 @@ export default function BackgroundPanel({
               style={{ backgroundColor: frameColor }}
             />
           </div>
-          {/* 커스텀 컬러 피커 */}
-          <label className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors">
-            <Palette size={12} className="text-gray-600" />
-            <input type="color" className="sr-only" value={frameColor} onChange={(e) => setFrameColor(e.target.value)} />
-          </label>
+          <div className="flex items-center justify-end">
+            {/* 커스텀 컬러 피커 버튼 */}
+            <button
+              onClick={onOpenPicker}
+              className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors active:scale-95"
+              title="커스텀 색상 선택"
+            >
+              <Palette size={14} className="text-gray-600" />
+            </button>
+          </div>
         </div>
 
         {/* 컬러 팔레트 그리드 */}
