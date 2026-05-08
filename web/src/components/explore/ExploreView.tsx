@@ -265,6 +265,9 @@ export default function ExploreView({
         if (debouncedSearchQuery) {
           endpoint = '/frames/search';
           qs.append('keyword', debouncedSearchQuery);
+          if (activeFilter !== '전체') {
+            qs.append('tag', activeFilter);
+          }
         } else if (activeFilter !== '전체') {
           endpoint = '/frames/tags';
           qs.append('name', activeFilter);
@@ -274,6 +277,9 @@ export default function ExploreView({
         if (debouncedSearchQuery) {
           endpoint = '/assets/search';
           qs.append('keyword', debouncedSearchQuery);
+          if (activeFilter !== '전체') {
+            qs.append('tag', activeFilter);
+          }
         } else if (activeFilter !== '전체') {
           endpoint = '/assets/tags';
           qs.append('name', activeFilter);
