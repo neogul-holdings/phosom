@@ -19,6 +19,7 @@ import {
   Square,
   Pencil,
   Plus,
+  Camera,
   X,
   ChevronUp,
   Trash2,
@@ -435,7 +436,6 @@ export default function EditorView({
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
-                {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
@@ -549,12 +549,23 @@ export default function EditorView({
 
         <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
-            { id: "image", label: "사진첩", icon: <ImageIcon size={22} /> },
-            { id: "camera", label: "슬롯", icon: <Square size={22} /> },
+            { id: "camera", label: "슬롯", icon: <Camera size={22} /> },
             { id: "text", label: "텍스트", icon: <Type size={22} /> },
             { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
             { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
-            { id: "background", label: "배경", icon: <Plus className="rotate-45" size={22} /> },
+            { 
+              id: "background", 
+              label: "배경", 
+              icon: (
+                <div 
+                  className={cn(
+                    "w-5 h-5 rounded-full border border-gray-200 shadow-inner transition-transform",
+                    activeTab === "background" ? "scale-110" : "scale-100"
+                  )}
+                  style={{ backgroundColor: frameColor }}
+                />
+              ) 
+            },
           ].map((tab) => (
             <button
               key={tab.id}
