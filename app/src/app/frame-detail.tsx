@@ -118,7 +118,11 @@ export default function FrameDetail() {
     !!serverFrame && serverFrame.isPublic !== 'PRIVATE';
   const handleShare = useCallback(async () => {
     if (!serverFrame) return;
-    const url = `https://phosom.me/share/${serverFrame.id}`;
+    // The web app at phosom.me has no `/share/...` route; the
+    // public frame detail page is `/frames/<id>` and consumes the
+    // same backend `GET /api/v1/frames/{shareId}` we use here. Keep
+    // the link path in sync with the web router.
+    const url = `https://phosom.me/frames/${serverFrame.id}`;
     const message = `"${serverFrame.name}" 프레임을 공유했어요.\n${url}`;
     console.log(`[phosom:share] open shareSheet shareId=${serverFrame.id}`);
     try {
