@@ -98,9 +98,11 @@ export {
   getFrame,
   likeFrame,
   listFrames,
+  listFramesByTag,
   listMyFrames,
   recordDownload,
   requestUploadUrls,
+  searchFrames,
   unlikeFrame,
   updateFrame,
   type CreateFrameInput,
@@ -129,6 +131,12 @@ export {
   useInfiniteFrames,
   type InfiniteFramesState,
 } from './frames/hooks/useInfiniteFrames';
+
+export {
+  useInfiniteFrameQuery,
+  type FrameQueryFetcher,
+  type InfiniteFrameQueryState,
+} from './frames/hooks/useInfiniteFrameQuery';
 
 export {
   useInfiniteMyFrames,
