@@ -153,21 +153,20 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     if (resolvedPath) return; // already on disk
     if (downloading) return;
     setDownloading(true);
+    console.log(`[phosom:download] download requested shareId=${presetId}`);
     try {
       const path = await resolveServerPresetUri(presetId);
       const result = await loadPreset(path);
       setResolvedPath(path);
       setLoaded(result);
-      // resolveServerPresetUri increments the server-side counter on a
-      // cache miss; refresh the local stats so the chips update without
-      // waiting for a re-fetch of the metadata.
-      try {
-        const fresh = await getFrame(presetId);
-        setServerFrameState(fresh);
-      } catch (err) {
-        console.warn('useFrameDetail: stats refresh after download failed', err);
-      }
+      console.log(`[phosom:download] download done shareId=${presetId}`);
+      // The legacy test server exposed a /download counter that the
+      // detail screen refreshed here. The main server has neither the
+      // counter nor a refresh-trigger reason — we only fetch detail
+      // again on explicit screen events, not after a successful cache
+      // populate.
     } catch (e: any) {
+      console.warn(`[phosom:download] download failed shareId=${presetId}`, e);
       setError(e?.message ?? '다운로드 실패');
       throw e;
     } finally {

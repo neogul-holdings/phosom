@@ -27,13 +27,19 @@ import {
   ingestAsset,
   ownerForDraft,
   ownerForPreset,
+  ownerForServerFrame,
   pinAssets,
   storePathFor,
   unpinOwner,
 } from './assets/AssetStore';
 import { asFileUri, type FileUri } from './fileUri';
 import { DrawImageOp, Operation, Preset, TakeCameraOp } from './operations';
-import { DRAFTS_DIR, PRESETS_DIR, presetPathOf } from './paths';
+import {
+  DRAFTS_DIR,
+  PRESETS_DIR,
+  SERVER_CACHE_DIR,
+  presetPathOf,
+} from './paths';
 import { decodePresetZip, encodePresetZip } from './presetCodec';
 import { indexPresetMeta, removeIndexEntry } from './presetIndex';
 import { resizeAssetForPack } from './resizeAsset';
@@ -52,6 +58,7 @@ const FRAME_PRESET_SUFFIX = '.frame.preset';
 function ownerForOutDir(outDir: string, presetId: string): string {
   if (outDir === PRESETS_DIR) return ownerForPreset(presetId);
   if (outDir === DRAFTS_DIR) return ownerForDraft(presetId);
+  if (outDir === SERVER_CACHE_DIR) return ownerForServerFrame(presetId);
   throw new Error(`packPreset: unknown outDir for asset owner: ${outDir}`);
 }
 

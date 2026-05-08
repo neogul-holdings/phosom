@@ -1,24 +1,70 @@
-// Download a server-hosted frame preset to the local cache so it can
-// be passed to `loadPreset` like any bundled asset.
+// Resolve a server-hosted frame to a local `.frame.preset` zip on disk
+// so it can be passed to {@link loadPreset} like any bundled asset.
 //
-// The cache key is the frame id; once a preset is cached we skip the
-// network round-trip and the /download event (the server counts one
-// download per successful POST /api/frames/{id}/download — we don't
-// want to inflate that by re-downloading on every detail view).
+// The main server doesn't return a single zip — it returns recipeJson
+// + a thumbnail URL, with every drawImage/takeCamera source pointing
+// at a CloudFront URL. This module is the network-boundary that turns
+// that representation into the canonical zip the rest of the app
+// understands.
 //
-// If the cached file is missing or the server URL expired, we
-// re-request and refresh the cache.
+// Steps for a cache miss:
+//   1. GET /api/v1/frames/{shareId} → metadata + recipeJson (parsed
+//      to a Preset).
+//   2. Hand the Preset to translate.ts which downloads each unique
+//      asset URL once, ingests the bytes content-addressedly, and
+//      returns a rewritten preset with `assets/<hash>` sources.
+//   3. Ingest the thumbnail URL into the AssetStore as well so
+//      packPreset can read its bytes back.
+//   4. Override preset.meta with server-authoritative fields (id =
+//      shareId, name = title, author, …) and packPreset writes the
+//      final zip into the cache directory and pins assets under
+//      `server-frame:<shareId>`.
+//
+// Anonymous downloads work because CloudFront URLs are public; no
+// auth header is attached to the asset fetch. The server detail
+// fetch is also `permitAll` for public/link-only frames per the
+// backend's SecurityConfig.
 
 import { Directory, File, Paths } from 'expo-file-system';
 
-import { recordDownload } from './api';
+import { request } from '../http/client';
+
+import { hashOfAssetSource } from '@/lib/assetSource';
+import { getCanvasOp } from '@/lib/operations';
+import type { Preset } from '@/lib/operations';
+import { packPreset } from '@/lib/preset';
+import { SERVER_CACHE_DIR } from '@/lib/paths';
+
+import { downloadAndIngestPresetAssets, ingestRemoteUrl } from './translate';
+
+const TAG = '[phosom:download]';
+const SCHEMA_VERSION = '1.0.0';
+
+// Server-side detail DTO. Kept local instead of imported from api.ts
+// to avoid a circular dependency (api.ts re-exports things this module
+// indirectly contributes to via @/online).
+type ServerFrameDetail = {
+  id: number;
+  shareId: string;
+  title: string;
+  description: string | null;
+  imageUrl: string;
+  recipeJson: string;
+  isPublic: string;
+  createdAt: string;
+  creator: {
+    id: number;
+    nickname: string;
+    profileImageUrl: string | null;
+  };
+};
 
 function cacheDir(): Directory {
-  return new Directory(Paths.cache, 'frames');
+  return new Directory(SERVER_CACHE_DIR);
 }
 
-function cacheFile(id: string): File {
-  return new File(cacheDir(), `${id}.frame.preset`);
+function cacheFile(shareId: string): File {
+  return new File(cacheDir(), `${shareId}.frame.preset`);
 }
 
 function ensureCacheDir(): void {
@@ -26,45 +72,110 @@ function ensureCacheDir(): void {
   if (!dir.exists) dir.create({ intermediates: true });
 }
 
+function ingestedAssetPath(source: string): string {
+  // packPreset's thumbnailUri parameter wants a file URI it can read
+  // bytes from. Translate an `assets/<hash>.<ext>` AssetSource back
+  // into the on-disk URI that AssetStore wrote it to. Mirrors
+  // AssetStore.ASSETS_DIR (documentDirectory + 'assets/').
+  if (!hashOfAssetSource(source as never)) {
+    throw new Error(`ingestedAssetPath: not a content-addressed source: ${source}`);
+  }
+  const filename = source.slice('assets/'.length);
+  return `${Paths.document.uri}assets/${filename}`;
+}
+
 /**
- * Resolve a server frame id to a local preset file URI. First call for
- * a given id will hit the server + R2 and increment the download
- * counter; subsequent calls reuse the cached file.
+ * Resolve a server frame (by shareId) to a local preset zip URI. First
+ * call hits the server + every referenced asset URL; subsequent calls
+ * with the cache file present return it without any network I/O.
  */
-export async function resolveServerPresetUri(id: string): Promise<string> {
+export async function resolveServerPresetUri(shareId: string): Promise<string> {
   ensureCacheDir();
-  const dest = cacheFile(id);
+  const dest = cacheFile(shareId);
   if (dest.exists && dest.size > 0) {
     return dest.uri;
   }
-  const { presetUrl } = await recordDownload(id);
-  // downloadFileAsync streams the response straight into the destination
-  // file; no base64 round-trip and partial files are cleaned up on failure.
-  const downloaded = await File.downloadFileAsync(presetUrl, dest, { idempotent: true });
-  return downloaded.uri;
+  console.log(`${TAG} cache miss shareId=${shareId} — downloading`);
+
+  // 1. Detail metadata.
+  const detail = await request<ServerFrameDetail>(
+    `/api/v1/frames/${encodeURIComponent(shareId)}`,
+  );
+
+  // 2. recipeJson → Preset. The server stores this verbatim from the
+  //    upload; if it parses cleanly, the structure already matches our
+  //    Preset type. Surface decode failures explicitly so the cache
+  //    isn't populated with a half-built file.
+  let recipePreset: Preset;
+  try {
+    recipePreset = JSON.parse(detail.recipeJson) as Preset;
+  } catch (e) {
+    throw new Error(
+      `Invalid recipeJson for shareId=${shareId}: ${(e as Error).message}`,
+    );
+  }
+
+  // 3. Translate every absolute-URL asset → AssetStore + rewrite ops
+  //    to point at `assets/<hash>`. Same dedup applies thumbnails.
+  const { preset: rewrittenPreset } = await downloadAndIngestPresetAssets(recipePreset);
+  const thumbnailSource = await ingestRemoteUrl(detail.imageUrl);
+  const thumbnailPath = ingestedAssetPath(thumbnailSource);
+
+  // 4. Compose meta. The cached zip's internal id is the shareId so
+  //    loadPreset's extract dir doesn't collide with a local user
+  //    preset of the same id (which can't happen given the formats,
+  //    but the invariant keeps it safe regardless).
+  const canvas = getCanvasOp(rewrittenPreset);
+  const meta = {
+    ...recipePreset.meta,
+    id: shareId,
+    name: detail.title,
+    description: detail.description ?? recipePreset.meta?.description ?? '',
+    createdAt: Date.parse(detail.createdAt) || Date.now(),
+    updatedAt: Date.now(),
+    author: detail.creator.nickname,
+    schemaVersion: recipePreset.meta?.schemaVersion ?? SCHEMA_VERSION,
+    thumbnail: 'thumbnail.png',
+  };
+  const presetForPack: Preset = {
+    meta,
+    operations: rewrittenPreset.operations,
+  };
+
+  console.log(
+    `${TAG} packing zip shareId=${shareId} canvas=${canvas?.width ?? '?'}x${canvas?.height ?? '?'}`,
+  );
+  const outPath = await packPreset({
+    preset: presetForPack,
+    thumbnailUri: thumbnailPath,
+    outDir: SERVER_CACHE_DIR,
+    skipIndex: true,
+  });
+
+  console.log(`${TAG} cache populated shareId=${shareId}`);
+  return outPath;
 }
 
 /** True when we already have the preset bytes for this server frame on disk. */
-export function hasCachedServerPreset(id: string): boolean {
-  const dest = cacheFile(id);
+export function hasCachedServerPreset(shareId: string): boolean {
+  const dest = cacheFile(shareId);
   return dest.exists && dest.size > 0;
 }
 
 /**
  * Cache-only counterpart to {@link resolveServerPresetUri}: returns the
  * local file URI when the preset bytes are already on disk, or null
- * otherwise. Never touches the network and never increments the
- * download counter — use this on the detail screen where the user has
- * not yet pressed the explicit download button.
+ * otherwise. Never touches the network — use this on the detail screen
+ * where the user has not yet pressed the explicit download button.
  */
-export function getCachedServerPresetUri(id: string): string | null {
-  const dest = cacheFile(id);
+export function getCachedServerPresetUri(shareId: string): string | null {
+  const dest = cacheFile(shareId);
   if (dest.exists && dest.size > 0) return dest.uri;
   return null;
 }
 
-/** Drop the cached preset for an id — used when a user wants a fresh copy. */
-export async function invalidateCachedPreset(id: string): Promise<void> {
-  const dest = cacheFile(id);
+/** Drop the cached preset for a shareId — used when a user wants a fresh copy. */
+export async function invalidateCachedPreset(shareId: string): Promise<void> {
+  const dest = cacheFile(shareId);
   if (dest.exists) dest.delete();
 }
