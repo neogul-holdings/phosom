@@ -12,12 +12,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FrameSummary } from '@/api/mockApi';
 import {
+  listBanners,
   OfflineBanner,
   toFrameSummary,
   useInfiniteFrames,
   useOnlineStatus,
+  type Banner,
 } from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
+import { BannerHero } from '@/components/home/BannerHero';
 import { FeedCard } from '@/components/home/FeedCard';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
@@ -40,14 +43,15 @@ function openFrame(frame: { presetId?: string }) {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
+  const [banners, setBanners] = useState<Banner[]>([]);
   const online = useOnlineStatus();
   const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
 
-  // Featured hero is paused for the main-server migration: the legacy
-  // `/api/frames/featured` endpoint is gone, and the replacement (a
-  // banner curation served from `/api/v1/banners`) is a separate
-  // follow-up. The `<HomeHero />` block is dropped from the layout
-  // until that lands; keep this comment around as a breadcrumb.
+  // The hero is the highest-priority active banner from
+  // /api/v1/banners — operations team curates the list. Refresh on
+  // focus so a freshly-published banner shows up without a cold restart.
+  // Skip when offline; the bookmark refresh always runs because it's
+  // local-only.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -55,11 +59,20 @@ export default function HomeScreen() {
       listBookmarks().then((records) => {
         if (!cancelled) setBookmarkedIds(new Set(records.map((r) => r.presetId)));
       });
+      if (online) {
+        listBanners()
+          .then((res) => {
+            if (!cancelled) setBanners(res);
+          })
+          .catch((err) => console.warn('[phosom:banner] fetch failed', err));
+      }
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [online]),
   );
+
+  const heroBanner = banners[0] ?? null;
 
   const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
     if (!frame.presetId) return;
@@ -111,7 +124,7 @@ export default function HomeScreen() {
 
           {!online && <OfflineBanner />}
 
-          {/* Featured hero paused — see useFocusEffect above. */}
+          {heroBanner && <BannerHero banner={heroBanner} />}
 
           <QuickActions />
 
