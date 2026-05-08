@@ -6,6 +6,8 @@ export const metadata: Metadata = {
 };
 
 export default function DeleteAccountPage() {
+  const ENABLE_GOOGLE_LOGIN = false; // 구글 로그인 활성화 여부
+
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-2xl mx-auto px-6 py-12">
@@ -35,7 +37,7 @@ export default function DeleteAccountPage() {
           </p>
 
           <a
-            href="mailto:phosom201@ouor.in?subject=계정 및 데이터 삭제 요청&body=안녕하세요.%0A아래 계정의 삭제를 요청합니다.%0A%0A가입 이메일: %0A가입 방법 (카카오 / Google): %0A요청 사항: "
+            href={`mailto:phosom201@ouor.in?subject=계정 및 데이터 삭제 요청&body=안녕하세요.%0A아래 계정의 삭제를 요청합니다.%0A%0A가입 이메일: %0A가입 방법 (${ENABLE_GOOGLE_LOGIN ? '카카오 / Google' : '카카오'}): %0A요청 사항: `}
             className="mt-4 flex items-center gap-3 bg-gray-900 hover:bg-gray-700 transition-colors text-white rounded-xl px-5 py-4 w-full sm:w-auto sm:inline-flex"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -49,7 +51,7 @@ export default function DeleteAccountPage() {
             <p className="font-semibold text-gray-800 mb-2">이메일에 아래 내용을 포함해 주세요:</p>
             <ul className="list-disc pl-5 space-y-1 text-gray-500">
               <li>가입 시 사용한 이메일 주소</li>
-              <li>가입 방법 (카카오 / Google)</li>
+              <li>가입 방법 ({ENABLE_GOOGLE_LOGIN ? '카카오 / Google' : '카카오'})</li>
               <li>삭제 요청 범위 (계정만 / 업로드 콘텐츠 포함 전체)</li>
             </ul>
           </div>
