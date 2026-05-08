@@ -75,7 +75,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 id: name || `path-${i}-${Date.now()}`,
                 path: pathData,
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: Math.round(((obj as any).strokeWidth || 1) * scaleX),
+                strokeWidth: Math.round(((obj as any).strokeWidth || 1) * (obj.scaleX || 1) * scaleX),
                 opacity: obj.opacity ?? 1,
                 // 하이브리드 지원: 기존 렌더러를 위해 unscaledWidth/Height 복구, 새 렌더러를 위해 dslScale 추가
                 unscaledWidth: obj.width || 1,
