@@ -14,6 +14,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth';
 import { usersApi } from '@/lib/api/users';
 import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
@@ -83,16 +84,24 @@ export default function MyPageView({
         });
     };
 
+    const toggleLikedFrameStore = useAuthStore(s => s.toggleLikedFrame);
+    const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
+
     const unlikeFrameMutation = useMutation({
         mutationFn: (id: number) => framesApi.unlike(id),
         onMutate: async (id) => {
+            // 전역 저장소 동기화
+            toggleLikedFrameStore(id);
+
             const queryKey = ['users', 'me', 'likes', 'frames'] as const;
             await queryClient.cancelQueries({ queryKey });
             const prev = queryClient.getQueriesData({ queryKey });
             removeFromLikedCache<FrameResponse>(queryKey, id);
             return { prev };
         },
-        onError: (err, _id, ctx) => {
+        onError: (err, id, ctx) => {
+            // 실패 시 원복
+            toggleLikedFrameStore(id);
             ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
             toast.error(getErrorMessage(err));
         },
@@ -104,13 +113,18 @@ export default function MyPageView({
     const unlikeAssetMutation = useMutation({
         mutationFn: (id: number) => assetsApi.unlike(id),
         onMutate: async (id) => {
+            // 전역 저장소 동기화
+            toggleLikedAssetStore(id);
+
             const queryKey = ['users', 'me', 'likes', 'assets'] as const;
             await queryClient.cancelQueries({ queryKey });
             const prev = queryClient.getQueriesData({ queryKey });
             removeFromLikedCache<AssetResponse>(queryKey, id);
             return { prev };
         },
-        onError: (err, _id, ctx) => {
+        onError: (err, id, ctx) => {
+            // 실패 시 원복
+            toggleLikedAssetStore(id);
             ctx?.prev.forEach(([k, d]) => queryClient.setQueryData(k as any, d));
             toast.error(getErrorMessage(err));
         },

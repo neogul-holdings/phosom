@@ -140,6 +140,10 @@ export default function ExploreView({
     router.push('/frames/' + (shareId || frameId));
   };
 
+  const handleNavigateToAsset = (assetId: number) => {
+    router.push(`/assets/${assetId}`);
+  };
+
   React.useEffect(() => {
     if (!isHydrated.current) {
       setActiveMainTab('frames');
@@ -454,18 +458,25 @@ export default function ExploreView({
               {assets.map(asset => {
                 const isSaved = savedAssetIds.includes(asset.id);
                 return (
-                  <div key={asset.id} className="relative group">
-                    <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all">
-                      <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm" referrerPolicy="no-referrer" />
+                  <div 
+                    key={asset.id} 
+                    className="relative group cursor-pointer"
+                    onClick={() => handleNavigateToAsset(asset.id)}
+                  >
+                    <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all hover:shadow-md hover:border-cotton-pink/30">
+                      <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm transition-transform group-hover:scale-105" referrerPolicy="no-referrer" />
                     </div>
                     <div className="mt-2 px-1">
                       <div className="flex justify-between items-start gap-1">
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate">{asset.title || '스티커'}</h4>
+                          <h4 className="text-[11px] font-bold text-raccoon-dark truncate group-hover:text-cotton-pink transition-colors">{asset.title || '스티커'}</h4>
                           <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
                         <button
-                          onClick={() => onToggleSaveAsset(asset.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleSaveAsset(asset.id);
+                          }}
                           className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
                         >
                           <Heart
