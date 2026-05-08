@@ -133,6 +133,12 @@ export {
 } from './frames/hooks/useInfiniteFrames';
 
 export {
+  useInfiniteFrameQuery,
+  type FrameQueryFetcher,
+  type InfiniteFrameQueryState,
+} from './frames/hooks/useInfiniteFrameQuery';
+
+export {
   useInfiniteMyFrames,
   type InfiniteMyFramesState,
 } from './frames/hooks/useInfiniteMyFrames';
