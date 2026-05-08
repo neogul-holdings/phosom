@@ -32,6 +32,7 @@ import {
   getPresignedUrl,
   updateProfile,
   useCurrentUser,
+  withdrawAccount,
 } from '@/online';
 import {
   NicknameField,
@@ -39,7 +40,7 @@ import {
 } from '@/components/profile';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA, TonePairs, type Tone } from '@/constants/theme';
-import { alertActionFailed } from '@/lib/dialogs';
+import { alertActionFailed, confirmWithdraw } from '@/lib/dialogs';
 
 const TAG = '[phosom:user]';
 
@@ -137,6 +138,28 @@ export default function ProfileEditScreen() {
     }
   }, [canSubmit, nickname, nicknameDirty, imageDirty, pickedImageUri, pickedImageExt]);
 
+  const handleWithdraw = useCallback(() => {
+    if (submitting) return;
+    confirmWithdraw({
+      onConfirm: async () => {
+        console.log(`${TAG} withdraw confirm`);
+        try {
+          await withdrawAccount();
+          // withdrawAccount handles the local cleanup; the session
+          // listener clears the SessionUser broadcast and any
+          // protected screen drops back to the signed-out state. We
+          // dismiss this stack and land on the home tab so the user
+          // sees the unauthenticated UI immediately.
+          router.dismissAll();
+          router.replace('/(tabs)');
+        } catch (e) {
+          console.warn(`${TAG} withdraw failed`, e);
+          alertActionFailed('회원 탈퇴 실패', e);
+        }
+      },
+    });
+  }, [submitting]);
+
   const avatarTone = useMemo(
     () => (user ? toneForId(user.id) : 'mono'),
     [user],
@@ -181,6 +204,13 @@ export default function ProfileEditScreen() {
             status={nicknameDirty ? status : { kind: 'idle' }}
           />
         </View>
+
+        <Pressable
+          onPress={handleWithdraw}
+          disabled={submitting}
+          style={styles.withdrawRow}>
+          <Text style={styles.withdrawText}>회원 탈퇴</Text>
+        </Pressable>
       </ScrollView>
 
       <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
@@ -250,5 +280,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#fff',
+  },
+  withdrawRow: {
+    alignSelf: 'center',
+    marginTop: Spacing.eight,
+  },
+  withdrawText: {
+    fontSize: 13,
+    color: ThemeA.muted,
+    textDecorationLine: 'underline',
   },
 });
