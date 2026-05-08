@@ -92,12 +92,19 @@ export function useFrameDetailMutations({
         setDeleting(true);
         try {
           if (serverFrame) {
-            await deleteFrame(serverFrame.id);
+            // Frame.id is the public shareId; the DELETE endpoint takes
+            // the numeric Long PK, exposed as Frame.serverId.
+            console.log(
+              `[phosom:frames] delete server serverId=${serverFrame.serverId} shareId=${serverFrame.id}`,
+            );
+            await deleteFrame(serverFrame.serverId);
           } else if (presetId) {
+            console.log(`[phosom:frames] delete local presetId=${presetId}`);
             await deletePreset(presetId);
           }
           router.back();
         } catch (e) {
+          console.warn('[phosom:frames] delete failed', e);
           alertActionFailed('삭제 실패', e);
         } finally {
           setDeleting(false);

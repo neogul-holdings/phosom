@@ -131,10 +131,16 @@ export default function MyPage() {
       name: frame.name,
       onDelete: async () => {
         // Optimistic drop — if the server rejects we refresh to restore.
+        // The list keeps id (= shareId) as its dedup key; the DELETE
+        // endpoint takes the numeric Long PK (frame.serverId).
         myFramesState.remove(frame.id);
+        console.log(
+          `[phosom:frames] mypage delete serverId=${frame.serverId} shareId=${frame.id}`,
+        );
         try {
-          await deleteFrame(frame.id);
+          await deleteFrame(frame.serverId);
         } catch (e) {
+          console.warn('[phosom:frames] mypage delete failed', e);
           alertActionFailed('삭제 실패', e);
           myFramesState.refresh();
         }

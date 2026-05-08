@@ -54,6 +54,9 @@ export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: A
       try {
         const res = await listMyFrames({ page: pageIndex, size: pageSize });
         if (myReq !== requestId.current) return;
+        console.log(
+          `[phosom:frames] my-frames loaded page=${pageIndex} count=${res.items.length} hasMore=${res.hasMore}`,
+        );
         setItems((prev) => {
           if (mode !== 'append') return res.items;
           const seen = new Set(prev.map((f) => f.id));
@@ -66,6 +69,7 @@ export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: A
         setError(null);
       } catch (e: any) {
         if (myReq !== requestId.current) return;
+        console.warn(`[phosom:frames] my-frames load failed page=${pageIndex}`, e);
         setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
         if (myReq === requestId.current) {
