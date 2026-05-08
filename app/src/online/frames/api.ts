@@ -244,17 +244,6 @@ export async function unlikeFrame(serverId: string): Promise<void> {
   );
 }
 
-/** @deprecated Removed from the main server's API. Kept as a rejecting
-   stub so call sites compile during the in-flight migration; real call
-   sites should switch to {@link likeFrame} / {@link unlikeFrame} and the
-   stub will be deleted once the last one moves over. */
-export type LikeResponse = { liked: boolean; likeCount: number };
-export function toggleLike(_serverId: string): Promise<LikeResponse> {
-  return Promise.reject(
-    new Error('toggleLike is gone — use likeFrame/unlikeFrame.'),
-  );
-}
-
 // ─── Update / delete ────────────────────────────────────────────
 
 export type UpdateFrameInput = {
