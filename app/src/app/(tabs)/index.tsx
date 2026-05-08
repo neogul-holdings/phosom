@@ -20,7 +20,7 @@ import {
   type Banner,
 } from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
-import { BannerHero } from '@/components/home/BannerHero';
+import { BannerCarousel } from '@/components/home/BannerCarousel';
 import { FeedCard } from '@/components/home/FeedCard';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
@@ -64,9 +64,9 @@ export default function HomeScreen() {
           .then((res) => {
             if (cancelled) return;
             setBanners(res);
-            const heroId = res[0]?.id;
             console.log(
-              `[phosom:banner] hero ${heroId !== undefined ? `id=${heroId}` : 'absent (count=0)'}`,
+              `[phosom:banner] mount carousel count=${res.length}` +
+                (res.length > 0 ? ` ids=${res.map((b) => b.id).join(',')}` : ''),
             );
           })
           .catch((err) => console.warn('[phosom:banner] fetch failed', err));
@@ -77,7 +77,6 @@ export default function HomeScreen() {
     }, [online]),
   );
 
-  const heroBanner = banners[0] ?? null;
 
   const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
     if (!frame.presetId) return;
@@ -129,7 +128,7 @@ export default function HomeScreen() {
 
           {!online && <OfflineBanner />}
 
-          {heroBanner && <BannerHero banner={heroBanner} />}
+          <BannerCarousel banners={banners} />
 
           <QuickActions />
 
