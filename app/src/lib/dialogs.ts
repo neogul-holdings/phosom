@@ -45,3 +45,21 @@ export function alertActionFailed(title: string, error: unknown): void {
   const msg = (error as { message?: string } | null)?.message ?? '잠시 후 다시 시도해 주세요.';
   void getDialogController().alert({ title, message: msg });
 }
+
+type ConfirmWithdrawArgs = {
+  onConfirm: () => void | Promise<void>;
+};
+
+export function confirmWithdraw({ onConfirm }: ConfirmWithdrawArgs): void {
+  void getDialogController()
+    .confirm({
+      title: '회원 탈퇴',
+      message:
+        '계정과 관련된 정보가 모두 삭제돼요. 탈퇴 후 30일간 같은 닉네임은 다시 사용할 수 없어요.',
+      confirmText: '탈퇴',
+      destructive: true,
+    })
+    .then((ok) => {
+      if (ok) void onConfirm();
+    });
+}

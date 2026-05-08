@@ -40,7 +40,12 @@ export function ProfileCard({ user, frameCount, bookmarkCount, photoCount }: Pro
   }
 
   return (
-    <View style={styles.profileCard}>
+    <Pressable
+      style={styles.profileCard}
+      onPress={() => {
+        console.log('[phosom:user] mypage → profile-edit');
+        router.push('/profile-edit');
+      }}>
       <View
         style={{
           width: 64,
@@ -64,7 +69,8 @@ export function ProfileCard({ user, frameCount, bookmarkCount, photoCount }: Pro
           <Stat n={photoCount} label="촬영" />
         </View>
       </View>
-    </View>
+      <Icon name="chevron-right" size={16} color={ThemeA.ink2} />
+    </Pressable>
   );
 }
 
