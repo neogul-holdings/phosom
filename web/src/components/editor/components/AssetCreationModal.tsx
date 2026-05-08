@@ -14,6 +14,8 @@ import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
 import { TERMS } from "@/lib/constants/terms";
 
+import { ASSET_CATEGORIES, MAX_CATEGORY_SELECT } from "@/lib/constants/categories";
+
 export type AssetVisibility = "public" | "private";
 
 interface AssetCreationModalProps {
@@ -24,8 +26,6 @@ interface AssetCreationModalProps {
   onStickerCreated: (url: string) => void;
   onAddStickerToCanvas: (url: string) => void;
 }
-
-const MOOD_TAGS = ["러블리", "시크", "봄", "네컷", "감성", "빈티지"];
 
 export default function AssetCreationModal({
   isOpen,
@@ -47,7 +47,7 @@ export default function AssetCreationModal({
 
   const [stickerName, setStickerName] = useState("");
   const [stickerDesc, setStickerDesc] = useState("");
-  const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -147,7 +147,7 @@ export default function AssetCreationModal({
     setProcessedImage(null);
     setStickerName("");
     setStickerDesc("");
-    setStickerKeywords([]);
+    setCategoryIds([]);
     setStickerVisibility(null);
     setRawFile(null);
     setApiResponse(null);
@@ -192,6 +192,7 @@ export default function AssetCreationModal({
         description: stickerDesc,
         imageUrl: fileUrl,
         isPublic: mappedStatus,
+        categoryIds: categoryIds,
       };
 
       const response = await assetsApi.create(assetRequest);
@@ -374,27 +375,36 @@ export default function AssetCreationModal({
                       />
                     </div>
                     <div className="space-y-4">
-                      <label className="text-sm font-bold text-gray-400 ml-1">무드 태그</label>
+                      <div className="flex items-center justify-between ml-1">
+                        <label className="text-sm font-bold text-gray-400">카테고리</label>
+                        {MAX_CATEGORY_SELECT > 1 && (
+                          <span className="text-[10px] text-gray-300">최대 {MAX_CATEGORY_SELECT}개</span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap gap-2">
-                        {MOOD_TAGS.map((tag) => (
+                        {ASSET_CATEGORIES.map((cat) => (
                           <Badge
-                            key={tag}
+                            key={cat.id}
                             className={cn(
                               "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
-                              stickerKeywords.includes(tag) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
+                              categoryIds.includes(cat.id) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
                             )}
                             onClick={() => {
-                              if (stickerKeywords.includes(tag)) {
-                                setStickerKeywords(stickerKeywords.filter((k) => k !== tag));
+                              if (categoryIds.includes(cat.id)) {
+                                setCategoryIds(categoryIds.filter((id) => id !== cat.id));
                               } else {
-                                if (stickerKeywords.length >= 2) {
-                                  toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                                if (categoryIds.length >= MAX_CATEGORY_SELECT) {
+                                  if (MAX_CATEGORY_SELECT === 1) {
+                                    setCategoryIds([cat.id]);
+                                  } else {
+                                    toast.error(`카테고리는 최대 ${MAX_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
+                                  }
                                   return;
                                 }
-                                setStickerKeywords([...stickerKeywords, tag]);
+                                setCategoryIds([...categoryIds, cat.id]);
                               }
                             }}
-                          >#{tag}</Badge>
+                          >{cat.name}</Badge>
                         ))}
                       </div>
                     </div>
@@ -431,6 +441,7 @@ export default function AssetCreationModal({
                   </div>
                 )}
               </div>
+
             )}
 
             {bgRemovalState === "success" && processedImage && (

@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
+import { FRAME_CATEGORIES, MAX_CATEGORY_SELECT } from "@/lib/constants/categories";
+
 interface FrameRegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -14,14 +16,12 @@ interface FrameRegistrationModalProps {
   setFrameName: (val: string) => void;
   frameDesc: string;
   setFrameDesc: (val: string) => void;
-  keywords: string[];
-  setKeywords: (val: string[]) => void;
+  categoryIds: number[];
+  setCategoryIds: (val: number[]) => void;
   visibility: string;
   setVisibility: (val: string) => void;
   isRegistering?: boolean;
 }
-
-const MOOD_TAGS = ["러블리", "시크", "봄", "네컷", "감성", "빈티지"];
 
 export default function FrameRegistrationModal({
   isOpen,
@@ -31,8 +31,8 @@ export default function FrameRegistrationModal({
   setFrameName,
   frameDesc,
   setFrameDesc,
-  keywords,
-  setKeywords,
+  categoryIds,
+  setCategoryIds,
   visibility,
   setVisibility,
   isRegistering = false,
@@ -86,32 +86,41 @@ export default function FrameRegistrationModal({
             </div>
 
             <div className="space-y-4">
-              <label className="text-sm font-bold text-gray-400 ml-1">
-                무드 태그
-              </label>
+              <div className="flex items-center justify-between ml-1">
+                <label className="text-sm font-bold text-gray-400">
+                  카테고리
+                </label>
+                {MAX_CATEGORY_SELECT > 1 && (
+                  <span className="text-[10px] text-gray-300">최대 {MAX_CATEGORY_SELECT}개</span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2">
-                {MOOD_TAGS.map((tag) => (
+                {FRAME_CATEGORIES.map((cat) => (
                   <Badge
-                    key={tag}
+                    key={cat.id}
                     className={cn(
                       "px-4 py-2 rounded-full border-none cursor-pointer transition-all shadow-sm",
-                      keywords.includes(tag)
+                      categoryIds.includes(cat.id)
                         ? "bg-cotton-pink text-white"
                         : "bg-white text-gray-400 hover:bg-gray-50",
                     )}
                     onClick={() => {
-                      if (keywords.includes(tag)) {
-                        setKeywords(keywords.filter((k) => k !== tag));
+                      if (categoryIds.includes(cat.id)) {
+                        setCategoryIds(categoryIds.filter((id) => id !== cat.id));
                       } else {
-                        if (keywords.length >= 2) {
-                          toast.error("태그는 최대 2개까지 선택할 수 있어요.");
+                        if (categoryIds.length >= MAX_CATEGORY_SELECT) {
+                          if (MAX_CATEGORY_SELECT === 1) {
+                            setCategoryIds([cat.id]);
+                          } else {
+                            toast.error(`카테고리는 최대 ${MAX_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
+                          }
                           return;
                         }
-                        setKeywords([...keywords, tag]);
+                        setCategoryIds([...categoryIds, cat.id]);
                       }
                     }}
                   >
-                    #{tag}
+                    {cat.name}
                   </Badge>
                 ))}
               </div>
@@ -143,6 +152,7 @@ export default function FrameRegistrationModal({
               </div>
             </div>
           </div>
+
 
           <div className="p-6 pb-8 safe-area-bottom bg-white border-t border-gray-100 flex-shrink-0 z-30">
             <button

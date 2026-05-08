@@ -103,6 +103,7 @@ export default function EditorView({
     frameName, setFrameName,
     frameDesc, setFrameDesc,
     visibility, setVisibility,
+    categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
     showTypeSelector, setShowTypeSelector
   } = useFrameMetadata(initialAction);
@@ -258,7 +259,7 @@ export default function EditorView({
         imageUrl: fileUrl,
         recipeJson: recipeJson,
         isPublic: mappedStatus,
-        categoryIds: [],
+        categoryIds: categoryIds,
         price: 0
       });
 
@@ -579,7 +580,7 @@ export default function EditorView({
         </nav>
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal}
