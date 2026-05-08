@@ -52,6 +52,11 @@ export default function RootLayout() {
             <Stack.Screen name="frame-register" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen name="frame-detail" options={{ animation: 'slide_from_right' }} />
             <Stack.Screen name="login" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
+            {/* New-user signup completion. Reached only via
+                router.replace from LoginScreen when isNewUser=true,
+                so back gesture lands on the previous tab rather than
+                bouncing into the login modal again. */}
+            <Stack.Screen name="nickname-setup" options={{ animation: 'slide_from_bottom' }} />
           </Stack>
           {/*
             KCC pre-permission notice. Renders on top of every route until

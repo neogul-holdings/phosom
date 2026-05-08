@@ -47,8 +47,15 @@ export default function LoginScreen() {
     try {
       const token = await kakaoLogin();
       console.log(`${TAG} kakao SDK login ok, exchanging with server`);
-      await loginWithProvider('KAKAO', { accessToken: token.accessToken });
-      router.replace('/(tabs)');
+      const { isNewUser } = await loginWithProvider('KAKAO', {
+        accessToken: token.accessToken,
+      });
+      if (isNewUser) {
+        console.log(`${TAG} new user → nickname-setup`);
+        router.replace('/nickname-setup');
+      } else {
+        router.replace('/(tabs)');
+      }
     } catch (e: any) {
       // 카카오 SDK는 사용자 취소 시 code=ClientErrorCancelled 또는
       // message에 "user cancelled" 류를 반환. 정확한 코드는 플랫폼별로
