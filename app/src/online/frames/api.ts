@@ -216,6 +216,42 @@ export async function listMyFrames(
   return adaptListing(res);
 }
 
+/** Keyword search. Backend rejects an empty/blank keyword with 400, so
+   the call site should withhold the request until the user has typed
+   something — we don't proactively throw. Optional `tag` further
+   constrains by category name. */
+export async function searchFrames(
+  params: { keyword: string; tag?: string; page?: number; size?: number },
+): Promise<FramePage> {
+  const qs = new URLSearchParams();
+  qs.set('keyword', params.keyword);
+  if (params.tag) qs.set('tag', params.tag);
+  if (params.page !== undefined) qs.set('page', String(params.page));
+  if (params.size !== undefined) qs.set('size', String(params.size));
+  console.log(
+    `${TAG} searchFrames keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}`,
+  );
+  const res = await request<ServerSlice<ServerFrameSummary>>(
+    `/api/v1/frames/search?${qs.toString()}`,
+  );
+  return adaptListing(res);
+}
+
+/** Tag-name based listing. Server expects an exact category name. */
+export async function listFramesByTag(
+  params: { name: string; page?: number; size?: number },
+): Promise<FramePage> {
+  const qs = new URLSearchParams();
+  qs.set('name', params.name);
+  if (params.page !== undefined) qs.set('page', String(params.page));
+  if (params.size !== undefined) qs.set('size', String(params.size));
+  console.log(`${TAG} listFramesByTag name="${params.name}" page=${params.page ?? 0}`);
+  const res = await request<ServerSlice<ServerFrameSummary>>(
+    `/api/v1/frames/tags?${qs.toString()}`,
+  );
+  return adaptListing(res);
+}
+
 /** Detail fetch by shareId UUID (= Frame.id). */
 export async function getFrame(id: string): Promise<Frame> {
   console.log(`${TAG} getFrame shareId=${id}`);
