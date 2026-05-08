@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -126,6 +126,20 @@ export default function MyPage() {
     }
   }, [importing, reloadLocalFrames, dialog, toast]);
 
+  // useInfiniteMyFrames hands back a fresh `refresh` callback on every
+  // render, which would otherwise re-fire the focus effect every time
+  // the photos/frames state churns and double-trigger /users/me/photos.
+  // Stash it through a ref so the effect's dep list only reacts to
+  // session/online flips.
+  const refreshFramesRef = useRef(myFramesState.refresh);
+  useEffect(() => {
+    refreshFramesRef.current = myFramesState.refresh;
+  });
+  // Same pattern for the photo sync — guards against the focus effect
+  // re-running mid-flight (rapid tab switches) by only kicking off a
+  // new sync when none is currently in progress.
+  const syncingRef = useRef(false);
+
   useFocusEffect(
     useCallback(() => {
       reloadLocalFrames();
@@ -133,16 +147,25 @@ export default function MyPage() {
       // backed up on another device land in the table before we read
       // it for display. The sync is best-effort — a network failure
       // resolves to a no-op so the gallery still loads.
-      void syncRemotePhotos()
-        .catch((err) => console.warn('[phosom:photos] sync failed', err))
-        .finally(() => {
-          listCapturedPhotos().then(setPhotos);
-        });
+      const runSync = !syncingRef.current;
+      if (runSync) {
+        syncingRef.current = true;
+        void syncRemotePhotos()
+          .catch((err) => console.warn('[phosom:photos] sync failed', err))
+          .finally(() => {
+            syncingRef.current = false;
+            listCapturedPhotos().then(setPhotos);
+          });
+      } else {
+        // A sync is already in flight; just refresh from the local DB
+        // so the UI catches any rows that landed during this focus.
+        listCapturedPhotos().then(setPhotos);
+      }
       listBookmarkedFrames().then(setBookmarks);
       // The server-frame list is owned by useInfiniteMyFrames; refresh it
       // here so deletions / new uploads from elsewhere surface on focus.
-      if (user && online) myFramesState.refresh();
-    }, [reloadLocalFrames, user, online, myFramesState.refresh]),
+      if (user && online) refreshFramesRef.current();
+    }, [reloadLocalFrames, user, online]),
   );
 
   const openFrameDetail = (presetId: string) =>
