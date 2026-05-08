@@ -64,8 +64,13 @@ public class FrameService {
         return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
-    public Slice<FrameResponse> searchFrames(String keyword, Long userId, Pageable pageable) {
-        Slice<Frame> frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<FrameResponse> searchFrames(String keyword, String tag, Long userId, Pageable pageable) {
+        Slice<Frame> frames;
+        if (tag != null && !tag.equals("전체")) {
+            frames = frameRepository.searchByKeywordAndTag(keyword, tag, PublicStatus.PUBLIC, pageable);
+        } else {
+            frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+        }
 
         if (userId == null) {
             return frames.map(frame -> FrameResponse.from(frame, false));

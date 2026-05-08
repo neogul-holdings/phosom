@@ -212,8 +212,25 @@ export default function CameraView({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const targetW = 1280;
-      const targetH = 720;
+      // [핵심 수정] 하드코딩된 1280x720 대신 활성 슬롯의 비율을 사용
+      const currentSlotIndex = Math.min(shots.length, (selectedFrameType?.slots || 1) - 1);
+      const slot = selectedFrameType?.slotData?.[currentSlotIndex];
+      
+      let targetW = 1280;
+      let targetH = 720;
+
+      if (slot) {
+        const slotRatio = slot.width / slot.height;
+        // 해상도 기준: 긴 축을 1080px 정도로 설정하여 품질 유지
+        if (slotRatio > 1) { // 가로형 슬롯
+          targetW = 1080;
+          targetH = Math.round(1080 / slotRatio);
+        } else { // 세로형 슬롯
+          targetH = 1080;
+          targetW = Math.round(1080 * slotRatio);
+        }
+      }
+
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -262,13 +279,25 @@ export default function CameraView({
           ctx.drawImage(offscreen, 0, 0, targetW, targetH);
         }
       } else {
-        // 누끼 모드가 아니거나 모델 로딩 중일 때
+        // 누끼 모드가 아니거나 모델 로딩 중일 때 (비율 맞춰서 Center-Crop 그리기)
+        const videoW = video.videoWidth || targetW;
+        const videoH = video.videoHeight || targetH;
+        const videoRatio = videoW / videoH;
+        const canvasRatio = targetW / targetH;
+        let vsw, vsh, vsx, vsy;
+
+        if (videoRatio > canvasRatio) {
+          vsh = videoH; vsw = vsh * canvasRatio; vsx = (videoW - vsw) / 2; vsy = 0;
+        } else {
+          vsw = videoW; vsh = vsw / canvasRatio; vsx = 0; vsy = (videoH - vsh) / 2;
+        }
+
         ctx.save();
-        ctx.drawImage(video, 0, 0, targetW, targetH);
+        ctx.drawImage(video, vsx, vsy, vsw, vsh, 0, 0, targetW, targetH);
         ctx.restore();
       }
     },
-    [isNukkiMode]
+    [isNukkiMode, selectedFrameType, shots.length]
   );
 
   const { isModelLoading, segmentationReady } = useSegmentation({
