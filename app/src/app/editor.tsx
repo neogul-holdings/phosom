@@ -12,6 +12,7 @@ import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoa
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
 import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
+import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
 import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
@@ -534,6 +535,13 @@ function EditorBody({
         visible={stickerBrowserOpen}
         onClose={() => setStickerBrowserOpen(false)}
         onPicked={addSticker}
+      />
+      <StickerPublishSheet
+        visible={!!stickerCreator.publishCandidate}
+        previewUri={stickerCreator.publishCandidate?.fileUri ?? null}
+        publishing={stickerCreator.publishing}
+        onCancel={stickerCreator.onCancelPublish}
+        onPublish={stickerCreator.onConfirmPublish}
       />
     </View>
   );
