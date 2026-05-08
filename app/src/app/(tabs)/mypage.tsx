@@ -17,7 +17,9 @@ import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { presetThumbnailCachePath } from '@/lib/paths';
 import { deletePreset } from '@/lib/preset';
 import {
+  backupPhoto,
   deleteFrame,
+  deletePhoto as deleteServerPhoto,
   OfflineBanner,
   signOut,
   useCurrentUser,
@@ -35,12 +37,23 @@ import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
-import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
+import {
+  CapturedPhotoRecord,
+  deleteCapturedPhoto,
+  listCapturedPhotos,
+  markBackedUp,
+} from '@/lib/capturedPhotos';
+import { capturedPhotoUri } from '@/lib/paths';
 import { syncRemotePhotos } from '@/lib/photoSync';
 import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
+
+function guessPhotoExt(filename: string): string {
+  const dot = filename.lastIndexOf('.');
+  return dot >= 0 ? filename.slice(dot + 1).toLowerCase() : 'png';
+}
 
 function thumbnailUriFor(presetId: string): string | undefined {
   const path = presetThumbnailCachePath(presetId);
@@ -264,9 +277,48 @@ export default function MyPage() {
         photo={previewPhoto}
         onClose={() => setPreviewPhoto(null)}
         onDelete={async (p) => {
+          // Sync the server side first when the row is linked. We
+          // best-effort it: a failure (404 from a previously-deleted
+          // remote, network down, …) shouldn't strand the user with
+          // a tombstone they can't get rid of locally — surface a
+          // toast and proceed with the local delete.
+          if (p.serverId) {
+            try {
+              await deleteServerPhoto(p.serverId);
+            } catch (e) {
+              console.warn('[phosom:photos] server delete failed', e);
+              toast.show({
+                kind: 'info',
+                message: '클라우드에서 못 지웠지만 기기에서는 삭제했어요.',
+              });
+            }
+          }
           await deleteCapturedPhoto(p.id);
           setPreviewPhoto(null);
           setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+        }}
+        onBackup={async (p) => {
+          if (!p.serverFrameId) return;
+          try {
+            const ext = guessPhotoExt(p.filename);
+            const photo = await backupPhoto({
+              fileUri: capturedPhotoUri(p.filename),
+              ext,
+              frameId: p.serverFrameId,
+              frameTitle: p.presetName ?? '',
+            });
+            await markBackedUp(p.id, {
+              serverId: photo.id,
+              imageUrl: photo.imageUrl,
+            });
+            const next = { ...p, serverId: photo.id, imageUrl: photo.imageUrl };
+            setPhotos((prev) => prev.map((x) => (x.id === p.id ? next : x)));
+            setPreviewPhoto(next);
+            toast.show({ kind: 'success', message: '클라우드에 백업했어요.' });
+          } catch (e) {
+            console.warn('[phosom:photos] manual backup failed', e);
+            alertActionFailed('백업 실패', e);
+          }
         }}
       />
     </>
