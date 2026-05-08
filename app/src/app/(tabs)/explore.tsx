@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,25 +15,59 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FrameSummary } from '@/api/mockApi';
 import {
   listFrames,
+  listFramesByTag,
   probeOnline,
+  searchFrames,
   toFrameSummary,
-  useInfiniteFrames,
+  useInfiniteFrameQuery,
   useOnlineStatus,
+  type FrameQueryFetcher,
 } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
+import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
+import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
-// NOTE: A fake search bar and an 8-chip category strip used to live in
-// the header here. The search row was a static View with no handler,
-// and 6 of the 8 chips were imposters — only '인기' actually changed
-// the query (popular vs newest sort), the rest fell through to the
-// same default feed because the server has no category/tag filtering
-// yet. Both were removed to stop misleading users. Restore once the
-// search endpoint and tag schema land server-side; at that point
-// re-introduce a real <TextInput> linked to a /search route and a
-// chip strip whose categories are server-driven.
+// Debounce window for keyword input → server hit. Long enough that
+// "burger" doesn't fire 6 requests; short enough to feel responsive.
+const SEARCH_DEBOUNCE_MS = 350;
+
+type ExploreMode =
+  | { kind: 'default' }
+  | { kind: 'tag'; name: string }
+  | { kind: 'search'; keyword: string; tag: string | null };
+
+function deriveMode(keyword: string, tag: string | null): ExploreMode {
+  const k = keyword.trim();
+  if (k) return { kind: 'search', keyword: k, tag };
+  if (tag) return { kind: 'tag', name: tag };
+  return { kind: 'default' };
+}
+
+function modeKey(mode: ExploreMode): string {
+  switch (mode.kind) {
+    case 'search':
+      return mode.tag ? `search:${mode.keyword}:${mode.tag}` : `search:${mode.keyword}`;
+    case 'tag':
+      return `tag:${mode.name}`;
+    case 'default':
+      return 'default-popular';
+  }
+}
+
+function buildFetcher(mode: ExploreMode): FrameQueryFetcher {
+  switch (mode.kind) {
+    case 'search':
+      return ({ page, size }) =>
+        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size });
+    case 'tag':
+      return ({ page, size }) => listFramesByTag({ name: mode.name, page, size });
+    case 'default':
+      return ({ page, size }) => listFrames({ page, size, sort: 'popular' });
+  }
+}
 
 function openFrame(frame: { presetId?: string }) {
   if (!frame.presetId) return;
@@ -45,9 +79,31 @@ export default function ExploreScreen() {
   const [picks, setPicks] = useState<FrameSummary[]>([]);
   const online = useOnlineStatus();
 
-  const grid = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
+  // Raw keyword from the input vs the debounced value that drives the
+  // network — keeps the text field responsive while throttling fetches.
+  const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
 
-  // Editor picks are a small curated set — fetched once per focus, not paginated.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedKeyword(keyword), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [keyword]);
+
+  const mode = useMemo(() => deriveMode(debouncedKeyword, tag), [debouncedKeyword, tag]);
+  const queryKey = useMemo(() => modeKey(mode), [mode]);
+  const fetcher = useMemo(() => buildFetcher(mode), [mode]);
+
+  const grid = useInfiniteFrameQuery({
+    queryKey,
+    fetcher,
+    pageSize: 20,
+    enabled: online,
+  });
+
+  // Editor picks are a small curated set for the default mode only.
+  // In search/tag modes we hide them since they'd compete with the
+  // (possibly differently-sorted) result grid for attention.
   useFocusEffect(
     useCallback(() => {
       if (!online) {
@@ -88,18 +144,12 @@ export default function ExploreScreen() {
     return [left, right];
   }, [grid.items]);
 
-  // Explore is fundamentally about discovering other people's frames —
-  // there's nothing meaningful to surface offline. Replace the screen
-  // body with a clear placeholder so users aren't stuck staring at an
-  // empty grid wondering why nothing loads.
+  const isFiltered = mode.kind !== 'default';
+
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
   }
 
-  // FlatList drives onEndReached / RefreshControl with a single-item
-  // dataset — the actual content lives in renderItem. Using a list is
-  // overkill for one synthetic row but it gives us free pull-to-refresh
-  // wiring and matches the home screen pattern.
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
@@ -115,39 +165,68 @@ export default function ExploreScreen() {
       refreshControl={
         <RefreshControl refreshing={grid.refreshing} onRefresh={grid.refresh} />
       }
+      keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <>
           <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.four }}>
             <Text style={styles.title}>탐색</Text>
           </View>
 
-          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-              <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
-              <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
-              {picks.map((p, i) => (
-                <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
-              ))}
-            </ScrollView>
+          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
+            <ExploreSearchBar value={keyword} onChange={setKeyword} />
           </View>
+
+          <View style={{ paddingBottom: Spacing.four }}>
+            <ExploreCategoryChips selected={tag} onSelect={setTag} />
+          </View>
+
+          {!isFiltered && (
+            <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
+                <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
+                {picks.map((p, i) => (
+                  <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
+                ))}
+              </ScrollView>
+            </View>
+          )}
         </>
       }
-      renderItem={() => (
-        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          {columns.map((col, ci) => (
-            <View key={ci} style={{ flex: 1, gap: 10 }}>
-              {col.map((f) => (
-                <ExploreGridCard key={f.id} frame={f} onPress={() => openFrame(f)} />
-              ))}
+      renderItem={() => {
+        if (grid.initialLoading) {
+          return (
+            <View style={{ paddingTop: 40, alignItems: 'center' }}>
+              <ActivityIndicator color={ThemeA.muted} />
             </View>
-          ))}
-        </View>
-      )}
+          );
+        }
+        if (grid.items.length === 0) {
+          return (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>
+                {isFiltered ? '검색 결과가 없어요' : '아직 표시할 프레임이 없어요'}
+              </Text>
+            </View>
+          );
+        }
+        return (
+          <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
+            {columns.map((col, ci) => (
+              <View key={ci} style={{ flex: 1, gap: 10 }}>
+                {col.map((f) => (
+                  <ExploreGridCard key={f.id} frame={f} onPress={() => openFrame(f)} />
+                ))}
+              </View>
+            ))}
+          </View>
+        );
+      }}
       ListFooterComponent={
         grid.loadingMore ? (
           <View style={{ paddingVertical: Spacing.five }}>
@@ -216,4 +295,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   sectionCaption: { fontSize: 13, color: ThemeA.ink2 },
+  empty: {
+    paddingTop: 40,
+    paddingHorizontal: Spacing.five,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 13, color: ThemeA.muted },
 });
