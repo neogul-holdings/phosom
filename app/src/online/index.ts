@@ -73,6 +73,17 @@ export { downloadAndIngestAsset, type IngestedAsset } from './assets/download';
 export { publishSticker, type PublishStickerInput } from './assets/upload';
 
 export {
+  deletePhoto,
+  listMyPhotos,
+  savePhoto,
+  type Photo,
+  type PhotoPage,
+  type SavePhotoInput,
+} from './photos/api';
+
+export { backupPhoto, type BackupPhotoInput } from './photos/upload';
+
+export {
   checkNickname,
   updateProfile,
   withdrawAccount,
