@@ -25,6 +25,10 @@ import { request } from '../http/client';
 import { isNetworkError, OnlineStatus } from '../status/OnlineStatus';
 import { clearTokens, getAccessToken, onTokensCleared, saveAccessToken } from './tokens';
 
+// Tag for adb logcat / Metro filtering — same prefix as tokens.ts so
+// the auth flow is greppable end-to-end.
+const TAG = '[phosom:auth]';
+
 export type SessionUser = {
   id: string;
   email: string;
@@ -92,17 +96,25 @@ export async function loginWithProvider(
   provider: LoginProvider,
   credential: LoginCredential,
 ): Promise<LoginResult> {
-  const res = await request<LoginResponseDto>('/api/v1/auth/login', {
-    method: 'POST',
-    body: { provider, ...credential },
-    // The login endpoint must not attach a stale token — it would 401
-    // before the new credential gets a chance.
-    auth: false,
-  });
-  await saveAccessToken(res.accessToken);
-  const user = adaptUser(res.user);
-  broadcast(user);
-  return { user, isNewUser: res.isNewUser };
+  const via = 'code' in credential && credential.code ? 'code' : 'accessToken';
+  console.log(`${TAG} login start provider=${provider} via=${via}`);
+  try {
+    const res = await request<LoginResponseDto>('/api/v1/auth/login', {
+      method: 'POST',
+      body: { provider, ...credential },
+      // The login endpoint must not attach a stale token — it would 401
+      // before the new credential gets a chance.
+      auth: false,
+    });
+    await saveAccessToken(res.accessToken);
+    const user = adaptUser(res.user);
+    broadcast(user);
+    console.log(`${TAG} login ok userId=${user.id} isNewUser=${res.isNewUser}`);
+    return { user, isNewUser: res.isNewUser };
+  } catch (e) {
+    console.warn(`${TAG} login failed provider=${provider}`, e);
+    throw e;
+  }
 }
 
 /**
@@ -119,6 +131,7 @@ export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
 }
 
 export async function signOut(): Promise<void> {
+  console.log(`${TAG} signOut`);
   await clearTokens();
   broadcast(null);
 }
@@ -145,6 +158,8 @@ export async function fetchCurrentUser(): Promise<SessionUser | null> {
     return user;
   } catch (e) {
     if (isNetworkError(e)) return currentUser;
+    // Server actively rejected the token (401/403/etc) — drop session.
+    console.warn(`${TAG} /me rejected, clearing session`, e);
     broadcast(null);
     return null;
   }

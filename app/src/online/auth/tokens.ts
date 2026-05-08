@@ -18,6 +18,10 @@ import * as SecureStore from 'expo-secure-store';
 
 const ACCESS_KEY = 'phosom.access_token';
 
+// Tag for adb logcat / Metro filtering. All auth-related lifecycle
+// events log with this prefix so the flow is greppable end-to-end.
+const TAG = '[phosom:auth]';
+
 let accessInMemory: string | null | undefined = undefined; // undefined = not yet read
 let refreshInFlight: Promise<string | null> | null = null;
 
@@ -39,6 +43,7 @@ export async function saveAccessToken(accessToken: string): Promise<void> {
 }
 
 export async function clearTokens(): Promise<void> {
+  console.log(`${TAG} tokens cleared`);
   accessInMemory = null;
   await SecureStore.deleteItemAsync(ACCESS_KEY);
   // The refresh cookie is cleared by the server (logout) or naturally on
@@ -69,6 +74,7 @@ export async function getAccessToken(): Promise<string | null> {
 export function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
+    console.log(`${TAG} reissue start`);
     try {
       const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
       // Body is empty — the server reads the refresh token from the
@@ -82,17 +88,23 @@ export function refreshAccessToken(): Promise<string | null> {
       if (!res.ok) {
         // Refresh cookie is bad/expired — drop the access token so the
         // next request forces a fresh login.
+        console.warn(`${TAG} reissue failed http=${res.status}`);
         await clearTokens();
         return null;
       }
       const body = (await res.json()) as { success: boolean; data?: { accessToken: string } };
       const accessToken = body?.data?.accessToken;
       if (!body?.success || !accessToken) {
+        console.warn(`${TAG} reissue body invalid success=${body?.success}`);
         await clearTokens();
         return null;
       }
       await saveAccessToken(accessToken);
+      console.log(`${TAG} reissue ok`);
       return accessToken;
+    } catch (e) {
+      console.warn(`${TAG} reissue threw`, e);
+      throw e;
     } finally {
       refreshInFlight = null;
     }

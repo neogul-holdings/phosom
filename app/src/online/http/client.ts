@@ -102,6 +102,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   // retrying without a token would mask the fact that we've silently
   // been signed out — refresh is the right recovery for both cases.
   if (res.status === 401 && attachAuth && token) {
+    console.log(`[phosom:auth] 401 on ${path} → reissue retry`);
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       try {
