@@ -103,6 +103,51 @@ export async function ingestAsset(sourceUri: FileUri): Promise<IngestResult> {
 }
 
 /**
+ * Hash a buffer, store it under documentDirectory/assets/<hash>.<ext>
+ * if absent, and return an AssetSource. Same content-addressed semantics
+ * as {@link ingestAsset} but takes raw bytes instead of a file URI —
+ * used by the server-frame download flow, which arrives at the bytes
+ * via fetch() rather than a local file. Subsequent calls with identical
+ * bytes are no-ops on disk.
+ */
+export async function ingestBytes(
+  bytes: Uint8Array,
+  ext: string,
+): Promise<IngestResult> {
+  ensureDir();
+  const hash = await sha256Hex(bytes);
+  const lowerExt = ext.toLowerCase();
+  const dest = asFileUri(`${ASSETS_DIR}${hash}.${lowerExt}`);
+
+  const db = await getDb();
+  const existing = await db.getFirstAsync<{ hash: string }>(
+    'SELECT hash FROM assets WHERE hash = ? LIMIT 1',
+    hash,
+  );
+  if (!existing) {
+    const destFile = new File(dest);
+    if (destFile.exists) destFile.delete();
+    destFile.create();
+    destFile.write(bytes);
+    // See ingestAsset() for why this is INSERT OR IGNORE rather than
+    // REPLACE — REPLACE would cascade-delete asset_refs pins.
+    await db.runAsync(
+      'INSERT OR IGNORE INTO assets (hash, ext, byte_length, created_at) VALUES (?, ?, ?, ?)',
+      hash,
+      lowerExt,
+      bytes.length,
+      Date.now(),
+    );
+  }
+  return {
+    source: makeContentAddressedSource(hash, lowerExt),
+    hash,
+    ext: lowerExt,
+    byteLength: bytes.length,
+  };
+}
+
+/**
  * Insert a verified hash/bytes pair directly, bypassing the SHA-256
  * recomputation in `ingestAsset`. Used by importPreset when copying
  * archive entries that already carry a hash-keyed filename — the
