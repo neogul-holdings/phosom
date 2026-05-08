@@ -89,6 +89,9 @@ export default function FrameRegister() {
       // 마이페이지 → 내 프레임 instead of the editor we just left.
       // dismissAll() pops create-layout/editor/frame-register, then we
       // switch the tab to mypage(frames) and push the detail on top.
+      console.log(
+        `[phosom:frames] register saved presetId=${preset.meta.id} visibility=${visibility}`,
+      );
       router.dismissAll();
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
       router.push({
