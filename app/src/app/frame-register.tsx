@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/dialog/DialogProvider';
+import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
@@ -23,6 +24,7 @@ import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
+import type { FrameVisibility } from '@/online';
 
 export default function FrameRegister() {
   const insets = useSafeAreaInsets();
@@ -33,6 +35,7 @@ export default function FrameRegister() {
   const [thumbnailUri, setThumbnailUri] = useState(session?.thumbnailUri ?? '');
   const defaultThumb = session?.thumbnailUri ?? '';
   const [busy, setBusy] = useState(false);
+  const [visibility, setVisibility] = useState<FrameVisibility>('PUBLIC');
 
   const pickThumbnail = async () => {
     const uri = await pickThumbnailFromGallery();
@@ -90,7 +93,14 @@ export default function FrameRegister() {
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
       router.push({
         pathname: '/frame-detail',
-        params: { presetId: preset.meta.id, promptUpload: '1' },
+        params: {
+          presetId: preset.meta.id,
+          promptUpload: '1',
+          // Pass the chosen visibility to the upload prompt that
+          // fires on the next screen so the user's selection here
+          // makes it into the POST /frames body.
+          visibility,
+        },
       });
     } catch (e) {
       console.warn('register failed', e);
@@ -166,6 +176,11 @@ export default function FrameRegister() {
               style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
               multiline
             />
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Text style={styles.label}>공개 범위</Text>
+            <VisibilitySelector value={visibility} onChange={setVisibility} disabled={busy} />
           </View>
 
           <Pressable
