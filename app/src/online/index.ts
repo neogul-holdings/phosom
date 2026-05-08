@@ -46,6 +46,17 @@ export {
   type PresignedUrlPair,
 } from './files';
 
+export { listBanners, type Banner } from './banners';
+
+export {
+  checkNickname,
+  updateProfile,
+  withdrawAccount,
+  type NicknameAvailability,
+  type NicknameUnavailableReason,
+  type UpdateProfileInput,
+} from './users';
+
 export {
   createFrame,
   deleteFrame,

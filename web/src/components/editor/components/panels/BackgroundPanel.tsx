@@ -18,23 +18,18 @@ export default function BackgroundPanel({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-black text-gray-500">배경 색상</span>
-            <div 
-              className="w-3 h-3 rounded-full border border-gray-200 shadow-sm" 
+            <div
+              className="w-3 h-3 rounded-full border border-gray-200 shadow-sm"
               style={{ backgroundColor: frameColor }}
             />
           </div>
           {/* 커스텀 컬러 피커 */}
           <label className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors">
             <Palette size={12} className="text-gray-600" />
-            <input 
-              type="color" 
-              className="sr-only" 
-              value={frameColor}
-              onChange={(e) => setFrameColor(e.target.value)}
-            />
+            <input type="color" className="sr-only" value={frameColor} onChange={(e) => setFrameColor(e.target.value)} />
           </label>
         </div>
-        
+
         {/* 컬러 팔레트 그리드 */}
         <div className="flex flex-wrap gap-2">
           {FRAME_COLORS.map((item) => (
@@ -43,8 +38,8 @@ export default function BackgroundPanel({
               onClick={() => setFrameColor(item.color)}
               className={cn(
                 "w-6 h-6 rounded-full border transition-all active:scale-90",
-                frameColor === item.color 
-                  ? "border-gray-900 scale-110 shadow-md" 
+                frameColor === item.color
+                  ? "border-gray-900 scale-110 shadow-md"
                   : "border-transparent shadow-sm"
               )}
               style={{ backgroundColor: item.color }}
@@ -54,9 +49,9 @@ export default function BackgroundPanel({
         </div>
       </div>
 
-      <div className="px-1">
-        <p className="text-[10px] leading-relaxed text-gray-400 font-medium">
-          * 배경 이미지는 스티커 메뉴의 이미지 업로드를 통해 추가한 뒤, 레이어 순서를 맨 뒤로 보내어 설정할 수 있습니다.
+      <div className="px-1 py-2 bg-amber-50/50 rounded-xl border border-amber-100/50">
+        <p className="text-[10px] leading-relaxed text-amber-700 font-medium">
+          <span className="font-bold">💡</span> 배경 이미지는 <span className="font-bold underline">스티커</span> 메뉴에서 이미지를 업로드한 뒤, 레이어 순서를 맨 뒤로 보내 설정할 수 있습니다.
         </p>
       </div>
     </div>

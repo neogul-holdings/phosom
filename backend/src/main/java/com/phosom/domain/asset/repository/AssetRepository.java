@@ -45,4 +45,19 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
     Slice<Asset> searchByKeyword(@Param("keyword") String keyword,
                                 @Param("status") PublicStatus status,
                                 Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+        SELECT a FROM Asset a
+        JOIN a.creator u
+        JOIN AssetCategory ac ON ac.asset = a
+        WHERE (LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND ac.category.name = :tag
+          AND a.isPublic = :status
+        """)
+    Slice<Asset> searchByKeywordAndTag(@Param("keyword") String keyword,
+                                      @Param("tag") String tag,
+                                      @Param("status") PublicStatus status,
+                                      Pageable pageable);
 }

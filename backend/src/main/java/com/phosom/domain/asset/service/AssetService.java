@@ -148,8 +148,13 @@ public class AssetService {
         return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Slice<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
-        Slice<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<AssetResponse> searchAssets(String keyword, String tag, Long userId, Pageable pageable) {
+        Slice<Asset> assets;
+        if (tag != null && !tag.equals("전체")) {
+            assets = assetRepository.searchByKeywordAndTag(keyword, tag, PublicStatus.PUBLIC, pageable);
+        } else {
+            assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+        }
 
         if (userId == null) {
             return assets.map(asset -> AssetResponse.from(asset, false));

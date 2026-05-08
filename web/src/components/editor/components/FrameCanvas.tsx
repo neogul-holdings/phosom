@@ -19,7 +19,7 @@ export default function FrameCanvas({
   return (
     <div
       className={cn(
-        "flex-1 relative flex items-center justify-center overflow-hidden",
+        "flex-1 min-h-0 relative flex items-center justify-center overflow-hidden",
         deviceOrientation === "landscape" ? "p-4" : "p-2"
       )}
       style={{ touchAction: isDrawing ? "none" : "auto" }}
