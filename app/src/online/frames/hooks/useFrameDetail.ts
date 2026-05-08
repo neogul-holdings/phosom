@@ -78,11 +78,19 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     }
     if (!online) return;
     let cancelled = false;
+    console.log(`[phosom:frames] detail fetch shareId=${presetId}`);
     getFrame(presetId)
       .then((f) => {
-        if (!cancelled) setServerFrameState(f);
+        if (!cancelled) {
+          console.log(
+            `[phosom:frames] detail ok shareId=${presetId} serverId=${f.serverId} owner=${f.owner.id}`,
+          );
+          setServerFrameState(f);
+        }
       })
-      .catch((err) => console.warn('useFrameDetail: metadata fetch failed', err));
+      .catch((err) =>
+        console.warn(`[phosom:frames] detail fetch failed shareId=${presetId}`, err),
+      );
     return () => {
       cancelled = true;
     };
