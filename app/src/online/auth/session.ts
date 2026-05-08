@@ -117,8 +117,24 @@ export async function loginWithProvider(
   }
 }
 
+/**
+ * Sign out. Best-effort: we tell the server to revoke this access token
+ * and clear the refresh cookie, but if that fails (offline, server down)
+ * we still wipe local state — being signed in client-side without a
+ * matching server session would be confusing.
+ */
 export async function signOut(): Promise<void> {
   console.log(`${TAG} signOut`);
+  try {
+    await request<void>('/api/v1/auth/logout', {
+      method: 'POST',
+      // Server tolerates missing/expired tokens and always returns 200.
+      auth: true,
+    });
+  } catch (e) {
+    // Don't propagate — local cleanup must happen regardless.
+    console.warn(`${TAG} server logout failed (continuing local cleanup)`, e);
+  }
   await clearTokens();
   broadcast(null);
 }
