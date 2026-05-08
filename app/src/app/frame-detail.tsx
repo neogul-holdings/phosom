@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCurrentUser, useFrameDetail, useOnlineStatus } from '@/online';
@@ -8,18 +8,21 @@ import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions
 import { FrameDetailHeader } from '@/components/frame-detail/FrameDetailHeader';
 import { FrameDetailMeta } from '@/components/frame-detail/FrameDetailMeta';
 import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard';
+import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { useFrameDetailDownload } from '@/components/frame-detail/hooks/useFrameDetailDownload';
 import { useFrameDetailLike } from '@/components/frame-detail/hooks/useFrameDetailLike';
 import { useFrameDetailMutations } from '@/components/frame-detail/hooks/useFrameDetailMutations';
 import { useFrameDetailUpload } from '@/components/frame-detail/hooks/useFrameDetailUpload';
 import { useFrameDetailViewModel } from '@/components/frame-detail/hooks/useFrameDetailViewModel';
-import { ThemeA } from '@/constants/theme';
+import { useFrameDetailVisibility } from '@/components/frame-detail/hooks/useFrameDetailVisibility';
+import { Spacing, ThemeA } from '@/constants/theme';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload } = useLocalSearchParams<{
+  const { presetId, promptUpload, visibility } = useLocalSearchParams<{
     presetId?: string;
     promptUpload?: string;
+    visibility?: string;
   }>();
   const {
     loaded,
@@ -74,6 +77,7 @@ export default function FrameDetail() {
     resolvedPath,
     canUpload,
     promptUpload,
+    pendingVisibility: visibility,
   });
   const {
     deleting,
@@ -97,6 +101,36 @@ export default function FrameDetail() {
     download,
     online,
   });
+  const { pending: visibilityPending, change: changeVisibility } =
+    useFrameDetailVisibility({ serverFrame, setServerFrame });
+
+  // Owner = signed-in user matches frame's creator id (both are
+  // string-encoded Long ids). Anonymous viewers and other users see
+  // no visibility controls.
+  const isOwner = !!serverFrame && !!user && serverFrame.owner.id === user.id;
+
+  // Share is offered when the frame is server-hosted AND its
+  // visibility lets a recipient actually open the link (PRIVATE
+  // returns 404 to anyone but the owner, so sharing those links is
+  // pointless). Anyone — owner or not — can share a public/link-only
+  // frame; we don't gate on isOwner.
+  const canShare =
+    !!serverFrame && serverFrame.isPublic !== 'PRIVATE';
+  const handleShare = useCallback(async () => {
+    if (!serverFrame) return;
+    // The web app at phosom.me has no `/share/...` route; the
+    // public frame detail page is `/frames/<id>` and consumes the
+    // same backend `GET /api/v1/frames/{shareId}` we use here. Keep
+    // the link path in sync with the web router.
+    const url = `https://phosom.me/frames/${serverFrame.id}`;
+    const message = `"${serverFrame.name}" 프레임을 공유했어요.\n${url}`;
+    console.log(`[phosom:share] open shareSheet shareId=${serverFrame.id}`);
+    try {
+      await Share.share({ message, url });
+    } catch (e) {
+      console.warn('[phosom:share] share failed', e);
+    }
+  }, [serverFrame]);
 
   if (error) {
     return (
@@ -153,6 +187,7 @@ export default function FrameDetail() {
         title={displayName}
         bookmarked={bookmarked}
         onToggleBookmark={handleToggleBookmark}
+        onShare={canShare ? handleShare : undefined}
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -176,6 +211,17 @@ export default function FrameDetail() {
           onToggleLike={handleToggleLike}
         />
 
+        {isOwner && serverFrame && (
+          <View style={styles.visibilitySection}>
+            <Text style={styles.visibilityLabel}>공개 범위</Text>
+            <VisibilitySelector
+              value={serverFrame.isPublic}
+              onChange={changeVisibility}
+              disabled={visibilityPending}
+            />
+          </View>
+        )}
+
         <FrameDetailActions
           onShoot={shootFrame}
           onEdit={editFrame}
@@ -195,3 +241,17 @@ export default function FrameDetail() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  visibilitySection: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    gap: 8,
+  },
+  visibilityLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ThemeA.ink2,
+  },
+});
