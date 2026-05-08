@@ -25,7 +25,6 @@ export {
 
 export {
   fetchCurrentUser,
-  loginWithGoogle,
   loginWithProvider,
   signOut,
   useCurrentUser,

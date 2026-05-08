@@ -117,19 +117,6 @@ export async function loginWithProvider(
   }
 }
 
-/**
- * Temporary shim for the existing Google-based LoginScreen. Forwards to
- * `loginWithProvider('GOOGLE', { accessToken: idToken })`. The backend
- * does not currently implement GOOGLE OAuth (only KAKAO), so this will
- * fail at runtime with O001 until the screen is swapped to KAKAO.
- *
- * @deprecated use {@link loginWithProvider} directly
- */
-export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
-  const { user } = await loginWithProvider('GOOGLE', { accessToken: idToken });
-  return user;
-}
-
 export async function signOut(): Promise<void> {
   console.log(`${TAG} signOut`);
   await clearTokens();
