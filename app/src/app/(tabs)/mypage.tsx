@@ -36,6 +36,7 @@ import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
+import { syncRemotePhotos } from '@/lib/photoSync';
 import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
@@ -115,7 +116,15 @@ export default function MyPage() {
   useFocusEffect(
     useCallback(() => {
       reloadLocalFrames();
-      listCapturedPhotos().then(setPhotos);
+      // Reconcile with the server first when possible so any photos
+      // backed up on another device land in the table before we read
+      // it for display. The sync is best-effort — a network failure
+      // resolves to a no-op so the gallery still loads.
+      void syncRemotePhotos()
+        .catch((err) => console.warn('[phosom:photos] sync failed', err))
+        .finally(() => {
+          listCapturedPhotos().then(setPhotos);
+        });
       listBookmarkedFrames().then(setBookmarks);
       // The server-frame list is owned by useInfiniteMyFrames; refresh it
       // here so deletions / new uploads from elsewhere surface on focus.
