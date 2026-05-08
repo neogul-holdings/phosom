@@ -49,6 +49,21 @@ export {
 export { listBanners, type Banner } from './banners';
 
 export {
+  getAsset,
+  listAssets,
+  listAssetsByTag,
+  searchAssets,
+  type AssetCategory,
+  type AssetCreator,
+  type AssetDetail,
+  type AssetItem,
+  type AssetPage,
+  type AssetVisibility,
+} from './assets/api';
+
+export { downloadAndIngestAsset, type IngestedAsset } from './assets/download';
+
+export {
   checkNickname,
   updateProfile,
   withdrawAccount,
