@@ -73,6 +73,7 @@ export {
   type Frame,
   type FramePage,
   type FrameSort,
+  type FrameVisibility,
   type OwnerRef,
   type UpdateFrameInput,
   type UploadUrls,

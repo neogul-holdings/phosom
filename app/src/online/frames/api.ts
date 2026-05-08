@@ -48,6 +48,10 @@ export type Frame = {
   /** null when the viewer is anonymous OR when the server omitted this
       field (the detail endpoint currently does). */
   likedByMe: boolean | null;
+  /** Visibility. Owner-only edit; non-owners always see this as the
+      server reported it. Listing endpoints only return PUBLIC frames so
+      this field on summary-derived Frames is always 'PUBLIC'. */
+  isPublic: FrameVisibility;
 };
 
 export type FramePage = {
@@ -111,6 +115,11 @@ type ServerPage<T> = {
   last: boolean;
 };
 
+function asVisibility(value: string | undefined | null): FrameVisibility {
+  if (value === 'LINK_ONLY' || value === 'PRIVATE') return value;
+  return 'PUBLIC';
+}
+
 function adaptFrameSummary(s: ServerFrameSummary): Frame {
   return {
     id: s.shareId,
@@ -133,6 +142,7 @@ function adaptFrameSummary(s: ServerFrameSummary): Frame {
     },
     createdAt: '',
     likedByMe: s.isLiked,
+    isPublic: asVisibility(s.isPublic),
   };
 }
 
@@ -158,6 +168,7 @@ function adaptFrameDetail(d: ServerFrameDetail): Frame {
     // Detail response doesn't include isLiked yet — call sites that need
     // it should preserve the value from the listing response.
     likedByMe: null,
+    isPublic: asVisibility(d.isPublic),
   };
 }
 
@@ -236,16 +247,28 @@ export async function unlikeFrame(serverId: string): Promise<void> {
 
 // ─── Update / delete ────────────────────────────────────────────
 
+/** Frame visibility. Mirrors the backend's PublicStatus enum. */
+export type FrameVisibility = 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
+
 export type UpdateFrameInput = {
   name?: string;
   description?: string;
+  isPublic?: FrameVisibility;
 };
 
 export async function updateFrame(serverId: string, patch: UpdateFrameInput): Promise<void> {
-  console.log(`${TAG} updateFrame serverId=${serverId}`);
+  console.log(
+    `${TAG} updateFrame serverId=${serverId} fields=${Object.keys(patch)
+      .filter((k) => (patch as Record<string, unknown>)[k] !== undefined)
+      .join(',')}`,
+  );
   await request<void>(`/api/v1/frames/${encodeURIComponent(serverId)}`, {
     method: 'PATCH',
-    body: { title: patch.name, description: patch.description },
+    body: {
+      title: patch.name,
+      description: patch.description,
+      isPublic: patch.isPublic,
+    },
     requireAuth: true,
   });
 }
@@ -292,7 +315,7 @@ export type CreateFrameInput = {
       translate.ts for the assets/<hash> → fileUrl rewrite. */
   recipeJson: string;
   /** Visibility. Defaults to PUBLIC at the call site. */
-  isPublic: 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
+  isPublic: FrameVisibility;
   /** Optional. Reserved for marketplace pricing — pass 0 (or omit) for
       free frames. */
   price?: number;
@@ -345,6 +368,7 @@ export async function createFrame(input: CreateFrameInput): Promise<Frame> {
     owner: { id: '', name: '', avatarUrl: null }, // Filled by detail fetch.
     createdAt: res.createdAt,
     likedByMe: false,
+    isPublic: asVisibility(res.isPublic),
   };
 }
 
