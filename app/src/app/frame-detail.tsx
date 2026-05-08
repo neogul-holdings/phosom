@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCurrentUser, useFrameDetail, useOnlineStatus } from '@/online';
@@ -109,6 +109,25 @@ export default function FrameDetail() {
   // no visibility controls.
   const isOwner = !!serverFrame && !!user && serverFrame.owner.id === user.id;
 
+  // Share is offered when the frame is server-hosted AND its
+  // visibility lets a recipient actually open the link (PRIVATE
+  // returns 404 to anyone but the owner, so sharing those links is
+  // pointless). Anyone — owner or not — can share a public/link-only
+  // frame; we don't gate on isOwner.
+  const canShare =
+    !!serverFrame && serverFrame.isPublic !== 'PRIVATE';
+  const handleShare = useCallback(async () => {
+    if (!serverFrame) return;
+    const url = `https://phosom.me/share/${serverFrame.id}`;
+    const message = `"${serverFrame.name}" 프레임을 공유했어요.\n${url}`;
+    console.log(`[phosom:share] open shareSheet shareId=${serverFrame.id}`);
+    try {
+      await Share.share({ message, url });
+    } catch (e) {
+      console.warn('[phosom:share] share failed', e);
+    }
+  }, [serverFrame]);
+
   if (error) {
     return (
       <View
@@ -164,6 +183,7 @@ export default function FrameDetail() {
         title={displayName}
         bookmarked={bookmarked}
         onToggleBookmark={handleToggleBookmark}
+        onShare={canShare ? handleShare : undefined}
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
