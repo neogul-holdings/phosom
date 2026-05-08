@@ -67,6 +67,9 @@ export function useInfiniteFrames({
       try {
         const res = await listFrames({ page: pageIndex, size: pageSize, sort });
         if (myReq !== requestId.current) return;
+        console.log(
+          `[phosom:frames] feed loaded page=${pageIndex} count=${res.items.length} hasMore=${res.hasMore}`,
+        );
         setItems((prev) => {
           if (mode !== 'append') return res.items;
           const seen = new Set(prev.map((f) => f.id));
@@ -79,6 +82,7 @@ export function useInfiniteFrames({
         setError(null);
       } catch (e: any) {
         if (myReq !== requestId.current) return;
+        console.warn(`[phosom:frames] feed load failed page=${pageIndex}`, e);
         setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
         if (myReq === requestId.current) {

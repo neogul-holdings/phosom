@@ -1,8 +1,16 @@
 import { useCallback } from 'react';
 
-import { isSignedIn, toggleLike, type Frame, type FrameDetailData } from '@/online';
+import {
+  isSignedIn,
+  likeFrame,
+  unlikeFrame,
+  type Frame,
+  type FrameDetailData,
+} from '@/online';
 import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
+
+const TAG = '[phosom:frames]';
 
 type Args = {
   serverFrame: Frame | null;
@@ -23,20 +31,31 @@ export function useFrameDetailLike({ serverFrame, setServerFrame, online }: Args
       promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
       return;
     }
-    // Optimistic flip — reconcile with the server's authoritative count.
+    // The main server splits like into POST/DELETE and returns no body,
+    // so the client is the source of truth between requests. We flip
+    // optimistically and roll back on error — there's no server count
+    // to reconcile against.
     const prev = serverFrame;
-    const optimisticLiked = !(prev.likedByMe ?? false);
+    const wasLiked = prev.likedByMe ?? false;
+    const optimisticLiked = !wasLiked;
     setServerFrame({
       ...prev,
       likedByMe: optimisticLiked,
       likeCount: prev.likeCount + (optimisticLiked ? 1 : -1),
     });
+    console.log(
+      `${TAG} like toggle serverId=${prev.serverId} ${wasLiked ? 'unlike' : 'like'}`,
+    );
     try {
-      const res = await toggleLike(prev.id);
-      setServerFrame((curr) =>
-        curr ? { ...curr, likedByMe: res.liked, likeCount: res.likeCount } : curr,
-      );
+      if (optimisticLiked) {
+        await likeFrame(prev.serverId);
+      } else {
+        await unlikeFrame(prev.serverId);
+      }
+      console.log(`${TAG} like ok serverId=${prev.serverId} liked=${optimisticLiked}`);
     } catch (e) {
+      console.warn(`${TAG} like failed serverId=${prev.serverId}`, e);
+      // Roll back to prior state — client was the only source of truth.
       setServerFrame(prev);
       alertActionFailed('좋아요 실패', e);
     }

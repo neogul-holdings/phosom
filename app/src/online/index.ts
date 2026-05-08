@@ -17,18 +17,20 @@ export { useOnlineStatus } from './status/useOnlineStatus';
 export {
   clearTokens,
   getAccessToken,
-  getRefreshToken,
   isSignedIn,
   onTokensCleared,
   refreshAccessToken,
-  saveTokens,
+  saveAccessToken,
 } from './auth/tokens';
 
 export {
   fetchCurrentUser,
-  loginWithGoogle,
+  loginWithProvider,
   signOut,
   useCurrentUser,
+  type LoginCredential,
+  type LoginProvider,
+  type LoginResult,
   type SessionUser,
 } from './auth/session';
 
@@ -39,21 +41,21 @@ export { OfflineBanner } from './ui/OfflineBanner';
 export {
   createFrame,
   deleteFrame,
-  getFeaturedFrame,
   getFrame,
+  likeFrame,
   listFrames,
   listMyFrames,
   recordDownload,
   requestUploadUrls,
-  toggleLike,
+  unlikeFrame,
   updateFrame,
   type CreateFrameInput,
   type DownloadResponse,
   type Frame,
   type FramePage,
   type FrameSort,
-  type LikeResponse,
   type OwnerRef,
+  type UpdateFrameInput,
   type UploadUrls,
 } from './frames/api';
 

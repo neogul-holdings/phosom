@@ -16,6 +16,7 @@ interface StickerPanelProps {
   serverAssets: AssetResponse[];
   myStickers: string[];
   publicAssets: AssetResponse[];
+  likedAssets: AssetResponse[];
 }
 
 export default function StickerPanel({
@@ -29,6 +30,7 @@ export default function StickerPanel({
   serverAssets,
   myStickers,
   publicAssets,
+  likedAssets,
 }: StickerPanelProps) {
   const [showOptions, setShowOptions] = useState(false);
   const isStickerSelected = selectedObject && (selectedObject as any).name === "sticker";
@@ -113,7 +115,7 @@ export default function StickerPanel({
             전체보기 {">"}
           </button>
         </div>
-        
+
         <ScrollArea className="w-full">
           <div className="flex gap-2 pb-2">
             {allAssets.length > 0 ? (

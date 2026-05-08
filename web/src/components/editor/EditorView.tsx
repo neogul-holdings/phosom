@@ -161,6 +161,7 @@ export default function EditorView({
   const [myStickers, setMyStickers] = useState<string[]>([]);
   const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
   const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
+  const [likedAssets, setLikedAssets] = useState<AssetResponse[]>([]);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSavingFrame, setIsSavingFrame] = useState(false);
   const [savedFrameInfo, setSavedFrameInfo] = useState<SavedFrameData | null>(null);
@@ -178,12 +179,14 @@ export default function EditorView({
   useEffect(() => {
     const fetchAssets = async () => {
       try {
-        const [myData, publicData] = await Promise.all([
+        const [myData, publicData, likedData] = await Promise.all([
           assetsApi.getMyAssets(),
-          fetchApi<any>("/assets?size=30")
+          fetchApi<any>("/assets?size=30"),
+          assetsApi.getLikedAssets({ size: 30 })
         ]);
         setServerAssets(myData.content || []);
         setPublicAssets((publicData.content || publicData) || []);
+        setLikedAssets(likedData.content || []);
       } catch (error) {
         console.error("Failed to fetch assets:", error);
       }
@@ -411,7 +414,7 @@ export default function EditorView({
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
-              style={{ 
+              style={{
                 height: panelHeight,
                 opacity: panelHeight < 150 ? (panelHeight - 80) / 70 : 1,
               }}
@@ -435,7 +438,7 @@ export default function EditorView({
                 {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
-                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
                 {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
@@ -453,7 +456,7 @@ export default function EditorView({
               className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
             >
               <div className="flex items-center gap-2.5 pr-3 border-r border-gray-100 flex-shrink-0">
-                <div 
+                <div
                   className="w-5 h-5 rounded-full border border-gray-100 shadow-inner flex-shrink-0"
                   style={{ backgroundColor: brushType === "eraser" ? "#ffffff" : brushColor }}
                 />
@@ -461,8 +464,8 @@ export default function EditorView({
                   {brushType === "eraser" ? "Eraser" : `${brushWidth}px`}
                 </span>
               </div>
-              
-              <button 
+
+              <button
                 onClick={() => {
                   setPanelHeight(300);
                   setIsMinimized(false);
@@ -472,8 +475,8 @@ export default function EditorView({
                 <ChevronUp size={16} className="text-gray-400 group-hover:text-gray-600" />
                 <span className="text-xs font-bold text-gray-500 whitespace-nowrap">설정</span>
               </button>
-              
-              <button 
+
+              <button
                 onClick={() => setActiveTab(null)}
                 className="flex items-center gap-1.5 px-3 py-1 bg-red-50 hover:bg-red-100 rounded-full transition-colors group flex-shrink-0"
               >
@@ -577,7 +580,7 @@ export default function EditorView({
       </div>
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
-      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} />
+      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal}
         onClose={() => {
