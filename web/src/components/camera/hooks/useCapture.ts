@@ -211,11 +211,15 @@ export function useCapture({
     if (pendingShot && selectedFrameType) {
       const newShots = [...shots, pendingShot];
       setShots(newShots);
-      setPendingShot(null);
 
       const targetSlots = Math.max(1, selectedFrameType.slots);
       if (newShots.length >= targetSlots) {
-        setTimeout(() => setShowResult(true), 500);
+        // 마지막 사진인 경우: 결과 화면을 즉시 띄우고 리뷰 데이터는 약간 뒤에 지워 깜빡임 방지
+        setShowResult(true);
+        setTimeout(() => setPendingShot(null), 300);
+      } else {
+        // 아직 찍을 사진이 남은 경우: 즉시 리뷰를 닫고 다음 촬영 준비
+        setPendingShot(null);
       }
     }
   }, [pendingShot, selectedFrameType, shots]);
