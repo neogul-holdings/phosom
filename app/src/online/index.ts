@@ -17,11 +17,10 @@ export { useOnlineStatus } from './status/useOnlineStatus';
 export {
   clearTokens,
   getAccessToken,
-  getRefreshToken,
   isSignedIn,
   onTokensCleared,
   refreshAccessToken,
-  saveTokens,
+  saveAccessToken,
 } from './auth/tokens';
 
 export {

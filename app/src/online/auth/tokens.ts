@@ -1,17 +1,22 @@
-// Token storage + refresh for the Phosom API.
+// Token storage + refresh for the Phosom main API.
 //
-// Tokens live in expo-secure-store (Keychain on iOS, EncryptedSharedPreferences
+// Access tokens live in expo-secure-store (Keychain on iOS, EncryptedSharedPreferences
 // on Android) so they survive app restarts but can't be dumped from a plain
 // file on disk. The access token is held in memory after first read to
 // avoid hitting the secure store on every request.
 //
+// The refresh token does NOT live here — the main server issues it as an
+// HttpOnly cookie (`Path=/api/v1/auth`) so it's invisible to JS and gets
+// rotated on every reissue. The platform cookie jar carries it back to
+// the server automatically; we just call `POST /api/v1/auth/reissue` with
+// no body and read the new access token out of the response.
+//
 // Refresh is single-flighted: concurrent callers that find the token
-// missing/expired share one POST /api/auth/refresh.
+// missing/expired share one POST /api/v1/auth/reissue.
 
 import * as SecureStore from 'expo-secure-store';
 
 const ACCESS_KEY = 'phosom.access_token';
-const REFRESH_KEY = 'phosom.refresh_token';
 
 let accessInMemory: string | null | undefined = undefined; // undefined = not yet read
 let refreshInFlight: Promise<string | null> | null = null;
@@ -28,22 +33,16 @@ export function onTokensCleared(fn: () => void): () => void {
   return () => tokensClearedListeners.delete(fn);
 }
 
-type TokenPair = { accessToken: string; refreshToken: string };
-
-export async function saveTokens(pair: TokenPair): Promise<void> {
-  accessInMemory = pair.accessToken;
-  await Promise.all([
-    SecureStore.setItemAsync(ACCESS_KEY, pair.accessToken),
-    SecureStore.setItemAsync(REFRESH_KEY, pair.refreshToken),
-  ]);
+export async function saveAccessToken(accessToken: string): Promise<void> {
+  accessInMemory = accessToken;
+  await SecureStore.setItemAsync(ACCESS_KEY, accessToken);
 }
 
 export async function clearTokens(): Promise<void> {
   accessInMemory = null;
-  await Promise.all([
-    SecureStore.deleteItemAsync(ACCESS_KEY),
-    SecureStore.deleteItemAsync(REFRESH_KEY),
-  ]);
+  await SecureStore.deleteItemAsync(ACCESS_KEY);
+  // The refresh cookie is cleared by the server (logout) or naturally on
+  // its TTL — we don't manage it from JS.
   for (const fn of tokensClearedListeners) {
     try {
       fn();
@@ -61,35 +60,39 @@ export async function getAccessToken(): Promise<string | null> {
   return accessInMemory;
 }
 
-export async function getRefreshToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(REFRESH_KEY);
-}
-
 /**
- * Refresh the access token if we have a refresh token. Returns the new
- * access token or null if we couldn't refresh. Single-flighted — callers
- * racing each other share the same in-flight request.
+ * Refresh the access token using the HttpOnly refresh cookie. Returns the
+ * new access token or null if reissue failed (no cookie, expired, etc).
+ * Single-flighted — callers racing each other share the same in-flight
+ * request.
  */
 export function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const refresh = await getRefreshToken();
-      if (!refresh) return null;
       const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
-      const res = await fetch(`${base}/api/auth/refresh`, {
+      // Body is empty — the server reads the refresh token from the
+      // `Path=/api/v1/auth` cookie. credentials: 'include' is a no-op on
+      // RN (cookies are jar-managed) but matches web semantics.
+      const res = await fetch(`${base}/api/v1/auth/reissue`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refreshToken: refresh }),
+        headers: { Accept: 'application/json' },
+        credentials: 'include',
       });
       if (!res.ok) {
-        // Refresh token is bad/expired — nuke both so the next request forces a login.
+        // Refresh cookie is bad/expired — drop the access token so the
+        // next request forces a fresh login.
         await clearTokens();
         return null;
       }
-      const body = (await res.json()) as { accessToken: string; refreshToken: string };
-      await saveTokens(body);
-      return body.accessToken;
+      const body = (await res.json()) as { success: boolean; data?: { accessToken: string } };
+      const accessToken = body?.data?.accessToken;
+      if (!body?.success || !accessToken) {
+        await clearTokens();
+        return null;
+      }
+      await saveAccessToken(accessToken);
+      return accessToken;
     } finally {
       refreshInFlight = null;
     }

@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react';
 
 import { request } from '../http/client';
 import { isNetworkError, OnlineStatus } from '../status/OnlineStatus';
-import { clearTokens, getAccessToken, onTokensCleared, saveTokens } from './tokens';
+import { clearTokens, getAccessToken, onTokensCleared, saveAccessToken } from './tokens';
 
 export type SessionUser = {
   id: string;
@@ -49,7 +49,9 @@ export async function loginWithGoogle(idToken: string): Promise<SessionUser> {
     method: 'POST',
     body: { idToken },
   });
-  await saveTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+  // Refresh token now arrives as an HttpOnly cookie on the same response;
+  // we just persist the access token in SecureStore.
+  await saveAccessToken(res.accessToken);
   broadcast(res.user);
   return res.user;
 }
