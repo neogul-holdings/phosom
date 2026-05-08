@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { goBackOrHome } from '@/lib/navigation';
 
 type Props = {
   title: string;
@@ -19,7 +19,7 @@ type Props = {
 export function FrameDetailHeader({ title, bookmarked, onToggleBookmark, onShare }: Props) {
   return (
     <View style={styles.topBar}>
-      <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
+      <RoundIconButton icon="chevron-left" onPress={goBackOrHome} iconSize={18} />
       <Text style={styles.topTitle} numberOfLines={1}>
         {title}
       </Text>

@@ -16,6 +16,7 @@ import { useFrameDetailUpload } from '@/components/frame-detail/hooks/useFrameDe
 import { useFrameDetailViewModel } from '@/components/frame-detail/hooks/useFrameDetailViewModel';
 import { useFrameDetailVisibility } from '@/components/frame-detail/hooks/useFrameDetailVisibility';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
@@ -143,7 +144,7 @@ export default function FrameDetail() {
           padding: 24,
         }}>
         <Text style={{ color: ThemeA.danger, textAlign: 'center' }}>{error}</Text>
-        <Pressable onPress={() => router.back()} style={{ marginTop: 16 }}>
+        <Pressable onPress={goBackOrHome} style={{ marginTop: 16 }}>
           <Text style={{ color: ThemeA.ink2 }}>돌아가기</Text>
         </Pressable>
       </View>
