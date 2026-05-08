@@ -86,10 +86,18 @@ export function useFabricCanvas({
   ): Group => {
     const rect = new Rect({
       width, height,
-      fill: "rgba(0, 0, 0, 0.05)",
-      rx: 4, ry: 4,
+      fill: "rgba(0, 0, 0, 0.12)", // 배경을 좀 더 진하게 하여 레이어 구분 강화
+      rx: 8, ry: 8, // 둥근 모서리 반경 확대
       originX: "center", originY: "center",
-      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+      stroke: "rgba(0, 0, 0, 0.25)", // 테두리 선명도 강화
+      strokeWidth: 2,
+      strokeDashArray: [8, 4], // 점선 간격 최적화
+      shadow: {
+        color: "rgba(0, 0, 0, 0.1)",
+        blur: 8,
+        offsetX: 0,
+        offsetY: 2,
+      } as any,
     });
 
     const icon = new FabricText("📷", {
