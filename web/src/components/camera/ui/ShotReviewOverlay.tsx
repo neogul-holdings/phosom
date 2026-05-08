@@ -73,19 +73,23 @@ export function ShotReviewOverlay({
             ctx.save();
             ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
             ctx.globalAlpha = op.opacity ?? 1;
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
             
-            // 배율 폭주 방지 (현재 캔버스 스케일 기반 보정)
-            if (finalScale > 15 || isNaN(finalScale)) finalScale = currentCanvasScale * 2.7;
-
-            ctx.scale(finalScale, finalScale);
+            ctx.translate(dx + dw / 2, dy + dh / 2);
+            const rot = op.rotation || op.angle || 0;
+            if (rot) ctx.rotate((rot * Math.PI) / 180);
+            
+            // 배율 계산: 리뷰 캔버스는 이미 1080px 기준이므로 dslScaleX만 적용
+            const finalPathScale = op.dslScaleX || 1;
+            ctx.scale(finalPathScale, finalPathScale);
             ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
+            
             const p = new Path2D(op.path);
             ctx.strokeStyle = op.stroke || "#000000";
-            ctx.lineWidth = op.strokeWidth;
+            // 선 굵기 보정: 컨텍스트 배율을 고려하여 원래의 굵기 유지
+            ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
+            
             ctx.stroke(p);
             ctx.restore();
           }
