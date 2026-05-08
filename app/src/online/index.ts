@@ -39,6 +39,14 @@ export { default as LoginScreen } from './auth/LoginScreen';
 export { OfflineBanner } from './ui/OfflineBanner';
 
 export {
+  contentTypeForExt,
+  getPresignedUrl,
+  type AllowedContentType,
+  type FilePrefix,
+  type PresignedUrlPair,
+} from './files';
+
+export {
   createFrame,
   deleteFrame,
   getFrame,
