@@ -44,6 +44,7 @@ async function initialize(db: SQLite.SQLiteDatabase): Promise<void> {
     // pass and stamp the version so future opens take the migration
     // path. Migrations themselves are not run here — they are for
     // transforming pre-existing data.
+    console.log(`[phosom:db] fresh install — applying schema v${SCHEMA_VERSION}`);
     await db.execAsync(SCHEMA_SQL);
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     return;
@@ -51,7 +52,15 @@ async function initialize(db: SQLite.SQLiteDatabase): Promise<void> {
 
   // Existing install: hand off to the runner, which applies every
   // pending step (v_(N-1) → v_N) inside its own transaction.
+  const before = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const fromVersion = before?.user_version ?? 0;
+  if (fromVersion < SCHEMA_VERSION) {
+    console.log(`[phosom:db] migrating v${fromVersion} → v${SCHEMA_VERSION}`);
+  }
   await runMigrations(db);
+  if (fromVersion < SCHEMA_VERSION) {
+    console.log(`[phosom:db] migration complete v${SCHEMA_VERSION}`);
+  }
 }
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
