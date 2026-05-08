@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCurrentUser, useFrameDetail, useOnlineStatus } from '@/online';
@@ -8,12 +8,14 @@ import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions
 import { FrameDetailHeader } from '@/components/frame-detail/FrameDetailHeader';
 import { FrameDetailMeta } from '@/components/frame-detail/FrameDetailMeta';
 import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard';
+import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { useFrameDetailDownload } from '@/components/frame-detail/hooks/useFrameDetailDownload';
 import { useFrameDetailLike } from '@/components/frame-detail/hooks/useFrameDetailLike';
 import { useFrameDetailMutations } from '@/components/frame-detail/hooks/useFrameDetailMutations';
 import { useFrameDetailUpload } from '@/components/frame-detail/hooks/useFrameDetailUpload';
 import { useFrameDetailViewModel } from '@/components/frame-detail/hooks/useFrameDetailViewModel';
-import { ThemeA } from '@/constants/theme';
+import { useFrameDetailVisibility } from '@/components/frame-detail/hooks/useFrameDetailVisibility';
+import { Spacing, ThemeA } from '@/constants/theme';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
@@ -99,6 +101,13 @@ export default function FrameDetail() {
     download,
     online,
   });
+  const { pending: visibilityPending, change: changeVisibility } =
+    useFrameDetailVisibility({ serverFrame, setServerFrame });
+
+  // Owner = signed-in user matches frame's creator id (both are
+  // string-encoded Long ids). Anonymous viewers and other users see
+  // no visibility controls.
+  const isOwner = !!serverFrame && !!user && serverFrame.owner.id === user.id;
 
   if (error) {
     return (
@@ -178,6 +187,17 @@ export default function FrameDetail() {
           onToggleLike={handleToggleLike}
         />
 
+        {isOwner && serverFrame && (
+          <View style={styles.visibilitySection}>
+            <Text style={styles.visibilityLabel}>공개 범위</Text>
+            <VisibilitySelector
+              value={serverFrame.isPublic}
+              onChange={changeVisibility}
+              disabled={visibilityPending}
+            />
+          </View>
+        )}
+
         <FrameDetailActions
           onShoot={shootFrame}
           onEdit={editFrame}
@@ -197,3 +217,17 @@ export default function FrameDetail() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  visibilitySection: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    gap: 8,
+  },
+  visibilityLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ThemeA.ink2,
+  },
+});
