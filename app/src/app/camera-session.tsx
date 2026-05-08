@@ -11,7 +11,8 @@ import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
-import { listCapturedPhotos, saveCapturedPhoto } from '@/lib/capturedPhotos';
+import { listCapturedPhotos, markBackedUp, saveCapturedPhoto } from '@/lib/capturedPhotos';
+import { backupPhoto, isSignedIn } from '@/online';
 import { Preset, getCameraSlots } from '@/lib/operations';
 import { capturedPhotoUri } from '@/lib/paths';
 import { buildStarterPreset } from '@/lib/presetFactory';
@@ -24,6 +25,10 @@ export default function CameraSession() {
     type?: string;
     layout?: string;
     title?: string;
+    /** Server frame's Long PK (stringified). Forwarded by frame-detail
+       when the user enters from a server-hosted frame. Drives the
+       post-capture auto-backup leg. Absent for bundled/local frames. */
+    serverFrameId?: string;
   }>();
   const insets = useSafeAreaInsets();
 
@@ -124,13 +129,23 @@ export default function CameraSession() {
       // photos are sampled from their full resolution into the final PNG,
       // unlike the previous view-shot path which was bound to display size.
       const uri = await composeFrame(preset, captured, textOverrides, { extractDir });
-      await saveCapturedPhoto({
+      const record = await saveCapturedPhoto({
         sourceUri: uri,
         presetId: preset.meta.id,
         presetName: preset.meta.name,
+        serverFrameId: p.serverFrameId,
       });
       const perm = await MediaLibrary.requestPermissionsAsync();
       if (perm.granted) await saveToPhosomAlbum(uri);
+      // Auto-backup leg. Best-effort: a failed upload doesn't block
+      // the gallery navigation — the row stays local-only and the
+      // user can retry from the photo preview screen later.
+      void backupCapturedPhoto({
+        recordId: record.id,
+        fileUri: capturedPhotoUri(record.filename),
+        serverFrameId: p.serverFrameId,
+        frameTitle: preset.meta.name,
+      });
       router.replace('/(tabs)/mypage');
     } catch (e) {
       console.warn('save composite failed', e);
@@ -214,6 +229,46 @@ export default function CameraSession() {
 }
 
 const PHOSOM_ALBUM = 'Phosom';
+
+/**
+ * Best-effort cloud backup that runs alongside the local save. Only
+ * triggers when the frame is server-hosted (serverFrameId present) AND
+ * the user is signed in — otherwise the local row remains local-only
+ * and the photo preview screen surfaces a retry affordance.
+ *
+ * Errors are intentionally swallowed at this layer: the user already
+ * has a usable local photo, and the gallery navigation has already
+ * completed by the time this resolves.
+ */
+async function backupCapturedPhoto(input: {
+  recordId: string;
+  fileUri: string;
+  serverFrameId: string | undefined;
+  frameTitle: string;
+}): Promise<void> {
+  if (!input.serverFrameId) return;
+  if (!(await isSignedIn())) return;
+  const ext = guessExt(input.fileUri);
+  try {
+    const photo = await backupPhoto({
+      fileUri: input.fileUri,
+      ext,
+      frameId: input.serverFrameId,
+      frameTitle: input.frameTitle,
+    });
+    await markBackedUp(input.recordId, {
+      serverId: photo.id,
+      imageUrl: photo.imageUrl,
+    });
+  } catch (e) {
+    console.warn('[phosom:photos] auto-backup failed', e);
+  }
+}
+
+function guessExt(uri: string): string {
+  const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(uri);
+  return m ? m[1].toLowerCase() : 'png';
+}
 
 /**
  * Save a composite into the gallery's `Phosom` album so saved photos land at

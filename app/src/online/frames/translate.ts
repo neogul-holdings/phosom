@@ -182,7 +182,7 @@ async function putAssetToPresignedUrl(
  */
 export async function uploadAssetByAssetSource(
   source: AssetSource,
-  prefix: 'FRAMES' | 'ASSETS' = 'FRAMES',
+  prefix: 'FRAMES' | 'ASSETS' | 'PHOTOS' = 'FRAMES',
 ): Promise<string> {
   const localPath = storePathFor(source);
   if (!localPath) {
@@ -207,7 +207,7 @@ export async function uploadAssetByAssetSource(
 export async function uploadFileByUri(
   fileUri: string,
   ext: string,
-  prefix: 'FRAMES' | 'ASSETS' = 'FRAMES',
+  prefix: 'FRAMES' | 'ASSETS' | 'PHOTOS' = 'FRAMES',
 ): Promise<string> {
   if (!new File(fileUri).exists) {
     throw new Error(`uploadFileByUri: missing file at ${fileUri}`);

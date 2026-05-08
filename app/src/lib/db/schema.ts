@@ -23,15 +23,23 @@ export const SCHEMA_SQL = `
 
   -- Captured composite photos. filename is the basename inside
   -- documentDirectory/captured-photos/ — joined with the dir at
-  -- render time via capturedPhotoUri().
+  -- render time via capturedPhotoUri(). server_id + image_url track
+  -- cloud-backup linkage: server_id is the main server's photo PK,
+  -- image_url the CDN URL. Server-only rows (pulled in by gallery
+  -- sync from another device) have filename = '' and render from
+  -- image_url instead.
   CREATE TABLE IF NOT EXISTS captured_photos (
     id TEXT PRIMARY KEY NOT NULL,
     filename TEXT NOT NULL,
     preset_id TEXT,
     preset_name TEXT,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    server_id TEXT,
+    image_url TEXT,
+    server_frame_id TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_captured_photos_created_at ON captured_photos(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_captured_photos_server_id ON captured_photos(server_id);
 
   -- Preset metadata cache. preset_id is the canonical identifier;
   -- the on-disk archive lives at presetPathOf(preset_id). The

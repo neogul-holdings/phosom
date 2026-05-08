@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -17,7 +17,9 @@ import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { presetThumbnailCachePath } from '@/lib/paths';
 import { deletePreset } from '@/lib/preset';
 import {
+  backupPhoto,
   deleteFrame,
+  deletePhoto as deleteServerPhoto,
   OfflineBanner,
   signOut,
   useCurrentUser,
@@ -35,11 +37,23 @@ import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
-import { CapturedPhotoRecord, deleteCapturedPhoto, listCapturedPhotos } from '@/lib/capturedPhotos';
+import {
+  CapturedPhotoRecord,
+  deleteCapturedPhoto,
+  listCapturedPhotos,
+  markBackedUp,
+} from '@/lib/capturedPhotos';
+import { capturedPhotoUri } from '@/lib/paths';
+import { syncRemotePhotos } from '@/lib/photoSync';
 import { importPreset } from '@/lib/preset';
 import { reconcileIndex } from '@/lib/presetIndex';
 
 type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
+
+function guessPhotoExt(filename: string): string {
+  const dot = filename.lastIndexOf('.');
+  return dot >= 0 ? filename.slice(dot + 1).toLowerCase() : 'png';
+}
 
 function thumbnailUriFor(presetId: string): string | undefined {
   const path = presetThumbnailCachePath(presetId);
@@ -112,15 +126,46 @@ export default function MyPage() {
     }
   }, [importing, reloadLocalFrames, dialog, toast]);
 
+  // useInfiniteMyFrames hands back a fresh `refresh` callback on every
+  // render, which would otherwise re-fire the focus effect every time
+  // the photos/frames state churns and double-trigger /users/me/photos.
+  // Stash it through a ref so the effect's dep list only reacts to
+  // session/online flips.
+  const refreshFramesRef = useRef(myFramesState.refresh);
+  useEffect(() => {
+    refreshFramesRef.current = myFramesState.refresh;
+  });
+  // Same pattern for the photo sync — guards against the focus effect
+  // re-running mid-flight (rapid tab switches) by only kicking off a
+  // new sync when none is currently in progress.
+  const syncingRef = useRef(false);
+
   useFocusEffect(
     useCallback(() => {
       reloadLocalFrames();
-      listCapturedPhotos().then(setPhotos);
+      // Reconcile with the server first when possible so any photos
+      // backed up on another device land in the table before we read
+      // it for display. The sync is best-effort — a network failure
+      // resolves to a no-op so the gallery still loads.
+      const runSync = !syncingRef.current;
+      if (runSync) {
+        syncingRef.current = true;
+        void syncRemotePhotos()
+          .catch((err) => console.warn('[phosom:photos] sync failed', err))
+          .finally(() => {
+            syncingRef.current = false;
+            listCapturedPhotos().then(setPhotos);
+          });
+      } else {
+        // A sync is already in flight; just refresh from the local DB
+        // so the UI catches any rows that landed during this focus.
+        listCapturedPhotos().then(setPhotos);
+      }
       listBookmarkedFrames().then(setBookmarks);
       // The server-frame list is owned by useInfiniteMyFrames; refresh it
       // here so deletions / new uploads from elsewhere surface on focus.
-      if (user && online) myFramesState.refresh();
-    }, [reloadLocalFrames, user, online, myFramesState.refresh]),
+      if (user && online) refreshFramesRef.current();
+    }, [reloadLocalFrames, user, online]),
   );
 
   const openFrameDetail = (presetId: string) =>
@@ -255,9 +300,48 @@ export default function MyPage() {
         photo={previewPhoto}
         onClose={() => setPreviewPhoto(null)}
         onDelete={async (p) => {
+          // Sync the server side first when the row is linked. We
+          // best-effort it: a failure (404 from a previously-deleted
+          // remote, network down, …) shouldn't strand the user with
+          // a tombstone they can't get rid of locally — surface a
+          // toast and proceed with the local delete.
+          if (p.serverId) {
+            try {
+              await deleteServerPhoto(p.serverId);
+            } catch (e) {
+              console.warn('[phosom:photos] server delete failed', e);
+              toast.show({
+                kind: 'info',
+                message: '클라우드에서 못 지웠지만 기기에서는 삭제했어요.',
+              });
+            }
+          }
           await deleteCapturedPhoto(p.id);
           setPreviewPhoto(null);
           setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+        }}
+        onBackup={async (p) => {
+          if (!p.serverFrameId) return;
+          try {
+            const ext = guessPhotoExt(p.filename);
+            const photo = await backupPhoto({
+              fileUri: capturedPhotoUri(p.filename),
+              ext,
+              frameId: p.serverFrameId,
+              frameTitle: p.presetName ?? '',
+            });
+            await markBackedUp(p.id, {
+              serverId: photo.id,
+              imageUrl: photo.imageUrl,
+            });
+            const next = { ...p, serverId: photo.id, imageUrl: photo.imageUrl };
+            setPhotos((prev) => prev.map((x) => (x.id === p.id ? next : x)));
+            setPreviewPhoto(next);
+            toast.show({ kind: 'success', message: '클라우드에 백업했어요.' });
+          } catch (e) {
+            console.warn('[phosom:photos] manual backup failed', e);
+            alertActionFailed('백업 실패', e);
+          }
         }}
       />
     </>

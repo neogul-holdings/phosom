@@ -176,10 +176,14 @@ export default function FrameDetail() {
 
   const shootFrame = () => {
     if (!presetId || !resolvedPath) return;
-    router.push({
-      pathname: '/camera-session',
-      params: { presetId, title: displayName },
-    });
+    // serverFrameId carries the backend's Long PK so the post-capture
+    // auto-backup can populate POST /photos { frameId }. We forward it
+    // only when the frame is actually server-hosted; bundled and
+    // local-user frames pass through without it and skip the backup
+    // leg gracefully (the backup helper requires a frameId).
+    const params: Record<string, string> = { presetId, title: displayName };
+    if (serverFrame) params.serverFrameId = serverFrame.serverId;
+    router.push({ pathname: '/camera-session', params });
   };
 
   return (
