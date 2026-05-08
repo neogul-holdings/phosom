@@ -472,6 +472,22 @@ export function useFabricCanvas({
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
 
+  const cloneObject = useCallback(async () => {
+    if (!fabricCanvas) return;
+    const activeObject = fabricCanvas.getActiveObject();
+    if (!activeObject) return;
+
+    const cloned = await activeObject.clone();
+    cloned.set({
+      left: activeObject.left! + 20,
+      top: activeObject.top! + 20,
+    });
+    fabricCanvas.add(cloned);
+    fabricCanvas.setActiveObject(cloned);
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
+
   return {
     fabricCanvas,
     canvasSize,
@@ -482,6 +498,7 @@ export function useFabricCanvas({
     addSticker,
     updateOrder,
     deleteSelected,
+    cloneObject,
     toggleDrawing,
     updateTextProperty,
   };
