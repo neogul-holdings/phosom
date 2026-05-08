@@ -57,6 +57,7 @@ export default function RootLayout() {
                 so back gesture lands on the previous tab rather than
                 bouncing into the login modal again. */}
             <Stack.Screen name="nickname-setup" options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="profile-edit" options={{ animation: 'slide_from_right' }} />
           </Stack>
           {/*
             KCC pre-permission notice. Renders on top of every route until
