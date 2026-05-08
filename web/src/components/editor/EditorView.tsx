@@ -20,6 +20,7 @@ import {
   Pencil,
   Plus,
   Camera,
+  Palette,
   X,
   ChevronUp,
   Trash2,
@@ -553,19 +554,7 @@ export default function EditorView({
             { id: "text", label: "텍스트", icon: <Type size={22} /> },
             { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
             { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
-            { 
-              id: "background", 
-              label: "배경", 
-              icon: (
-                <div 
-                  className={cn(
-                    "w-5 h-5 rounded-full border border-gray-200 shadow-inner transition-transform",
-                    activeTab === "background" ? "scale-110" : "scale-100"
-                  )}
-                  style={{ backgroundColor: frameColor }}
-                />
-              ) 
-            },
+            { id: "background", label: "배경", icon: <Palette size={22} /> },
           ].map((tab) => (
             <button
               key={tab.id}
