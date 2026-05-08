@@ -205,16 +205,6 @@ export async function listMyFrames(
   return adaptListing(res);
 }
 
-/**
- * Featured frame for the home hero. The main server has no featured
- * endpoint; the home hero will be re-pointed at `/api/v1/banners` in a
- * follow-up. Returning null here keeps existing call sites compiling
- * while removing the broken request.
- */
-export function getFeaturedFrame(): Promise<Frame | null> {
-  return Promise.resolve(null);
-}
-
 /** Detail fetch by shareId UUID (= Frame.id). */
 export async function getFrame(id: string): Promise<Frame> {
   console.log(`${TAG} getFrame shareId=${id}`);

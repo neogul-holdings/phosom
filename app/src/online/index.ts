@@ -41,7 +41,6 @@ export { OfflineBanner } from './ui/OfflineBanner';
 export {
   createFrame,
   deleteFrame,
-  getFeaturedFrame,
   getFrame,
   likeFrame,
   listFrames,

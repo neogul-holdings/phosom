@@ -10,18 +10,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FrameDetail, FrameSummary } from '@/api/mockApi';
+import { FrameSummary } from '@/api/mockApi';
 import {
-  getFeaturedFrame,
   OfflineBanner,
-  toFrameDetail,
   toFrameSummary,
   useInfiniteFrames,
   useOnlineStatus,
 } from '@/online';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { FeedCard } from '@/components/home/FeedCard';
-import { HomeHero } from '@/components/home/HomeHero';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
@@ -42,34 +39,26 @@ function openFrame(frame: { presetId?: string }) {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [featured, setFeatured] = useState<FrameDetail | null>(null);
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const online = useOnlineStatus();
   const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
 
-  // The featured frame and bookmarks are tied to focus, but the trending
-  // list owns its own lifecycle inside the hook. The featured fetch is
-  // the one server call we make directly here, so guard it on `online`
-  // and clear stale state when the network drops.
+  // Featured hero is paused for the main-server migration: the legacy
+  // `/api/frames/featured` endpoint is gone, and the replacement (a
+  // banner curation served from `/api/v1/banners`) is a separate
+  // follow-up. The `<HomeHero />` block is dropped from the layout
+  // until that lands; keep this comment around as a breadcrumb.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      if (online) {
-        getFeaturedFrame()
-          .then((feature) => {
-            if (!cancelled) setFeatured(feature ? toFrameDetail(feature) : null);
-          })
-          .catch((err) => console.warn('home: featured fetch failed', err));
-      } else {
-        setFeatured(null);
-      }
+      console.log('[phosom:frames] home focus — refreshing bookmarks');
       listBookmarks().then((records) => {
         if (!cancelled) setBookmarkedIds(new Set(records.map((r) => r.presetId)));
       });
       return () => {
         cancelled = true;
       };
-    }, [online]),
+    }, []),
   );
 
   const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
@@ -122,7 +111,7 @@ export default function HomeScreen() {
 
           {!online && <OfflineBanner />}
 
-          {featured && <HomeHero featured={featured} onPress={() => openFrame(featured)} />}
+          {/* Featured hero paused — see useFocusEffect above. */}
 
           <QuickActions />
 
