@@ -12,6 +12,7 @@ interface StickerBrowserModalProps {
   onSelectSticker: (sticker: string) => void;
   serverAssets: AssetResponse[];
   publicAssets: AssetResponse[];
+  likedAssets: AssetResponse[];
 }
 
 export default function StickerBrowserModal({
@@ -21,10 +22,11 @@ export default function StickerBrowserModal({
   onSelectSticker,
   serverAssets,
   publicAssets,
+  likedAssets,
 }: StickerBrowserModalProps) {
   // "내 에셋" = 방금 만든 에셋 + 서버의 내 에셋
   const myCombinedStickers = [
-    ...myStickers.map(url => ({ id: url, imageUrl: url })),
+    ...myStickers.map(url => ({ id: url, imageUrl: url } as any)),
     ...serverAssets
   ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i); // deduplicate
 
@@ -113,6 +115,33 @@ export default function StickerBrowserModal({
           </header>
           <ScrollArea className="flex-1 p-6">
             <div className="space-y-8 pb-32">
+              {/* 좋아요 표시한 스티커 목록 섹션 */}
+              {likedAssets && likedAssets.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="text-sm font-bold text-[#E55737] ml-1">
+                    좋아요 스티커
+                  </h3>
+                  <div className="grid grid-cols-4 gap-4">
+                    {likedAssets.map((asset, i) => (
+                      <button
+                        key={asset.id || `liked-${i}`}
+                        onClick={() => {
+                          onSelectSticker(asset.imageUrl);
+                          onClose();
+                        }}
+                        className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-50 hover:border-cotton-pink flex items-center justify-center shadow-sm p-1 group"
+                      >
+                        <img
+                          src={asset.imageUrl}
+                          alt={asset.title || "asset"}
+                          className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* 서버에서 가져온 내 스티커 목록 */}
               {myCombinedStickers.length > 0 && (
                 <div className="space-y-4">
