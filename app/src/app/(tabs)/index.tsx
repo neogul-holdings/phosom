@@ -62,7 +62,12 @@ export default function HomeScreen() {
       if (online) {
         listBanners()
           .then((res) => {
-            if (!cancelled) setBanners(res);
+            if (cancelled) return;
+            setBanners(res);
+            const heroId = res[0]?.id;
+            console.log(
+              `[phosom:banner] hero ${heroId !== undefined ? `id=${heroId}` : 'absent (count=0)'}`,
+            );
           })
           .catch((err) => console.warn('[phosom:banner] fetch failed', err));
       }
