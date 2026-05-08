@@ -379,6 +379,14 @@ export function useFabricCanvas({
           originX: "center",
           originY: "center",
           name: "sticker",
+          lockUniScaling: true, // 비율 고정
+        });
+        // 상하좌우 조절 핸들 숨기기 (대각선만 허용)
+        img.setControlsVisibility({
+          mt: false,
+          mb: false,
+          ml: false,
+          mr: false,
         });
         fabricCanvas.add(img);
         fabricCanvas.setActiveObject(img);
