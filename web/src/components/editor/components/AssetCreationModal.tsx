@@ -89,7 +89,6 @@ export default function AssetCreationModal({
       if (forcedMode === "normal") {
         setProcessedImage(result);
         setBgRemovalState("result");
-        setBgRemovalStep("info"); // 결과 확인 단계를 건너뛰고 바로 정보 입력으로 이동
       }
     };
     reader.readAsDataURL(uploadFile);
@@ -218,6 +217,49 @@ export default function AssetCreationModal({
     }
   };
 
+  const handleQuickComplete = async () => {
+    if (!processedImage || isSubmitting) return;
+
+    try {
+      setIsSubmitting(true);
+      toast.loading("스티커를 준비 중입니다...", { id: "asset-upload" });
+
+      const res = await fetch(processedImage);
+      const blob = await res.blob();
+      const fileType = blob.type || "image/png";
+      const file = new File([blob], `asset_${Date.now()}.png`, { type: fileType });
+
+      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("ASSETS", fileType);
+      await uploadToPresignedUrl(presignedUrl, file);
+
+      const assetRequest = {
+        title: "이름 없는 스티커",
+        description: "",
+        imageUrl: fileUrl,
+        isPublic: "PRIVATE" as const,
+        categoryIds: [],
+      };
+
+      await assetsApi.create(assetRequest);
+
+      toast.success("스티커가 비공개로 저장되었습니다!", { id: "asset-upload" });
+      exploreStorage.setTabHint("assets", "전체");
+      
+      onStickerCreated(fileUrl);
+      if (initialAction !== "sticker-upload") {
+        onAddStickerToCanvas(fileUrl);
+        handleModalClose();
+      } else {
+        setBgRemovalState("success");
+      }
+    } catch (error: any) {
+      console.error("Quick asset registration failed:", error);
+      toast.error(error.message || "스티커 등록 중 오류가 발생했습니다.", { id: "asset-upload" });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -233,12 +275,7 @@ export default function AssetCreationModal({
               {bgRemovalStep === "info" && (
                 <button
                   onClick={() => {
-                    if (forcedMode === "normal") {
-                      setBgRemovalState("upload");
-                      setBgRemovalStep("result");
-                    } else {
-                      setBgRemovalStep("result");
-                    }
+                    setBgRemovalStep("result");
                   }}
                   className="p-2 -ml-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
                 >
@@ -321,39 +358,54 @@ export default function AssetCreationModal({
                           className="absolute inset-0 w-full h-full object-contain p-4 transition-all"
                         />
                       </AnimatePresence>
-                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm rounded-full p-1 flex shadow-lg z-20">
-                        <button
-                          onClick={() => setBgCompareMode("before")}
-                          className={cn(
-                            "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
-                            bgCompareMode === "before" ? "bg-raccoon-dark text-white" : "text-gray-500 hover:text-raccoon-dark"
-                          )}
-                        >원본</button>
-                        <button
-                          onClick={() => setBgCompareMode("after")}
-                          className={cn(
-                            "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
-                            bgCompareMode === "after" ? "bg-cotton-pink text-white" : "text-gray-500 hover:text-cotton-pink"
-                          )}
-                        >{TERMS.BG_REMOVAL.LABEL}</button>
-                      </div>
+                      {forcedMode !== "normal" && (
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-sm rounded-full p-1 flex shadow-lg z-20">
+                          <button
+                            onClick={() => setBgCompareMode("before")}
+                            className={cn(
+                              "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
+                              bgCompareMode === "before" ? "bg-raccoon-dark text-white" : "text-gray-500 hover:text-raccoon-dark"
+                            )}
+                          >원본</button>
+                          <button
+                            onClick={() => setBgCompareMode("after")}
+                            className={cn(
+                              "px-4 py-1.5 rounded-full text-xs font-bold transition-colors",
+                              bgCompareMode === "after" ? "bg-cotton-pink text-white" : "text-gray-500 hover:text-cotton-pink"
+                            )}
+                          >{TERMS.BG_REMOVAL.LABEL}</button>
+                        </div>
+                      )}
                     </div>
-                    <div className="w-full flex gap-3 pt-4">
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setBgRemovalState("upload");
-                          setOriginalImage(null);
-                          setProcessedImage(null);
-                        }}
-                        className="flex-1 rounded-xl py-6 font-bold border-2 border-gray-200 text-gray-600 hover:bg-gray-50"
-                      >다시 하기</Button>
-                      <Button
-                        onClick={() => setBgRemovalStep("info")}
-                        className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
-                      >등록하기</Button>
+                    <div className="w-full flex flex-col gap-4 pt-4">
+                      <div className="flex gap-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setBgRemovalState("upload");
+                            setOriginalImage(null);
+                            setProcessedImage(null);
+                          }}
+                          className="flex-1 rounded-xl py-6 font-bold border-2 border-gray-200 text-gray-600 hover:bg-gray-50"
+                        >다시 하기</Button>
+                        <Button
+                          variant="outline"
+                          onClick={handleQuickComplete}
+                          disabled={isSubmitting}
+                          className="flex-1 rounded-xl py-6 font-bold border-2 border-cotton-pink/30 text-cotton-pink hover:bg-cotton-pink/5"
+                        >바로 사용하기</Button>
+                        <Button
+                          onClick={() => setBgRemovalStep("info")}
+                          className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
+                        >등록하기</Button>
+                      </div>
+                      <p className="text-[10px] text-gray-400 text-center leading-relaxed">
+                        '바로 사용하기'는 비공개로 저장되며,<br />
+                        나중에 '내 제작소'에서 공개 설정 및 정보를 수정할 수 있어요.
+                      </p>
                     </div>
                   </div>
+
                 ) : (
                   <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
                     <div className="space-y-3">
