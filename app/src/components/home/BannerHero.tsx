@@ -25,12 +25,27 @@ type Props = {
 };
 
 export function BannerHero({ banner }: Props) {
-  const hasLink = !!banner.linkUrl;
-
+  // Always fire the press handler so logcat captures every tap; the
+  // empty-linkUrl case branches inside instead of disabling the
+  // Pressable. Disabling silently was masking the operations team's
+  // banner-without-link rows during debugging.
   const handlePress = async () => {
-    if (!hasLink) return;
+    if (!banner.linkUrl) {
+      console.log(`${TAG} press id=${banner.id} (no linkUrl — skipping openURL)`);
+      return;
+    }
     console.log(`${TAG} press id=${banner.id} → ${banner.linkUrl}`);
     try {
+      // canOpenURL surfaces a "no handler installed" case (custom
+      // schemes without a registered app, malformed URLs); without
+      // this check Linking just rejects with a generic error.
+      const canOpen = await Linking.canOpenURL(banner.linkUrl);
+      if (!canOpen) {
+        console.warn(
+          `${TAG} canOpenURL=false id=${banner.id} linkUrl=${banner.linkUrl}`,
+        );
+        return;
+      }
       await Linking.openURL(banner.linkUrl);
     } catch (e) {
       console.warn(`${TAG} openURL failed id=${banner.id}`, e);
@@ -39,7 +54,7 @@ export function BannerHero({ banner }: Props) {
 
   return (
     <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.six }}>
-      <Pressable onPress={handlePress} disabled={!hasLink}>
+      <Pressable onPress={handlePress}>
         <View style={styles.hero}>
           <ExpoImage
             source={banner.imageUrl}
