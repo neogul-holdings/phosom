@@ -35,7 +35,8 @@ export const SCHEMA_SQL = `
     preset_name TEXT,
     created_at INTEGER NOT NULL,
     server_id TEXT,
-    image_url TEXT
+    image_url TEXT,
+    server_frame_id TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_captured_photos_created_at ON captured_photos(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_captured_photos_server_id ON captured_photos(server_id);

@@ -35,6 +35,11 @@ export type CapturedPhotoRecord = {
   /** CDN URL of the backed-up composite. Also the render source for
      remote-only rows. */
   imageUrl?: string;
+  /** Server frame's Long PK (stringified). Stamped at capture time
+     when the user entered the camera from a server-hosted frame.
+     Lets manual-retry on the photo preview run POST /photos without
+     re-resolving the frame. */
+  serverFrameId?: string;
 };
 
 function ensureDir() {
@@ -55,6 +60,9 @@ export type SaveInput = {
   sourceUri: string;
   presetId?: string;
   presetName?: string;
+  /** Server frame's Long PK if known. Persisted so the photo's manual
+     backup retry doesn't need to resolve the frame again. */
+  serverFrameId?: string;
 };
 
 type Row = {
@@ -65,6 +73,7 @@ type Row = {
   created_at: number;
   server_id: string | null;
   image_url: string | null;
+  server_frame_id: string | null;
 };
 
 function rowToRecord(row: Row): CapturedPhotoRecord {
@@ -76,6 +85,7 @@ function rowToRecord(row: Row): CapturedPhotoRecord {
     createdAt: row.created_at,
     serverId: row.server_id ?? undefined,
     imageUrl: row.image_url ?? undefined,
+    serverFrameId: row.server_frame_id ?? undefined,
   };
 }
 
@@ -105,16 +115,18 @@ export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhoto
     presetId: input.presetId,
     presetName: input.presetName,
     createdAt: Date.now(),
+    serverFrameId: input.serverFrameId,
   };
 
   const db = await getDb();
   await db.runAsync(
-    'INSERT INTO captured_photos (id, filename, preset_id, preset_name, created_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO captured_photos (id, filename, preset_id, preset_name, created_at, server_frame_id) VALUES (?, ?, ?, ?, ?, ?)',
     record.id,
     record.filename,
     record.presetId ?? null,
     record.presetName ?? null,
     record.createdAt,
+    record.serverFrameId ?? null,
   );
   return record;
 }
@@ -123,7 +135,7 @@ export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhoto
 export async function listCapturedPhotos(): Promise<CapturedPhotoRecord[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<Row>(
-    'SELECT id, filename, preset_id, preset_name, created_at, server_id, image_url FROM captured_photos ORDER BY created_at DESC',
+    'SELECT id, filename, preset_id, preset_name, created_at, server_id, image_url, server_frame_id FROM captured_photos ORDER BY created_at DESC',
   );
   return rows.map(rowToRecord);
 }
@@ -167,7 +179,7 @@ export async function findByServerId(
 ): Promise<CapturedPhotoRecord | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<Row>(
-    'SELECT id, filename, preset_id, preset_name, created_at, server_id, image_url FROM captured_photos WHERE server_id = ? LIMIT 1',
+    'SELECT id, filename, preset_id, preset_name, created_at, server_id, image_url, server_frame_id FROM captured_photos WHERE server_id = ? LIMIT 1',
     serverId,
   );
   return row ? rowToRecord(row) : null;

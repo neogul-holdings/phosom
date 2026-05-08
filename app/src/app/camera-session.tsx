@@ -133,6 +133,7 @@ export default function CameraSession() {
         sourceUri: uri,
         presetId: preset.meta.id,
         presetName: preset.meta.name,
+        serverFrameId: p.serverFrameId,
       });
       const perm = await MediaLibrary.requestPermissionsAsync();
       if (perm.granted) await saveToPhosomAlbum(uri);

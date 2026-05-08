@@ -1,15 +1,21 @@
 // v5 → v6 — Cloud-backup linkage on captured_photos.
 //
-// Adds two columns:
-//   - server_id : nullable TEXT, the main server's photo PK
-//   - image_url : nullable TEXT, CDN URL of the backed-up composite
+// Adds three columns:
+//   - server_id        : nullable TEXT, the main server's photo PK
+//                         (populated after a successful POST /photos)
+//   - image_url        : nullable TEXT, CDN URL of the backed-up composite
+//   - server_frame_id  : nullable TEXT, the server frame's Long PK
+//                         (stamped at capture time when the user
+//                         entered the camera from a server frame).
+//                         Lets the manual-retry button on the photo
+//                         preview screen know which frame to associate
+//                         on POST /photos without an extra getFrame()
+//                         round-trip.
 //
-// Both default to NULL on existing rows (= "not yet backed up").
-// Server-only photos pulled in by the gallery sync write a row with
-// filename = '' so the rendering layer keys off image_url instead of
-// the local file URI. (We use empty string rather than NULL because
-// the existing column is NOT NULL and changing that on SQLite means
-// rebuilding the table.)
+// All default to NULL on existing rows (= "not yet backed up" and "no
+// server frame association"). Server-only photos pulled in by the
+// gallery sync write a row with filename = '' so the rendering layer
+// keys off image_url instead of the local file URI.
 //
 // ISOLATION: per the runner's rule, no app-module imports.
 
@@ -26,6 +32,7 @@ export const v6: MigrationStep = async (db) => {
   for (const sql of [
     `ALTER TABLE captured_photos ADD COLUMN server_id TEXT`,
     `ALTER TABLE captured_photos ADD COLUMN image_url TEXT`,
+    `ALTER TABLE captured_photos ADD COLUMN server_frame_id TEXT`,
   ]) {
     try {
       await db.runAsync(sql);
