@@ -5,6 +5,16 @@
 // across pages so a server-side race never produces duplicates in the
 // rendered list, and exposes `loadMore` / `refresh` that screens wire
 // to FlatList's onEndReached and RefreshControl respectively.
+//
+// Callback identity rule
+// ----------------------
+// `loadMore` and `refresh` MUST keep stable identities across renders
+// even while `loadingMore` / `refreshing` / `initialLoading` toggle.
+// The callbacks are used as `useFocusEffect` callback deps in screens;
+// if they re-identify on every transient state change, the focus
+// effect re-runs and re-fires fetch — which itself toggles the state
+// again, producing an infinite loop. So the in-flight gate uses refs,
+// while the matching React state is preserved purely for UI (spinners).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -58,12 +68,26 @@ export function useInfiniteFrames({
   pageRef.current = page;
   hasMoreRef.current = hasMore;
 
+  // In-flight gates as refs — see "Callback identity rule" at the top
+  // of this file. The matching React state is still set so screens can
+  // render spinners/refresh-control state.
+  const initialLoadingRef = useRef(enabled);
+  const loadingMoreRef = useRef(false);
+  const refreshingRef = useRef(false);
+
   const fetchPage = useCallback(
     async (pageIndex: number, mode: 'initial' | 'append' | 'refresh') => {
       const myReq = ++requestId.current;
-      if (mode === 'initial') setInitialLoading(true);
-      else if (mode === 'append') setLoadingMore(true);
-      else setRefreshing(true);
+      if (mode === 'initial') {
+        initialLoadingRef.current = true;
+        setInitialLoading(true);
+      } else if (mode === 'append') {
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+      } else {
+        refreshingRef.current = true;
+        setRefreshing(true);
+      }
       try {
         const res = await listFrames({ page: pageIndex, size: pageSize, sort });
         if (myReq !== requestId.current) return;
@@ -86,9 +110,16 @@ export function useInfiniteFrames({
         setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
         if (myReq === requestId.current) {
-          if (mode === 'initial') setInitialLoading(false);
-          else if (mode === 'append') setLoadingMore(false);
-          else setRefreshing(false);
+          if (mode === 'initial') {
+            initialLoadingRef.current = false;
+            setInitialLoading(false);
+          } else if (mode === 'append') {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+          } else {
+            refreshingRef.current = false;
+            setRefreshing(false);
+          }
         }
       }
     },
@@ -116,14 +147,14 @@ export function useInfiniteFrames({
 
   const loadMore = useCallback(() => {
     if (!enabled || !hasMoreRef.current) return;
-    if (loadingMore || initialLoading || refreshing) return;
+    if (loadingMoreRef.current || initialLoadingRef.current || refreshingRef.current) return;
     fetchPage(pageRef.current + 1, 'append');
-  }, [enabled, fetchPage, loadingMore, initialLoading, refreshing]);
+  }, [enabled, fetchPage]);
 
   const refresh = useCallback(() => {
-    if (!enabled || refreshing) return;
+    if (!enabled || refreshingRef.current) return;
     fetchPage(0, 'refresh');
-  }, [enabled, fetchPage, refreshing]);
+  }, [enabled, fetchPage]);
 
   return {
     items,

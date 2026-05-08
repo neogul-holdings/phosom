@@ -5,6 +5,14 @@
 // hooks keeps the public-vs-owned auth contract explicit and lets each
 // caller hold its own list independently (e.g. mypage merges server
 // uploads with local-only frames after the hook hands back its slice).
+//
+// Callback identity rule
+// ----------------------
+// Same as useInfiniteFrames: `loadMore` / `refresh` keep stable
+// identities so screens that put them in `useFocusEffect` deps don't
+// trigger a focus-effect → fetch → state-toggle → callback-reidentify
+// → focus-effect-rerun loop. In-flight gates ride on refs; the matching
+// React state is preserved purely for UI (spinners).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -45,12 +53,24 @@ export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: A
   pageRef.current = page;
   hasMoreRef.current = hasMore;
 
+  // In-flight gates as refs — see "Callback identity rule" above.
+  const initialLoadingRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const refreshingRef = useRef(false);
+
   const fetchPage = useCallback(
     async (pageIndex: number, mode: 'initial' | 'append' | 'refresh') => {
       const myReq = ++requestId.current;
-      if (mode === 'initial') setInitialLoading(true);
-      else if (mode === 'append') setLoadingMore(true);
-      else setRefreshing(true);
+      if (mode === 'initial') {
+        initialLoadingRef.current = true;
+        setInitialLoading(true);
+      } else if (mode === 'append') {
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+      } else {
+        refreshingRef.current = true;
+        setRefreshing(true);
+      }
       try {
         const res = await listMyFrames({ page: pageIndex, size: pageSize });
         if (myReq !== requestId.current) return;
@@ -73,9 +93,16 @@ export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: A
         setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
         if (myReq === requestId.current) {
-          if (mode === 'initial') setInitialLoading(false);
-          else if (mode === 'append') setLoadingMore(false);
-          else setRefreshing(false);
+          if (mode === 'initial') {
+            initialLoadingRef.current = false;
+            setInitialLoading(false);
+          } else if (mode === 'append') {
+            loadingMoreRef.current = false;
+            setLoadingMore(false);
+          } else {
+            refreshingRef.current = false;
+            setRefreshing(false);
+          }
         }
       }
     },
@@ -99,14 +126,14 @@ export function useInfiniteMyFrames({ enabled, pageSize = DEFAULT_PAGE_SIZE }: A
 
   const loadMore = useCallback(() => {
     if (!enabled || !hasMoreRef.current) return;
-    if (loadingMore || initialLoading || refreshing) return;
+    if (loadingMoreRef.current || initialLoadingRef.current || refreshingRef.current) return;
     fetchPage(pageRef.current + 1, 'append');
-  }, [enabled, fetchPage, loadingMore, initialLoading, refreshing]);
+  }, [enabled, fetchPage]);
 
   const refresh = useCallback(() => {
-    if (!enabled || refreshing) return;
+    if (!enabled || refreshingRef.current) return;
     fetchPage(0, 'refresh');
-  }, [enabled, fetchPage, refreshing]);
+  }, [enabled, fetchPage]);
 
   const remove = useCallback((id: string) => {
     setItems((prev) => prev.filter((f) => f.id !== id));

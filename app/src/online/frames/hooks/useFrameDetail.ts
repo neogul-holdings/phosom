@@ -14,6 +14,13 @@ import { resolveServerPresetUri } from '../presetDownload';
 
 type Args = { presetId?: string };
 
+const SHARE_ID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isLikelyShareId(id: string): boolean {
+  return SHARE_ID_REGEX.test(id);
+}
+
 export type FrameDetailData = {
   loaded: LoadedPreset | null;
   resolvedPath: string | null;
@@ -58,10 +65,19 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
   // check is deliberate — react state for "the file appeared" would
   // fight with the load-effect's resolution and add ordering
   // questions for callers reading isServerFrame on first render.
+  //
+  // UUID guard: after the main-server cutover, server frame ids are
+  // always shareId UUIDs ("215d7ced-aa4b-…"); local user presets keep
+  // the legacy "preset-…" prefix. Without this guard, deleting a local
+  // preset moments before the screen unmounts leaves File.exists ===
+  // false, so the metadata effect tries getFrame(presetId) — and the
+  // backend rejects the non-UUID path with 400 C004. Filtering by
+  // shape keeps the noise out.
   const isServerFrame = (() => {
     if (!presetId) return false;
     if (hasBundledPresetById(presetId)) return false;
     if (new File(presetPathOf(presetId)).exists) return false;
+    if (!isLikelyShareId(presetId)) return false;
     return true;
   })();
 
