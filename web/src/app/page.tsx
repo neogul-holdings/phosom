@@ -51,7 +51,9 @@ export default function App() {
       const savedView = sessionStorage.getItem('phosom_current_view');
       // Always skip landing if we have a saved view other than landing
       // because landing is the splash page.
-      if (savedView && savedView !== 'landing') {
+      // 휘발성 뷰(camera, editor)는 복구 대상에서 제외하여 뒤로가기 시 오동작 방지
+      const stableViews = ['home', 'explore', 'mypage'];
+      if (savedView && stableViews.includes(savedView)) {
         setCurrentView(savedView as View);
       }
       isHydrated.current = true;
@@ -60,7 +62,11 @@ export default function App() {
 
   useEffect(() => {
     if (isHydrated.current) {
-      sessionStorage.setItem('phosom_current_view', currentView);
+      // 휘발성 뷰는 세션에 저장하지 않아 의도치 않은 복구 방지
+      const stableViews = ['home', 'explore', 'mypage'];
+      if (stableViews.includes(currentView)) {
+        sessionStorage.setItem('phosom_current_view', currentView);
+      }
     }
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
