@@ -5,7 +5,6 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
 import { listUserStickers, type UserSticker } from '@/lib/assets/UserStickerStore';
-import { STICKER_ASSETS, stickerUri } from '@/lib/stickerAssets';
 
 import { toolStyles } from './toolStyles';
 
@@ -24,10 +23,6 @@ export function StickerTool({
   refreshKey = 0,
 }: Props) {
   const [userStickers, setUserStickers] = useState<UserSticker[]>([]);
-  // Bundled stickers ship with a custom extension so they get a real
-  // file:// URI from Asset.downloadAsync. We resolve them on mount and
-  // use the result for both display and the "add to canvas" press.
-  const [bundledUris, setBundledUris] = useState<Record<string, string>>({});
 
   const reload = useCallback(() => {
     listUserStickers()
@@ -38,20 +33,6 @@ export function StickerTool({
   useEffect(() => {
     reload();
   }, [reload, refreshKey]);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      STICKER_ASSETS.map(async (s) => [s.id, await stickerUri(s.module)] as const),
-    )
-      .then((pairs) => {
-        if (!cancelled) setBundledUris(Object.fromEntries(pairs));
-      })
-      .catch((err) => console.warn('StickerTool: resolve bundled failed', err));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <>
@@ -95,40 +76,6 @@ export function StickerTool({
             <Image source={{ uri: s.uri }} style={{ width: 34, height: 34 }} contentFit="contain" />
           </Pressable>
         ))}
-
-        <View
-          style={{
-            width: 1,
-            height: 32,
-            backgroundColor: ThemeA.line,
-            alignSelf: 'center',
-            marginHorizontal: 4,
-          }}
-        />
-
-        {STICKER_ASSETS.map((s) => {
-          const uri = bundledUris[s.id];
-          return (
-            <Pressable
-              key={s.id}
-              onPress={uri ? () => onAddSticker(uri) : undefined}
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 12,
-                backgroundColor: ThemeA.card,
-                borderWidth: 1,
-                borderColor: ThemeA.line,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: uri ? 1 : 0.4,
-              }}>
-              {uri ? (
-                <Image source={{ uri }} style={{ width: 34, height: 34 }} contentFit="contain" />
-              ) : null}
-            </Pressable>
-          );
-        })}
       </ScrollView>
     </>
   );
