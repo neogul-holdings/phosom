@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { Splash } from '@/components/common/Splash';
 import { authApi } from '@/lib/api/auth';
 import { usersApi } from '@/lib/api/users';
+import { framesApi } from '@/lib/api/frames';
+import { assetsApi } from '@/lib/api/assets';
 import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 import { useAuthStore } from '@/store/auth';
 
@@ -17,21 +19,21 @@ export function AuthInitializer({ children }: { children: React.ReactNode }) {
   const setUser = useAuthStore((s) => s.setUser);
   const setInitialized = useAuthStore((s) => s.setInitialized);
   const clearAuth = useAuthStore((s) => s.clearAuth);
+  const setLikedFrameIds = useAuthStore((s) => s.setLikedFrameIds);
+  const setLikedAssetIds = useAuthStore((s) => s.setLikedAssetIds);
 
   useEffect(() => {
     if (ranRef.current) return;
     ranRef.current = true;
 
     const run = async () => {
-      // 가드 1: OAuth 콜백 경로에서는 reissue 시도 X (콜백이 직접 인증 처리,
-      // 동시 호출 시 reissue 실패가 콜백의 setAuth 결과를 덮을 수 있음)
+      // 가드 1: OAuth 콜백 경로에서는 reissue 시도 X
       if (pathname?.startsWith('/oauth/')) {
         setInitialized(true);
         return;
       }
 
       // 가드 2: 로그인 이력 없는 첫 방문/장기 미접속자는 reissue skip
-      // (RefreshToken 쿠키가 없어 어차피 401 — 백엔드 부하/스플래시 시간 절감)
       const hasLoggedIn = localStorage.getItem(STORAGE_KEYS.HAS_LOGGED_IN);
       if (!hasLoggedIn) {
         setInitialized(true);
@@ -43,8 +45,19 @@ export function AuthInitializer({ children }: { children: React.ReactNode }) {
         setAccessToken(reissue.accessToken);
         const me = await usersApi.getMe();
         setUser(me);
+
+        // 전역 찜 목록 동기화
+        try {
+          const [framesData, assetsData] = await Promise.all([
+            framesApi.getLikedFrames({ size: 100 }),
+            assetsApi.getLikedAssets({ size: 100 })
+          ]);
+          setLikedFrameIds((framesData.content || []).map((f: any) => f.id));
+          setLikedAssetIds((assetsData.content || []).map((a: any) => a.id));
+        } catch (e) {
+          console.error("Failed to sync favorites during initialization:", e);
+        }
       } catch {
-        // 가드 3 (시점): reissue 진행 중 콜백이 setAuth 한 경우 보존
         if (!useAuthStore.getState().accessToken) {
           clearAuth();
         }
@@ -54,7 +67,7 @@ export function AuthInitializer({ children }: { children: React.ReactNode }) {
     };
 
     void run();
-  }, [pathname, setAccessToken, setUser, setInitialized, clearAuth]);
+  }, [pathname, setAccessToken, setUser, setInitialized, clearAuth, setLikedFrameIds, setLikedAssetIds]);
 
   if (!isInitialized) {
     return <Splash />;

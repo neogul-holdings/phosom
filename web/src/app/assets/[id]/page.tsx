@@ -28,8 +28,9 @@ export default function AssetDetailPage() {
   useEffect(() => {
     if (!id) return;
 
-    fetchApi<any>(`/assets/${id}`)
-      .then(res => {
+    const fetchData = async () => {
+      try {
+        const res = await fetchApi<any>(`/assets/${id}`);
         const data = res?.data || res;
 
         // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
@@ -42,16 +43,30 @@ export default function AssetDetailPage() {
         }
 
         setAsset(data);
-        // API에서 isLiked를 제공하지 않는 경우 기본적으로 false (필요 시 별도 API 호출 가능)
-        setIsLiked(data.isLiked || false);
+
+        // 상세조회 API가 isLiked를 주지 않으므로, 로그인 상태라면 찜 목록에서 확인
+        if (isAuthenticated) {
+          try {
+            const likedData = await assetsApi.getLikedAssets({ size: 100 });
+            const isCurrentlyLiked = (likedData.content || []).some((a: any) => a.id === Number(id));
+            setIsLiked(isCurrentlyLiked);
+          } catch (e) {
+            console.error("Failed to check liked status:", e);
+          }
+        } else {
+          setIsLiked(data.isLiked || false);
+        }
+
         setLoading(false);
-      })
-      .catch(err => {
+      } catch (err) {
         console.error("Failed to load asset details:", err);
         setError(true);
         setLoading(false);
-      });
-  }, [id, user, router]);
+      }
+    };
+
+    fetchData();
+  }, [id, user, router, isAuthenticated]);
 
   if (error) {
     return (

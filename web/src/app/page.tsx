@@ -24,6 +24,7 @@ import ManageFramesView from '@/components/mypage/ManageFramesView';
 import { cn } from '@/lib/utils';
 import { HomeIcon, EditorIcon, CameraIcon, UserIcon, SearchIcon } from '@/components/icons/CustomIcons';
 import { framesApi } from '@/lib/api/frames';
+import { assetsApi } from '@/lib/api/assets';
 import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
 import { parseFrameType } from '@/utils/frameUtils';
@@ -66,15 +67,35 @@ export default function App() {
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
-  const [likedFrames, setLikedFrames] = useState<number[]>([]);
-  const [savedAssetIds, setSavedAssetIds] = useState<number[]>([]);
+  const likedFrameIds = useAuthStore(s => s.likedFrameIds);
+  const likedAssetIds = useAuthStore(s => s.likedAssetIds);
+  const setLikedFrameIds = useAuthStore(s => s.setLikedFrameIds);
+  const setLikedAssetIds = useAuthStore(s => s.setLikedAssetIds);
+  const toggleLikedFrameStore = useAuthStore(s => s.toggleLikedFrame);
+  const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
 
-  // 로그아웃/탈퇴 시 프론트엔드 전역 상태(찜 정보) 즉시 초기화 +
+  // 로그인 시 서버의 찜 목록과 전역 저장소 동기화
+  useEffect(() => {
+    if (isAuthenticated) {
+      const syncLikes = async () => {
+        try {
+          const [framesData, assetsData] = await Promise.all([
+            framesApi.getLikedFrames({ size: 100 }),
+            assetsApi.getLikedAssets({ size: 100 })
+          ]);
+          setLikedFrameIds((framesData.content || []).map((f: any) => f.id));
+          setLikedAssetIds((assetsData.content || []).map((a: any) => a.id));
+        } catch (err) {
+          console.error("Failed to sync likes with server:", err);
+        }
+      };
+      syncLikes();
+    }
+  }, [isAuthenticated, setLikedFrameIds, setLikedAssetIds]);
+
   // 인증 필요 뷰에 머물러 있다면 홈으로 이동시켜 잔존 컴포넌트의 me 재호출(401) 방지
   useEffect(() => {
     if (!isAuthenticated) {
-      setLikedFrames([]);
-      setSavedAssetIds([]);
       setCurrentView((prev) =>
         prev === 'mypage' || prev === 'manage-frames' ? 'home' : prev,
       );
@@ -201,12 +222,10 @@ export default function App() {
       setShowLoginModal(true);
       return;
     }
-    const isLiking = !savedAssetIds.includes(id);
+    const isLiking = !likedAssetIds.includes(id);
 
-    // Optimistic Update
-    setSavedAssetIds(prev =>
-      isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
-    );
+    // 전역 저장소 업데이트 (Optimistic Update)
+    toggleLikedAssetStore(id);
 
     try {
       if (isLiking) {
@@ -217,10 +236,8 @@ export default function App() {
       queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
     } catch (err) {
       console.error("Failed to toggle asset like", err);
-      // Revert Optimistic Update
-      setSavedAssetIds(prev =>
-        !isLiking ? [...prev, id] : prev.filter(sId => sId !== id)
-      );
+      // 실패 시 다시 토글하여 원복
+      toggleLikedAssetStore(id);
     }
   };
 
@@ -245,12 +262,10 @@ export default function App() {
       setShowLoginModal(true);
       return;
     }
-    const isLiking = !likedFrames.includes(id);
+    const isLiking = !likedFrameIds.includes(id);
 
-    // Optimistic Update
-    setLikedFrames(prev =>
-      isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
-    );
+    // 전역 저장소 업데이트 (Optimistic Update)
+    toggleLikedFrameStore(id);
 
     try {
       if (isLiking) {
@@ -261,34 +276,28 @@ export default function App() {
       queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
     } catch (err) {
       console.error("Failed to toggle frame like", err);
-      // Revert Optimistic Update
-      setLikedFrames(prev =>
-        !isLiking ? [...prev, id] : prev.filter(fId => fId !== id)
-      );
+      // 실패 시 다시 토글하여 원복
+      toggleLikedFrameStore(id);
     }
   };
 
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
-    setLikedFrames(prev => {
-      const set = new Set(prev);
-      allIds.forEach(id => {
-        if (likedIds.includes(id)) set.add(id);
-        else set.delete(id);
-      });
-      return Array.from(set);
+    const currentSet = new Set(likedFrameIds);
+    allIds.forEach(id => {
+      if (likedIds.includes(id)) currentSet.add(id);
+      else currentSet.delete(id);
     });
-  }, []);
+    setLikedFrameIds(Array.from(currentSet));
+  }, [likedFrameIds, setLikedFrameIds]);
 
   const syncLikedAssets = useCallback((likedIds: number[], allIds: number[]) => {
-    setSavedAssetIds(prev => {
-      const set = new Set(prev);
-      allIds.forEach(id => {
-        if (likedIds.includes(id)) set.add(id);
-        else set.delete(id);
-      });
-      return Array.from(set);
+    const currentSet = new Set(likedAssetIds);
+    allIds.forEach(id => {
+      if (likedIds.includes(id)) currentSet.add(id);
+      else currentSet.delete(id);
     });
-  }, []);
+    setLikedAssetIds(Array.from(currentSet));
+  }, [likedAssetIds, setLikedAssetIds]);
 
   const [lastShots, setLastShots] = useState<string[]>([]);
 
@@ -325,7 +334,7 @@ export default function App() {
             setCurrentView('explore');
           }}
           onLogoClick={() => setCurrentView('landing')}
-          likedFrames={likedFrames}
+          likedFrames={likedFrameIds}
           toggleLike={toggleLike}
           syncLikedFrames={syncLikedFrames}
         />
@@ -333,10 +342,10 @@ export default function App() {
       case 'explore': return (
         <ExploreView
           initialCategory={exploreCategory}
-          savedAssetIds={savedAssetIds}
+          savedAssetIds={likedAssetIds}
           onToggleSaveAsset={handleToggleSaveAsset}
           onStartEditor={(action) => handleViewChange('editor', action)}
-          likedFrames={likedFrames}
+          likedFrames={likedFrameIds}
           toggleLike={toggleLike}
           syncLikedFrames={syncLikedFrames}
           syncLikedAssets={syncLikedAssets}
@@ -441,7 +450,7 @@ export default function App() {
             setExploreCategory(category);
             handleViewChange('explore');
           }}
-          likedFrames={likedFrames}
+          likedFrames={likedFrameIds}
           toggleLike={toggleLike}
         />
       );
