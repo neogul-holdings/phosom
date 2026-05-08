@@ -1,4 +1,6 @@
 export function PrivacyPolicyContent() {
+  const ENABLE_GOOGLE_LOGIN = false; // 구글 로그인 활성화 여부
+
   return (
     <div className="text-sm text-gray-600 leading-relaxed space-y-4">
       <p className="text-xs text-gray-400 mb-4">시행일: 2026년 4월 29일</p>
@@ -14,13 +16,17 @@ export function PrivacyPolicyContent() {
         <li>카카오 계정 식별자</li>
       </ul>
 
-      {/* <p className="font-semibold text-gray-700 mt-3">1.2 Google 계정 로그인 시</p>
-      <ul className="list-disc pl-4 mt-1 space-y-1">
-        <li>이메일 주소</li>
-        <li>프로필 이름(표시명)</li>
-        <li>프로필 사진 URL</li>
-        <li>Google 계정 식별자(Google account ID)</li>
-      </ul> */}
+      {ENABLE_GOOGLE_LOGIN && (
+        <>
+          <p className="font-semibold text-gray-700 mt-3">1.2 Google 계정 로그인 시</p>
+          <ul className="list-disc pl-4 mt-1 space-y-1">
+            <li>이메일 주소</li>
+            <li>프로필 이름(표시명)</li>
+            <li>프로필 사진 URL</li>
+            <li>Google 계정 식별자(Google account ID)</li>
+          </ul>
+        </>
+      )}
 
 
       <p className="font-semibold text-gray-700 mt-3">1.3 모바일 앱 접근 권한 (Android/iOS)</p>
@@ -59,7 +65,7 @@ export function PrivacyPolicyContent() {
           <div className="flex-1 px-3 py-2">사용 항목</div>
         </div>
         {([
-          ['회원 식별 및 로그인', '카카오 / Google 계정 정보'],
+          ['회원 식별 및 로그인', ENABLE_GOOGLE_LOGIN ? '카카오 / Google 계정 정보' : '카카오 계정 정보'],
           ['서비스 제공 (프레임 업로드/공유/좋아요)', '사용자 콘텐츠, 활동 기록'],
           ['서비스 운영 및 품질 개선', '디바이스 정보, 오류 로그'],
           ['부적절한 콘텐츠 신고 처리', '사용자 식별자, 콘텐츠'],
@@ -106,15 +112,15 @@ export function PrivacyPolicyContent() {
           <div className="flex-1 px-3 py-2 border-r border-gray-200">위탁업체</div>
           <div className="flex-1 px-3 py-2">위탁 내용</div>
         </div>
-        {([
-          ['Kakao Corp.', 'OAuth 로그인 인증'],
-          // ['Google LLC', 'OAuth 로그인 인증'],
-          ['Cloudflare, Inc.', '이미지 파일 호스팅 (R2 Object Storage)'],
-          ['Runpod Inc.', 'AI 배경 제거 처리 (이미지 일시 전송, 처리 후 즉시 파기)'],
-        ] as const).map(([company, content], i) => (
+        {[
+          { company: 'Kakao Corp.', content: 'OAuth 로그인 인증', enabled: true },
+          { company: 'Google LLC', content: 'OAuth 로그인 인증', enabled: ENABLE_GOOGLE_LOGIN },
+          { company: 'Cloudflare, Inc.', content: '이미지 파일 호스팅 (R2 Object Storage)', enabled: true },
+          { company: 'Runpod Inc.', content: 'AI 배경 제거 처리 (이미지 일시 전송, 처리 후 즉시 파기)', enabled: true },
+        ].filter(item => item.enabled).map((item, i) => (
           <div key={i} className="flex border-t border-gray-200">
-            <div className="flex-1 px-3 py-2 border-r border-gray-200">{company}</div>
-            <div className="flex-1 px-3 py-2">{content}</div>
+            <div className="flex-1 px-3 py-2 border-r border-gray-200">{item.company}</div>
+            <div className="flex-1 px-3 py-2">{item.content}</div>
           </div>
         ))}
       </div>
