@@ -1,5 +1,5 @@
 import React from "react";
-import { X, RotateCcw, RefreshCw } from "lucide-react";
+import { X, Undo, Redo } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EditorHeaderProps {
@@ -52,7 +52,7 @@ export default function EditorHeader({
             deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10"
           )}
         >
-          <RotateCcw
+          <Undo
             size={deviceOrientation === "landscape" ? 22 : 18}
             className="text-gray-900"
             strokeWidth={2.5}
@@ -66,7 +66,7 @@ export default function EditorHeader({
             deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10"
           )}
         >
-          <RefreshCw
+          <Redo
             size={deviceOrientation === "landscape" ? 22 : 18}
             className="text-gray-900"
             strokeWidth={2.5}

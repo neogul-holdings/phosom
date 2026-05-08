@@ -18,6 +18,7 @@ interface FrameRegistrationModalProps {
   setKeywords: (val: string[]) => void;
   visibility: string;
   setVisibility: (val: string) => void;
+  isRegistering?: boolean;
 }
 
 const MOOD_TAGS = ["러블리", "시크", "봄", "네컷", "감성", "빈티지"];
@@ -34,6 +35,7 @@ export default function FrameRegistrationModal({
   setKeywords,
   visibility,
   setVisibility,
+  isRegistering = false,
 }: FrameRegistrationModalProps) {
   return (
     <AnimatePresence>
@@ -145,9 +147,20 @@ export default function FrameRegistrationModal({
           <div className="p-6 pb-8 safe-area-bottom bg-white border-t border-gray-100 flex-shrink-0 z-30">
             <button
               onClick={onRegister}
-              className="w-full bg-cotton-pink text-white rounded-3xl py-8 text-xl font-black shadow-[0_10px_30px_rgba(255,209,220,0.3)] transition-all"
+              disabled={isRegistering}
+              className={cn(
+                "w-full text-white rounded-3xl py-8 text-xl font-black shadow-[0_10px_30px_rgba(255,209,220,0.3)] transition-all flex items-center justify-center gap-3",
+                isRegistering ? "bg-gray-300 cursor-not-allowed" : "bg-cotton-pink"
+              )}
             >
-              최종 등록하기
+              {isRegistering ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  등록 중...
+                </>
+              ) : (
+                "최종 등록하기"
+              )}
             </button>
           </div>
         </motion.div>

@@ -49,6 +49,7 @@ export default function AssetCreationModal({
   const [stickerDesc, setStickerDesc] = useState("");
   const [stickerKeywords, setStickerKeywords] = useState<string[]>([]);
   const [stickerVisibility, setStickerVisibility] = useState<AssetVisibility | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen && initialAction === "sticker-upload") {
@@ -157,7 +158,7 @@ export default function AssetCreationModal({
     if (!processedImage) return;
 
     // 1. 유효성 검사
-    if (!stickerVisibility) {
+    if (!stickerVisibility || isSubmitting) {
       toast.error("공개 범위를 선택해주세요.");
       return;
     }
@@ -170,6 +171,7 @@ export default function AssetCreationModal({
     }
 
     try {
+      setIsSubmitting(true);
       toast.loading("스티커를 서버에 저장 중입니다...", { id: "asset-upload" });
 
       // 2. Data URL을 Blob으로 변환 (더 안정적인 방식)
@@ -200,9 +202,9 @@ export default function AssetCreationModal({
       exploreStorage.setTabHint("assets", "전체");
       
       // 6. 성공 후 처리
-      onStickerCreated(processedImage);
+      onStickerCreated(fileUrl);
       if (initialAction !== "sticker-upload") {
-        onAddStickerToCanvas(processedImage);
+        onAddStickerToCanvas(fileUrl);
         handleModalClose();
       } else {
         setBgRemovalState("success");
@@ -210,6 +212,8 @@ export default function AssetCreationModal({
     } catch (error: any) {
       console.error("Asset registration failed:", error);
       toast.error(error.message || "스티커 등록 중 오류가 발생했습니다.", { id: "asset-upload" });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -417,8 +421,12 @@ export default function AssetCreationModal({
                       >취소</Button>
                       <Button
                         onClick={handleComplete}
-                        className="flex-2 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
-                      >등록 완료</Button>
+                        disabled={isSubmitting}
+                        className="flex-2 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
+                      >
+                        {isSubmitting && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+                        등록 완료
+                      </Button>
                     </div>
                   </div>
                 )}

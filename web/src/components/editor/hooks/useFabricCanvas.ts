@@ -49,7 +49,7 @@ export function useFabricCanvas({
       const canvas = target.canvas;
       canvas.remove(target);
       canvas.requestRenderAll();
-      saveToHistory(canvas);
+      // fabricCanvas.on("object:removed") will handle saveToHistory
       return true;
     };
 
@@ -86,10 +86,18 @@ export function useFabricCanvas({
   ): Group => {
     const rect = new Rect({
       width, height,
-      fill: "rgba(0, 0, 0, 0.05)",
-      rx: 4, ry: 4,
+      fill: "rgba(0, 0, 0, 0.12)", // 배경을 좀 더 진하게 하여 레이어 구분 강화
+      rx: 8, ry: 8, // 둥근 모서리 반경 확대
       originX: "center", originY: "center",
-      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+      stroke: "rgba(0, 0, 0, 0.25)", // 테두리 선명도 강화
+      strokeWidth: 2,
+      strokeDashArray: [8, 4], // 점선 간격 최적화
+      shadow: {
+        color: "rgba(0, 0, 0, 0.1)",
+        blur: 8,
+        offsetX: 0,
+        offsetY: 2,
+      } as any,
     });
 
     const icon = new FabricText("📷", {
@@ -303,12 +311,13 @@ export function useFabricCanvas({
   useEffect(() => {
     if (!fabricCanvas) return;
 
-    if (bgImage) {
-      const finalBgUrl = bgImage.startsWith("http")
-        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
-        : bgImage;
+    const updateBackground = async () => {
+      if (bgImage) {
+        const finalBgUrl = bgImage.startsWith("http")
+          ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
+          : bgImage;
 
-      FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" }).then((img) => {
+        const img = await FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" });
         img.set({
           scaleX: fabricCanvas.width! / img.width!,
           scaleY: fabricCanvas.height! / img.height!,
@@ -316,13 +325,15 @@ export function useFabricCanvas({
           originY: "top",
         });
         fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
-        fabricCanvas.renderAll();
-      });
-    } else {
-      fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      } else {
+        fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      }
       fabricCanvas.renderAll();
-    }
-  }, [fabricCanvas, frameColor, bgImage]);
+      saveToHistory(fabricCanvas);
+    };
+
+    updateBackground();
+  }, [fabricCanvas, frameColor, bgImage, saveToHistory]);
 
   const addSlot = useCallback(() => {
     if (!fabricCanvas) return;
@@ -379,11 +390,19 @@ export function useFabricCanvas({
           originX: "center",
           originY: "center",
           name: "sticker",
+          lockUniScaling: true, // 비율 고정
+        });
+        // 상하좌우 조절 핸들 숨기기 (대각선만 허용)
+        img.setControlsVisibility({
+          mt: false,
+          mb: false,
+          ml: false,
+          mr: false,
         });
         fabricCanvas.add(img);
         fabricCanvas.setActiveObject(img);
         fabricCanvas.renderAll();
-        saveToHistory(fabricCanvas);
+        // saveToHistory(fabricCanvas); // Remove redundant call
       }).catch((err) => {
         console.error("Failed to load sticker image:", err);
       });
@@ -405,7 +424,7 @@ export function useFabricCanvas({
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);
       fabricCanvas.renderAll();
-      saveToHistory(fabricCanvas);
+      // saveToHistory(fabricCanvas); // Remove redundant call
     }
   }, [fabricCanvas, canvasSize, saveToHistory]);
 
@@ -428,7 +447,7 @@ export function useFabricCanvas({
     fabricCanvas.remove(...activeObjects);
     fabricCanvas.discardActiveObject();
     fabricCanvas.renderAll();
-    saveToHistory(fabricCanvas);
+    // saveToHistory(fabricCanvas); // Remove redundant call
   }, [fabricCanvas, saveToHistory]);
 
   const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number, type: "pen" | "pencil" | "eraser" = "pencil", currentFrameColor: string = "#FFFFFF") => {
@@ -461,6 +480,22 @@ export function useFabricCanvas({
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
 
+  const cloneObject = useCallback(async () => {
+    if (!fabricCanvas) return;
+    const activeObject = fabricCanvas.getActiveObject();
+    if (!activeObject) return;
+
+    const cloned = await activeObject.clone();
+    cloned.set({
+      left: activeObject.left! + 20,
+      top: activeObject.top! + 20,
+    });
+    fabricCanvas.add(cloned);
+    fabricCanvas.setActiveObject(cloned);
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
+
   return {
     fabricCanvas,
     canvasSize,
@@ -471,6 +506,7 @@ export function useFabricCanvas({
     addSticker,
     updateOrder,
     deleteSelected,
+    cloneObject,
     toggleDrawing,
     updateTextProperty,
   };

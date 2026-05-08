@@ -33,143 +33,109 @@ export default function StickerPanel({
   likedAssets,
 }: StickerPanelProps) {
   const [showOptions, setShowOptions] = useState(false);
-  const [activeTab, setActiveTab] = useState<"all" | "liked">("all");
+  const isStickerSelected = selectedObject && (selectedObject as any).name === "sticker";
 
-  // 현재 탭에 따라 보여줄 스티커 목록 필터링
-  // 전체: 내 스티커 + 서버 스티커 + 공용 스티커 (중복 제거)
-  // 좋아요: 좋아요 누른 스티커 목록
-  const displayStickers = activeTab === "all"
-    ? [
-        ...myStickers.map(url => ({ id: url, imageUrl: url } as any)),
-        ...serverAssets,
-        ...publicAssets
-      ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i)
-    : likedAssets;
+  const allAssets = [
+    ...myStickers.map(url => ({ id: url, imageUrl: url })),
+    ...serverAssets,
+    ...publicAssets
+  ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i);
 
   return (
-    <div className="space-y-4">
-      {/* 
-        [해결] 헤더 영역의 높이를 h-10(40px)으로 고정하여 
-        스티커 선택 시 레이어 조절 버튼이 나타나도 아래쪽 컴포넌트들이 밀리지 않도록 박제했습니다. 
-      */}
-      <div className="flex justify-between items-center px-1 h-10 flex-shrink-0">
-        <div className="flex items-center gap-4">
+    <div className="space-y-6">
+      {/* [1] 레이어 순서 및 삭제 도구 (스티커 선택 시 표시) */}
+      {isStickerSelected && (
+        <div className="grid grid-cols-3 gap-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <button
-            onClick={() => setActiveTab("all")}
-            className={cn(
-              "text-[10px] font-black uppercase tracking-[0.2em] transition-colors",
-              activeTab === "all" ? "text-raccoon-dark" : "text-gray-400"
-            )}
+            onClick={() => updateOrder("up")}
+            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
           >
-            추천 스티커
+            <ArrowUp size={14} />
+            앞으로
           </button>
           <button
-            onClick={() => setActiveTab("liked")}
-            className={cn(
-              "text-[10px] font-black uppercase tracking-[0.2em] transition-colors",
-              activeTab === "liked" ? "text-[#E55737]" : "text-gray-400"
-            )}
+            onClick={() => updateOrder("down")}
+            className="h-10 rounded-xl bg-gray-50 hover:bg-gray-100 flex items-center justify-center gap-2 text-[10px] font-black text-gray-600 transition-all border border-gray-100 active:scale-95"
           >
-            좋아요
+            <ArrowDown size={14} />
+            뒤로
           </button>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* 스티커 선택 시 나타나는 버튼들 - fade-in 애니메이션 추가 */}
-          {selectedObject && (selectedObject as any).name === "sticker" && (
-            <div className="flex gap-1 mr-2 animate-in fade-in slide-in-from-right-1 duration-200">
-              <button
-                onClick={() => updateOrder("up")}
-                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
-                title="앞으로"
-              >
-                <ArrowUp size={12} />
-              </button>
-              <button
-                onClick={() => updateOrder("down")}
-                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
-                title="뒤로"
-              >
-                <ArrowDown size={12} />
-              </button>
-              <button
-                onClick={deleteSelected}
-                className="p-1.5 rounded-lg bg-red-50 border border-red-100 hover:bg-red-100 text-red-500 transition-colors"
-                title="삭제"
-              >
-                <Trash2 size={12} />
-              </button>
-            </div>
-          )}
           <button
-            onClick={onOpenStickerModal}
-            className="text-[10px] font-black text-[#E55737] hover:opacity-80 transition-opacity"
+            onClick={deleteSelected}
+            className="h-10 rounded-xl bg-red-50 hover:bg-red-100 flex items-center justify-center gap-2 text-[10px] font-black text-red-600 transition-all border border-red-100 active:scale-95"
           >
-            더보기 {">"}
+            <Trash2 size={14} />
+            삭제
           </button>
         </div>
-      </div>
-      <ScrollArea className="w-full">
-        <div className="flex gap-3 pb-2 items-center">
-          {/* 에셋 업로드 옵션은 '전체' 탭에서만 노출 */}
-          {activeTab === "all" && (
-            <div className="flex-shrink-0">
-              {!showOptions ? (
-                <button
-                  onClick={() => setShowOptions(true)}
-                  className="w-16 h-16 bg-[#E55737]/10 rounded-2xl p-2 hover:bg-[#E55737]/20 transition-all border-2 border-dashed border-[#E55737]/30 flex flex-col items-center justify-center gap-1"
-                >
-                  <Plus size={24} className="text-[#E55737]" />
-                </button>
-              ) : (
-                <div className="flex gap-2 bg-gray-50 p-1 rounded-2xl border border-gray-100 animate-in fade-in zoom-in duration-200">
-                  <button
-                    onClick={() => {
-                      onOpenAssetCreation("remove-bg");
-                      setShowOptions(false);
-                    }}
-                    className="w-14 h-14 bg-white rounded-xl flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-colors"
-                  >
-                    <Scissors size={16} className="text-[#E55737]" />
-                    <span className="text-[7px] font-black text-[#E55737]">배경 제거</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      onOpenAssetCreation("normal");
-                      setShowOptions(false);
-                    }}
-                    className="w-14 h-14 bg-white rounded-xl flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-colors"
-                  >
-                    <ImageIcon size={16} className="text-gray-400" />
-                    <span className="text-[7px] font-black text-gray-400">그냥 등록</span>
-                  </button>
-                  <button
-                    onClick={() => setShowOptions(false)}
-                    className="px-1 text-gray-300 hover:text-gray-500"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+      )}
 
-          {displayStickers.slice(0, 15).map((asset, i) => (
+      {/* [2] 스티커 추가 도구 섹션 */}
+      <div className="space-y-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+        <p className="text-[10px] font-black text-gray-500">새 스티커 추가</p>
+        {!showOptions ? (
+          <button
+            onClick={() => setShowOptions(true)}
+            className="w-full h-16 bg-white rounded-xl border border-dashed border-gray-200 flex items-center justify-center gap-2 group hover:bg-gray-50 transition-all active:scale-[0.98]"
+          >
+            <Plus size={18} className="text-[#E55737]" />
+            <span className="text-[10px] font-black text-gray-600">내 사진으로 스티커 만들기</span>
+          </button>
+        ) : (
+          <div className="flex gap-2 animate-in fade-in zoom-in duration-200">
             <button
-              key={asset.id || i}
-              onClick={() => onAddSticker(asset.imageUrl)}
-              className="w-16 h-16 bg-white border border-gray-50 rounded-2xl hover:border-cotton-pink flex-shrink-0 flex items-center justify-center shadow-sm p-1 overflow-hidden transition-all hover:scale-105 active:scale-95"
+              onClick={() => { onOpenAssetCreation("remove-bg"); setShowOptions(false); }}
+              className="flex-1 h-16 bg-white rounded-xl border border-gray-100 flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-all"
             >
-              <img src={asset.imageUrl} alt={asset.title || "sticker"} className="w-full h-full object-contain" />
+              <Scissors size={16} className="text-[#E55737]" />
+              <span className="text-[9px] font-black text-gray-600">배경 제거</span>
             </button>
-          ))}
-          
-          {displayStickers.length === 0 && (
-            <div className="flex items-center text-[10px] font-black text-gray-400 px-4 whitespace-nowrap py-8">
-              {activeTab === "liked" ? "좋아요 표시한 스티커가 없습니다." : "에셋이 없습니다."}
-            </div>
-          )}
+            <button
+              onClick={() => { onOpenAssetCreation("normal"); setShowOptions(false); }}
+              className="flex-1 h-16 bg-white rounded-xl border border-gray-100 flex flex-col items-center justify-center gap-1 shadow-sm hover:bg-gray-50 transition-all"
+            >
+              <ImageIcon size={16} className="text-gray-400" />
+              <span className="text-[9px] font-black text-gray-600">원본 등록</span>
+            </button>
+            <button
+              onClick={() => setShowOptions(false)}
+              className="w-10 h-16 flex items-center justify-center text-gray-300 hover:text-gray-500"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* [3] 스티커 라이브러리 섹션 */}
+      <div className="space-y-3">
+        <div className="flex justify-between items-center px-1">
+          <p className="text-[10px] font-black text-gray-500">내 스티커 및 추천</p>
+          <button onClick={onOpenStickerModal} className="text-[10px] font-black text-[#E55737] hover:underline">
+            전체보기 {">"}
+          </button>
         </div>
-      </ScrollArea>
+
+        <ScrollArea className="w-full">
+          <div className="flex gap-2 pb-2">
+            {allAssets.length > 0 ? (
+              allAssets.slice(0, 15).map((asset, i) => (
+                <button
+                  key={asset.id || i}
+                  onClick={() => onAddSticker(asset.imageUrl)}
+                  className="w-14 h-14 bg-white border border-gray-100 rounded-xl hover:border-[#E55737]/30 flex-shrink-0 flex items-center justify-center shadow-sm p-1.5 overflow-hidden transition-all active:scale-95"
+                >
+                  <img src={asset.imageUrl} alt="sticker" className="w-full h-full object-contain" />
+                </button>
+              ))
+            ) : (
+              <div className="w-full h-14 flex items-center justify-center border border-dashed border-gray-200 rounded-xl text-[10px] text-gray-400 font-medium">
+                사용 가능한 스티커가 없습니다.
+              </div>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
     </div>
   );
 }

@@ -20,6 +20,11 @@ import {
   Pencil,
   Plus,
   X,
+  ChevronUp,
+  Trash2,
+  Copy,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FRAME_TYPES } from "./constants";
@@ -119,6 +124,7 @@ export default function EditorView({
     addSticker,
     updateOrder,
     deleteSelected,
+    cloneObject,
     toggleDrawing,
     updateTextProperty,
   } = useFabricCanvas({
@@ -157,7 +163,18 @@ export default function EditorView({
   const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
   const [likedAssets, setLikedAssets] = useState<AssetResponse[]>([]);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSavingFrame, setIsSavingFrame] = useState(false);
   const [savedFrameInfo, setSavedFrameInfo] = useState<SavedFrameData | null>(null);
+  const [panelHeight, setPanelHeight] = useState(300);
+  const [isMinimized, setIsMinimized] = useState(false);
+
+  // 탭 변경 시 패널 높이 및 최소화 상태 초기화
+  useEffect(() => {
+    if (activeTab) {
+      setPanelHeight(300);
+      setIsMinimized(false);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const fetchAssets = async () => {
@@ -201,9 +218,10 @@ export default function EditorView({
   }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth, brushType, frameColor]);
 
   const handleSave = async () => {
-    if (!fabricCanvas) return;
+    if (!fabricCanvas || isSavingFrame) return;
 
     try {
+      setIsSavingFrame(true);
       toast.loading("프레임을 저장하는 중입니다...", { id: "frame-save" });
       fabricCanvas.discardActiveObject();
 
@@ -224,12 +242,12 @@ export default function EditorView({
 
       // 2. 썸네일 캡처
       fabricCanvas.renderAll();
-      const dataURL = fabricCanvas.toDataURL({ multiplier: 2, format: "png", quality: 1 });
+      const dataURL = fabricCanvas.toDataURL({ multiplier: 1.5, format: "webp", quality: 0.85 });
 
       // 3. S3 업로드
       const res = await fetch(dataURL);
       const blob = await res.blob();
-      const file = new File([blob], `frame_${Date.now()}.png`, { type: "image/png" });
+      const file = new File([blob], `frame_${Date.now()}.webp`, { type: "image/webp" });
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
       await uploadToPresignedUrl(presignedUrl, file);
 
@@ -303,12 +321,50 @@ export default function EditorView({
     } catch (error: any) {
       console.error("Frame save failed:", error);
       toast.error(error.message || "프레임 저장 중 오류가 발생했습니다.", { id: "frame-save" });
+    } finally {
+      setIsSavingFrame(false);
     }
   };
 
   // 패널 높이 조절을 위한 상태 및 로직
-  const [panelHeight, setPanelHeight] = useState(300); // 기본 높이
   const isResizing = useRef(false);
+  const panelHeightRef = useRef(panelHeight);
+
+  // 패널 높이 상태와 Ref 동기화
+  useEffect(() => {
+    panelHeightRef.current = panelHeight;
+  }, [panelHeight]);
+
+  // [수정] 핸들러들의 초기화 순서가 중요합니다. (Referenced in dependencies)
+  const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {
+    if (!isResizing.current) return;
+
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    const newHeight = window.innerHeight - clientY - 104;
+
+    if (newHeight > 0 && newHeight < window.innerHeight * 0.45) {
+      setPanelHeight(newHeight);
+    }
+  }, []);
+
+  const stopResizing = useCallback(() => {
+    if (!isResizing.current) return;
+    isResizing.current = false;
+    document.removeEventListener("mousemove", handleResizing);
+    document.removeEventListener("mouseup", stopResizing);
+    document.removeEventListener("touchmove", handleResizing);
+    document.removeEventListener("touchend", stopResizing);
+
+    if (panelHeightRef.current < 120) {
+      if (activeTab === "draw") {
+        setIsMinimized(true);
+      } else {
+        setActiveTab(null);
+      }
+    } else if (panelHeightRef.current < 150) {
+      setPanelHeight(150);
+    }
+  }, [activeTab, handleResizing]);
 
   const startResizing = useCallback((e: React.MouseEvent | React.TouchEvent) => {
     isResizing.current = true;
@@ -316,29 +372,7 @@ export default function EditorView({
     document.addEventListener("mouseup", stopResizing);
     document.addEventListener("touchmove", handleResizing);
     document.addEventListener("touchend", stopResizing);
-  }, []);
-
-  const stopResizing = useCallback(() => {
-    isResizing.current = false;
-    document.removeEventListener("mousemove", handleResizing);
-    document.removeEventListener("mouseup", stopResizing);
-    document.removeEventListener("touchmove", handleResizing);
-    document.removeEventListener("touchend", stopResizing);
-  }, []);
-
-  const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {
-    if (!isResizing.current) return;
-
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    // 하단 네비게이션 높이(88px)와 여백(16px)을 고려하여 높이 계산
-    const newHeight = window.innerHeight - clientY - 104;
-
-    // [수정] 최소 높이는 150px로 유지하되, 최대 높이를 화면의 70%에서 45%로 낮추었습니다.
-    // 캔버스(미리보기) 영역이 항상 충분히 보이도록 하기 위한 조치입니다.
-    if (newHeight > 150 && newHeight < window.innerHeight * 0.45) {
-      setPanelHeight(newHeight);
-    }
-  }, []);
+  }, [handleResizing, stopResizing]);
 
   return (
     <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
@@ -375,12 +409,15 @@ export default function EditorView({
         />
 
         <AnimatePresence>
-          {activeTab && (
+          {activeTab && !isMinimized && (
             <motion.div
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
-              style={{ height: panelHeight }}
+              style={{
+                height: panelHeight,
+                opacity: panelHeight < 150 ? (panelHeight - 80) / 70 : 1,
+              }}
               className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] shadow-[0_-10px_40px_rgba(0,0,0,0.1)] flex flex-col"
             >
               {/* 드래그 핸들러: 사용자가 패널 높이를 조절할 수 있는 영역 */}
@@ -392,28 +429,124 @@ export default function EditorView({
                 <div className="w-12 h-1 bg-gray-300 rounded-full group-hover:bg-gray-400 transition-colors" />
               </div>
 
-              {/* 패널 내부 콘텐츠: 높이가 낮아지면 스크롤이 생기도록 설정 */}
+              {/* 패널 내부 콘텐츠 */}
               <div className="p-6 pt-2 h-full overflow-y-auto scrollbar-hide">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
-                {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
+                {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
-                {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
+                {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} />}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* 
-            하단 네비게이션바: 
-            브라우저 너비만큼 늘어지지 않게 중앙 컨테이너 너비 안에서만 꽉 차도록 설정합니다.
-            가로 모드 시 좌측으로 이동하던 로직을 제거했습니다.
-        */}
+        {/* 그리기 모드 미니 컨트롤러 (패널이 최소화되었을 때만 표시) */}
+        <AnimatePresence>
+          {activeTab === "draw" && isMinimized && (
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
+            >
+              <div className="flex items-center gap-2.5 pr-3 border-r border-gray-100 flex-shrink-0">
+                <div
+                  className="w-5 h-5 rounded-full border border-gray-100 shadow-inner flex-shrink-0"
+                  style={{ backgroundColor: brushType === "eraser" ? "#ffffff" : brushColor }}
+                />
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight whitespace-nowrap">
+                  {brushType === "eraser" ? "Eraser" : `${brushWidth}px`}
+                </span>
+              </div>
+
+              <button
+                onClick={() => {
+                  setPanelHeight(300);
+                  setIsMinimized(false);
+                }}
+                className="flex items-center gap-1.5 px-3 py-1 hover:bg-gray-50 rounded-full transition-colors group flex-shrink-0"
+              >
+                <ChevronUp size={16} className="text-gray-400 group-hover:text-gray-600" />
+                <span className="text-xs font-bold text-gray-500 whitespace-nowrap">설정</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab(null)}
+                className="flex items-center gap-1.5 px-3 py-1 bg-red-50 hover:bg-red-100 rounded-full transition-colors group flex-shrink-0"
+              >
+                <X size={14} className="text-red-400 group-hover:text-red-500" />
+                <span className="text-xs font-bold text-red-500 whitespace-nowrap">종료</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* 객체 선택 시 퀵 액션 바 (패널이 닫혀있거나 최소화되었을 때만 표시, 그리기 선은 제외) */}
+        <AnimatePresence>
+          {selectedObject && selectedObject.type !== "path" && activeTab !== "draw" && (!activeTab || isMinimized) && (
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
+            >
+              <div className="flex items-center gap-1.5 pr-3 border-r border-gray-100 flex-shrink-0">
+                <button
+                  onClick={() => updateOrder("up")}
+                  className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+                  title="맨 앞으로"
+                >
+                  <ArrowUp size={18} />
+                </button>
+                <button
+                  onClick={() => updateOrder("down")}
+                  className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+                  title="맨 뒤로"
+                >
+                  <ArrowDown size={18} />
+                </button>
+              </div>
+
+              <button
+                onClick={cloneObject}
+                className="flex items-center gap-1.5 px-3 py-1 hover:bg-gray-50 rounded-full transition-colors group flex-shrink-0"
+              >
+                <Copy size={16} className="text-gray-400 group-hover:text-gray-600" />
+                <span className="text-xs font-bold text-gray-500 whitespace-nowrap">복제</span>
+              </button>
+
+              <button
+                onClick={deleteSelected}
+                className="flex items-center gap-1.5 px-3 py-1 bg-red-50 hover:bg-red-100 rounded-full transition-colors group flex-shrink-0"
+              >
+                <Trash2 size={16} className="text-red-400 group-hover:text-red-500" />
+                <span className="text-xs font-bold text-red-500 whitespace-nowrap">삭제</span>
+              </button>
+
+              <div className="pl-1 border-l border-gray-100 flex-shrink-0">
+                <button
+                  onClick={() => {
+                    if (fabricCanvas) {
+                      fabricCanvas.discardActiveObject();
+                      fabricCanvas.renderAll();
+                    }
+                  }}
+                  className="p-2 hover:bg-gray-50 rounded-full transition-colors text-gray-300 hover:text-gray-500"
+                  title="선택 해제"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
           {[
             { id: "image", label: "사진첩", icon: <ImageIcon size={22} /> },
@@ -433,7 +566,6 @@ export default function EditorView({
                   setIsDrawing(true);
                   toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
                 }
-                // When clicking other tabs, the useEffect handles turning off isDrawing automatically.
               }}
               className={cn(
                 "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1",
@@ -447,7 +579,7 @@ export default function EditorView({
         </nav>
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal}

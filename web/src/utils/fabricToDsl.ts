@@ -70,20 +70,12 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            // 벡터 렌더링 오차를 없애기 위해 비트맵을 생성하되, 용량 최적화를 위해 배율을 2배로 조정합니다.
-            const imageSource = obj.toDataURL({
-                format: 'png',
-                multiplier: Math.max(scaleX, 2),
-                enableRetinaScaling: false
-            });
-
             pathOperations.push({
                 op: "drawPath",
                 id: name || `path-${i}-${Date.now()}`,
                 path: pathData,
-                imageSource, // 고해상도 이미지 소스
                 stroke: (obj as any).stroke || "#000000",
-                strokeWidth: Math.round(((obj as any).strokeWidth || 1) * scaleX),
+                strokeWidth: Math.round(((obj as any).strokeWidth || 1) * (obj.scaleX || 1) * scaleX),
                 opacity: obj.opacity ?? 1,
                 // 하이브리드 지원: 기존 렌더러를 위해 unscaledWidth/Height 복구, 새 렌더러를 위해 dslScale 추가
                 unscaledWidth: obj.width || 1,
