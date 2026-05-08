@@ -221,12 +221,12 @@ export default function EditorView({
 
       // 2. 썸네일 캡처
       fabricCanvas.renderAll();
-      const dataURL = fabricCanvas.toDataURL({ multiplier: 2, format: "png", quality: 1 });
+      const dataURL = fabricCanvas.toDataURL({ multiplier: 1.5, format: "webp", quality: 0.85 });
 
       // 3. S3 업로드
       const res = await fetch(dataURL);
       const blob = await res.blob();
-      const file = new File([blob], `frame_${Date.now()}.png`, { type: "image/png" });
+      const file = new File([blob], `frame_${Date.now()}.webp`, { type: "image/webp" });
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
       await uploadToPresignedUrl(presignedUrl, file);
 
