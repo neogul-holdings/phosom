@@ -17,9 +17,10 @@ import { ThemeA } from '@/constants/theme';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload } = useLocalSearchParams<{
+  const { presetId, promptUpload, visibility } = useLocalSearchParams<{
     presetId?: string;
     promptUpload?: string;
+    visibility?: string;
   }>();
   const {
     loaded,
@@ -74,6 +75,7 @@ export default function FrameDetail() {
     resolvedPath,
     canUpload,
     promptUpload,
+    pendingVisibility: visibility,
   });
   const {
     deleting,

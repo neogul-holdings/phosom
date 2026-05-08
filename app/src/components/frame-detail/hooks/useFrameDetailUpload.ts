@@ -1,17 +1,26 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-import { isSignedIn, uploadFrame } from '@/online';
+import { isSignedIn, uploadFrame, type FrameVisibility } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
 import { getCanvasOp } from '@/lib/operations';
 import { deletePreset, type LoadedPreset } from '@/lib/preset';
+
+function asVisibility(value: string | undefined): FrameVisibility {
+  if (value === 'LINK_ONLY' || value === 'PRIVATE') return value;
+  return 'PUBLIC';
+}
 
 type Args = {
   loaded: LoadedPreset | null;
   resolvedPath: string | null;
   canUpload: boolean;
   promptUpload: string | undefined;
+  /** Visibility chosen on frame-register before navigation here. The
+      string flows through router params, so the type narrows back to
+      FrameVisibility via {@link asVisibility}. */
+  pendingVisibility?: string;
 };
 
 export function useFrameDetailUpload({
@@ -19,6 +28,7 @@ export function useFrameDetailUpload({
   resolvedPath,
   canUpload,
   promptUpload,
+  pendingVisibility,
 }: Args) {
   const dialog = useDialog();
   const [uploading, setUploading] = useState(false);
@@ -52,13 +62,11 @@ export function useFrameDetailUpload({
       // translate layer can walk operations and PUT each asset
       // individually); width/height ride inside the preset's
       // createCanvas op and don't need to be passed separately.
+      const isPublic = asVisibility(pendingVisibility);
       const frame = await uploadFrame({
         preset: loaded.preset,
         thumbnailUri: loaded.thumbnailUri,
-        // Default visibility is PUBLIC — see migration plan §3.
-        // A future "공개 범위" picker on this screen will surface
-        // this choice; for now keep it implicit.
-        isPublic: 'PUBLIC',
+        isPublic,
       });
       // The server now hosts the frame — drop the local copy so 내 프레임
       // doesn't show duplicate tiles. Drop by presetId so the helper
@@ -74,7 +82,7 @@ export function useFrameDetailUpload({
     } finally {
       setUploading(false);
     }
-  }, [loaded, resolvedPath, uploading, dialog]);
+  }, [loaded, resolvedPath, uploading, dialog, pendingVisibility]);
 
   // After saving from the editor/register flow we land here with
   // promptUpload=1. Ask once whether to publish; "지금 게시" is listed
