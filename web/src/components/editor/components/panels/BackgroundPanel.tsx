@@ -26,12 +26,7 @@ export default function BackgroundPanel({
           {/* 커스텀 컬러 피커 */}
           <label className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors">
             <Palette size={12} className="text-gray-600" />
-            <input
-              type="color"
-              className="sr-only"
-              value={frameColor}
-              onChange={(e) => setFrameColor(e.target.value)}
-            />
+            <input type="color" className="sr-only" value={frameColor} onChange={(e) => setFrameColor(e.target.value)} />
           </label>
         </div>
 
@@ -54,9 +49,9 @@ export default function BackgroundPanel({
         </div>
       </div>
 
-      <div className="px-1">
-        <p className="text-[10px] leading-relaxed text-gray-400 font-medium">
-          * 배경 이미지는 스티커 메뉴의 이미지 업로드를 통해 추가한 뒤, 레이어 순서를 맨 뒤로 보내어 설정할 수 있습니다.
+      <div className="px-1 py-2 bg-amber-50/50 rounded-xl border border-amber-100/50">
+        <p className="text-[10px] leading-relaxed text-amber-700 font-medium">
+          <span className="font-bold">💡</span> 배경 이미지는 <span className="font-bold underline">스티커</span> 메뉴에서 이미지를 업로드한 뒤, 레이어 순서를 맨 뒤로 보내 설정할 수 있습니다.
         </p>
       </div>
     </div>

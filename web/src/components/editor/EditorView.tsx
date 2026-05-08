@@ -579,7 +579,7 @@ export default function EditorView({
         </nav>
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal}
@@ -589,7 +589,7 @@ export default function EditorView({
             onBack();
           }
         }}
-        initialAction={initialAction}
+        initialAction={initialAction || undefined}
         forcedMode={stickerUploadMode}
         onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])}
         onAddStickerToCanvas={addSticker}
