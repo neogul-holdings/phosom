@@ -156,6 +156,7 @@ export default function EditorView({
   const [serverAssets, setServerAssets] = useState<AssetResponse[]>([]);
   const [publicAssets, setPublicAssets] = useState<AssetResponse[]>([]);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSavingFrame, setIsSavingFrame] = useState(false);
   const [savedFrameInfo, setSavedFrameInfo] = useState<SavedFrameData | null>(null);
 
   useEffect(() => {
@@ -198,9 +199,10 @@ export default function EditorView({
   }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth, brushType, frameColor]);
 
   const handleSave = async () => {
-    if (!fabricCanvas) return;
+    if (!fabricCanvas || isSavingFrame) return;
 
     try {
+      setIsSavingFrame(true);
       toast.loading("프레임을 저장하는 중입니다...", { id: "frame-save" });
       fabricCanvas.discardActiveObject();
 
@@ -300,6 +302,8 @@ export default function EditorView({
     } catch (error: any) {
       console.error("Frame save failed:", error);
       toast.error(error.message || "프레임 저장 중 오류가 발생했습니다.", { id: "frame-save" });
+    } finally {
+      setIsSavingFrame(false);
     }
   };
 
@@ -444,7 +448,7 @@ export default function EditorView({
         </nav>
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} isRegistering={isSavingFrame} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal}
