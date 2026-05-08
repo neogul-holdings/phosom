@@ -11,9 +11,12 @@ type Props = {
   onPress: () => void;
   onLongPress?: () => void;
   showLabel?: boolean;
+  /** Optional top-right overlay (e.g. cloud-backup badge). Caller
+     supplies a fully-styled node — we just position it. */
+  topRightBadge?: React.ReactNode;
 };
 
-export function GridTile({ name, thumbnailUri, onPress, onLongPress, showLabel = true }: Props) {
+export function GridTile({ name, thumbnailUri, onPress, onLongPress, showLabel = true, topRightBadge }: Props) {
   return (
     <Pressable onPress={onPress} onLongPress={onLongPress} style={styles.tile}>
       {thumbnailUri ? (
@@ -23,6 +26,7 @@ export function GridTile({ name, thumbnailUri, onPress, onLongPress, showLabel =
           <Icon name="image" size={24} color={ThemeA.muted} />
         </View>
       )}
+      {topRightBadge ? <View style={styles.topRight}>{topRightBadge}</View> : null}
       {showLabel && (
         <View style={styles.label}>
           <Text style={styles.labelText} numberOfLines={1}>{name}</Text>
@@ -52,4 +56,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(43,36,24,0.55)',
   },
   labelText: { color: '#fff', fontSize: 10, fontWeight: '600' },
+  topRight: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+  },
 });
