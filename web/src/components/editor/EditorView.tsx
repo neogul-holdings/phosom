@@ -375,11 +375,11 @@ export default function EditorView({
   }, [handleResizing, stopResizing]);
 
   return (
-    <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
+    <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans select-none">
       <div
         ref={containerRef}
         className={cn(
-          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl",
+          "flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden",
           initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
         )}
       >
@@ -547,7 +547,7 @@ export default function EditorView({
           )}
         </AnimatePresence>
 
-        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
+        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 safe-area-bottom flex items-center justify-between shrink-0">
           {[
             { id: "image", label: "사진첩", icon: <ImageIcon size={22} /> },
             { id: "camera", label: "슬롯", icon: <Square size={22} /> },
