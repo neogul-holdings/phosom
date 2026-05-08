@@ -62,6 +62,11 @@ export function StickerBrowserSheet({ visible, onClose, onPicked }: Props) {
   // so concurrent loadMore calls (the user scrolls fast while the
   // debounce is firing) reject responses for stale modes.
   const modeRef = useRef<Mode>({ kind: 'list' });
+  // Set true after the visible-open effect kicks off the initial list
+  // fetch. The query→'' debounce effect that runs on the next tick
+  // would otherwise duplicate that request — this flag tells it to
+  // skip exactly one cycle.
+  const skipNextQueryEffectRef = useRef(false);
 
   const fetchPage = useCallback(
     async (mode: Mode, pageNum: number): Promise<void> => {
@@ -114,6 +119,7 @@ export function StickerBrowserSheet({ visible, onClose, onPicked }: Props) {
     setError(null);
     setDownloadingId(null);
     modeRef.current = { kind: 'list' };
+    skipNextQueryEffectRef.current = true;
     void fetchPage({ kind: 'list' }, 0);
   }, [visible, fetchPage]);
 
@@ -121,6 +127,10 @@ export function StickerBrowserSheet({ visible, onClose, onPicked }: Props) {
   // isn't visible to avoid background traffic.
   useEffect(() => {
     if (!visible) return;
+    if (skipNextQueryEffectRef.current) {
+      skipNextQueryEffectRef.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
       const trimmed = query.trim();
       const mode: Mode = trimmed ? { kind: 'search', keyword: trimmed } : { kind: 'list' };
