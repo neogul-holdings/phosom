@@ -10,6 +10,7 @@ import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
+import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
@@ -304,6 +305,7 @@ function EditorBody({
   });
 
   const stickerCreator = useStickerCreator({ addSticker });
+  const [stickerBrowserOpen, setStickerBrowserOpen] = useState(false);
 
   // Pop the OS-level cropper for the currently selected drawImage op.
   // We use react-native-image-crop-picker's openCropper instead of the
@@ -492,6 +494,7 @@ function EditorBody({
             onAddText={addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
+            onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
             userStickerRefreshKey={stickerCreator.refreshKey}
             onCommitDraw={commitDrawing}
@@ -526,6 +529,11 @@ function EditorBody({
         visible={stickerCreator.open}
         onClose={stickerCreator.onClose}
         onComplete={stickerCreator.onComplete}
+      />
+      <StickerBrowserSheet
+        visible={stickerBrowserOpen}
+        onClose={() => setStickerBrowserOpen(false)}
+        onPicked={addSticker}
       />
     </View>
   );
