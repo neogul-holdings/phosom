@@ -26,8 +26,12 @@ export {
 export {
   fetchCurrentUser,
   loginWithGoogle,
+  loginWithProvider,
   signOut,
   useCurrentUser,
+  type LoginCredential,
+  type LoginProvider,
+  type LoginResult,
   type SessionUser,
 } from './auth/session';
 
