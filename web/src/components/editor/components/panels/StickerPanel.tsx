@@ -33,30 +33,35 @@ export default function StickerPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center px-1">
+      {/* 
+        [해결] 헤더 영역의 높이를 h-10(40px)으로 고정하여 
+        스티커 선택 시 레이어 조절 버튼이 나타나도 아래쪽 컴포넌트들이 밀리지 않도록 박제했습니다. 
+      */}
+      <div className="flex justify-between items-center px-1 h-10 flex-shrink-0">
         <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
           추천 스티커
         </p>
         <div className="flex items-center gap-2">
+          {/* 스티커 선택 시 나타나는 버튼들 - fade-in 애니메이션 추가 */}
           {selectedObject && (selectedObject as any).name === "sticker" && (
-            <div className="flex gap-1 mr-2">
+            <div className="flex gap-1 mr-2 animate-in fade-in slide-in-from-right-1 duration-200">
               <button
                 onClick={() => updateOrder("up")}
-                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100"
+                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
                 title="앞으로"
               >
                 <ArrowUp size={12} />
               </button>
               <button
                 onClick={() => updateOrder("down")}
-                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100"
+                className="p-1.5 rounded-lg bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors"
                 title="뒤로"
               >
                 <ArrowDown size={12} />
               </button>
               <button
                 onClick={deleteSelected}
-                className="p-1.5 rounded-lg bg-red-50 border border-red-100 hover:bg-red-100 text-red-500"
+                className="p-1.5 rounded-lg bg-red-50 border border-red-100 hover:bg-red-100 text-red-500 transition-colors"
                 title="삭제"
               >
                 <Trash2 size={12} />
@@ -65,7 +70,7 @@ export default function StickerPanel({
           )}
           <button
             onClick={onOpenStickerModal}
-            className="text-[10px] font-black text-[#E55737]"
+            className="text-[10px] font-black text-[#E55737] hover:opacity-80 transition-opacity"
           >
             더보기 {">"}
           </button>
@@ -117,15 +122,15 @@ export default function StickerPanel({
             ...serverAssets,
             ...publicAssets
           ].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i) // deduplicate
-           .slice(0, 10).map((asset, i) => (
-            <button
-              key={asset.id || i}
-              onClick={() => onAddSticker(asset.imageUrl)}
-              className="w-16 h-16 bg-white border border-gray-50 rounded-2xl hover:border-cotton-pink flex-shrink-0 flex items-center justify-center shadow-sm p-1 overflow-hidden"
-            >
-              <img src={asset.imageUrl} alt={"sticker"} className="w-full h-full object-contain" />
-            </button>
-          ))}
+            .slice(0, 10).map((asset, i) => (
+              <button
+                key={asset.id || i}
+                onClick={() => onAddSticker(asset.imageUrl)}
+                className="w-16 h-16 bg-white border border-gray-50 rounded-2xl hover:border-cotton-pink flex-shrink-0 flex items-center justify-center shadow-sm p-1 overflow-hidden"
+              >
+                <img src={asset.imageUrl} alt={"sticker"} className="w-full h-full object-contain" />
+              </button>
+            ))}
           {(myStickers.length === 0 && serverAssets.length === 0 && publicAssets.length === 0) && (
             <div className="flex items-center text-xs text-gray-400 px-4 whitespace-nowrap">에셋이 없습니다.</div>
           )}

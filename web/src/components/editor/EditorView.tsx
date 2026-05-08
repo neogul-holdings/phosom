@@ -330,8 +330,9 @@ export default function EditorView({
     // 하단 네비게이션 높이(88px)와 여백(16px)을 고려하여 높이 계산
     const newHeight = window.innerHeight - clientY - 104;
 
-    // 최소 150px, 최대 화면의 70%로 제한
-    if (newHeight > 150 && newHeight < window.innerHeight * 0.7) {
+    // [수정] 최소 높이는 150px로 유지하되, 최대 높이를 화면의 70%에서 45%로 낮추었습니다.
+    // 캔버스(미리보기) 영역이 항상 충분히 보이도록 하기 위한 조치입니다.
+    if (newHeight > 150 && newHeight < window.innerHeight * 0.45) {
       setPanelHeight(newHeight);
     }
   }, []);
