@@ -9,6 +9,14 @@ export const PRESETS_DIR = Paths.document.uri + 'presets/';
 export const DRAFTS_DIR = Paths.document.uri + 'drafts/';
 export const CAPTURED_PHOTOS_DIR = Paths.document.uri + 'captured-photos/';
 export const PRESET_EXTRACTS_DIR = Paths.cache.uri + 'preset-extracts/';
+/**
+ * Where server-hosted frames are cached as on-disk preset zips after a
+ * download translation. Lives in cache/ so the OS may evict it under
+ * pressure — that's fine, we'll re-download (and re-translate) on next
+ * use, and the underlying assets remain content-addressed in the
+ * AssetStore regardless.
+ */
+export const SERVER_CACHE_DIR = Paths.cache.uri + 'frames/';
 
 /** Absolute path of a canonical preset archive on disk. */
 export function presetPathOf(presetId: string): string {

@@ -209,6 +209,13 @@ export function storePathFor(src: AssetSource): FileUri | null {
  */
 export const ownerForPreset = (presetId: string) => `preset:${presetId}`;
 export const ownerForDraft = (draftId: string) => `draft:${draftId}`;
+/**
+ * Owner key for assets pinned by the server-frame download cache. The
+ * cache zip is named after the shareId UUID. Distinct from
+ * `preset:<id>` so cache invalidation doesn't accidentally unpin a
+ * local user preset that happens to share the same id.
+ */
+export const ownerForServerFrame = (shareId: string) => `server-frame:${shareId}`;
 export const ownerForSticker = (stickerId: string) => `sticker:${stickerId}`;
 
 /**
