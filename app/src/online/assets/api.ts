@@ -201,3 +201,82 @@ export async function getAsset(id: string): Promise<AssetDetail> {
   );
   return adaptAssetDetail(res);
 }
+
+// ─── Mutations ──────────────────────────────────────────────────
+
+export type CreateAssetInput = {
+  title: string;
+  description?: string;
+  /** CloudFront URL of the uploaded sticker, returned by the
+      `getPresignedUrl(ASSETS, image/...)` flow after a PUT. */
+  imageUrl: string;
+  isPublic: AssetVisibility;
+  /** Optional. Backend has no public category-list endpoint yet, so
+      most callers pass [] or omit. */
+  categoryIds?: number[];
+};
+
+export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
+  console.log(
+    `${TAG} createAsset title="${input.title}" isPublic=${input.isPublic}`,
+  );
+  const body = {
+    title: input.title,
+    description: input.description,
+    imageUrl: input.imageUrl,
+    isPublic: input.isPublic,
+    categoryIds: input.categoryIds ?? [],
+  };
+  const res = await request<ServerAssetSummary>('/api/v1/assets', {
+    method: 'POST',
+    body,
+    requireAuth: true,
+  });
+  return adaptAssetSummary(res);
+}
+
+export type UpdateAssetInput = {
+  title?: string;
+  description?: string;
+  isPublic?: AssetVisibility;
+  categoryIds?: number[];
+};
+
+export async function updateAsset(id: string, patch: UpdateAssetInput): Promise<AssetItem> {
+  console.log(
+    `${TAG} updateAsset id=${id} fields=${Object.keys(patch)
+      .filter((k) => (patch as Record<string, unknown>)[k] !== undefined)
+      .join(',')}`,
+  );
+  const res = await request<ServerAssetSummary>(
+    `/api/v1/assets/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: patch, requireAuth: true },
+  );
+  return adaptAssetSummary(res);
+}
+
+export async function deleteAsset(id: string): Promise<void> {
+  console.log(`${TAG} deleteAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
+}
+
+// ─── Likes ──────────────────────────────────────────────────────
+
+export async function likeAsset(id: string): Promise<void> {
+  console.log(`${TAG} likeAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}/likes`, {
+    method: 'POST',
+    requireAuth: true,
+  });
+}
+
+export async function unlikeAsset(id: string): Promise<void> {
+  console.log(`${TAG} unlikeAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}/likes`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
+}

@@ -49,19 +49,28 @@ export {
 export { listBanners, type Banner } from './banners';
 
 export {
+  createAsset,
+  deleteAsset,
   getAsset,
+  likeAsset,
   listAssets,
   listAssetsByTag,
   searchAssets,
+  unlikeAsset,
+  updateAsset,
   type AssetCategory,
   type AssetCreator,
   type AssetDetail,
   type AssetItem,
   type AssetPage,
   type AssetVisibility,
+  type CreateAssetInput,
+  type UpdateAssetInput,
 } from './assets/api';
 
 export { downloadAndIngestAsset, type IngestedAsset } from './assets/download';
+
+export { publishSticker, type PublishStickerInput } from './assets/upload';
 
 export {
   checkNickname,
