@@ -154,7 +154,7 @@ export default function FrameRegistrationModal({
           </div>
 
 
-          <div className="p-6 pb-8 safe-area-bottom bg-white border-t border-gray-100 flex-shrink-0 z-30">
+          <div className="p-6 pb-[calc(2rem+env(safe-area-inset-bottom))] bg-white border-t border-gray-100 flex-shrink-0 z-30">
             <button
               onClick={onRegister}
               disabled={isRegistering}

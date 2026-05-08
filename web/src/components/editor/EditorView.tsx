@@ -549,7 +549,7 @@ export default function EditorView({
           )}
         </AnimatePresence>
 
-        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 safe-area-bottom flex items-center justify-between shrink-0">
+        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex items-center justify-between shrink-0">
           {[
             { id: "camera", label: "슬롯", icon: <Camera size={22} /> },
             { id: "text", label: "텍스트", icon: <Type size={22} /> },

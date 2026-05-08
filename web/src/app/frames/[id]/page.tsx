@@ -218,7 +218,7 @@ export default function FrameDetailPage() {
       </div>
 
       {/* Floating Action Bar */}
-      <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-white via-white/95 to-transparent pt-12 z-50 safe-area-bottom">
+      <div className="absolute bottom-0 left-0 right-0 px-6 pt-12 pb-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white/95 to-transparent z-50">
         <Button
           onClick={handleUseFrame}
           disabled={loading}
