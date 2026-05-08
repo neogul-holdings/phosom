@@ -43,11 +43,13 @@ export {
   deleteFrame,
   getFeaturedFrame,
   getFrame,
+  likeFrame,
   listFrames,
   listMyFrames,
   recordDownload,
   requestUploadUrls,
   toggleLike,
+  unlikeFrame,
   updateFrame,
   type CreateFrameInput,
   type DownloadResponse,
@@ -56,6 +58,7 @@ export {
   type FrameSort,
   type LikeResponse,
   type OwnerRef,
+  type UpdateFrameInput,
   type UploadUrls,
 } from './frames/api';
 
