@@ -14,13 +14,14 @@ export function PrivacyPolicyContent() {
         <li>카카오 계정 식별자</li>
       </ul>
 
-      <p className="font-semibold text-gray-700 mt-3">1.2 Google 계정 로그인 시</p>
+      {/* <p className="font-semibold text-gray-700 mt-3">1.2 Google 계정 로그인 시</p>
       <ul className="list-disc pl-4 mt-1 space-y-1">
         <li>이메일 주소</li>
         <li>프로필 이름(표시명)</li>
         <li>프로필 사진 URL</li>
         <li>Google 계정 식별자(Google account ID)</li>
-      </ul>
+      </ul> */}
+
 
       <p className="font-semibold text-gray-700 mt-3">1.3 모바일 앱 접근 권한 (Android/iOS)</p>
       <ul className="list-disc pl-4 mt-1 space-y-1">
@@ -107,7 +108,7 @@ export function PrivacyPolicyContent() {
         </div>
         {([
           ['Kakao Corp.', 'OAuth 로그인 인증'],
-          ['Google LLC', 'OAuth 로그인 인증'],
+          // ['Google LLC', 'OAuth 로그인 인증'],
           ['Cloudflare, Inc.', '이미지 파일 호스팅 (R2 Object Storage)'],
           ['Runpod Inc.', 'AI 배경 제거 처리 (이미지 일시 전송, 처리 후 즉시 파기)'],
         ] as const).map(([company, content], i) => (

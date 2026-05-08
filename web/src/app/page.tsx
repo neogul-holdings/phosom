@@ -541,13 +541,13 @@ export default function App() {
                     소셜 계정으로 간편하게 시작하세요.
                   </p>
                   <div className="flex flex-col gap-4 w-full">
-                    <button
+                    {/* <button
                       disabled
                       className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
                     >
                       <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
                       <span className="text-raccoon-dark text-sm">구글로 시작하기 (준비 중)</span>
-                    </button>
+                    </button> */}
                     <button
                       onClick={startKakaoLogin}
                       className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
