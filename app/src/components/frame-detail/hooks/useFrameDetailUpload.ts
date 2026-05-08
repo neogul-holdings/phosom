@@ -43,6 +43,10 @@ export function useFrameDetailUpload({
       return;
     }
     setUploading(true);
+    console.log(
+      `[phosom:upload] publish requested presetId=${loaded.preset.meta.id} ` +
+        `name="${loaded.preset.meta.name}" canvas=${canvasOp.width}x${canvasOp.height}`,
+    );
     try {
       // The new upload flow takes the live Preset object (so the
       // translate layer can walk operations and PUT each asset
@@ -60,8 +64,12 @@ export function useFrameDetailUpload({
       // doesn't show duplicate tiles. Drop by presetId so the helper
       // can also clear the index entry, not just the file.
       await deletePreset(loaded.preset.meta.id).catch(() => {});
+      console.log(
+        `[phosom:upload] publish ok presetId=${loaded.preset.meta.id} → shareId=${frame.id}`,
+      );
       router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
     } catch (e) {
+      console.warn(`[phosom:upload] publish failed presetId=${loaded.preset.meta.id}`, e);
       alertActionFailed('게시 실패', e);
     } finally {
       setUploading(false);
