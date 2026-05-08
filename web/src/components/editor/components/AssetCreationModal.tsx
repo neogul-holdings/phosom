@@ -200,9 +200,9 @@ export default function AssetCreationModal({
       exploreStorage.setTabHint("assets", "전체");
       
       // 6. 성공 후 처리
-      onStickerCreated(processedImage);
+      onStickerCreated(fileUrl);
       if (initialAction !== "sticker-upload") {
-        onAddStickerToCanvas(processedImage);
+        onAddStickerToCanvas(fileUrl);
         handleModalClose();
       } else {
         setBgRemovalState("success");
