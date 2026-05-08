@@ -17,18 +17,20 @@ export { useOnlineStatus } from './status/useOnlineStatus';
 export {
   clearTokens,
   getAccessToken,
-  getRefreshToken,
   isSignedIn,
   onTokensCleared,
   refreshAccessToken,
-  saveTokens,
+  saveAccessToken,
 } from './auth/tokens';
 
 export {
   fetchCurrentUser,
-  loginWithGoogle,
+  loginWithProvider,
   signOut,
   useCurrentUser,
+  type LoginCredential,
+  type LoginProvider,
+  type LoginResult,
   type SessionUser,
 } from './auth/session';
 
