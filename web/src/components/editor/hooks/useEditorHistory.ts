@@ -46,13 +46,14 @@ export function useEditorHistory() {
       fabricCanvas.requestRenderAll();
       setTimeout(() => {
         isInternalChangeRef.current = false;
-      }, 50);
+      }, 100); // Increased timeout slightly for safety
     });
   }, [history]);
 
   const redo = useCallback((fabricCanvas: Canvas | null) => {
     if (!fabricCanvas || redoStack.length === 0) return;
     
+    isInternalChangeRef.current = true;
     const next = redoStack[redoStack.length - 1];
 
     setRedoStack((stack) => stack.slice(0, -1));
@@ -60,6 +61,9 @@ export function useEditorHistory() {
 
     fabricCanvas.loadFromJSON(next).then(() => {
       fabricCanvas.renderAll();
+      setTimeout(() => {
+        isInternalChangeRef.current = false;
+      }, 100);
     });
   }, [redoStack]);
 

@@ -49,7 +49,7 @@ export function useFabricCanvas({
       const canvas = target.canvas;
       canvas.remove(target);
       canvas.requestRenderAll();
-      saveToHistory(canvas);
+      // fabricCanvas.on("object:removed") will handle saveToHistory
       return true;
     };
 
@@ -303,12 +303,13 @@ export function useFabricCanvas({
   useEffect(() => {
     if (!fabricCanvas) return;
 
-    if (bgImage) {
-      const finalBgUrl = bgImage.startsWith("http")
-        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
-        : bgImage;
+    const updateBackground = async () => {
+      if (bgImage) {
+        const finalBgUrl = bgImage.startsWith("http")
+          ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
+          : bgImage;
 
-      FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" }).then((img) => {
+        const img = await FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" });
         img.set({
           scaleX: fabricCanvas.width! / img.width!,
           scaleY: fabricCanvas.height! / img.height!,
@@ -316,13 +317,15 @@ export function useFabricCanvas({
           originY: "top",
         });
         fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
-        fabricCanvas.renderAll();
-      });
-    } else {
-      fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      } else {
+        fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      }
       fabricCanvas.renderAll();
-    }
-  }, [fabricCanvas, frameColor, bgImage]);
+      saveToHistory(fabricCanvas);
+    };
+
+    updateBackground();
+  }, [fabricCanvas, frameColor, bgImage, saveToHistory]);
 
   const addSlot = useCallback(() => {
     if (!fabricCanvas) return;
@@ -391,7 +394,7 @@ export function useFabricCanvas({
         fabricCanvas.add(img);
         fabricCanvas.setActiveObject(img);
         fabricCanvas.renderAll();
-        saveToHistory(fabricCanvas);
+        // saveToHistory(fabricCanvas); // Remove redundant call
       }).catch((err) => {
         console.error("Failed to load sticker image:", err);
       });
@@ -413,7 +416,7 @@ export function useFabricCanvas({
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);
       fabricCanvas.renderAll();
-      saveToHistory(fabricCanvas);
+      // saveToHistory(fabricCanvas); // Remove redundant call
     }
   }, [fabricCanvas, canvasSize, saveToHistory]);
 
@@ -436,7 +439,7 @@ export function useFabricCanvas({
     fabricCanvas.remove(...activeObjects);
     fabricCanvas.discardActiveObject();
     fabricCanvas.renderAll();
-    saveToHistory(fabricCanvas);
+    // saveToHistory(fabricCanvas); // Remove redundant call
   }, [fabricCanvas, saveToHistory]);
 
   const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number, type: "pen" | "pencil" | "eraser" = "pencil", currentFrameColor: string = "#FFFFFF") => {
