@@ -74,25 +74,6 @@ export default function App() {
   const toggleLikedFrameStore = useAuthStore(s => s.toggleLikedFrame);
   const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
 
-  // 로그인 시 서버의 찜 목록과 전역 저장소 동기화
-  useEffect(() => {
-    if (isAuthenticated) {
-      const syncLikes = async () => {
-        try {
-          const [framesData, assetsData] = await Promise.all([
-            framesApi.getLikedFrames({ size: 100 }),
-            assetsApi.getLikedAssets({ size: 100 })
-          ]);
-          setLikedFrameIds((framesData.content || []).map((f: any) => f.id));
-          setLikedAssetIds((assetsData.content || []).map((a: any) => a.id));
-        } catch (err) {
-          console.error("Failed to sync likes with server:", err);
-        }
-      };
-      syncLikes();
-    }
-  }, [isAuthenticated, setLikedFrameIds, setLikedAssetIds]);
-
   // 인증 필요 뷰에 머물러 있다면 홈으로 이동시켜 잔존 컴포넌트의 me 재호출(401) 방지
   useEffect(() => {
     if (!isAuthenticated) {

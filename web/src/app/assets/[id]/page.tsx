@@ -16,14 +16,19 @@ export default function AssetDetailPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
+  const assetId = Number(id);
   const { user, isAuthenticated, setShowLoginModal } = useAuthStore();
+  
+  // 피드백 반영: 전역 상태를 단일 진실 공급원으로 활용
+  const likedAssetIds = useAuthStore(s => s.likedAssetIds);
+  const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
+  const isLiked = likedAssetIds.includes(assetId);
 
   const [asset, setAsset] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isImageExpanded, setIsImageExpanded] = useState(false);
-  const [isLiked, setIsLiked] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -43,20 +48,6 @@ export default function AssetDetailPage() {
         }
 
         setAsset(data);
-
-        // 상세조회 API가 isLiked를 주지 않으므로, 로그인 상태라면 찜 목록에서 확인
-        if (isAuthenticated) {
-          try {
-            const likedData = await assetsApi.getLikedAssets({ size: 100 });
-            const isCurrentlyLiked = (likedData.content || []).some((a: any) => a.id === Number(id));
-            setIsLiked(isCurrentlyLiked);
-          } catch (e) {
-            console.error("Failed to check liked status:", e);
-          }
-        } else {
-          setIsLiked(data.isLiked || false);
-        }
-
         setLoading(false);
       } catch (err) {
         console.error("Failed to load asset details:", err);
@@ -66,7 +57,7 @@ export default function AssetDetailPage() {
     };
 
     fetchData();
-  }, [id, user, router, isAuthenticated]);
+  }, [id, user, router]);
 
   if (error) {
     return (
@@ -85,29 +76,29 @@ export default function AssetDetailPage() {
       setShowLoginModal(true);
       return;
     }
-
+    
+    // 피드백 반영: 전역 상태 토글 함수 호출 (Optimistic Update 지원)
+    toggleLikedAssetStore(assetId);
+    
     try {
       if (isLiked) {
-        await assetsApi.unlike(Number(id));
-        setIsLiked(false);
+        await assetsApi.unlike(assetId);
         toast.success("찜 목록에서 제거되었습니다.");
       } else {
-        await assetsApi.like(Number(id));
-        setIsLiked(true);
+        await assetsApi.like(assetId);
         toast.success("찜 목록에 추가되었습니다!");
       }
     } catch (err) {
       console.error("Failed to toggle like:", err);
+      // 에러 발생 시 다시 토글하여 원복
+      toggleLikedAssetStore(assetId);
       toast.error("요청 처리에 실패했습니다.");
     }
   };
 
   const handleBack = () => {
-    if (window.history.length <= 2) {
-      router.replace('/');
-    } else {
-      router.back();
-    }
+    // 피드백 반영: history.length 의존성을 낮추고 단순화
+    router.back();
   };
 
   return (
@@ -147,10 +138,10 @@ export default function AssetDetailPage() {
           className="flex flex-col items-center px-6 pt-4 space-y-6"
         >
           {/* Asset Image Area */}
-          <div
+          <div 
             className="w-full max-w-[280px] aspect-square bg-white rounded-[40px] p-8 shadow-xl shadow-gray-200/50 border border-gray-100 relative overflow-hidden flex items-center justify-center group"
           >
-            <div
+            <div 
               onClick={() => asset && setIsImageExpanded(true)}
               className={cn(
                 "relative w-full h-full flex items-center justify-center cursor-zoom-in active:scale-[0.98] transition-transform"
@@ -208,9 +199,9 @@ export default function AssetDetailPage() {
                   disabled={loading}
                   className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
                 >
-                  <Heart
-                    size={20}
-                    className={cn("transition-colors", isLiked ? "fill-cotton-pink text-cotton-pink" : "text-gray-400")}
+                  <Heart 
+                    size={20} 
+                    className={cn("transition-colors", isLiked ? "fill-cotton-pink text-cotton-pink" : "text-gray-400")} 
                   />
                 </button>
               </div>
@@ -259,14 +250,14 @@ export default function AssetDetailPage() {
       {/* Image Expansion Modal */}
       <AnimatePresence>
         {isImageExpanded && asset && (
-          <motion.div
+          <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsImageExpanded(false)}
             className="fixed inset-0 z-[200] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
           >
-            <motion.img
+            <motion.img 
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
