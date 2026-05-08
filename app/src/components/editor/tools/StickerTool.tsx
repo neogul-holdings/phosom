@@ -24,6 +24,8 @@ type Props = {
   onAddSticker: (uri: string) => void;
   onRequestNewSticker: () => void;
   onLongPressUserSticker?: (sticker: UserSticker) => void;
+  /** Open the full-catalog browser modal. */
+  onOpenBrowser: () => void;
   /** Bumped by the parent when a new sticker is added so the rail refreshes. */
   refreshKey?: number;
 };
@@ -32,6 +34,7 @@ export function StickerTool({
   onAddSticker,
   onRequestNewSticker,
   onLongPressUserSticker,
+  onOpenBrowser,
   refreshKey = 0,
 }: Props) {
   const [userStickers, setUserStickers] = useState<UserSticker[]>([]);
@@ -207,7 +210,26 @@ export function StickerTool({
               오프라인이라 스티커를{'\n'}불러올 수 없어요
             </Text>
           </View>
-        ) : null}
+        ) : (
+          <Pressable
+            onPress={onOpenBrowser}
+            accessibilityLabel="스티커 더 보기"
+            style={{
+              paddingHorizontal: 12,
+              height: 46,
+              borderRadius: 12,
+              backgroundColor: ThemeA.bg2,
+              borderWidth: 1,
+              borderColor: ThemeA.line,
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexDirection: 'row',
+              gap: 4,
+            }}>
+            <Icon name="search" size={14} color={ThemeA.ink2} />
+            <Text style={{ fontSize: 12, color: ThemeA.ink2, fontWeight: '600' }}>둘러보기</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </>
   );
