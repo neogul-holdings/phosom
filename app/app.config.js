@@ -19,8 +19,17 @@ module.exports = ({ config: _expoConfig }) => {
   // emit a non-functional redirect scheme (`kakao` with empty suffix)
   // which silently breaks login. Better to fail loudly at sign-in time
   // than to ship a busted manifest.
+  //
+  // kotlinVersion: the plugin defaults to '1.5.10' which is so old that
+  // KSP refuses it on modern AGP. Pin to a version that's in KSP's
+  // supported set (and compatible with Expo SDK 55 / RN 0.83).
   const kakaoPlugin = kakaoAppKey
-    ? [['@react-native-seoul/kakao-login', { kakaoAppKey }]]
+    ? [
+        [
+          '@react-native-seoul/kakao-login',
+          { kakaoAppKey, kotlinVersion: '2.1.20' },
+        ],
+      ]
     : [];
 
   if (!kakaoAppKey) {
