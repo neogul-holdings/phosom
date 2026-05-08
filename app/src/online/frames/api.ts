@@ -282,16 +282,70 @@ export function requestUploadUrls(): Promise<UploadUrls> {
 }
 
 export type CreateFrameInput = {
-  pendingId: string;
-  name: string;
+  /** Display title shown to other users. */
+  title: string;
   description?: string;
-  width: number;
-  height: number;
+  /** CloudFront URL of the thumbnail image, returned by the
+      `getPresignedUrl(FRAMES, image/...)` flow after a PUT. */
+  imageUrl: string;
+  /** Stringified Preset whose op.source values point at fileUrls — see
+      translate.ts for the assets/<hash> → fileUrl rewrite. */
+  recipeJson: string;
+  /** Visibility. Defaults to PUBLIC at the call site. */
+  isPublic: 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
+  /** Optional. Reserved for marketplace pricing — pass 0 (or omit) for
+      free frames. */
+  price?: number;
+  /** Optional. Server-defined category ids; empty list when none. */
+  categoryIds?: number[];
 };
 
-/** @deprecated Phase 2B will rewrite this around the translation layer. */
-export function createFrame(_input: CreateFrameInput): Promise<Frame> {
-  return Promise.reject(new Error(PHASE_2B_PENDING));
+// backend/.../FrameCreateResponse.java — server's create-time DTO. We
+// adapt this to a (mostly empty) client Frame so the upload caller can
+// route to the new detail screen by shareId without an extra GET.
+type ServerFrameCreateResponse = {
+  id: number;
+  shareId: string;
+  title: string;
+  isPublic: string;
+  createdAt: string;
+};
+
+export async function createFrame(input: CreateFrameInput): Promise<Frame> {
+  console.log(`${TAG} createFrame title=${input.title} isPublic=${input.isPublic}`);
+  const body = {
+    title: input.title,
+    description: input.description,
+    imageUrl: input.imageUrl,
+    recipeJson: input.recipeJson,
+    isPublic: input.isPublic,
+    price: input.price ?? 0,
+    categoryIds: input.categoryIds ?? [],
+  };
+  const res = await request<ServerFrameCreateResponse>('/api/v1/frames', {
+    method: 'POST',
+    body,
+    requireAuth: true,
+  });
+  // The create response is intentionally lean — title + visibility +
+  // ids — so the client gets back the bare minimum it needs to route
+  // to the new detail page. Other fields (description, recipeJson,
+  // creator, …) come back via the subsequent getFrame() if any screen
+  // wants them.
+  return {
+    id: res.shareId,
+    serverId: String(res.id),
+    name: res.title,
+    description: input.description ?? null,
+    width: 1, // Detail fetch fills these in; Phase 2B leaves recipeJson parsing for later.
+    height: 1,
+    thumbnailUrl: input.imageUrl,
+    likeCount: 0,
+    downloadCount: 0,
+    owner: { id: '', name: '', avatarUrl: null }, // Filled by detail fetch.
+    createdAt: res.createdAt,
+    likedByMe: false,
+  };
 }
 
 export type DownloadResponse = {

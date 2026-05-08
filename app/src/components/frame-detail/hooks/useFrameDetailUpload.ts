@@ -43,20 +43,33 @@ export function useFrameDetailUpload({
       return;
     }
     setUploading(true);
+    console.log(
+      `[phosom:upload] publish requested presetId=${loaded.preset.meta.id} ` +
+        `name="${loaded.preset.meta.name}" canvas=${canvasOp.width}x${canvasOp.height}`,
+    );
     try {
+      // The new upload flow takes the live Preset object (so the
+      // translate layer can walk operations and PUT each asset
+      // individually); width/height ride inside the preset's
+      // createCanvas op and don't need to be passed separately.
       const frame = await uploadFrame({
-        presetUri: resolvedPath,
+        preset: loaded.preset,
         thumbnailUri: loaded.thumbnailUri,
-        name: loaded.preset.meta.name,
-        description: loaded.preset.meta.description,
-        width: canvasOp.width,
-        height: canvasOp.height,
+        // Default visibility is PUBLIC — see migration plan §3.
+        // A future "공개 범위" picker on this screen will surface
+        // this choice; for now keep it implicit.
+        isPublic: 'PUBLIC',
       });
       // The server now hosts the frame — drop the local copy so 내 프레임
-      // doesn't show duplicate tiles.
-      await deletePreset(resolvedPath).catch(() => {});
+      // doesn't show duplicate tiles. Drop by presetId so the helper
+      // can also clear the index entry, not just the file.
+      await deletePreset(loaded.preset.meta.id).catch(() => {});
+      console.log(
+        `[phosom:upload] publish ok presetId=${loaded.preset.meta.id} → shareId=${frame.id}`,
+      );
       router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
     } catch (e) {
+      console.warn(`[phosom:upload] publish failed presetId=${loaded.preset.meta.id}`, e);
       alertActionFailed('게시 실패', e);
     } finally {
       setUploading(false);
