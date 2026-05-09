@@ -4,9 +4,9 @@
 // in ./types.ts (re-exported below so `import { Frame, ... } from '@/online'`
 // call sites keep compiling unchanged).
 //
-// Phase 2A scope: read-only listing/detail + like POST/DELETE. Upload,
-// download, and create flows remain stubbed and will be re-introduced
-// alongside the translation layer in Phase 2B.
+// Phase 2A scope: read-only listing/detail + like POST/DELETE + create.
+// Phase 2B placeholders (requestUploadUrls, recordDownload) live in
+// ./legacy.ts so removing them later is a single-file delete.
 
 import { request } from '../http/client';
 import {
@@ -21,32 +21,48 @@ import {
 } from './dto';
 import type {
   CreateFrameInput,
-  DownloadResponse,
   Frame,
   FramePage,
   FrameSort,
   UpdateFrameInput,
-  UploadUrls,
 } from './types';
 
 export * from './types';
 
 const TAG = '[phosom:frames]';
 
+/**
+ * Build a `?page=&size=&...` query suffix shared by every paged
+ * listing endpoint. `extra` lets endpoint-specific params (keyword,
+ * tag name, …) ride along; entries with an empty string value are
+ * skipped so callers don't have to special-case "tag is undefined".
+ * Returns "" when no parameters are present so callers always get a
+ * suffix safe to concatenate to the path.
+ */
+function pageQuery(
+  p: { page?: number; size?: number },
+  extra: Record<string, string | undefined> = {},
+): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(extra)) {
+    if (v !== undefined && v !== '') qs.set(k, v);
+  }
+  if (p.page !== undefined) qs.set('page', String(p.page));
+  if (p.size !== undefined) qs.set('size', String(p.size));
+  const s = qs.toString();
+  return s ? `?${s}` : '';
+}
+
 // ─── Listings ───────────────────────────────────────────────────
 
 export async function listFrames(
   params: { page?: number; size?: number; sort?: FrameSort } = {},
 ): Promise<FramePage> {
-  const qs = new URLSearchParams();
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
   // The main server uses Spring's `sort=field,direction` syntax. The
   // existing `popular`/`downloaded` sort keys aren't backed by indexes
   // on the new server yet, so we fall through to the default
   // (createdAt DESC, id) for now. BE follow-up will re-introduce them.
-  const suffix = qs.toString();
-  const path = `/api/v1/frames${suffix ? `?${suffix}` : ''}`;
+  const path = `/api/v1/frames${pageQuery(params)}`;
   console.log(`${TAG} listFrames page=${params.page ?? 0} size=${params.size ?? '?'}`);
   const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
@@ -56,11 +72,7 @@ export async function listFrames(
 export async function listMyFrames(
   params: { page?: number; size?: number } = {},
 ): Promise<FramePage> {
-  const qs = new URLSearchParams();
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
-  const suffix = qs.toString();
-  const path = `/api/v1/users/me/frames${suffix ? `?${suffix}` : ''}`;
+  const path = `/api/v1/users/me/frames${pageQuery(params)}`;
   console.log(`${TAG} listMyFrames page=${params.page ?? 0}`);
   const res = await request<ServerPage<ServerFrameSummary>>(path, { requireAuth: true });
   return adaptListing(res);
@@ -73,17 +85,14 @@ export async function listMyFrames(
 export async function searchFrames(
   params: { keyword: string; tag?: string; page?: number; size?: number },
 ): Promise<FramePage> {
-  const qs = new URLSearchParams();
-  qs.set('keyword', params.keyword);
-  if (params.tag) qs.set('tag', params.tag);
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
+  const path = `/api/v1/frames/search${pageQuery(params, {
+    keyword: params.keyword,
+    tag: params.tag,
+  })}`;
   console.log(
     `${TAG} searchFrames keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}`,
   );
-  const res = await request<ServerSlice<ServerFrameSummary>>(
-    `/api/v1/frames/search?${qs.toString()}`,
-  );
+  const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
 }
 
@@ -91,14 +100,9 @@ export async function searchFrames(
 export async function listFramesByTag(
   params: { name: string; page?: number; size?: number },
 ): Promise<FramePage> {
-  const qs = new URLSearchParams();
-  qs.set('name', params.name);
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
+  const path = `/api/v1/frames/tags${pageQuery(params, { name: params.name })}`;
   console.log(`${TAG} listFramesByTag name="${params.name}" page=${params.page ?? 0}`);
-  const res = await request<ServerSlice<ServerFrameSummary>>(
-    `/api/v1/frames/tags?${qs.toString()}`,
-  );
+  const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
 }
 
@@ -158,21 +162,7 @@ export async function deleteFrame(serverId: string): Promise<void> {
   });
 }
 
-// ─── Phase 2B placeholders ──────────────────────────────────────
-//
-// Upload, download, and the legacy presigned-URL pair will be rebuilt
-// around `/api/v1/files/presigned-url?prefix=FRAMES` and a translation
-// layer (recipeJson ↔ local asset hashes) in the next migration MR.
-// Until then these stubs keep call sites compiling and produce a
-// readable runtime error instead of a confusing 404 against the test
-// server URL.
-
-const PHASE_2B_PENDING = '이 기능은 메인 서버 마이그레이션 다음 단계에서 활성화돼요.';
-
-/** @deprecated Phase 2B will replace this with `/api/v1/files/presigned-url`. */
-export function requestUploadUrls(): Promise<UploadUrls> {
-  return Promise.reject(new Error(PHASE_2B_PENDING));
-}
+// ─── Create ─────────────────────────────────────────────────────
 
 export async function createFrame(input: CreateFrameInput): Promise<Frame> {
   console.log(`${TAG} createFrame title=${input.title} isPublic=${input.isPublic}`);
@@ -210,12 +200,6 @@ export async function createFrame(input: CreateFrameInput): Promise<Frame> {
     likedByMe: false,
     isPublic: asVisibility(res.isPublic),
   };
-}
-
-/** @deprecated Phase 2B will replace this with a recipeJson-driven
-   multi-asset GET flow; the download counter itself is retired. */
-export function recordDownload(_id: string): Promise<DownloadResponse> {
-  return Promise.reject(new Error(PHASE_2B_PENDING));
 }
 
 // PUTs to the presigned URLs happen in ./upload.ts via expo-file-system's

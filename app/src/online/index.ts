@@ -100,8 +100,6 @@ export {
   listFrames,
   listFramesByTag,
   listMyFrames,
-  recordDownload,
-  requestUploadUrls,
   searchFrames,
   unlikeFrame,
   updateFrame,
@@ -115,6 +113,10 @@ export {
   type UpdateFrameInput,
   type UploadUrls,
 } from './frames/api';
+
+// Phase 2B placeholders — separated so deleting them later is a
+// single-file change. See ./frames/legacy.ts.
+export { recordDownload, requestUploadUrls } from './frames/legacy';
 
 export { uploadFrame, type UploadFrameInput } from './frames/upload';
 
