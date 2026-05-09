@@ -1,24 +1,30 @@
-// Typed wrappers over the main-server frame endpoints. The backend's
-// FrameResponse / FrameDetailResponse / Slice / Page shapes don't quite
-// match the existing call-site Frame, so this module owns the network
-// boundary: server DTOs come in, client `Frame` goes out (see adaptFrame*).
-//
-// Public client-facing types live in ./types.ts and are re-exported
-// below so existing `import { Frame, ... } from '@/online'` call sites
-// keep compiling unchanged.
+// Typed wrappers over the main-server frame endpoints. This module owns
+// the endpoint call shape — the network boundary (DTO types + DTO→Frame
+// adapters) lives in ./dto.ts, and the public client-facing types live
+// in ./types.ts (re-exported below so `import { Frame, ... } from '@/online'`
+// call sites keep compiling unchanged).
 //
 // Phase 2A scope: read-only listing/detail + like POST/DELETE. Upload,
 // download, and create flows remain stubbed and will be re-introduced
 // alongside the translation layer in Phase 2B.
 
 import { request } from '../http/client';
+import {
+  adaptFrameDetail,
+  adaptListing,
+  asVisibility,
+  type ServerFrameCreateResponse,
+  type ServerFrameDetail,
+  type ServerFrameSummary,
+  type ServerPage,
+  type ServerSlice,
+} from './dto';
 import type {
   CreateFrameInput,
   DownloadResponse,
   Frame,
   FramePage,
   FrameSort,
-  FrameVisibility,
   UpdateFrameInput,
   UploadUrls,
 } from './types';
@@ -26,126 +32,6 @@ import type {
 export * from './types';
 
 const TAG = '[phosom:frames]';
-
-// ─── Server DTOs (mirrors backend) ──────────────────────────────
-
-// backend/.../FrameResponse.java — list endpoints
-type ServerFrameSummary = {
-  id: number;
-  creatorId: number;
-  creatorNickname: string;
-  title: string;
-  imageUrl: string;
-  isPublic: string;
-  shareId: string;
-  price: number | null;
-  isLiked: boolean;
-};
-
-// backend/.../FrameDetailResponse.java — detail endpoint
-type ServerFrameDetail = {
-  id: number;
-  shareId: string;
-  title: string;
-  description: string | null;
-  imageUrl: string;
-  recipeJson: string;
-  price: number | null;
-  isPublic: string;
-  createdAt: string;
-  creator: {
-    id: number;
-    nickname: string;
-    profileImageUrl: string | null;
-  };
-  categories: string[];
-};
-
-// Spring Slice<T> — used by /api/v1/frames listing
-type ServerSlice<T> = {
-  content: T[];
-  hasNext: boolean;
-  number: number;
-  size: number;
-};
-
-// Spring Page<T> — used by /api/v1/users/me/frames
-type ServerPage<T> = {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-  last: boolean;
-};
-
-function asVisibility(value: string | undefined | null): FrameVisibility {
-  if (value === 'LINK_ONLY' || value === 'PRIVATE') return value;
-  return 'PUBLIC';
-}
-
-function adaptFrameSummary(s: ServerFrameSummary): Frame {
-  return {
-    id: s.shareId,
-    serverId: String(s.id),
-    name: s.title,
-    description: null,
-    // Width/height aren't carried in the summary response; the detail
-    // endpoint surfaces recipeJson which createCanvas op encodes them.
-    // Phase 2B will parse and store these. Until then, 1×1 keeps the
-    // aspect-ratio math from dividing by zero.
-    width: 1,
-    height: 1,
-    thumbnailUrl: s.imageUrl,
-    likeCount: 0,
-    downloadCount: 0,
-    owner: {
-      id: String(s.creatorId),
-      name: s.creatorNickname,
-      avatarUrl: null,
-    },
-    createdAt: '',
-    likedByMe: s.isLiked,
-    isPublic: asVisibility(s.isPublic),
-  };
-}
-
-function adaptFrameDetail(d: ServerFrameDetail): Frame {
-  return {
-    id: d.shareId,
-    serverId: String(d.id),
-    name: d.title,
-    description: d.description,
-    // TODO Phase 2B: parse from recipeJson createCanvas op once the
-    // translation layer lands.
-    width: 1,
-    height: 1,
-    thumbnailUrl: d.imageUrl,
-    likeCount: 0,
-    downloadCount: 0,
-    owner: {
-      id: String(d.creator.id),
-      name: d.creator.nickname,
-      avatarUrl: d.creator.profileImageUrl,
-    },
-    createdAt: d.createdAt,
-    // Detail response doesn't include isLiked yet — call sites that need
-    // it should preserve the value from the listing response.
-    likedByMe: null,
-    isPublic: asVisibility(d.isPublic),
-  };
-}
-
-function adaptListing(
-  res: ServerSlice<ServerFrameSummary> | ServerPage<ServerFrameSummary>,
-): FramePage {
-  return {
-    items: res.content.map(adaptFrameSummary),
-    page: res.number,
-    size: res.size,
-    hasMore: 'hasNext' in res ? res.hasNext : !res.last,
-  };
-}
 
 // ─── Listings ───────────────────────────────────────────────────
 
@@ -287,17 +173,6 @@ const PHASE_2B_PENDING = '이 기능은 메인 서버 마이그레이션 다음 
 export function requestUploadUrls(): Promise<UploadUrls> {
   return Promise.reject(new Error(PHASE_2B_PENDING));
 }
-
-// backend/.../FrameCreateResponse.java — server's create-time DTO. We
-// adapt this to a (mostly empty) client Frame so the upload caller can
-// route to the new detail screen by shareId without an extra GET.
-type ServerFrameCreateResponse = {
-  id: number;
-  shareId: string;
-  title: string;
-  isPublic: string;
-  createdAt: string;
-};
 
 export async function createFrame(input: CreateFrameInput): Promise<Frame> {
   console.log(`${TAG} createFrame title=${input.title} isPublic=${input.isPublic}`);
