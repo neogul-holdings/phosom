@@ -3,65 +3,29 @@
 // match the existing call-site Frame, so this module owns the network
 // boundary: server DTOs come in, client `Frame` goes out (see adaptFrame*).
 //
-// Identifier story:
-//   - `Frame.id`       = server's shareId (UUID). The "public" handle —
-//     used for navigation, share links, and `/api/v1/frames/{shareId}`
-//     detail fetches.
-//   - `Frame.serverId` = server's Long PK (stringified). Used for
-//     ID-based endpoints that take {id}: like/unlike, update, delete.
+// Public client-facing types live in ./types.ts and are re-exported
+// below so existing `import { Frame, ... } from '@/online'` call sites
+// keep compiling unchanged.
 //
 // Phase 2A scope: read-only listing/detail + like POST/DELETE. Upload,
 // download, and create flows remain stubbed and will be re-introduced
 // alongside the translation layer in Phase 2B.
 
 import { request } from '../http/client';
+import type {
+  CreateFrameInput,
+  DownloadResponse,
+  Frame,
+  FramePage,
+  FrameSort,
+  FrameVisibility,
+  UpdateFrameInput,
+  UploadUrls,
+} from './types';
+
+export * from './types';
 
 const TAG = '[phosom:frames]';
-
-export type OwnerRef = {
-  id: string;
-  name: string;
-  avatarUrl: string | null;
-};
-
-export type Frame = {
-  /** Public identifier — server's shareId UUID. Use for navigation,
-      detail fetches, and external share links. */
-  id: string;
-  /** Internal Long PK (stringified). Use for ID-based endpoints
-      (like/unlike, update, delete). */
-  serverId: string;
-  name: string;
-  description: string | null;
-  width: number;
-  height: number;
-  thumbnailUrl: string;
-  /** Currently always 0 — the main server doesn't expose this in the
-      list/detail responses yet. The screen uses optimistic ±1 deltas
-      after like/unlike. */
-  likeCount: number;
-  /** Deprecated. Always 0 — the download metric was retired during the
-      main-server migration. */
-  downloadCount: number;
-  owner: OwnerRef;
-  createdAt: string;
-  /** null when the viewer is anonymous OR when the server omitted this
-      field (the detail endpoint currently does). */
-  likedByMe: boolean | null;
-  /** Visibility. Owner-only edit; non-owners always see this as the
-      server reported it. Listing endpoints only return PUBLIC frames so
-      this field on summary-derived Frames is always 'PUBLIC'. */
-  isPublic: FrameVisibility;
-};
-
-export type FramePage = {
-  items: Frame[];
-  page: number;
-  size: number;
-  hasMore: boolean;
-};
-
-export type FrameSort = 'newest' | 'popular' | 'downloaded';
 
 // ─── Server DTOs (mirrors backend) ──────────────────────────────
 
@@ -283,15 +247,6 @@ export async function unlikeFrame(serverId: string): Promise<void> {
 
 // ─── Update / delete ────────────────────────────────────────────
 
-/** Frame visibility. Mirrors the backend's PublicStatus enum. */
-export type FrameVisibility = 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
-
-export type UpdateFrameInput = {
-  name?: string;
-  description?: string;
-  isPublic?: FrameVisibility;
-};
-
 export async function updateFrame(serverId: string, patch: UpdateFrameInput): Promise<void> {
   console.log(
     `${TAG} updateFrame serverId=${serverId} fields=${Object.keys(patch)
@@ -328,36 +283,10 @@ export async function deleteFrame(serverId: string): Promise<void> {
 
 const PHASE_2B_PENDING = '이 기능은 메인 서버 마이그레이션 다음 단계에서 활성화돼요.';
 
-export type UploadUrls = {
-  pendingId: string;
-  presetPutUrl: string;
-  thumbnailPutUrl: string;
-  expiresInSeconds: number;
-};
-
 /** @deprecated Phase 2B will replace this with `/api/v1/files/presigned-url`. */
 export function requestUploadUrls(): Promise<UploadUrls> {
   return Promise.reject(new Error(PHASE_2B_PENDING));
 }
-
-export type CreateFrameInput = {
-  /** Display title shown to other users. */
-  title: string;
-  description?: string;
-  /** CloudFront URL of the thumbnail image, returned by the
-      `getPresignedUrl(FRAMES, image/...)` flow after a PUT. */
-  imageUrl: string;
-  /** Stringified Preset whose op.source values point at fileUrls — see
-      translate.ts for the assets/<hash> → fileUrl rewrite. */
-  recipeJson: string;
-  /** Visibility. Defaults to PUBLIC at the call site. */
-  isPublic: FrameVisibility;
-  /** Optional. Reserved for marketplace pricing — pass 0 (or omit) for
-      free frames. */
-  price?: number;
-  /** Optional. Server-defined category ids; empty list when none. */
-  categoryIds?: number[];
-};
 
 // backend/.../FrameCreateResponse.java — server's create-time DTO. We
 // adapt this to a (mostly empty) client Frame so the upload caller can
@@ -407,12 +336,6 @@ export async function createFrame(input: CreateFrameInput): Promise<Frame> {
     isPublic: asVisibility(res.isPublic),
   };
 }
-
-export type DownloadResponse = {
-  presetUrl: string;
-  expiresInSeconds: number;
-  downloadCount: number;
-};
 
 /** @deprecated Phase 2B will replace this with a recipeJson-driven
    multi-asset GET flow; the download counter itself is retired. */
