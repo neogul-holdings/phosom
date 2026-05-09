@@ -9,7 +9,7 @@
 import type { FrameDetail, FrameSummary } from '@/api/mockApi';
 import type { Tone } from '@/constants/theme';
 
-import type { Frame } from './api';
+import type { Frame } from './types';
 
 const TONES: Tone[] = ['peach', 'sage', 'blush', 'cream', 'lilac', 'sky', 'mono', 'rose'];
 

@@ -9,7 +9,8 @@ import { locatePreset } from '@/lib/presetSource';
 
 import { useOnlineStatus } from '../../status/useOnlineStatus';
 import { useCurrentUser } from '../../auth/session';
-import { getFrame, type Frame } from '../api';
+import { getFrame } from '../api';
+import type { Frame } from '../types';
 import { resolveServerPresetUri } from '../presetDownload';
 
 type Args = { presetId?: string };

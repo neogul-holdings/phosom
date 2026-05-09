@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Frame, FramePage } from '../api';
+import type { Frame, FramePage } from '../types';
 
 const TAG = '[phosom:frames]';
 
