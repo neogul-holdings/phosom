@@ -10,7 +10,9 @@
 //
 // Names are sent verbatim to the server, so they MUST match what the
 // frame uploader chose when categorizing — keep this list aligned
-// with the seeded category rows in the BE migration / fixture data.
+// with the seeded category rows in the BE migration / fixture data,
+// and with web/src/lib/constants/categories.ts (FRAME_CATEGORIES) so
+// app/web surface the same vocabulary to users.
 
 export type ExploreCategory = {
   /** Backend category name. Sent as-is to /frames/tags?name=. */
@@ -18,12 +20,10 @@ export type ExploreCategory = {
 };
 
 export const EXPLORE_CATEGORIES: readonly ExploreCategory[] = [
-  { name: '여행' },
-  { name: '음식' },
-  { name: '셀카' },
-  { name: '풍경' },
-  { name: '일상' },
-  { name: '가족' },
-  { name: '동물' },
-  { name: '인물' },
+  { name: '이벤트' },
+  { name: '밈' },
+  { name: '감성' },
+  { name: '귀여움' },
+  { name: '개그' },
+  { name: '기타' },
 ];

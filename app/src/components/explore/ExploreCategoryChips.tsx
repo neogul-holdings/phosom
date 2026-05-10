@@ -1,11 +1,14 @@
-// Horizontal scrollable chip row for category tag filtering. The
-// chip data comes from `EXPLORE_CATEGORIES` — a hardcoded curation
-// list, see exploreCategories.ts for why.
+// Horizontal scrollable chip row for category tag filtering. Mirrors
+// the chip strip on phosom.me's explore view — leftmost \"전체\" chip
+// represents the no-filter state (selected === null), the rest are
+// real category names sent to the server as-is.
 //
-// Selected state rendering: filled when active, outlined otherwise.
-// Tapping the active chip clears the filter (returns null), giving
-// the user a one-tap escape without needing a separate "전체" chip
-// next to the row.
+// Selection rules:
+//   - tapping \"전체\" clears the filter (onSelect(null))
+//   - tapping a real category sets it (onSelect(name))
+//   - tapping the currently-active real category also clears it,
+//     giving the user a one-tap escape without forcing a trip
+//     through \"전체\" specifically.
 
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
@@ -14,10 +17,19 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
 import { EXPLORE_CATEGORIES } from './exploreCategories';
 
+const ALL_LABEL = '전체';
+
 type Props = {
   selected: string | null;
   onSelect: (name: string | null) => void;
 };
+
+type ChipItem = { name: string | null; label: string };
+
+const ITEMS: ChipItem[] = [
+  { name: null, label: ALL_LABEL },
+  ...EXPLORE_CATEGORIES.map((c) => ({ name: c.name, label: c.name })),
+];
 
 export function ExploreCategoryChips({ selected, onSelect }: Props) {
   return (
@@ -25,15 +37,24 @@ export function ExploreCategoryChips({ selected, onSelect }: Props) {
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}>
-      {EXPLORE_CATEGORIES.map((c) => {
-        const active = c.name === selected;
+      {ITEMS.map((item) => {
+        const active = item.name === selected;
+        const handlePress = () => {
+          // Re-tapping an active real category clears it; "전체" is
+          // already the cleared state so re-tapping is a no-op.
+          if (active && item.name !== null) {
+            onSelect(null);
+          } else {
+            onSelect(item.name);
+          }
+        };
         return (
           <Pressable
-            key={c.name}
-            onPress={() => onSelect(active ? null : c.name)}
+            key={item.label}
+            onPress={handlePress}
             style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
             accessibilityState={{ selected: active }}>
-            <Text style={[styles.label, active && styles.labelActive]}># {c.name}</Text>
+            <Text style={[styles.label, active && styles.labelActive]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -47,19 +68,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: Radii.pill,
     borderWidth: 1,
   },
   chipActive: {
-    backgroundColor: ThemeA.ink,
-    borderColor: ThemeA.ink,
+    backgroundColor: ThemeA.accent,
+    borderColor: ThemeA.accent,
   },
   chipInactive: {
     backgroundColor: ThemeA.card,
     borderColor: ThemeA.line,
   },
-  label: { fontSize: 13, fontWeight: '600', color: ThemeA.ink },
+  label: { fontSize: 13, fontWeight: '700', color: ThemeA.ink },
   labelActive: { color: '#fff' },
 });
