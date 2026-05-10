@@ -14,10 +14,8 @@ import {
   removeBackground as runRemoveBackground,
   type BgRemoverProgress,
 } from 'expo-bg-remover';
-import { Image as ExpoImage } from 'expo-image';
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Image as RNImage,
   Modal,
   Platform,
@@ -31,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { BgRemoveProgressModal } from '@/components/editor/BgRemoveProgressModal';
+import { StickerCreatorStepBackground } from '@/components/editor/StickerCreatorStepBackground';
 import { StickerCreatorStepSource } from '@/components/editor/StickerCreatorStepSource';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
@@ -248,58 +247,17 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
               onPickCamera={handlePickCamera}
             />
           ) : (
-            <View style={styles.body}>
-              <View style={[styles.preview, { aspectRatio: croppedAspect }]}>
-                {croppedUri ? (
-                  <ExpoImage source={{ uri: croppedUri }} style={styles.previewImg} contentFit="contain" />
-                ) : null}
-                {bgPassCount > 0 ? (
-                  <View style={styles.passBadge}>
-                    <Icon name="sparkle" size={11} color="#fff" />
-                    <Text style={styles.passBadgeText}>
-                      {bgPassCount === 1 ? '배경 제거됨' : `배경 제거 ×${bgPassCount}회`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.bgPrompt}>
-                {bgPassCount === 0 ? '배경을 어떻게 할까요?' : '결과가 만족스러우신가요?'}
-              </Text>
-              <View style={styles.bgRow}>
-                <Pressable
-                  style={[
-                    styles.bgBtn,
-                    (busy || bgRemoving || !BG_REMOVAL_AVAILABLE) && { opacity: 0.5 },
-                  ]}
-                  disabled={busy || bgRemoving || !BG_REMOVAL_AVAILABLE}
-                  onPress={handleRemoveBackground}>
-                  <Icon name="sparkle" size={18} color={ThemeA.peachDeep} />
-                  <Text style={styles.bgBtnText}>
-                    {bgPassCount === 0 ? '배경 제거' : '한 번 더 제거'}
-                  </Text>
-                  {!BG_REMOVAL_AVAILABLE ? (
-                    <Text style={styles.bgBtnHint}>곧 지원</Text>
-                  ) : null}
-                </Pressable>
-                <Pressable
-                  style={[styles.bgBtn, (busy || bgRemoving) && { opacity: 0.5 }]}
-                  disabled={busy || bgRemoving}
-                  onPress={handleKeepAsIs}>
-                  <Icon name="check" size={18} color={ThemeA.ink} />
-                  <Text style={styles.bgBtnText}>
-                    {bgPassCount === 0 ? '그대로 사용' : '이 결과로 사용'}
-                  </Text>
-                </Pressable>
-              </View>
-              {bgPassCount > 0 ? (
-                <Pressable
-                  onPress={handleResetToOriginal}
-                  disabled={busy || bgRemoving}
-                  style={styles.resetLink}>
-                  <Text style={styles.resetLinkText}>원본으로 되돌리기</Text>
-                </Pressable>
-              ) : null}
-            </View>
+            <StickerCreatorStepBackground
+              croppedUri={croppedUri}
+              croppedAspect={croppedAspect}
+              bgPassCount={bgPassCount}
+              busy={busy}
+              bgRemoving={bgRemoving}
+              bgRemovalAvailable={BG_REMOVAL_AVAILABLE}
+              onRemoveBackground={handleRemoveBackground}
+              onKeepAsIs={handleKeepAsIs}
+              onResetToOriginal={handleResetToOriginal}
+            />
           )}
         </View>
       </View>
@@ -327,56 +285,4 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 16, fontWeight: '700', color: ThemeA.ink },
   headerSub: { fontSize: 11, color: ThemeA.ink2, marginTop: 2 },
-  body: { gap: 16 },
-  preview: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: Radii.xl,
-    backgroundColor: ThemeA.bg2,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewImg: { width: '100%', height: '100%' },
-  bgPrompt: {
-    fontSize: 14,
-    color: ThemeA.ink2,
-    textAlign: 'center',
-  },
-  bgRow: { flexDirection: 'row', gap: 10 },
-  bgBtn: {
-    flex: 1,
-    paddingVertical: 16,
-    borderRadius: Radii.lg,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    gap: 6,
-  },
-  bgBtnText: { fontSize: 14, fontWeight: '700', color: ThemeA.ink },
-  bgBtnHint: { fontSize: 10, color: ThemeA.muted },
-  passBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  passBadgeText: { color: '#fff', fontWeight: '700', fontSize: 11 },
-  resetLink: {
-    alignSelf: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-  },
-  resetLinkText: {
-    fontSize: 12,
-    color: ThemeA.ink2,
-    textDecorationLine: 'underline',
-  },
 });
