@@ -9,6 +9,7 @@ import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { useToast } from '@/components/toast/ToastProvider';
 import { useCameraPreset } from '@/hooks/useCameraPreset';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
 import { saveCompositeAndAlbum } from '@/lib/cameraSave';
@@ -29,6 +30,7 @@ export default function CameraSession() {
     serverFrameId?: string;
   }>();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
 
   const [permission, requestPermission] = useCameraPermissions();
   const { preset, extractDir } = useCameraPreset({
@@ -104,10 +106,14 @@ export default function CameraSession() {
         serverFrameId: p.serverFrameId,
         frameTitle: preset.meta.name,
       });
-      router.replace('/(tabs)/mypage');
+      // Land directly on the photos tab — that's where the photo the
+      // user just shot will appear. Without the param mypage opens on
+      // its last-active tab (typically 'frames') and the user has to
+      // navigate to find their result.
+      router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } });
     } catch (e) {
       console.warn('save composite failed', e);
-      router.back();
+      toast.show({ kind: 'error', message: '사진을 저장하지 못했어요. 다시 시도해 주세요.' });
     }
   };
 
