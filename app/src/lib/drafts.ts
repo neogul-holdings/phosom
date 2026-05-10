@@ -17,7 +17,7 @@ import { Directory, File } from 'expo-file-system';
 import { gcAssets, ownerForDraft, unpinOwner } from './assets/AssetStore';
 import { getDb } from './db';
 import { Preset } from './operations';
-import { DRAFTS_DIR, draftPathOf } from './paths';
+import { DRAFTS_DIR, draftPathOf, presetPathOf } from './paths';
 import { loadPreset, packPreset, type LoadedPreset } from './preset';
 
 const MAX_DRAFTS = 20;
@@ -55,6 +55,13 @@ function ensureDraftsDir(): void {
  * Drafts sorted newest-first. Filters out entries whose archive went
  * missing (e.g. partial write, manual cleanup) so the create tab does
  * not show dead cards.
+ *
+ * Edit-mode autosaves share the canonical preset id (so
+ * subsequent autosaves overwrite a single archive), which means the
+ * same id can appear under both PRESETS_DIR and DRAFTS_DIR after the
+ * user explicitly saves. Drafts whose id collides with a published
+ * preset are filtered out here so they don't surface in the
+ * "이어서 작업하기" list alongside the user's published frame.
  */
 export async function listDrafts(): Promise<DraftSummary[]> {
   const db = await getDb();
@@ -63,6 +70,7 @@ export async function listDrafts(): Promise<DraftSummary[]> {
   );
   return rows
     .filter((r) => new File(draftPathOf(r.id)).exists)
+    .filter((r) => !new File(presetPathOf(r.id)).exists)
     .map(rowToSummary);
 }
 

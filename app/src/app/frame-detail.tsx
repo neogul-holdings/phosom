@@ -21,9 +21,14 @@ import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload, visibility } = useLocalSearchParams<{
+  const { presetId, promptUpload, autoUpload, visibility } = useLocalSearchParams<{
     presetId?: string;
     promptUpload?: string;
+    /** Set to "1" by frame-register when the user already picked a
+        server visibility — skip the "지금 게시 / 나중에" dialog and
+        upload immediately. promptUpload still drives the dialog flow
+        for edit-mode saves where intent is ambiguous. */
+    autoUpload?: string;
     visibility?: string;
   }>();
   const {
@@ -80,6 +85,7 @@ export default function FrameDetail() {
     resolvedPath,
     canUpload,
     promptUpload,
+    autoUpload,
     pendingVisibility: visibility,
   });
   const {

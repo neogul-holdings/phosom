@@ -113,17 +113,16 @@ function EditorBody({
 }) {
   const insets = useSafeAreaInsets();
   // Autosave fires once per do (per usePresetHistory's onCommit
-  // contract). We only stage drafts for new frames — edits to an
-  // existing on-disk preset (presetId) trust the explicit save flow
-  // and would otherwise leak duplicate drafts that mirror published
-  // frames.
-  const handleCommit = useCallback(
-    (next: Preset) => {
-      if (presetId) return;
-      saveDraft(next);
-    },
-    [presetId],
-  );
+  // contract). Both new-frame and edit-mode sessions stage drafts so
+  // a back-out without explicit save still leaves a recoverable
+  // archive on disk. Edit-mode mirrors the canonical preset's id, so
+  // the explicit save path (useEditorSave) deletes the draft after
+  // packing the canonical archive — and listDrafts filters out
+  // drafts whose id matches an existing canonical archive in case
+  // the user X'd out before saving.
+  const handleCommit = useCallback((next: Preset) => {
+    saveDraft(next);
+  }, []);
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
   const [selectedId, setSelectedId] = useState<string | null>(null);

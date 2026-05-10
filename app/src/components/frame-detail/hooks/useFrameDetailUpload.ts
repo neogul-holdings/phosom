@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-import { isSignedIn, uploadFrame, type FrameVisibility } from '@/online';
+import { isSignedIn, uploadFrame, type Frame, type FrameVisibility } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
-import { getCanvasOp } from '@/lib/operations';
-import { deletePreset, type LoadedPreset } from '@/lib/preset';
+import { getCanvasOp, type Preset } from '@/lib/operations';
+import { SERVER_CACHE_DIR } from '@/lib/paths';
+import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
 
 function asVisibility(value: string | undefined): FrameVisibility {
   if (value === 'LINK_ONLY' || value === 'PRIVATE') return value;
@@ -16,7 +17,15 @@ type Args = {
   loaded: LoadedPreset | null;
   resolvedPath: string | null;
   canUpload: boolean;
+  /** Set by editor save in edit mode — opens the "지금 게시 / 나중에"
+     dialog so a user editing a previously-saved frame can opt into
+     upload. Mutually exclusive with {@link autoUpload}. */
   promptUpload: string | undefined;
+  /** Set by frame-register when the user already chose a server
+     visibility there (PUBLIC / LINK_ONLY / PRIVATE). Skip the
+     dialog and run upload directly — the visibility intent is
+     already explicit and a second confirmation just adds friction. */
+  autoUpload?: string;
   /** Visibility chosen on frame-register before navigation here. The
       string flows through router params, so the type narrows back to
       FrameVisibility via {@link asVisibility}. */
@@ -28,11 +37,13 @@ export function useFrameDetailUpload({
   resolvedPath,
   canUpload,
   promptUpload,
+  autoUpload,
   pendingVisibility,
 }: Args) {
   const dialog = useDialog();
   const [uploading, setUploading] = useState(false);
   const [askedUpload, setAskedUpload] = useState(false);
+  const [autoUploadFired, setAutoUploadFired] = useState(false);
 
   const upload = useCallback(async () => {
     if (!loaded || !resolvedPath || uploading) return;
@@ -68,6 +79,16 @@ export function useFrameDetailUpload({
         thumbnailUri: loaded.thumbnailUri,
         isPublic,
       });
+      // Populate the server-cache with the freshly-uploaded preset
+      // bytes so the next router.replace lands on a "downloaded"
+      // detail screen and the user is not asked to re-download what
+      // they just authored. We re-pack with server-authoritative meta
+      // (id = shareId, author = server nickname) so locatePreset
+      // picks it up via {@link getCachedServerPresetUri} the same
+      // way it would after a manual download.
+      await populateServerCacheAfterUpload(loaded, frame).catch((e) => {
+        console.warn(`[phosom:upload] server-cache populate failed`, e);
+      });
       // The server now hosts the frame — drop the local copy so 내 프레임
       // doesn't show duplicate tiles. Drop by presetId so the helper
       // can also clear the index entry, not just the file.
@@ -84,7 +105,7 @@ export function useFrameDetailUpload({
     }
   }, [loaded, resolvedPath, uploading, dialog, pendingVisibility]);
 
-  // After saving from the editor/register flow we land here with
+  // After saving from the editor edit flow we land here with
   // promptUpload=1. Ask once whether to publish; "지금 게시" is listed
   // first so platforms that bold the leading button highlight it.
   useEffect(() => {
@@ -104,5 +125,50 @@ export function useFrameDetailUpload({
       });
   }, [promptUpload, canUpload, askedUpload, dialog, loaded, upload]);
 
+  // Register flow already collected the visibility intent — skip the
+  // dialog and upload directly. Guarded by autoUploadFired so a re-
+  // render after navigation doesn't re-trigger the upload.
+  useEffect(() => {
+    if (autoUploadFired) return;
+    if (autoUpload !== '1') return;
+    if (!canUpload) return;
+    setAutoUploadFired(true);
+    void upload();
+  }, [autoUpload, canUpload, autoUploadFired, upload]);
+
   return { uploading, upload };
+}
+
+/**
+ * Mirror what {@link resolveServerPresetUri} would do after a fresh
+ * download, but using the bytes we already have in memory from the
+ * just-completed upload. The server cache file is keyed by shareId
+ * and the meta is rewritten to be server-authoritative so subsequent
+ * detail-screen mounts find a `server-cached` location instead of
+ * reporting the preset as undownloaded.
+ */
+async function populateServerCacheAfterUpload(
+  loaded: LoadedPreset,
+  frame: Frame,
+): Promise<void> {
+  if (!loaded.thumbnailUri) return;
+  const serverMetaPreset: Preset = {
+    meta: {
+      ...loaded.preset.meta,
+      id: frame.id,
+      name: frame.name,
+      description: frame.description ?? loaded.preset.meta.description ?? '',
+      author: frame.owner.name,
+      updatedAt: Date.now(),
+      thumbnail: 'thumbnail.png',
+    },
+    operations: loaded.preset.operations,
+  };
+  await packPreset({
+    preset: serverMetaPreset,
+    thumbnailUri: loaded.thumbnailUri,
+    outDir: SERVER_CACHE_DIR,
+    skipIndex: true,
+    resolveCtx: { extractDir: loaded.extractDir },
+  });
 }
