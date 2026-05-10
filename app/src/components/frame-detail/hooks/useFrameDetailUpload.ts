@@ -30,7 +30,21 @@ type Args = {
       string flows through router params, so the type narrows back to
       FrameVisibility via {@link asVisibility}. */
   pendingVisibility?: string;
+  /** Comma-separated category ids serialized by frame-register. Parsed
+      into number[] right before uploadFrame; empty or undefined means
+      "no categories" — uploadFrame omits the field and the server
+      treats it as an empty list. */
+  pendingCategoryIds?: string;
 };
+
+function parseCategoryIds(raw: string | undefined): number[] | undefined {
+  if (!raw) return undefined;
+  const ids = raw
+    .split(',')
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return ids.length > 0 ? ids : undefined;
+}
 
 export function useFrameDetailUpload({
   loaded,
@@ -39,6 +53,7 @@ export function useFrameDetailUpload({
   promptUpload,
   autoUpload,
   pendingVisibility,
+  pendingCategoryIds,
 }: Args) {
   const dialog = useDialog();
   const [uploading, setUploading] = useState(false);
@@ -74,10 +89,12 @@ export function useFrameDetailUpload({
       // individually); width/height ride inside the preset's
       // createCanvas op and don't need to be passed separately.
       const isPublic = asVisibility(pendingVisibility);
+      const categoryIds = parseCategoryIds(pendingCategoryIds);
       const frame = await uploadFrame({
         preset: loaded.preset,
         thumbnailUri: loaded.thumbnailUri,
         isPublic,
+        categoryIds,
       });
       // Populate the server-cache with the freshly-uploaded preset
       // bytes so the next router.replace lands on a "downloaded"

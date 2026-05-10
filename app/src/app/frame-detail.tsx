@@ -21,16 +21,21 @@ import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload, autoUpload, visibility } = useLocalSearchParams<{
-    presetId?: string;
-    promptUpload?: string;
-    /** Set to "1" by frame-register when the user already picked a
-        server visibility — skip the "지금 게시 / 나중에" dialog and
-        upload immediately. promptUpload still drives the dialog flow
-        for edit-mode saves where intent is ambiguous. */
-    autoUpload?: string;
-    visibility?: string;
-  }>();
+  const { presetId, promptUpload, autoUpload, visibility, categoryIds } =
+    useLocalSearchParams<{
+      presetId?: string;
+      promptUpload?: string;
+      /** Set to "1" by frame-register when the user already picked a
+          server visibility — skip the "지금 게시 / 나중에" dialog and
+          upload immediately. promptUpload still drives the dialog flow
+          for edit-mode saves where intent is ambiguous. */
+      autoUpload?: string;
+      visibility?: string;
+      /** Comma-separated category ids, set by frame-register. Parsed
+          back into number[] before reaching uploadFrame. Empty/missing
+          means \"no categories\". */
+      categoryIds?: string;
+    }>();
   const {
     loaded,
     resolvedPath,
@@ -87,6 +92,7 @@ export default function FrameDetail() {
     promptUpload,
     autoUpload,
     pendingVisibility: visibility,
+    pendingCategoryIds: categoryIds,
   });
   const {
     deleting,
