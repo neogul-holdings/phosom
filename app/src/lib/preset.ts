@@ -16,21 +16,17 @@ import {
   type AssetSource,
   asAssetSource,
   filenameOf,
-  hashOfAssetSource,
   isAssetSource,
   isContentAddressedSource,
 } from './assetSource';
 import { resolveAssetSource, type ResolveCtx } from './assetResolve';
 import {
-  gcAssets,
-  importAssetFromArchive,
   ingestAsset,
   ownerForDraft,
   ownerForPreset,
   ownerForServerFrame,
   pinAssets,
   storePathFor,
-  unpinOwner,
 } from './assets/AssetStore';
 import { asFileUri, type FileUri } from './fileUri';
 import { DrawImageOp, Operation, Preset, TakeCameraOp } from './operations';
@@ -38,15 +34,12 @@ import {
   DRAFTS_DIR,
   PRESETS_DIR,
   SERVER_CACHE_DIR,
-  presetPathOf,
 } from './paths';
-import { decodePresetZip, encodePresetZip } from './presetCodec';
-import { indexPresetMeta, removeIndexEntry } from './presetIndex';
+import { encodePresetZip, decodePresetZip } from './presetCodec';
+import { indexPresetMeta } from './presetIndex';
 import { resizeAssetForPack } from './resizeAsset';
 
 const EXTRACT_DIR = Paths.cache.uri + 'preset-extracts/';
-
-const FRAME_PRESET_SUFFIX = '.frame.preset';
 
 /**
  * Map an archive's destination directory to its asset_refs owner
@@ -60,17 +53,6 @@ function ownerForOutDir(outDir: string, presetId: string): string {
   if (outDir === DRAFTS_DIR) return ownerForDraft(presetId);
   if (outDir === SERVER_CACHE_DIR) return ownerForServerFrame(presetId);
   throw new Error(`packPreset: unknown outDir for asset owner: ${outDir}`);
-}
-
-/** Extract `<id>` from `${PRESETS_DIR}<id>.frame.preset`. Null when shape mismatches. */
-function presetIdFromPath(presetPath: string): string | null {
-  if (!presetPath.startsWith(PRESETS_DIR)) return null;
-  if (!presetPath.endsWith(FRAME_PRESET_SUFFIX)) return null;
-  const id = presetPath.slice(
-    PRESETS_DIR.length,
-    presetPath.length - FRAME_PRESET_SUFFIX.length,
-  );
-  return id || null;
 }
 
 function ensureDir(uri: string): void {
@@ -260,71 +242,10 @@ export async function listPresets(): Promise<string[]> {
     .map((f) => f.uri);
 }
 
-/**
- * Delete a canonical user preset by id. Removes the on-disk archive,
- * the preset_index row, and any asset pins it held; then runs gc.
- */
-export async function deletePreset(presetId: string): Promise<void> {
-  const file = new File(presetPathOf(presetId));
-  if (file.exists) file.delete();
-  await removeIndexEntry(presetId).catch(() => {});
-  await unpinOwner(ownerForPreset(presetId)).catch(() => {});
-  await gcAssets().catch(() => {});
-}
-
-/**
- * Copy an external .frame.preset into the app's presets directory after
- * validating it has a frame.json. Returns the new path on success.
- */
-export async function importPreset(sourceUri: string): Promise<string> {
-  ensureDir(PRESETS_DIR);
-  const sourceFile = new File(sourceUri);
-  const bytes = await sourceFile.bytes();
-  const { preset, entries } = await decodePresetZip(bytes);
-  const baseId = preset.meta.id || `imported-${Date.now()}`;
-
-  let candidate = `${PRESETS_DIR}${baseId}.frame.preset`;
-  if (new File(candidate).exists) {
-    candidate = `${PRESETS_DIR}${baseId}-${Date.now()}.frame.preset`;
-  }
-  sourceFile.copy(new File(candidate));
-
-  const thumbnailBytes = preset.meta.thumbnail ? entries[preset.meta.thumbnail] : undefined;
-  await indexPresetMeta(preset, thumbnailBytes).catch(() => {});
-
-  // Copy every archive-embedded content-addressed asset into the
-  // local AssetStore so subsequent renders, gc passes, and FK-checked
-  // pin rows all see them. Legacy basename sources have no hash and
-  // stay archive-only — they're served directly out of the extract
-  // dir at render time.
-  const sources: AssetSource[] = [];
-  for (const op of preset.operations) {
-    const src = maybeSourceOf(op);
-    if (!src || !isAssetSource(src)) continue;
-    const branded = asAssetSource(src);
-    sources.push(branded);
-    if (!isContentAddressedSource(branded)) continue;
-    const hash = hashOfAssetSource(branded);
-    if (!hash) continue;
-    const filename = filenameOf(branded);
-    const dotIdx = filename.lastIndexOf('.');
-    if (dotIdx <= 0) continue;
-    const ext = filename.slice(dotIdx + 1);
-    const archiveKey = `assets/${filename}`;
-    const bytes = entries[archiveKey];
-    if (!bytes) continue;
-    await importAssetFromArchive(bytes, hash, ext).catch((err) => {
-      console.warn('importPreset: importAssetFromArchive failed', filename, err);
-    });
-  }
-  const importedId = presetIdFromPath(candidate);
-  if (importedId && sources.length > 0) {
-    await pinAssets(ownerForPreset(importedId), sources).catch((err) => {
-      console.warn('importPreset: pinAssets failed', err);
-    });
-  }
-  return importedId ?? preset.meta.id;
-}
+// `deletePreset` / `importPreset` live in ./presetLifecycle alongside the
+// other AssetStore-aware lifecycle steps; re-export here so existing
+// `import { ... } from '@/lib/preset'` call sites keep working.
+export { deletePreset, importPreset } from './presetLifecycle';
 
 /**
  * Write just the thumbnail.png for a preset to the same cache path
