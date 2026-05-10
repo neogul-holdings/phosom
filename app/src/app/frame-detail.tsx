@@ -15,7 +15,8 @@ import { useFrameDetailMutations } from '@/components/frame-detail/hooks/useFram
 import { useFrameDetailUpload } from '@/components/frame-detail/hooks/useFrameDetailUpload';
 import { useFrameDetailViewModel } from '@/components/frame-detail/hooks/useFrameDetailViewModel';
 import { useFrameDetailVisibility } from '@/components/frame-detail/hooks/useFrameDetailVisibility';
-import { Spacing, ThemeA } from '@/constants/theme';
+import { RoundIconButton } from '@/components/RoundIconButton';
+import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
@@ -37,6 +38,7 @@ export default function FrameDetail() {
     isDownloaded,
     downloading,
     download,
+    reload,
   } = useFrameDetail({ presetId });
   // After updating the thumbnail we keep the picked URI here so the screen
   // shows the new image immediately. The cache from useFrameDetail would
@@ -135,18 +137,19 @@ export default function FrameDetail() {
 
   if (error) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: ThemeA.bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 24,
-        }}>
-        <Text style={{ color: ThemeA.danger, textAlign: 'center' }}>{error}</Text>
-        <Pressable onPress={goBackOrHome} style={{ marginTop: 16 }}>
-          <Text style={{ color: ThemeA.ink2 }}>돌아가기</Text>
-        </Pressable>
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+        <PlaceholderHeader />
+        <View style={styles.placeholderBody}>
+          <Text style={styles.placeholderError}>{error}</Text>
+          <View style={styles.placeholderActions}>
+            <Pressable style={styles.retryBtn} onPress={reload}>
+              <Text style={styles.retryBtnText}>다시 시도</Text>
+            </Pressable>
+            <Pressable onPress={goBackOrHome} hitSlop={8}>
+              <Text style={styles.backLink}>돌아가기</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
     );
   }
@@ -157,14 +160,11 @@ export default function FrameDetail() {
   // initial metadata or zip-extraction round.
   if (!loaded && !serverFrame) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: ThemeA.bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        <ActivityIndicator color={ThemeA.accent} />
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+        <PlaceholderHeader />
+        <View style={styles.placeholderBody}>
+          <ActivityIndicator color={ThemeA.accent} />
+        </View>
       </View>
     );
   }
@@ -247,6 +247,17 @@ export default function FrameDetail() {
   );
 }
 
+// Minimal header used during loading / error states. Renders only the
+// back button so the user always has a way out — the full header
+// requires data we don't yet have.
+function PlaceholderHeader() {
+  return (
+    <View style={styles.placeholderHeader}>
+      <RoundIconButton icon="chevron-left" onPress={goBackOrHome} iconSize={18} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   visibilitySection: {
     paddingHorizontal: Spacing.five,
@@ -258,5 +269,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: ThemeA.ink2,
+  },
+  placeholderHeader: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: ThemeA.line,
+  },
+  placeholderBody: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  placeholderError: {
+    color: ThemeA.danger,
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  placeholderActions: {
+    marginTop: 20,
+    alignItems: 'center',
+    gap: 12,
+  },
+  retryBtn: {
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: Radii.pill,
+    backgroundColor: ThemeA.accent,
+  },
+  retryBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  backLink: {
+    color: ThemeA.ink2,
+    fontSize: 13,
   },
 });

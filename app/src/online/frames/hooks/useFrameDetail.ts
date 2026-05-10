@@ -48,6 +48,12 @@ export type FrameDetailData = {
    * Noop for bundled / local frames (already on disk) and when offline.
    */
   download: () => Promise<void>;
+  /**
+   * Clear the error and re-run the metadata + preset-resolve effects.
+   * The error UI calls this so a transient failure doesn't force the
+   * user to back out and re-enter the screen.
+   */
+  reload: () => void;
 };
 
 export function useFrameDetail({ presetId }: Args): FrameDetailData {
@@ -57,6 +63,9 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
   const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
   const [downloading, setDownloading] = useState(false);
+  // Bumped by reload(); included in load-effect deps so the user can
+  // retry a failed fetch without re-entering the screen.
+  const [refreshKey, setRefreshKey] = useState(0);
   const user = useCurrentUser();
   const userId = user?.id ?? null;
   const online = useOnlineStatus();
@@ -111,7 +120,7 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     return () => {
       cancelled = true;
     };
-  }, [presetId, isServerFrame, userId, online]);
+  }, [presetId, isServerFrame, userId, online, refreshKey]);
 
   useEffect(() => {
     if (!presetId) return;
@@ -142,7 +151,12 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     return () => {
       cancelled = true;
     };
-  }, [presetId]);
+  }, [presetId, refreshKey]);
+
+  const reload = useCallback(() => {
+    setError(null);
+    setRefreshKey((k) => k + 1);
+  }, []);
 
   const setServerFrame: FrameDetailData['setServerFrame'] = (f) => {
     if (typeof f === 'function') setServerFrameState(f as any);
@@ -189,5 +203,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     isDownloaded,
     downloading,
     download,
+    reload,
   };
 }
