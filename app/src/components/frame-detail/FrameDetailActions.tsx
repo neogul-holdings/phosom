@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
+const DOWNLOAD_NUDGE = '이 프레임으로 촬영하려면 먼저 다운로드해 주세요.';
+
 type Props = {
   onShoot: () => void;
   onEdit: () => void;
@@ -47,19 +49,22 @@ export function FrameDetailActions({
   return (
     <View style={styles.container}>
       {!isDownloaded && onDownload && (
-        <Pressable
-          style={[styles.downloadBtn, downloading && { opacity: 0.5 }]}
-          onPress={onDownload}
-          disabled={downloading}>
-          {downloading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Icon name="download" size={18} color="#fff" />
-              <Text style={styles.downloadBtnText}>다운로드</Text>
-            </>
-          )}
-        </Pressable>
+        <View style={{ gap: 8 }}>
+          <Text style={styles.downloadNudge}>{DOWNLOAD_NUDGE}</Text>
+          <Pressable
+            style={[styles.downloadBtn, downloading && { opacity: 0.5 }]}
+            onPress={onDownload}
+            disabled={downloading}>
+            {downloading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Icon name="download" size={18} color="#fff" />
+                <Text style={styles.downloadBtnText}>다운로드</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
       )}
       <Pressable
         style={[styles.shootBtn, blocked && styles.dimmed]}
@@ -157,6 +162,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   downloadBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  downloadNudge: {
+    fontSize: 12,
+    color: ThemeA.ink2,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
   deleteBtn: {
     backgroundColor: ThemeA.card,
     borderRadius: Radii.pill,
