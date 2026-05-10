@@ -15,6 +15,7 @@ import { useCallback } from 'react';
 
 import type { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { alertActionFailed } from '@/lib/dialogs';
+import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
 import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
@@ -46,6 +47,11 @@ export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: A
           preset: updatedPreset,
           thumbnailUri: thumb ?? undefined,
         });
+        // Edit-mode autosave wrote a parallel archive under DRAFTS_DIR
+        // with the same id. Now that the canonical archive is on
+        // disk, drop the draft so it doesn't surface in the create
+        // tab's "이어서 작업하기" list.
+        await deleteDraft(updatedPreset.meta.id).catch(() => {});
         router.replace({
           pathname: '/frame-detail',
           params: { presetId: updatedPreset.meta.id, promptUpload: '1' },
