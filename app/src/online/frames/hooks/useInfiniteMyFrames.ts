@@ -16,7 +16,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { listMyFrames, type Frame } from '../api';
+import { listMyFrames } from '../api';
+import type { Frame } from '../types';
 
 type Args = {
   enabled: boolean;
