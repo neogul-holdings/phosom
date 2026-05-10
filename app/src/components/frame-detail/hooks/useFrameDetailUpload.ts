@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-import { isSignedIn, uploadFrame, type FrameVisibility } from '@/online';
+import { isSignedIn, uploadFrame, type Frame, type FrameVisibility } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
-import { getCanvasOp } from '@/lib/operations';
-import { deletePreset, type LoadedPreset } from '@/lib/preset';
+import { getCanvasOp, type Preset } from '@/lib/operations';
+import { SERVER_CACHE_DIR } from '@/lib/paths';
+import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
 
 function asVisibility(value: string | undefined): FrameVisibility {
   if (value === 'LINK_ONLY' || value === 'PRIVATE') return value;
@@ -78,6 +79,16 @@ export function useFrameDetailUpload({
         thumbnailUri: loaded.thumbnailUri,
         isPublic,
       });
+      // Populate the server-cache with the freshly-uploaded preset
+      // bytes so the next router.replace lands on a "downloaded"
+      // detail screen and the user is not asked to re-download what
+      // they just authored. We re-pack with server-authoritative meta
+      // (id = shareId, author = server nickname) so locatePreset
+      // picks it up via {@link getCachedServerPresetUri} the same
+      // way it would after a manual download.
+      await populateServerCacheAfterUpload(loaded, frame).catch((e) => {
+        console.warn(`[phosom:upload] server-cache populate failed`, e);
+      });
       // The server now hosts the frame — drop the local copy so 내 프레임
       // doesn't show duplicate tiles. Drop by presetId so the helper
       // can also clear the index entry, not just the file.
@@ -126,4 +137,38 @@ export function useFrameDetailUpload({
   }, [autoUpload, canUpload, autoUploadFired, upload]);
 
   return { uploading, upload };
+}
+
+/**
+ * Mirror what {@link resolveServerPresetUri} would do after a fresh
+ * download, but using the bytes we already have in memory from the
+ * just-completed upload. The server cache file is keyed by shareId
+ * and the meta is rewritten to be server-authoritative so subsequent
+ * detail-screen mounts find a `server-cached` location instead of
+ * reporting the preset as undownloaded.
+ */
+async function populateServerCacheAfterUpload(
+  loaded: LoadedPreset,
+  frame: Frame,
+): Promise<void> {
+  if (!loaded.thumbnailUri) return;
+  const serverMetaPreset: Preset = {
+    meta: {
+      ...loaded.preset.meta,
+      id: frame.id,
+      name: frame.name,
+      description: frame.description ?? loaded.preset.meta.description ?? '',
+      author: frame.owner.name,
+      updatedAt: Date.now(),
+      thumbnail: 'thumbnail.png',
+    },
+    operations: loaded.preset.operations,
+  };
+  await packPreset({
+    preset: serverMetaPreset,
+    thumbnailUri: loaded.thumbnailUri,
+    outDir: SERVER_CACHE_DIR,
+    skipIndex: true,
+    resolveCtx: { extractDir: loaded.extractDir },
+  });
 }
