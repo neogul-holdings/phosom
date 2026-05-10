@@ -1,6 +1,5 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -33,11 +32,11 @@ import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
+import { useImportPreset } from '@/components/mypage/useImportPreset';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { CapturedPhotoRecord, deleteCapturedPhoto, markBackedUp } from '@/lib/capturedPhotos';
 import { capturedPhotoUri } from '@/lib/paths';
-import { importPreset } from '@/lib/preset';
 
 function guessPhotoExt(filename: string): string {
   const dot = filename.lastIndexOf('.');
@@ -72,40 +71,10 @@ export default function MyPage() {
     myFramesRefresh: myFramesState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
-  const [importing, setImporting] = useState(false);
-
-  const handleImportPreset = useCallback(async () => {
-    if (importing) return;
-    setImporting(true);
-    try {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: '*/*',
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (picked.canceled || !picked.assets?.[0]) return;
-      const asset = picked.assets[0];
-      if (!asset.name.endsWith('.frame.preset')) {
-        void dialog.alert({
-          title: '가져오기 실패',
-          message: '.frame.preset 파일만 가져올 수 있어요.',
-        });
-        return;
-      }
-      const importedId = await importPreset(asset.uri);
-      const entries = await reloadLocalFrames();
-      setTab('frames');
-      const importedName = entries.find((e) => e.presetId === importedId)?.name ?? '프레임';
-      toast.show({
-        kind: 'success',
-        message: `"${importedName}" 프레임이 추가되었어요.`,
-      });
-    } catch (e) {
-      alertActionFailed('가져오기 실패', e);
-    } finally {
-      setImporting(false);
-    }
-  }, [importing, reloadLocalFrames, dialog, toast]);
+  const { importing, handleImport } = useImportPreset({
+    reloadLocalFrames,
+    onImported: () => setTab('frames'),
+  });
 
   const openFrameDetail = (presetId: string) =>
     router.push({ pathname: '/frame-detail', params: { presetId } });
@@ -158,7 +127,7 @@ export default function MyPage() {
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
             <RoundIconButton
               icon="download"
-              onPress={handleImportPreset}
+              onPress={handleImport}
               disabled={importing}
               accessibilityLabel="프레임 가져오기"
               color={importing ? ThemeA.muted : ThemeA.ink}
