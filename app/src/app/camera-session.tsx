@@ -141,7 +141,12 @@ export default function CameraSession() {
     return <View style={{ flex: 1, backgroundColor: '#1a1612' }} />;
   }
   if (!permission.granted) {
-    return <CameraPermissionGate onRequest={requestPermission} />;
+    return (
+      <CameraPermissionGate
+        onRequest={requestPermission}
+        permanentlyDenied={!permission.canAskAgain}
+      />
+    );
   }
 
   return (
