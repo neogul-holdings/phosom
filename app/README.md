@@ -212,9 +212,11 @@ EAS 또는 직접 `assembleRelease`를 사용합니다.
 
 ```bash
 # Gradle로 직접
-cd android && ./gradlew assembleRelease
+cd android && EXPO_USE_COMMUNITY_AUTOLINKING=1 ./gradlew assembleRelease
 # 결과: android/app/build/outputs/apk/release/app-release.apk
 ```
+
+> **`EXPO_USE_COMMUNITY_AUTOLINKING=1` 가 필요한 이유:** `@react-native-seoul/kakao-login` 처럼 `package.json` 의 `react-native` 필드 없이 community autolinking 규약만 따르는 패키지는, expo-modules-autolinking 의 RN config 분기에서 settings 에 include 되지 못합니다. community autolinking(`@react-native-community/cli` devDep)을 사용하면 카카오 모듈이 정상 등록되어 release APK 의 dex 에 native 코드가 포함됩니다. 이 환경변수가 없으면 런타임에 `NativeModules.RNKakaoLogins` 가 `null` 이 되어 카카오 로그인이 즉시 실패합니다.
 
 EAS Build는 `eas.json`이 준비되면 `eas build --platform android`로 클라우드 빌드도 가능합니다.
 
