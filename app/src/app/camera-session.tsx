@@ -11,13 +11,11 @@ import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
 import { useCameraPreset } from '@/hooks/useCameraPreset';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
-import {
-  backupCapturedPhoto,
-  capturedPhotoUri,
-  saveCompositeAndAlbum,
-} from '@/lib/cameraSave';
-import { listCapturedPhotos } from '@/lib/capturedPhotos';
+import { saveCompositeAndAlbum } from '@/lib/cameraSave';
+import { listCapturedPhotos, markBackedUp } from '@/lib/capturedPhotos';
 import { getCameraSlots } from '@/lib/operations';
+import { capturedPhotoUri } from '@/lib/paths';
+import { backupPhoto, isSignedIn } from '@/online';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -186,6 +184,48 @@ export default function CameraSession() {
       />
     </View>
   );
+}
+
+function guessExt(uri: string): string {
+  const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(uri);
+  return m ? m[1].toLowerCase() : 'png';
+}
+
+/**
+ * Best-effort cloud backup that runs alongside the local save. Only
+ * triggers when the frame is server-hosted (serverFrameId present) AND
+ * the user is signed in — otherwise the local row remains local-only
+ * and the photo preview screen surfaces a retry affordance.
+ *
+ * Errors are intentionally swallowed at this layer: the user already
+ * has a usable local photo, and the gallery navigation has already
+ * completed by the time this resolves. Lives in the route component
+ * because it crosses the offline → online boundary; lib/cameraSave.ts
+ * stays offline-only.
+ */
+async function backupCapturedPhoto(input: {
+  recordId: string;
+  fileUri: string;
+  serverFrameId: string | undefined;
+  frameTitle: string;
+}): Promise<void> {
+  if (!input.serverFrameId) return;
+  if (!(await isSignedIn())) return;
+  const ext = guessExt(input.fileUri);
+  try {
+    const photo = await backupPhoto({
+      fileUri: input.fileUri,
+      ext,
+      frameId: input.serverFrameId,
+      frameTitle: input.frameTitle,
+    });
+    await markBackedUp(input.recordId, {
+      serverId: photo.id,
+      imageUrl: photo.imageUrl,
+    });
+  } catch (e) {
+    console.warn('[phosom:photos] auto-backup failed', e);
+  }
 }
 
 function FrameFitter({ render }: { render: (w: number, h: number) => React.ReactNode }) {

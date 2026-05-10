@@ -1,29 +1,21 @@
-// Post-shutter pipeline for the camera session.
+// Synchronous half of the camera-session post-shutter pipeline.
 //
 //   composeFrame (Skia composite)
 //     → saveCapturedPhoto (DB row + cache file)
 //     → MediaLibrary Phosom album register
-//     → backupCapturedPhoto (fire-and-forget cloud backup)
 //
-// `saveCompositeAndAlbum` is the synchronous half — by the time it
-// resolves the user has a usable local photo + a gallery entry. Cloud
-// backup is fire-and-forget on top: callers schedule it without awaiting
-// so a stalled network never blocks the gallery navigation.
+// By the time this function resolves the user has a usable local photo
+// + a gallery entry. Cloud backup is fire-and-forget on top and lives
+// in the route component (it crosses the offline → online boundary so
+// it must be wired from a route, not from this offline-side module).
 
 import * as MediaLibrary from 'expo-media-library';
 
-import { backupPhoto, isSignedIn } from '@/online';
-import { type CapturedPhotoRecord, markBackedUp, saveCapturedPhoto } from './capturedPhotos';
+import { type CapturedPhotoRecord, saveCapturedPhoto } from './capturedPhotos';
 import { type Preset } from './operations';
-import { capturedPhotoUri } from './paths';
 import { composeFrame } from './skia/composeFrame';
 
 const PHOSOM_ALBUM = 'Phosom';
-
-function guessExt(uri: string): string {
-  const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(uri);
-  return m ? m[1].toLowerCase() : 'png';
-}
 
 /**
  * Save a composite into the gallery's `Phosom` album so saved photos land at
@@ -80,42 +72,3 @@ export async function saveCompositeAndAlbum(
   if (perm.granted) await saveToPhosomAlbum(uri);
   return record;
 }
-
-export type BackupInput = {
-  recordId: string;
-  fileUri: string;
-  serverFrameId: string | undefined;
-  frameTitle: string;
-};
-
-/**
- * Best-effort cloud backup that runs alongside the local save. Only
- * triggers when the frame is server-hosted (serverFrameId present) AND
- * the user is signed in — otherwise the local row remains local-only
- * and the photo preview screen surfaces a retry affordance.
- *
- * Errors are intentionally swallowed at this layer: the user already
- * has a usable local photo, and the gallery navigation has already
- * completed by the time this resolves.
- */
-export async function backupCapturedPhoto(input: BackupInput): Promise<void> {
-  if (!input.serverFrameId) return;
-  if (!(await isSignedIn())) return;
-  const ext = guessExt(input.fileUri);
-  try {
-    const photo = await backupPhoto({
-      fileUri: input.fileUri,
-      ext,
-      frameId: input.serverFrameId,
-      frameTitle: input.frameTitle,
-    });
-    await markBackedUp(input.recordId, {
-      serverId: photo.id,
-      imageUrl: photo.imageUrl,
-    });
-  } catch (e) {
-    console.warn('[phosom:photos] auto-backup failed', e);
-  }
-}
-
-export { capturedPhotoUri };
