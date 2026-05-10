@@ -16,7 +16,15 @@ type Args = {
   loaded: LoadedPreset | null;
   resolvedPath: string | null;
   canUpload: boolean;
+  /** Set by editor save in edit mode — opens the "지금 게시 / 나중에"
+     dialog so a user editing a previously-saved frame can opt into
+     upload. Mutually exclusive with {@link autoUpload}. */
   promptUpload: string | undefined;
+  /** Set by frame-register when the user already chose a server
+     visibility there (PUBLIC / LINK_ONLY / PRIVATE). Skip the
+     dialog and run upload directly — the visibility intent is
+     already explicit and a second confirmation just adds friction. */
+  autoUpload?: string;
   /** Visibility chosen on frame-register before navigation here. The
       string flows through router params, so the type narrows back to
       FrameVisibility via {@link asVisibility}. */
@@ -28,11 +36,13 @@ export function useFrameDetailUpload({
   resolvedPath,
   canUpload,
   promptUpload,
+  autoUpload,
   pendingVisibility,
 }: Args) {
   const dialog = useDialog();
   const [uploading, setUploading] = useState(false);
   const [askedUpload, setAskedUpload] = useState(false);
+  const [autoUploadFired, setAutoUploadFired] = useState(false);
 
   const upload = useCallback(async () => {
     if (!loaded || !resolvedPath || uploading) return;
@@ -84,7 +94,7 @@ export function useFrameDetailUpload({
     }
   }, [loaded, resolvedPath, uploading, dialog, pendingVisibility]);
 
-  // After saving from the editor/register flow we land here with
+  // After saving from the editor edit flow we land here with
   // promptUpload=1. Ask once whether to publish; "지금 게시" is listed
   // first so platforms that bold the leading button highlight it.
   useEffect(() => {
@@ -103,6 +113,17 @@ export function useFrameDetailUpload({
         if (ok) void upload();
       });
   }, [promptUpload, canUpload, askedUpload, dialog, loaded, upload]);
+
+  // Register flow already collected the visibility intent — skip the
+  // dialog and upload directly. Guarded by autoUploadFired so a re-
+  // render after navigation doesn't re-trigger the upload.
+  useEffect(() => {
+    if (autoUploadFired) return;
+    if (autoUpload !== '1') return;
+    if (!canUpload) return;
+    setAutoUploadFired(true);
+    void upload();
+  }, [autoUpload, canUpload, autoUploadFired, upload]);
 
   return { uploading, upload };
 }

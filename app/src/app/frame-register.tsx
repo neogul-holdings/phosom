@@ -14,7 +14,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/dialog/DialogProvider';
-import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
+import {
+  RegisterVisibility,
+  VisibilitySelector,
+} from '@/components/frame-detail/VisibilitySelector';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
@@ -24,7 +27,6 @@ import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
-import type { FrameVisibility } from '@/online';
 
 export default function FrameRegister() {
   const insets = useSafeAreaInsets();
@@ -39,8 +41,9 @@ export default function FrameRegister() {
   // 노출되는 사고를 줄이기 위해 PUBLIC 대신 LINK_ONLY로 시작. 검색·
   // 추천에는 노출되지 않지만 본인이 공유한 링크는 그대로 동작하므로,
   // 실제 공개 의도가 있는 사용자는 selector에서 PUBLIC을 명시적으로
-  // 선택할 수 있다.
-  const [visibility, setVisibility] = useState<FrameVisibility>('LINK_ONLY');
+  // 선택할 수 있다. selector는 4-way (PUBLIC / LINK_ONLY / PRIVATE
+  // / LOCAL_ONLY) — LOCAL_ONLY는 서버에 올리지 않는 옵션.
+  const [visibility, setVisibility] = useState<RegisterVisibility>('LINK_ONLY');
 
   const pickThumbnail = async () => {
     const uri = await pickThumbnailFromGallery();
@@ -99,16 +102,18 @@ export default function FrameRegister() {
       );
       router.dismissAll();
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
+      // LOCAL_ONLY: 사용자가 명시적으로 \"미등록\"을 골랐으므로 업로드
+      // 프롬프트 없이 로컬 frame-detail로 이동.
+      // 그 외: 사용자가 이미 visibility를 골랐으므로 \"지금 게시 / 나중에\"
+      // 다이얼로그를 거치지 않고 autoUpload 파라미터로 즉시 업로드.
+      const detailParams: Record<string, string> = { presetId: preset.meta.id };
+      if (visibility !== 'LOCAL_ONLY') {
+        detailParams.autoUpload = '1';
+        detailParams.visibility = visibility;
+      }
       router.push({
         pathname: '/frame-detail',
-        params: {
-          presetId: preset.meta.id,
-          promptUpload: '1',
-          // Pass the chosen visibility to the upload prompt that
-          // fires on the next screen so the user's selection here
-          // makes it into the POST /frames body.
-          visibility,
-        },
+        params: detailParams,
       });
     } catch (e) {
       console.warn('register failed', e);
@@ -188,7 +193,12 @@ export default function FrameRegister() {
 
           <View style={{ gap: 6 }}>
             <Text style={styles.label}>공개 범위</Text>
-            <VisibilitySelector value={visibility} onChange={setVisibility} disabled={busy} />
+            <VisibilitySelector
+              value={visibility}
+              onChange={setVisibility}
+              disabled={busy}
+              includeLocalOnly
+            />
           </View>
 
           <Pressable
