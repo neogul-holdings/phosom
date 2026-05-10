@@ -100,19 +100,22 @@ export function FrameDetailActions({
         <Text style={styles.editBtnText}>파일로 내보내기</Text>
       </Pressable>
       {canDelete && onDelete && (
-        <Pressable
-          style={[styles.deleteBtn, deleting && { opacity: 0.5 }]}
-          onPress={onDelete}
-          disabled={deleting}>
-          {deleting ? (
-            <ActivityIndicator color={ThemeA.danger} />
-          ) : (
-            <>
-              <Icon name="trash" size={18} color={ThemeA.danger} />
-              <Text style={styles.deleteBtnText}>삭제하기</Text>
-            </>
-          )}
-        </Pressable>
+        <View style={styles.deleteWrap}>
+          <Pressable
+            style={[styles.deleteBtn, deleting && { opacity: 0.5 }]}
+            onPress={onDelete}
+            disabled={deleting}
+            hitSlop={8}>
+            {deleting ? (
+              <ActivityIndicator color={ThemeA.danger} />
+            ) : (
+              <>
+                <Icon name="trash" size={14} color={ThemeA.danger} />
+                <Text style={styles.deleteBtnText}>이 프레임 삭제</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -168,17 +171,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 17,
   },
+  deleteWrap: {
+    marginTop: Spacing.three,
+    paddingTop: Spacing.three,
+    borderTopWidth: 1,
+    borderTopColor: ThemeA.line,
+    alignItems: 'center',
+  },
   deleteBtn: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.pill,
-    paddingVertical: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: ThemeA.danger,
+    gap: 6,
   },
-  deleteBtnText: { color: ThemeA.danger, fontWeight: '700', fontSize: 15 },
+  deleteBtnText: { color: ThemeA.danger, fontWeight: '600', fontSize: 13 },
   dimmed: { opacity: 0.4 },
 });
