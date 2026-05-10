@@ -1,7 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -14,7 +13,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
-import { presetThumbnailCachePath } from '@/lib/paths';
 import { deletePreset } from '@/lib/preset';
 import {
   backupPhoto,
@@ -35,29 +33,15 @@ import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
+import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
-import {
-  CapturedPhotoRecord,
-  deleteCapturedPhoto,
-  listCapturedPhotos,
-  markBackedUp,
-} from '@/lib/capturedPhotos';
+import { CapturedPhotoRecord, deleteCapturedPhoto, markBackedUp } from '@/lib/capturedPhotos';
 import { capturedPhotoUri } from '@/lib/paths';
-import { syncRemotePhotos } from '@/lib/photoSync';
 import { importPreset } from '@/lib/preset';
-import { reconcileIndex } from '@/lib/presetIndex';
-
-type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
 
 function guessPhotoExt(filename: string): string {
   const dot = filename.lastIndexOf('.');
   return dot >= 0 ? filename.slice(dot + 1).toLowerCase() : 'png';
-}
-
-function thumbnailUriFor(presetId: string): string | undefined {
-  const path = presetThumbnailCachePath(presetId);
-  return new File(path).exists ? path : undefined;
 }
 
 export default function MyPage() {
@@ -73,25 +57,22 @@ export default function MyPage() {
   useEffect(() => {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
-  const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const online = useOnlineStatus();
   const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
   const myFrames = myFramesState.items;
-  const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
-  const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
+  const {
+    localFrames,
+    photos,
+    bookmarks,
+    reloadLocalFrames,
+    setPhotos,
+    setLocalFrames,
+  } = useMyPageData({
+    enabled: !!user && online,
+    myFramesRefresh: myFramesState.refresh,
+  });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
   const [importing, setImporting] = useState(false);
-
-  const reloadLocalFrames = useCallback(async () => {
-    const entries = await reconcileIndex();
-    const next = entries.map((e) => ({
-      presetId: e.presetId,
-      name: e.name,
-      thumbnailUri: thumbnailUriFor(e.presetId),
-    }));
-    setLocalFrames(next);
-    return next;
-  }, []);
 
   const handleImportPreset = useCallback(async () => {
     if (importing) return;
@@ -125,48 +106,6 @@ export default function MyPage() {
       setImporting(false);
     }
   }, [importing, reloadLocalFrames, dialog, toast]);
-
-  // useInfiniteMyFrames hands back a fresh `refresh` callback on every
-  // render, which would otherwise re-fire the focus effect every time
-  // the photos/frames state churns and double-trigger /users/me/photos.
-  // Stash it through a ref so the effect's dep list only reacts to
-  // session/online flips.
-  const refreshFramesRef = useRef(myFramesState.refresh);
-  useEffect(() => {
-    refreshFramesRef.current = myFramesState.refresh;
-  });
-  // Same pattern for the photo sync — guards against the focus effect
-  // re-running mid-flight (rapid tab switches) by only kicking off a
-  // new sync when none is currently in progress.
-  const syncingRef = useRef(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      reloadLocalFrames();
-      // Reconcile with the server first when possible so any photos
-      // backed up on another device land in the table before we read
-      // it for display. The sync is best-effort — a network failure
-      // resolves to a no-op so the gallery still loads.
-      const runSync = !syncingRef.current;
-      if (runSync) {
-        syncingRef.current = true;
-        void syncRemotePhotos()
-          .catch((err) => console.warn('[phosom:photos] sync failed', err))
-          .finally(() => {
-            syncingRef.current = false;
-            listCapturedPhotos().then(setPhotos);
-          });
-      } else {
-        // A sync is already in flight; just refresh from the local DB
-        // so the UI catches any rows that landed during this focus.
-        listCapturedPhotos().then(setPhotos);
-      }
-      listBookmarkedFrames().then(setBookmarks);
-      // The server-frame list is owned by useInfiniteMyFrames; refresh it
-      // here so deletions / new uploads from elsewhere surface on focus.
-      if (user && online) refreshFramesRef.current();
-    }, [reloadLocalFrames, user, online]),
-  );
 
   const openFrameDetail = (presetId: string) =>
     router.push({ pathname: '/frame-detail', params: { presetId } });
