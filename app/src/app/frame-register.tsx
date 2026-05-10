@@ -35,7 +35,12 @@ export default function FrameRegister() {
   const [thumbnailUri, setThumbnailUri] = useState(session?.thumbnailUri ?? '');
   const defaultThumb = session?.thumbnailUri ?? '';
   const [busy, setBusy] = useState(false);
-  const [visibility, setVisibility] = useState<FrameVisibility>('PUBLIC');
+  // 안전 기본값: 신규 사용자가 무심코 등록해 의도치 않게 공개 피드에
+  // 노출되는 사고를 줄이기 위해 PUBLIC 대신 LINK_ONLY로 시작. 검색·
+  // 추천에는 노출되지 않지만 본인이 공유한 링크는 그대로 동작하므로,
+  // 실제 공개 의도가 있는 사용자는 selector에서 PUBLIC을 명시적으로
+  // 선택할 수 있다.
+  const [visibility, setVisibility] = useState<FrameVisibility>('LINK_ONLY');
 
   const pickThumbnail = async () => {
     const uri = await pickThumbnailFromGallery();
