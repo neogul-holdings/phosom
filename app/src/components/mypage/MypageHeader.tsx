@@ -64,7 +64,7 @@ export function MypageHeader({ user, online, importing, onImport }: Props) {
           iconSize={18}
         />
         <RoundIconButton
-          icon={user ? 'settings' : 'user'}
+          icon={user ? 'log-out' : 'user'}
           accessibilityLabel={user ? '로그아웃' : '로그인'}
           iconSize={18}
           disabled={!user && !online}
