@@ -22,6 +22,7 @@ import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeybo
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
+import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
@@ -32,10 +33,8 @@ import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackCo
 import { ThemeA } from '@/constants/theme';
 import { resolveAssetSource } from '@/lib/assetResolve';
 import { ingestAsset } from '@/lib/assets/AssetStore';
-import { loadPresetById } from '@/lib/presetSource';
-import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { alertActionFailed } from '@/lib/dialogs';
-import { loadDraft, saveDraft } from '@/lib/drafts';
+import { saveDraft } from '@/lib/drafts';
 import { asFileUri } from '@/lib/fileUri';
 import {
   CreateCanvasOp,
@@ -44,7 +43,6 @@ import {
   Preset,
   uid,
 } from '@/lib/operations';
-import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
 /**
@@ -67,9 +65,14 @@ export default function EditorScreen() {
   const type = (params.type as any) ?? 'empty';
   const layout = params.layout ?? 'v';
 
-  const [initial, setInitial] = useState<Preset | null>(null);
-  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const { initial, extractDir, error } = usePresetInitializer({
+    type,
+    layout,
+    presetId: params.presetId,
+    draftId: params.draftId,
+    width: params.width,
+    height: params.height,
+  });
   const dialog = useDialog();
   const toast = useToast();
   const [fontDownload, setFontDownload] = useState<{
@@ -77,67 +80,6 @@ export default function EditorScreen() {
     loaded: number;
     total: number;
   }>({ visible: false, loaded: 0, total: 0 });
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        if (params.draftId) {
-          // Resume an autosaved draft. The preset.meta.id matches the
-          // draftId so subsequent saveDraft calls overwrite the same
-          // archive, letting the user pick up where they left off
-          // without forking a new draft on every resume.
-          const loaded = await loadDraft(params.draftId);
-          if (!cancelled) {
-            setInitial(loaded.preset);
-            setExtractDir(loaded.extractDir);
-          }
-          return;
-        }
-        if (params.presetId) {
-          // loadPresetById covers bundled / local / cached-server in
-          // a single resolver — see lib/presetSource.ts for the
-          // canonical resolution order.
-          const loaded = await loadPresetById(params.presetId);
-          if (!loaded) {
-            if (!cancelled) {
-              setError('프리셋을 찾을 수 없어요. 먼저 다운로드해주세요.');
-            }
-            return;
-          }
-          if (!cancelled) {
-            setInitial(loaded.preset);
-            setExtractDir(loaded.extractDir);
-          }
-          return;
-        }
-        if (hasBundledPreset(type, layout)) {
-          const { preset, extractDir: bundledDir } = await loadBundledPreset(type, layout);
-          if (!cancelled) {
-            setInitial(preset);
-            setExtractDir(bundledDir);
-          }
-          return;
-        }
-        const built = buildStarterPreset({
-          type,
-          layout,
-          width: params.width ? Number(params.width) : undefined,
-          height: params.height ? Number(params.height) : undefined,
-        });
-        if (!cancelled) {
-          setInitial(built);
-          setExtractDir(undefined);
-        }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message ?? 'failed to load preset');
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [type, layout, params.width, params.height, params.presetId, params.draftId]);
 
   // Offer the bulk font download once per device. Without it, the
   // catalog entries only fetch when the user picks a chip — and an
