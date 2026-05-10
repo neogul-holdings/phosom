@@ -13,15 +13,12 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import {
-  FilterMode,
   FontWeight,
   ImageFormat,
-  MipmapMode,
   PaintStyle,
   Skia,
   TextAlign,
   type SkCanvas,
-  type SkImage,
   type SkParagraphStyle,
   type SkTextStyle,
 } from '@shopify/react-native-skia';
@@ -43,6 +40,11 @@ import {
 import { ensureFontsByFamily } from '@/lib/fonts/fontLoader';
 import { getSkiaFontProvider, isSkiaFontRegistered } from '@/lib/fonts/skiaFontProvider';
 
+import {
+  drawDrawImageOp,
+  drawTakeCameraOp,
+  withCenteredTransform,
+} from './drawImageOp';
 import { loadSkiaImage } from './loadSkiaImage';
 
 const COMPOSITES_DIR = Paths.cache.uri + 'composites/';
@@ -109,75 +111,6 @@ function resolveTextAlign(align: DrawTextOp['align']): TextAlign {
   if (align === 'left') return TextAlign.Left;
   if (align === 'right') return TextAlign.Right;
   return TextAlign.Center;
-}
-
-/**
- * Wrap a draw call with a translate+rotate transform centered on the bbox,
- * so the inner draw can use (0,0)-(w,h) local coordinates regardless of
- * rotation.
- */
-function withCenteredTransform(
-  canvas: SkCanvas,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  rotation: number,
-  draw: () => void,
-) {
-  canvas.save();
-  if (rotation) {
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    canvas.translate(cx, cy);
-    canvas.rotate(rotation, 0, 0);
-    canvas.translate(-w / 2, -h / 2);
-  } else {
-    canvas.translate(x, y);
-  }
-  draw();
-  canvas.restore();
-}
-
-function drawImageWithFit(
-  canvas: SkCanvas,
-  image: SkImage,
-  bboxW: number,
-  bboxH: number,
-  fit: 'cover' | 'fill',
-  opacity: number,
-) {
-  const sw = image.width();
-  const sh = image.height();
-  let src;
-  if (fit === 'fill') {
-    src = Skia.XYWHRect(0, 0, sw, sh);
-  } else {
-    const scale = Math.max(bboxW / sw, bboxH / sh);
-    const cropW = bboxW / scale;
-    const cropH = bboxH / scale;
-    src = Skia.XYWHRect((sw - cropW) / 2, (sh - cropH) / 2, cropW, cropH);
-  }
-  const dst = Skia.XYWHRect(0, 0, bboxW, bboxH);
-  const paint = Skia.Paint();
-  paint.setAlphaf(opacity);
-  // High-quality bilinear + mipmaps so 12MP downsamples cleanly into the
-  // typically smaller bbox.
-  canvas.drawImageRectOptions(image, src, dst, FilterMode.Linear, MipmapMode.Linear, paint);
-}
-
-function drawDrawImageOp(canvas: SkCanvas, op: DrawImageOp, image: SkImage) {
-  const fit: 'cover' | 'fill' = op.kind === 'background' ? 'cover' : 'fill';
-  const opacity = op.opacity ?? 1;
-  withCenteredTransform(canvas, op.x, op.y, op.width, op.height, op.rotation ?? 0, () => {
-    drawImageWithFit(canvas, image, op.width, op.height, fit, opacity);
-  });
-}
-
-function drawTakeCameraOp(canvas: SkCanvas, op: TakeCameraOp, image: SkImage) {
-  withCenteredTransform(canvas, op.x, op.y, op.width, op.height, op.rotation ?? 0, () => {
-    drawImageWithFit(canvas, image, op.width, op.height, 'cover', 1);
-  });
 }
 
 function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
