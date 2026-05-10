@@ -39,13 +39,22 @@ function PhosomTabBar({ state, navigation }: any) {
             key={it.id}
             onPress={() => navigation.navigate(it.id)}
             style={styles.item}>
-            <Icon
-              name={it.icon}
-              size={22}
-              color={active ? ThemeA.ink : ThemeA.muted}
-              stroke={active ? 2 : 1.7}
-            />
-            <Text style={[styles.label, { color: active ? ThemeA.ink : ThemeA.muted, fontWeight: active ? '700' : '500' }]}>
+            <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
+              <Icon
+                name={it.icon}
+                size={22}
+                color={active ? ThemeA.accent : ThemeA.muted}
+                stroke={active ? 2.2 : 1.7}
+              />
+            </View>
+            <Text
+              style={[
+                styles.label,
+                {
+                  color: active ? ThemeA.accent : ThemeA.muted,
+                  fontWeight: active ? '700' : '500',
+                },
+              ]}>
               {it.label}
             </Text>
           </Pressable>
@@ -71,6 +80,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     paddingVertical: 6,
+  },
+  // Coral halo behind the active tab's icon. Mirrors the web app's
+  // bottom-nav active state — soft pink fill with the colored icon
+  // floating on top.
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: ThemeA.bg2,
   },
   label: {
     fontSize: 10,

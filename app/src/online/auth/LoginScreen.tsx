@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { alignItems: 'center', gap: 8 },
-  brand: { fontSize: 40, color: ThemeA.ink, fontWeight: '500', letterSpacing: -1 },
+  brand: { fontSize: 40, color: ThemeA.accent, fontWeight: '700', letterSpacing: -1 },
   tag: { fontSize: 14, color: ThemeA.ink2 },
   kakaoBtn: {
     flexDirection: 'row',

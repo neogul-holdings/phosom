@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipActive: {
-    backgroundColor: ThemeA.ink,
-    borderColor: ThemeA.ink,
+    backgroundColor: ThemeA.accent,
+    borderColor: ThemeA.accent,
   },
   chipInactive: {
     backgroundColor: ThemeA.card,

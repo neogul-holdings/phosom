@@ -168,8 +168,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: { fontSize: 28, color: ThemeA.ink, fontWeight: '500', letterSpacing: -0.5 },
-  greetingCaption: { fontSize: 13, color: ThemeA.ink2, marginBottom: 4 },
+  brand: { fontSize: 28, color: ThemeA.accent, fontWeight: '700', letterSpacing: -0.5 },
+  greetingCaption: { fontSize: 13, color: ThemeA.accent, fontWeight: '700', marginBottom: 4 },
   greetingTitle: {
     fontSize: 22,
     color: ThemeA.ink,
