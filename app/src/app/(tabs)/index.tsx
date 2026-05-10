@@ -110,7 +110,11 @@ export default function HomeScreen() {
       ListHeaderComponent={
         <>
           <View style={styles.topBar}>
-            <Text style={styles.brand}>포솜</Text>
+            {/* 포솜 — "포" ink + "솜" accent. 웹과 동일한 split-color 브랜드. */}
+            <Text style={styles.brand}>
+              <Text style={{ color: ThemeA.ink }}>포</Text>
+              <Text style={{ color: ThemeA.accent }}>솜</Text>
+            </Text>
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               <RoundIconButton
                 icon="bookmark"
@@ -122,7 +126,11 @@ export default function HomeScreen() {
           </View>
 
           <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            <Text style={styles.greetingCaption}>오늘의 프레임</Text>
+            {/* 인사말 — "안녕하세요" accent + 나머지 ink. */}
+            <Text style={styles.greetingCaption}>
+              <Text style={{ color: ThemeA.accent }}>안녕하세요</Text>
+              <Text style={{ color: ThemeA.ink }}>, 오늘도 찰칵!</Text>
+            </Text>
             <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
           </View>
 
@@ -168,8 +176,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: { fontSize: 28, color: ThemeA.ink, fontWeight: '900', letterSpacing: -0.5 },
-  greetingCaption: { fontSize: 13, color: ThemeA.accent, fontWeight: '700', marginBottom: 4 },
+  brand: { fontSize: 28, fontWeight: '900', letterSpacing: -0.5 },
+  greetingCaption: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
   greetingTitle: {
     fontSize: 22,
     color: ThemeA.ink,

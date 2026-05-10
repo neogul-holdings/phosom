@@ -99,7 +99,10 @@ export default function LoginScreen() {
       />
 
       <View style={styles.hero}>
-        <Text style={styles.brand}>포솜</Text>
+        <Text style={styles.brand}>
+          <Text style={{ color: ThemeA.ink }}>포</Text>
+          <Text style={{ color: ThemeA.accent }}>솜</Text>
+        </Text>
         <Text style={styles.tag}>프레임을 공유하고 간직하세요.</Text>
       </View>
 
@@ -142,7 +145,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { alignItems: 'center', gap: 8 },
-  brand: { fontSize: 40, color: ThemeA.ink, fontWeight: '900', letterSpacing: -1 },
+  brand: { fontSize: 40, fontWeight: '900', letterSpacing: -1 },
   tag: { fontSize: 14, color: ThemeA.ink2 },
   kakaoBtn: {
     flexDirection: 'row',
