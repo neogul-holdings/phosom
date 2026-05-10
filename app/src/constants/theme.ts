@@ -5,9 +5,10 @@
 // change — only the hex values shift.
 
 export const ThemeA = {
-  bg: '#FEF0EC',         // cotton-yellow — warm off-white main bg
-  bg2: '#FAEAE5',        // surface — accent surface (hero, headers)
-  card: '#FFFFFF',       // pure white card on warm bg
+  bg: '#FFFFFF',         // bg-main — pure white, mirrors web's bg-bg-main
+  bg2: '#FAEAE5',        // surface — warm peach accent surface (hero, halo)
+  card: '#FFFFFF',       // card surface — same as bg, hierarchy comes from
+                         // line border + shadow rather than tonal contrast
   ink: '#2C2C2A',        // raccoon-dark — primary text
   ink2: '#888780',       // sub-text — secondary text
   muted: '#B8B5AC',      // softer gray for tertiary text
@@ -15,11 +16,14 @@ export const ThemeA = {
   peachDeep: '#F5A58A',  // cotton-blue — peach
   sage: '#c5d3b6',       // (kept) — secondary tone
   sageDeep: '#9fb58a',   // (kept) — secondary tone
-  cream: '#FEF0EC',      // match cotton-yellow
+  cream: '#FEF0EC',      // cotton-yellow (kept for tones / preset bg picker)
   rose: '#edc3c1',       // (kept) — secondary tone
   lilac: '#d5c7e0',      // (kept) — secondary tone
   accent: '#E8603C',     // cotton-pink — brand accent (CTA, highlights)
-  line: '#EFE0DA',       // warm soft line that sits between bg and bg2
+  line: '#F1E6E1',       // soft warm line — visible on white bg without
+                         // looking dirty. Slightly lighter than the
+                         // previous warmer #EFE0DA so cards on white
+                         // breathe more.
   danger: '#d04545',     // (kept)
   shadow: 'rgba(44,44,42,0.12)',  // matches raccoon-dark
 } as const;

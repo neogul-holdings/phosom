@@ -110,7 +110,7 @@ export default function HomeScreen() {
       ListHeaderComponent={
         <>
           <View style={styles.topBar}>
-            <Text style={styles.brand}>Phosom</Text>
+            <Text style={styles.brand}>포솜</Text>
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               <RoundIconButton
                 icon="bookmark"

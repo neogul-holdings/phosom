@@ -99,7 +99,7 @@ export default function LoginScreen() {
       />
 
       <View style={styles.hero}>
-        <Text style={styles.brand}>Phosom</Text>
+        <Text style={styles.brand}>포솜</Text>
         <Text style={styles.tag}>프레임을 공유하고 간직하세요.</Text>
       </View>
 
