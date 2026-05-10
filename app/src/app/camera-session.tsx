@@ -1,5 +1,4 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as MediaLibrary from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,14 +9,13 @@ import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { useCameraPreset } from '@/hooks/useCameraPreset';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
-import { listCapturedPhotos, markBackedUp, saveCapturedPhoto } from '@/lib/capturedPhotos';
-import { backupPhoto, isSignedIn } from '@/online';
-import { Preset, getCameraSlots } from '@/lib/operations';
+import { saveCompositeAndAlbum } from '@/lib/cameraSave';
+import { listCapturedPhotos, markBackedUp } from '@/lib/capturedPhotos';
+import { getCameraSlots } from '@/lib/operations';
 import { capturedPhotoUri } from '@/lib/paths';
-import { buildStarterPreset } from '@/lib/presetFactory';
-import { loadPresetById } from '@/lib/presetSource';
-import { composeFrame } from '@/lib/skia/composeFrame';
+import { backupPhoto, isSignedIn } from '@/online';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -33,8 +31,11 @@ export default function CameraSession() {
   const insets = useSafeAreaInsets();
 
   const [permission, requestPermission] = useCameraPermissions();
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
+  const { preset, extractDir } = useCameraPreset({
+    presetId: p.presetId,
+    type: p.type,
+    layout: p.layout,
+  });
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
@@ -72,44 +73,6 @@ export default function CameraSession() {
     });
   }, []);
 
-  // Load preset: from a saved preset id (any kind — bundled, local
-  // user, or cached-server), else build from type/layout. The shared
-  // loadPresetById resolver handles the kind branching; if it returns
-  // null the preset isn't on disk yet (e.g. server frame opened
-  // without a prior download) and we degrade to a starter.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (p.presetId) {
-        try {
-          const loaded = await loadPresetById(p.presetId);
-          if (loaded) {
-            if (!cancelled) {
-              setPreset(loaded.preset);
-              setExtractDir(loaded.extractDir);
-            }
-            return;
-          }
-          console.warn('camera-session: preset not on disk, falling back', p.presetId);
-        } catch (e) {
-          console.warn('Failed to load preset, falling back', e);
-        }
-      }
-      const starter = buildStarterPreset({
-        type: (p.type as any) ?? 'multi',
-        layout: p.layout ?? 'mv',
-      });
-      if (!cancelled) {
-        setPreset(starter);
-        setExtractDir(undefined);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [p.presetId]);
-
   const slots = useMemo(() => (preset ? getCameraSlots(preset) : []), [preset]);
 
   const { captured, activeSlot, state, countdown, handleShutter } = useCameraShutter({
@@ -125,18 +88,13 @@ export default function CameraSession() {
   const handleSave = async () => {
     try {
       if (!preset) return;
-      // Off-screen Skia composite at canvas-native resolution. Source
-      // photos are sampled from their full resolution into the final PNG,
-      // unlike the previous view-shot path which was bound to display size.
-      const uri = await composeFrame(preset, captured, textOverrides, { extractDir });
-      const record = await saveCapturedPhoto({
-        sourceUri: uri,
-        presetId: preset.meta.id,
-        presetName: preset.meta.name,
+      const record = await saveCompositeAndAlbum({
+        preset,
+        captured,
+        textOverrides,
+        extractDir,
         serverFrameId: p.serverFrameId,
       });
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.granted) await saveToPhosomAlbum(uri);
       // Auto-backup leg. Best-effort: a failed upload doesn't block
       // the gallery navigation — the row stays local-only and the
       // user can retry from the photo preview screen later.
@@ -228,7 +186,10 @@ export default function CameraSession() {
   );
 }
 
-const PHOSOM_ALBUM = 'Phosom';
+function guessExt(uri: string): string {
+  const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(uri);
+  return m ? m[1].toLowerCase() : 'png';
+}
 
 /**
  * Best-effort cloud backup that runs alongside the local save. Only
@@ -238,7 +199,9 @@ const PHOSOM_ALBUM = 'Phosom';
  *
  * Errors are intentionally swallowed at this layer: the user already
  * has a usable local photo, and the gallery navigation has already
- * completed by the time this resolves.
+ * completed by the time this resolves. Lives in the route component
+ * because it crosses the offline → online boundary; lib/cameraSave.ts
+ * stays offline-only.
  */
 async function backupCapturedPhoto(input: {
   recordId: string;
@@ -262,28 +225,6 @@ async function backupCapturedPhoto(input: {
     });
   } catch (e) {
     console.warn('[phosom:photos] auto-backup failed', e);
-  }
-}
-
-function guessExt(uri: string): string {
-  const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(uri);
-  return m ? m[1].toLowerCase() : 'png';
-}
-
-/**
- * Save a composite into the gallery's `Phosom` album so saved photos land at
- * `DCIM/Phosom/` instead of the gallery root. createAssetAsync first imports
- * the file at DCIM/, then addAssetsToAlbumAsync moves it (copy=false) into
- * the album. If the album doesn't exist yet, createAlbumAsync makes it and
- * uses the asset as the seed.
- */
-async function saveToPhosomAlbum(fileUri: string): Promise<void> {
-  const asset = await MediaLibrary.createAssetAsync(fileUri);
-  const album = await MediaLibrary.getAlbumAsync(PHOSOM_ALBUM);
-  if (album) {
-    await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
-  } else {
-    await MediaLibrary.createAlbumAsync(PHOSOM_ALBUM, asset, false);
   }
 }
 
