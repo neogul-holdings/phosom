@@ -5,7 +5,6 @@ import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDialog } from '@/components/dialog/DialogProvider';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
@@ -20,6 +19,7 @@ import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
+import { useFontPackPrompt } from '@/components/editor/hooks/useFontPackPrompt';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
@@ -27,9 +27,7 @@ import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
-import { useToast } from '@/components/toast/ToastProvider';
-import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
-import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
+import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { resolveAssetSource } from '@/lib/assetResolve';
 import { ingestAsset } from '@/lib/assets/AssetStore';
@@ -73,65 +71,7 @@ export default function EditorScreen() {
     width: params.width,
     height: params.height,
   });
-  const dialog = useDialog();
-  const toast = useToast();
-  const [fontDownload, setFontDownload] = useState<{
-    visible: boolean;
-    loaded: number;
-    total: number;
-  }>({ visible: false, loaded: 0, total: 0 });
-
-  // Offer the bulk font download once per device. Without it, the
-  // catalog entries only fetch when the user picks a chip — and an
-  // unloaded family causes the text op to render with no glyphs (the
-  // 안 보이는 텍스트 bug). We ask early so the user can opt in before
-  // they ever press 텍스트 추가.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const decision = await getFontPackDecision();
-      if (cancelled || decision !== null) return;
-      const missing = listMissingFontEntries();
-      if (missing.length === 0) {
-        // First-run state with bundled cache somehow already populated —
-        // record completion silently and skip the prompt.
-        await setFontPackDecision('completed');
-        return;
-      }
-      const totalMb = (
-        missing.reduce((sum, e) => sum + e.bytes, 0) / (1024 * 1024)
-      ).toFixed(0);
-      const ok = await dialog.confirm({
-        title: '폰트 받기',
-        message: `텍스트 작업에 쓰이는 한글 폰트 ${missing.length}종(약 ${totalMb}MB)을 받아둘까요? 받지 않은 폰트로 글자를 추가하면 화면에 보이지 않을 수 있어요.`,
-        confirmText: '지금 받기',
-        cancelText: '나중에',
-      });
-      if (cancelled) return;
-      if (!ok) {
-        await setFontPackDecision('declined');
-        return;
-      }
-      setFontDownload({ visible: true, loaded: 0, total: missing.length });
-      try {
-        await ensureAllFonts((loaded, total) => {
-          if (cancelled) return;
-          setFontDownload({ visible: true, loaded, total });
-        });
-        if (cancelled) return;
-        await setFontPackDecision('completed');
-        toast.show({ kind: 'success', message: '폰트를 모두 받았어요.' });
-      } catch (e) {
-        if (cancelled) return;
-        alertActionFailed('폰트 다운로드 실패', e);
-      } finally {
-        if (!cancelled) setFontDownload((s) => ({ ...s, visible: false }));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const fontDownload = useFontPackPrompt();
 
   if (error) {
     return (
