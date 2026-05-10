@@ -9,6 +9,7 @@ import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { useCameraPreset } from '@/hooks/useCameraPreset';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
 import {
   backupCapturedPhoto,
@@ -16,9 +17,7 @@ import {
   saveCompositeAndAlbum,
 } from '@/lib/cameraSave';
 import { listCapturedPhotos } from '@/lib/capturedPhotos';
-import { Preset, getCameraSlots } from '@/lib/operations';
-import { buildStarterPreset } from '@/lib/presetFactory';
-import { loadPresetById } from '@/lib/presetSource';
+import { getCameraSlots } from '@/lib/operations';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -34,8 +33,11 @@ export default function CameraSession() {
   const insets = useSafeAreaInsets();
 
   const [permission, requestPermission] = useCameraPermissions();
-  const [preset, setPreset] = useState<Preset | null>(null);
-  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
+  const { preset, extractDir } = useCameraPreset({
+    presetId: p.presetId,
+    type: p.type,
+    layout: p.layout,
+  });
   const [facing, setFacing] = useState<'front' | 'back'>('back');
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
@@ -72,44 +74,6 @@ export default function CameraSession() {
       setLatestPhotoUri(first ? capturedPhotoUri(first.filename) : null);
     });
   }, []);
-
-  // Load preset: from a saved preset id (any kind — bundled, local
-  // user, or cached-server), else build from type/layout. The shared
-  // loadPresetById resolver handles the kind branching; if it returns
-  // null the preset isn't on disk yet (e.g. server frame opened
-  // without a prior download) and we degrade to a starter.
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      if (p.presetId) {
-        try {
-          const loaded = await loadPresetById(p.presetId);
-          if (loaded) {
-            if (!cancelled) {
-              setPreset(loaded.preset);
-              setExtractDir(loaded.extractDir);
-            }
-            return;
-          }
-          console.warn('camera-session: preset not on disk, falling back', p.presetId);
-        } catch (e) {
-          console.warn('Failed to load preset, falling back', e);
-        }
-      }
-      const starter = buildStarterPreset({
-        type: (p.type as any) ?? 'multi',
-        layout: p.layout ?? 'mv',
-      });
-      if (!cancelled) {
-        setPreset(starter);
-        setExtractDir(undefined);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [p.presetId]);
 
   const slots = useMemo(() => (preset ? getCameraSlots(preset) : []), [preset]);
 
