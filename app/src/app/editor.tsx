@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +19,7 @@ import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
 import { useFontPackPrompt } from '@/components/editor/hooks/useFontPackPrompt';
+import { useImageCrop } from '@/components/editor/hooks/useImageCrop';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
@@ -29,14 +29,9 @@ import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
 import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
-import { resolveAssetSource } from '@/lib/assetResolve';
-import { ingestAsset } from '@/lib/assets/AssetStore';
-import { alertActionFailed } from '@/lib/dialogs';
 import { saveDraft } from '@/lib/drafts';
-import { asFileUri } from '@/lib/fileUri';
 import {
   CreateCanvasOp,
-  DrawImageOp,
   Operation,
   Preset,
   uid,
@@ -190,75 +185,7 @@ function EditorBody({
   const stickerCreator = useStickerCreator({ addSticker });
   const [stickerBrowserOpen, setStickerBrowserOpen] = useState(false);
 
-  // Pop the OS-level cropper for the currently selected drawImage op.
-  // We use react-native-image-crop-picker's openCropper instead of the
-  // old Reanimated CropModal because the custom crop math didn't line
-  // up with the manipulator output on this SDK build.
-  //
-  // After cropping we also resize the bbox to the new image's aspect
-  // ratio. DrawImage uses contentFit: 'fill' so a cropped tall slice
-  // dropped into the original square bbox would visibly squish — keep
-  // the bbox centred and shrink the off-axis side to match the new
-  // aspect, fitting inside the previous footprint.
-  const openCropForSelection = async () => {
-    if (!selectedOp || selectedOp.op !== 'drawImage') return;
-    const targetId = selectedOp.id;
-    const opSource = (selectedOp as DrawImageOp).source;
-    if (!opSource) return;
-    // ImageCropPicker needs a file URI; resolve the AssetSource first.
-    let cropperPath: string;
-    try {
-      cropperPath = resolveAssetSource(opSource, { extractDir });
-    } catch {
-      return;
-    }
-    const prevW = (selectedOp as DrawImageOp).width;
-    const prevH = (selectedOp as DrawImageOp).height;
-    const prevX = (selectedOp as DrawImageOp).x;
-    const prevY = (selectedOp as DrawImageOp).y;
-    try {
-      const result = await ImageCropPicker.openCropper({
-        path: cropperPath,
-        mediaType: 'photo',
-        freeStyleCropEnabled: true,
-        compressImageQuality: 0.95,
-        includeExif: false,
-        cropperToolbarTitle: '자르기',
-        cropperChooseText: '완료',
-        cropperCancelText: '취소',
-      });
-      if (result?.path) {
-        // Ingest the cropped output so op.source stays canonical.
-        const ingested = await ingestAsset(asFileUri(result.path));
-        const newAspect =
-          result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
-        // Largest box with newAspect that fits inside the previous bbox.
-        const prevAspect = prevW / prevH;
-        let nextW: number;
-        let nextH: number;
-        if (newAspect > prevAspect) {
-          nextW = prevW;
-          nextH = prevW / newAspect;
-        } else {
-          nextH = prevH;
-          nextW = prevH * newAspect;
-        }
-        const nextX = prevX + (prevW - nextW) / 2;
-        const nextY = prevY + (prevH - nextH) / 2;
-        updateOp(targetId, {
-          source: ingested.source,
-          x: nextX,
-          y: nextY,
-          width: nextW,
-          height: nextH,
-        } satisfies Partial<DrawImageOp>);
-      }
-    } catch (e) {
-      if ((e as { code?: string } | null)?.code !== 'E_PICKER_CANCELLED') {
-        alertActionFailed('자르기 실패', e);
-      }
-    }
-  };
+  const { openCropForSelection } = useImageCrop({ selectedOp, extractDir, updateOp });
 
   // Add a new empty text op and immediately enter inline edit mode so the
   // user types directly on the canvas. The keyboard shows up via the
