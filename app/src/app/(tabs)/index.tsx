@@ -19,9 +19,11 @@ import {
   useOnlineStatus,
   type Banner,
 } from '@/online';
+import { BrandMark } from '@/components/BrandMark';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { BannerCarousel } from '@/components/home/BannerCarousel';
 import { FeedCard } from '@/components/home/FeedCard';
+import { HomeGreeting } from '@/components/home/HomeGreeting';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
@@ -110,11 +112,7 @@ export default function HomeScreen() {
       ListHeaderComponent={
         <>
           <View style={styles.topBar}>
-            {/* 포솜 — "포" ink + "솜" accent. 웹과 동일한 split-color 브랜드. */}
-            <Text style={styles.brand}>
-              <Text style={{ color: ThemeA.ink }}>포</Text>
-              <Text style={{ color: ThemeA.accent }}>솜</Text>
-            </Text>
+            <BrandMark size={28} />
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               <RoundIconButton
                 icon="bookmark"
@@ -126,11 +124,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            {/* 인사말 — "안녕하세요" accent + 나머지 ink. */}
-            <Text style={styles.greetingCaption}>
-              <Text style={{ color: ThemeA.accent }}>안녕하세요</Text>
-              <Text style={{ color: ThemeA.ink }}>, 오늘도 찰칵!</Text>
-            </Text>
+            <HomeGreeting />
             <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
           </View>
 
@@ -176,8 +170,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: { fontSize: 28, fontWeight: '900', letterSpacing: -0.5 },
-  greetingCaption: { fontSize: 13, fontWeight: '700', marginBottom: 4 },
   greetingTitle: {
     fontSize: 22,
     color: ThemeA.ink,
