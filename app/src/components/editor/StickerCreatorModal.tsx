@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { BgRemoveProgressModal } from '@/components/editor/BgRemoveProgressModal';
+import { StickerCreatorStepSource } from '@/components/editor/StickerCreatorStepSource';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { alertActionFailed } from '@/lib/dialogs';
@@ -241,44 +242,11 @@ export function StickerCreatorModal({ visible, onClose, onComplete }: Props) {
           </View>
 
           {step === 'source' ? (
-            <View style={styles.body}>
-              <View style={styles.preview}>
-                <View style={styles.previewEmpty}>
-                  <Icon name="image" size={48} color={ThemeA.muted} />
-                  <Text style={styles.previewHint}>
-                    선택한 이미지는 다음 화면에서 자른 뒤 스티커로 저장돼요
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.sourceRow}>
-                <Pressable
-                  style={[styles.sourceBtn, busy && { opacity: 0.5 }]}
-                  onPress={handlePickGallery}
-                  disabled={busy}>
-                  {busy ? (
-                    <ActivityIndicator color={ThemeA.ink} />
-                  ) : (
-                    <>
-                      <Icon name="image" size={18} color={ThemeA.ink} />
-                      <Text style={styles.sourceBtnText}>갤러리</Text>
-                    </>
-                  )}
-                </Pressable>
-                <Pressable
-                  style={[styles.sourceBtn, busy && { opacity: 0.5 }]}
-                  onPress={handlePickCamera}
-                  disabled={busy}>
-                  {busy ? (
-                    <ActivityIndicator color={ThemeA.ink} />
-                  ) : (
-                    <>
-                      <Icon name="camera" size={18} color={ThemeA.ink} />
-                      <Text style={styles.sourceBtnText}>촬영</Text>
-                    </>
-                  )}
-                </Pressable>
-              </View>
-            </View>
+            <StickerCreatorStepSource
+              busy={busy}
+              onPickGallery={handlePickGallery}
+              onPickCamera={handlePickCamera}
+            />
           ) : (
             <View style={styles.body}>
               <View style={[styles.preview, { aspectRatio: croppedAspect }]}>
@@ -370,22 +338,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewImg: { width: '100%', height: '100%' },
-  previewEmpty: { alignItems: 'center', gap: 8, padding: 24 },
-  previewHint: { fontSize: 12, color: ThemeA.muted, textAlign: 'center' },
-  sourceRow: { flexDirection: 'row', gap: 10 },
-  sourceBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 14,
-    borderRadius: Radii.pill,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-  },
-  sourceBtnText: { fontSize: 14, fontWeight: '600', color: ThemeA.ink },
   bgPrompt: {
     fontSize: 14,
     color: ThemeA.ink2,
