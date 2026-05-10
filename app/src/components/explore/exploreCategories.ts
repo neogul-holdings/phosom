@@ -1,29 +1,19 @@
-// Hardcoded category chip strip for the explore tab.
+// Explore 탭의 카테고리 chip strip 어휘. id+name SoT인
+// `lib/categories.ts`의 FRAME_CATEGORIES에서 name만 derive해
+// 탐색·등록 두 화면이 동일한 카테고리 집합을 보여주도록 한다.
 //
-// The main server doesn't expose a "list all categories" endpoint
-// today — categories are only addressable by exact name through
-// /frames/tags?name= and /assets/tags?name=. Until the BE adds a
-// discovery route this curated list is the source of truth for what
-// the explore tab surfaces. Swap to a server fetch in one place when
-// that endpoint lands; the chip strip and search/tag query layer
-// don't otherwise care where the names came from.
-//
-// Names are sent verbatim to the server, so they MUST match what the
-// frame uploader chose when categorizing — keep this list aligned
-// with the seeded category rows in the BE migration / fixture data,
-// and with web/src/lib/constants/categories.ts (FRAME_CATEGORIES) so
-// app/web surface the same vocabulary to users.
+// 탐색 쿼리는 GET /api/v1/frames/tags?name=... 형태로 name을 그대로
+// 사용하므로 id가 필요 없고, name만 노출하는 가벼운 형태로 둔다.
+// 등록 쪽은 lib/categories.ts의 FRAME_CATEGORIES (id 포함)를 직접
+// 임포트해 categoryIds 본문에 id를 보낸다.
+
+import { FRAME_CATEGORIES } from '@/lib/categories';
 
 export type ExploreCategory = {
   /** Backend category name. Sent as-is to /frames/tags?name=. */
   name: string;
 };
 
-export const EXPLORE_CATEGORIES: readonly ExploreCategory[] = [
-  { name: '이벤트' },
-  { name: '밈' },
-  { name: '감성' },
-  { name: '귀여움' },
-  { name: '개그' },
-  { name: '기타' },
-];
+export const EXPLORE_CATEGORIES: readonly ExploreCategory[] = FRAME_CATEGORIES.map(
+  (c) => ({ name: c.name }),
+);
