@@ -1,5 +1,4 @@
 import { Image as ExpoImage } from 'expo-image';
-import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +14,9 @@ type Props = {
   paddingBottom: number;
   onShutter: () => void;
   onSave: () => void;
+  /** Tap on the left thumbnail / gallery shortcut. Parent decides
+     whether to navigate immediately or guard mid-shoot progress. */
+  onOpenGallery: () => void;
 };
 
 export function CameraShutterRow({
@@ -24,12 +26,13 @@ export function CameraShutterRow({
   paddingBottom,
   onShutter,
   onSave,
+  onOpenGallery,
 }: Props) {
   return (
     <View style={[styles.row, { paddingBottom }]}>
       <Pressable
         style={styles.circBtn}
-        onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } })}
+        onPress={onOpenGallery}
         accessibilityLabel="촬영한 사진 보기">
         {latestPhotoUri ? (
           <ExpoImage source={{ uri: latestPhotoUri }} style={styles.circBtnThumb} contentFit="cover" />

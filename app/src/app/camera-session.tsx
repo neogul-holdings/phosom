@@ -9,6 +9,7 @@ import { CameraPermissionGate } from '@/components/camera/CameraPermissionGate';
 import { CameraSettingsRow } from '@/components/camera/CameraSettingsRow';
 import { CameraShutterRow } from '@/components/camera/CameraShutterRow';
 import { CameraTopBar } from '@/components/camera/CameraTopBar';
+import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
 import { useCameraPreset } from '@/hooks/useCameraPreset';
 import { useCameraShutter } from '@/hooks/useCameraShutter';
@@ -31,6 +32,7 @@ export default function CameraSession() {
   }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const dialog = useDialog();
 
   const [permission, requestPermission] = useCameraPermissions();
   const { preset, extractDir } = useCameraPreset({
@@ -117,6 +119,22 @@ export default function CameraSession() {
     }
   };
 
+  const handleOpenGallery = async () => {
+    // Guard mid-shoot: leaving without saving discards every captured
+    // slot since `captured` lives only in component state. shotCount
+    // === 0 means we haven't taken anything yet — straight nav is safe.
+    if (shotCount > 0) {
+      const ok = await dialog.confirm({
+        title: '촬영 중인 사진이 있어요',
+        message: '갤러리로 이동하면 촬영한 컷이 저장되지 않고 사라져요. 계속할까요?',
+        confirmText: '나가기',
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    router.push({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } });
+  };
+
   const hint = state === 'live' ? '셔터를 눌러 사진을 촬영합니다' : '모든 컷을 촬영했어요! 저장해볼까요?';
 
   if (!permission) {
@@ -187,6 +205,7 @@ export default function CameraSession() {
         paddingBottom={Math.max(insets.bottom + 12, 20)}
         onShutter={handleShutter}
         onSave={handleSave}
+        onOpenGallery={handleOpenGallery}
       />
     </View>
   );
