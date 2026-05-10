@@ -1,15 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
@@ -18,16 +11,15 @@ import {
   deleteFrame,
   deletePhoto as deleteServerPhoto,
   OfflineBanner,
-  signOut,
   useCurrentUser,
   useInfiniteMyFrames,
   useOnlineStatus,
   type Frame,
 } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
-import { RoundIconButton } from '@/components/RoundIconButton';
 import { BookmarksTab } from '@/components/mypage/BookmarksTab';
 import { FramesTab } from '@/components/mypage/FramesTab';
+import { MypageHeader } from '@/components/mypage/MypageHeader';
 import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage/MypageTabs';
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
@@ -47,7 +39,6 @@ export default function MyPage() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: MypageTabId }>();
   const user = useCurrentUser();
-  const dialog = useDialog();
   const toast = useToast();
   const [tab, setTab] = useState<MypageTabId>(
     isMypageTabId(params.tab) ? params.tab : 'frames',
@@ -122,49 +113,12 @@ export default function MyPage() {
         style={{ flex: 1, backgroundColor: ThemeA.bg }}
         contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
         showsVerticalScrollIndicator={false}>
-        <View style={styles.topBar}>
-          <Text style={styles.title}>마이페이지</Text>
-          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            <RoundIconButton
-              icon="download"
-              onPress={handleImport}
-              disabled={importing}
-              accessibilityLabel="프레임 가져오기"
-              color={importing ? ThemeA.muted : ThemeA.ink}
-              iconSize={18}
-            />
-            <RoundIconButton
-              icon={user ? 'settings' : 'user'}
-              accessibilityLabel={user ? '로그아웃' : '로그인'}
-              iconSize={18}
-              disabled={!user && !online}
-              color={!user && !online ? ThemeA.muted : ThemeA.ink}
-              onPress={() => {
-                if (!user) {
-                  if (!online) {
-                    toast.show({
-                      kind: 'info',
-                      message: '오프라인이라 로그인은 잠시 쉬어가요.',
-                    });
-                    return;
-                  }
-                  router.push('/login');
-                  return;
-                }
-                void dialog
-                  .confirm({
-                    title: '로그아웃',
-                    message: '정말 로그아웃할까요?',
-                    confirmText: '로그아웃',
-                    destructive: true,
-                  })
-                  .then((ok) => {
-                    if (ok) void signOut();
-                  });
-              }}
-            />
-          </View>
-        </View>
+        <MypageHeader
+          user={user}
+          online={online}
+          importing={importing}
+          onImport={handleImport}
+        />
 
         {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
 
@@ -257,15 +211,6 @@ export default function MyPage() {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    paddingHorizontal: Spacing.five,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.three,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: { fontSize: 22, fontWeight: '700', color: ThemeA.ink, letterSpacing: -0.5 },
   grid: {
     paddingHorizontal: Spacing.five,
     paddingTop: Spacing.four,
