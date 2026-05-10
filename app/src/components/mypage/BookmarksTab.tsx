@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React from 'react';
 
 import { EmptyState } from '@/components/mypage/EmptyState';
@@ -11,7 +12,16 @@ type Props = {
 
 export function BookmarksTab({ bookmarks, onPress }: Props) {
   if (bookmarks.length === 0) {
-    return <EmptyState icon="bookmark" label="아직 책갈피한 프레임이 없어요" />;
+    return (
+      <EmptyState
+        icon="bookmark"
+        label="아직 책갈피한 프레임이 없어요"
+        action={{
+          label: '프레임 둘러보기',
+          onPress: () => router.push('/(tabs)/explore'),
+        }}
+      />
+    );
   }
   return (
     <>
