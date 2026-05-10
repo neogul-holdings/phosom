@@ -10,7 +10,6 @@
 // search input debounces server hits — typing into the field doesn't
 // fire a request on every keystroke.
 
-import { Image as ExpoImage } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +18,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +30,9 @@ import {
   searchAssets,
   type AssetItem,
 } from '@/online';
+
+import { StickerSearchBar } from './StickerSearchBar';
+import { StickerTile } from './StickerTile';
 
 const TAG = '[phosom:stickers]';
 const PAGE_SIZE = 30;
@@ -167,26 +168,9 @@ export function StickerBrowserSheet({ visible, onClose, onPicked }: Props) {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: AssetItem }) => {
-      const busy = downloadingId === item.id;
-      return (
-        <Pressable
-          onPress={() => handlePick(item)}
-          disabled={busy}
-          style={[styles.tile, busy && { opacity: 0.5 }]}>
-          {busy ? (
-            <ActivityIndicator color={ThemeA.muted} />
-          ) : (
-            <ExpoImage
-              source={{ uri: item.imageUrl }}
-              style={styles.tileImg}
-              contentFit="contain"
-              transition={120}
-            />
-          )}
-        </Pressable>
-      );
-    },
+    ({ item }: { item: AssetItem }) => (
+      <StickerTile item={item} busy={downloadingId === item.id} onPick={handlePick} />
+    ),
     [downloadingId, handlePick],
   );
 
@@ -229,24 +213,7 @@ export function StickerBrowserSheet({ visible, onClose, onPicked }: Props) {
             <View style={{ width: 20 }} />
           </View>
 
-          <View style={styles.searchBox}>
-            <Icon name="search" size={16} color={ThemeA.ink2} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="제목 또는 제작자 검색"
-              placeholderTextColor={ThemeA.muted}
-              style={styles.searchInput}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="search"
-            />
-            {query.length > 0 ? (
-              <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                <Icon name="close" size={14} color={ThemeA.muted} />
-              </Pressable>
-            ) : null}
-          </View>
+          <StickerSearchBar value={query} onChange={setQuery} />
 
           <FlatList
             data={items}
@@ -297,40 +264,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: ThemeA.ink,
-  },
-  searchBox: {
-    marginHorizontal: Spacing.four,
-    marginBottom: Spacing.four,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: ThemeA.ink,
-    padding: 0,
-  },
-  tile: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: Radii.lg,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  tileImg: {
-    width: '85%',
-    height: '85%',
   },
   empty: {
     paddingVertical: 60,
