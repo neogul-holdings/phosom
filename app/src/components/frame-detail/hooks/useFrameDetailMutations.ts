@@ -2,9 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
-import { useDialog } from '@/components/dialog/DialogProvider';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
-import { exportPresetFile, SharingUnavailableError } from '@/lib/exportPreset';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
 
@@ -26,7 +24,6 @@ export type FrameDetailMutations = {
   handleDelete: () => void;
   updatingThumbnail: boolean;
   editThumbnail: () => Promise<void>;
-  exportFrame: () => Promise<void>;
 };
 
 export function useFrameDetailMutations({
@@ -39,7 +36,6 @@ export function useFrameDetailMutations({
   presetId,
   setThumbnailOverride,
 }: Args): FrameDetailMutations {
-  const dialog = useDialog();
   const [deleting, setDeleting] = useState(false);
   const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
 
@@ -92,27 +88,10 @@ export function useFrameDetailMutations({
     });
   }, [deleting, serverFrame, isLocalUserPreset, presetId, displayName]);
 
-  const exportFrame = useCallback(async () => {
-    if (!resolvedPath) return;
-    try {
-      await exportPresetFile({ presetPath: resolvedPath, displayName });
-    } catch (e) {
-      if (e instanceof SharingUnavailableError) {
-        void dialog.alert({
-          title: '공유 불가',
-          message: '이 기기에서는 파일 공유를 지원하지 않아요.',
-        });
-        return;
-      }
-      alertActionFailed('내보내기 실패', e);
-    }
-  }, [resolvedPath, displayName, dialog]);
-
   return {
     deleting,
     handleDelete,
     updatingThumbnail,
     editThumbnail,
-    exportFrame,
   };
 }

@@ -22,7 +22,6 @@ import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
-import { useImportPreset } from '@/components/mypage/useImportPreset';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
@@ -56,10 +55,6 @@ export default function MyPage() {
     likedFramesRefresh: likedFramesState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
-  const { importing, handleImport } = useImportPreset({
-    reloadLocalFrames,
-    onImported: () => setTab('frames'),
-  });
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
 
   const openFrameDetail = (presetId: string, likedByMe?: boolean | null) => {
@@ -113,12 +108,7 @@ export default function MyPage() {
         style={{ flex: 1, backgroundColor: ThemeA.bg }}
         contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
         showsVerticalScrollIndicator={false}>
-        <MypageHeader
-          user={user}
-          online={online}
-          importing={importing}
-          onImport={handleImport}
-        />
+        <MypageHeader user={user} online={online} />
 
         {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
 
