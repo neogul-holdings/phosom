@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import "./globals.css";
 import { AuthInitializer } from "@/providers/AuthInitializer";
 import { QueryProvider } from "@/providers/QueryProvider";
+import GoogleTagManager from "@/components/analytics/GoogleTagManager";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -38,6 +39,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <QueryProvider>
+          <GoogleTagManager />
           <AuthInitializer>{children}</AuthInitializer>
           <Toaster position="top-center" richColors />
         </QueryProvider>

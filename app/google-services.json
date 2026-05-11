@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "475139903322",
+    "project_id": "ga4-phosom-1c5da",
+    "storage_bucket": "ga4-phosom-1c5da.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:475139903322:android:4fb81becb78eeef6b72d63",
+        "android_client_info": {
+          "package_name": "com.ouor.phosom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAo3_Vfs__SAnZ4NI5CBN7bAAonVVrBoNY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
