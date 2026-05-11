@@ -3,9 +3,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
 import { NewPresetDialog } from './components/NewPresetDialog';
+import { PublishDialog } from './components/PublishDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { Toolbar } from './components/Toolbar';
 import { type WebcamSlotHandle } from './components/WebcamSlot';
+import { useAuth } from './lib/AuthContext';
 import {
   emptyPreset,
   getCanvas,
@@ -20,6 +22,7 @@ import {
 } from './lib/operations';
 import { exportPreviewImage } from './lib/export';
 import { loadPreset, packPreset, triggerDownload } from './lib/preset';
+import { uploadFrame } from './lib/uploadFrame';
 
 import './App.css';
 
@@ -34,6 +37,9 @@ function App() {
   const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
+
+  const { user, accessToken, loginKakao, logout } = useAuth();
 
   // ── 미리보기 모드 ────────────────────────────────────────────────────
   const [previewMode, setPreviewMode] = useState(false);
@@ -229,6 +235,50 @@ function App() {
     }
   };
 
+  const onLogin = async () => {
+    try {
+      await loginKakao();
+    } catch (e) {
+      console.error(e);
+      alert('로그인 실패: ' + (e as Error).message);
+    }
+  };
+
+  const onLogout = async () => {
+    try {
+      await logout();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const onPublishConfirm = async (
+    meta: {
+      title: string;
+      description: string;
+      isPublic: 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
+      categoryIds: number[];
+    },
+    onProgress: Parameters<typeof uploadFrame>[0]['onProgress'],
+  ) => {
+    if (!accessToken) throw new Error('로그인이 필요해요.');
+    if (!thumbnailBlob) throw new Error('썸네일이 없어요.');
+    const result = await uploadFrame({
+      preset,
+      assetsByBlobUrl: assets,
+      thumbnail: thumbnailBlob,
+      meta: {
+        title: meta.title,
+        description: meta.description || undefined,
+        isPublic: meta.isPublic,
+        categoryIds: meta.categoryIds.length > 0 ? meta.categoryIds : undefined,
+      },
+      accessToken,
+      onProgress,
+    });
+    return { shareId: result.shareId };
+  };
+
   const centerRect = useMemo(() => {
     const w = Math.round(canvas.width * 0.5);
     const h = Math.round(canvas.height * 0.15);
@@ -272,6 +322,13 @@ function App() {
       {showNewDialog && (
         <NewPresetDialog onConfirm={onNewConfirm} onCancel={() => setShowNewDialog(false)} />
       )}
+      {showPublishDialog && (
+        <PublishDialog
+          thumbnail={thumbnailBlob}
+          onConfirm={onPublishConfirm}
+          onCancel={() => setShowPublishDialog(false)}
+        />
+      )}
       <Toolbar
         onOpenFile={onOpenFile}
         onSave={() => setShowSaveDialog(true)}
@@ -292,6 +349,10 @@ function App() {
         canCapture={activeSlotId !== null}
         onExport={onExport}
         exporting={exporting}
+        userNickname={user?.nickname ?? null}
+        onLogin={onLogin}
+        onLogout={onLogout}
+        onPublish={() => setShowPublishDialog(true)}
       />
       <div className={`workspace${previewMode ? ' workspace-preview' : ''}`}>
         <EditorCanvas
