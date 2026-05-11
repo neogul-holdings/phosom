@@ -105,7 +105,6 @@ export default function FrameDetail() {
     handleDelete,
     updatingThumbnail,
     editThumbnail,
-    exportFrame,
   } = useFrameDetailMutations({
     loaded,
     resolvedPath,
@@ -245,7 +244,6 @@ export default function FrameDetail() {
         <FrameDetailActions
           onShoot={shootFrame}
           onEdit={editFrame}
-          onExport={exportFrame}
           onDelete={handleDelete}
           canDelete={canDelete}
           deleting={deleting}
