@@ -69,6 +69,10 @@ public class Asset {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Builder.Default
+    @Column(name = "like_count", nullable = false)
+    private Integer likeCount = 0;
+
     @PrePersist
     public void prePersist() {
         if (fileUuid == null) {

@@ -63,4 +63,12 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
                                       @Param("tag") String tag,
                                       @Param("status") PublicStatus status,
                                       Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE Asset a SET a.likeCount = a.likeCount + 1 WHERE a.id = :id")
+    void incrementLikeCount(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE Asset a SET a.likeCount = a.likeCount - 1 WHERE a.id = :id AND a.likeCount > 0")
+    void decrementLikeCount(@Param("id") Long id);
 }
