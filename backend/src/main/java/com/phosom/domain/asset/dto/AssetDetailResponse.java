@@ -10,6 +10,7 @@ import java.util.List;
 
 public record AssetDetailResponse(
         Long id,
+        java.util.UUID fileUuid,
         String title,
         String description,
         String imageUrl,
@@ -41,6 +42,7 @@ public record AssetDetailResponse(
     public static AssetDetailResponse from(Asset asset, List<AssetCategory> assetCategories) {
         return new AssetDetailResponse(
                 asset.getId(),
+                asset.getFileUuid(),
                 asset.getTitle(),
                 asset.getDescription(),
                 asset.getImageUrl(),

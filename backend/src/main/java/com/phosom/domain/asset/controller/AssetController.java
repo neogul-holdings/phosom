@@ -91,9 +91,10 @@ public class AssetController {
     public ApiResponse<AssetDetailResponse> getAsset(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
-            @PathVariable Long id
+            @PathVariable String id
     ) {
-        return ApiResponse.success(assetService.getAssetDetail(authUser.userId(), id));
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getAssetDetail(userId, id));
     }
 
     @Operation(summary = "에셋 삭제")
