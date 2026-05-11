@@ -175,15 +175,28 @@ export default function CameraView({
       }
 
       // 3. 기존 슬롯 데이터 규격화 (하위 호환성)
-      const cameraOps = customType.operations.filter((op: any) => op.op === "takeCamera").sort((a: any, b: any) => a.slot - b.slot);
+      // [MVP 전략] 정합성을 위해 불변성을 유지하며 0, 1, 2... 인덱스를 강제 할당
+      const cameraOpsOnly = customType.operations.filter((op: any) => op.op === "takeCamera");
+      
+      const normalizedOperations = customType.operations.map((op: any) => {
+        if (op.op === "takeCamera") {
+          const idx = cameraOpsOnly.indexOf(op);
+          return { ...op, slot: idx };
+        }
+        return op;
+      });
+
+      customType.operations = normalizedOperations;
+      const cameraOps = normalizedOperations.filter((op: any) => op.op === "takeCamera");
+
       customType.slots = cameraOps.length;
       customType.slotData = cameraOps.map((op: any) => ({
-        centerX: op.x + op.width / 2,
-        centerY: op.y + op.height / 2,
-        width: op.width,
-        height: op.height,
-        angle: op.angle || op.rotation || 0,
-        rx: op.borderRadius || 0
+        centerX: Number(op.x || 0) + Number(op.width || 0) / 2,
+        centerY: Number(op.y || 0) + Number(op.height || 0) / 2,
+        width: Number(op.width || 0),
+        height: Number(op.height || 0),
+        angle: Number(op.angle || op.rotation || 0),
+        rx: Number(op.borderRadius || 0)
       }));
 
       setSelectedFrameType(customType);

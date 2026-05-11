@@ -51,7 +51,9 @@ export default function App() {
       const savedView = sessionStorage.getItem('phosom_current_view');
       // Always skip landing if we have a saved view other than landing
       // because landing is the splash page.
-      if (savedView && savedView !== 'landing') {
+      // 휘발성 뷰(camera, editor)는 복구 대상에서 제외하여 뒤로가기 시 오동작 방지
+      const stableViews = ['home', 'explore', 'mypage'];
+      if (savedView && stableViews.includes(savedView)) {
         setCurrentView(savedView as View);
       }
       isHydrated.current = true;
@@ -60,12 +62,16 @@ export default function App() {
 
   useEffect(() => {
     if (isHydrated.current) {
-      sessionStorage.setItem('phosom_current_view', currentView);
+      // 휘발성 뷰는 세션에 저장하지 않아 의도치 않은 복구 방지
+      const stableViews = ['home', 'explore', 'mypage'];
+      if (stableViews.includes(currentView)) {
+        sessionStorage.setItem('phosom_current_view', currentView);
+      }
     }
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [pendingView, setPendingView] = useState<View | null>(null);
-  const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const likedFrameIds = useAuthStore(s => s.likedFrameIds);
   const likedAssetIds = useAuthStore(s => s.likedAssetIds);
@@ -82,7 +88,7 @@ export default function App() {
       );
     }
   }, [isAuthenticated]);
-  const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+  const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -187,7 +193,7 @@ export default function App() {
 
 
 
-  const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
+  const handleViewChange = (view: View, initialAction: string | null = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
       setPendingView(view);
       setPendingAction(initialAction);
@@ -357,7 +363,7 @@ export default function App() {
       case 'editor': return (
         <EditorView
           onBack={() => {
-            const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
+            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : 'home';
             setEditorInitialAction(null);
             setCurrentView(returnView);
           }}
@@ -456,7 +462,7 @@ export default function App() {
       </div>
 
       {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
-        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 py-4 flex justify-around items-center z-50 safe-area-bottom shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
+        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50 shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
           <NavButton
             active={currentView === 'home'}
             onClick={() => handleViewChange('home')}

@@ -47,9 +47,9 @@ export default function EditorToolbar({
         {showObjectToolbar && (
           <motion.div
             initial={{ y: 40, opacity: 0, x: "-50%" }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 40, opacity: 0 }}
-            className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
+            animate={{ y: 0, opacity: 1, x: "-50%" }}
+            exit={{ y: 40, opacity: 0, x: "-50%" }}
+            className="absolute bottom-[104px] left-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
           >
             <div className="flex items-center gap-1.5 pr-3 border-r border-gray-100 flex-shrink-0">
               <button

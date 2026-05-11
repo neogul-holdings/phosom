@@ -7,6 +7,13 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
     const operations: any[] = [];
     const pathOperations: any[] = [];
 
+    // 슬롯 객체들만 추출 (캔버스에 추가된 순서 유지)
+    const slots = objects.filter((o: any) => (o.name || "").startsWith("slot") && !o.name?.includes("label"));
+    
+    // 슬롯 객체별로 새로운 순차 인덱스 부여를 위한 맵 생성 (추가된 순서대로 0, 1, 2...)
+    const slotToIndex = new Map();
+    slots.forEach((s, idx) => slotToIndex.set(s, idx));
+
     operations.push({
         op: "createCanvas",
         id: "canvas",
@@ -26,11 +33,11 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             rotation: parseFloat((obj.angle || 0).toFixed(2)),
         };
 
-        if (name.startsWith("slot")) {
+        if (name.startsWith("slot") && !name.includes("label")) {
             operations.push({
                 op: "takeCamera",
                 id: name,
-                slot: extractSlotIndex(name),
+                slot: slotToIndex.get(obj) ?? 0, // 시각적 위치 기반 순차 인덱스 사용
                 ...base,
             });
             continue;
@@ -103,9 +110,4 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         },
         operations,
     };
-}
-
-function extractSlotIndex(name: string): number {
-    const match = name.match(/(\d+)/);
-    return match ? parseInt(match[1]) : 0;
 }

@@ -238,7 +238,7 @@ export default function AssetDetailPage() {
       </div>
 
       {/* Bottom Close Button */}
-      <div className="absolute bottom-0 left-0 right-0 px-6 pt-12 pb-6 bg-gradient-to-t from-white via-white to-white z-50 safe-area-bottom">
+      <div className="absolute bottom-0 left-0 right-0 px-6 pt-12 pb-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white to-white z-50">
         <Button
           onClick={handleBack}
           className="w-full py-8 rounded-[24px] font-black text-lg cotton-gradient text-white shadow-2xl shadow-cotton-pink/20 flex items-center justify-center gap-2 transition-all active:scale-95 border-none mb-10"
