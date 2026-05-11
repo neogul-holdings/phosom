@@ -16,13 +16,11 @@ export default function AssetDetailPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
-  const assetId = Number(id);
   const { user, isAuthenticated, setShowLoginModal } = useAuthStore();
   
   // 피드백 반영: 전역 상태를 단일 진실 공급원으로 활용
   const likedAssetIds = useAuthStore(s => s.likedAssetIds);
   const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
-  const isLiked = likedAssetIds.includes(assetId);
 
   const [asset, setAsset] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -70,34 +68,39 @@ export default function AssetDetailPage() {
     );
   }
 
+  const isLiked = asset ? likedAssetIds.includes(asset.id) : false;
+
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!asset) return;
+    
     if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
     
+    const numericId = asset.id;
+    
     // 피드백 반영: 전역 상태 토글 함수 호출 (Optimistic Update 지원)
-    toggleLikedAssetStore(assetId);
+    toggleLikedAssetStore(numericId);
     
     try {
       if (isLiked) {
-        await assetsApi.unlike(assetId);
+        await assetsApi.unlike(numericId);
         toast.success("찜 목록에서 제거되었습니다.");
       } else {
-        await assetsApi.like(assetId);
+        await assetsApi.like(numericId);
         toast.success("찜 목록에 추가되었습니다!");
       }
     } catch (err) {
       console.error("Failed to toggle like:", err);
       // 에러 발생 시 다시 토글하여 원복
-      toggleLikedAssetStore(assetId);
+      toggleLikedAssetStore(numericId);
       toast.error("요청 처리에 실패했습니다.");
     }
   };
 
   const handleBack = () => {
-    // 피드백 반영: history.length 의존성을 낮추고 단순화
     router.back();
   };
 

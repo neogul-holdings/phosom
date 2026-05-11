@@ -142,8 +142,8 @@ export default function ExploreView({
     router.push('/frames/' + (shareId || frameId));
   };
 
-  const handleNavigateToAsset = (assetId: number) => {
-    router.push(`/assets/${assetId}`);
+  const handleNavigateToAsset = (assetId: number | string, fileUuid?: string) => {
+    router.push(`/assets/${fileUuid || assetId}`);
   };
 
   React.useEffect(() => {
@@ -506,7 +506,7 @@ export default function ExploreView({
                   <div 
                     key={asset.id} 
                     className="relative group cursor-pointer"
-                    onClick={() => handleNavigateToAsset(asset.id)}
+                    onClick={() => handleNavigateToAsset(asset.id, asset.fileUuid)}
                   >
                     <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all hover:shadow-md hover:border-cotton-pink/30">
                       <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm transition-transform group-hover:scale-105" referrerPolicy="no-referrer" />

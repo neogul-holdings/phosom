@@ -18,6 +18,9 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
     Optional<Asset> findByIdAndCreatorId(Long id, Long creatorId);
 
     @EntityGraph(attributePaths = "creator")
+    Optional<Asset> findByFileUuid(java.util.UUID fileUuid);
+
+    @EntityGraph(attributePaths = "creator")
     Slice<Asset> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
 
     @EntityGraph(attributePaths = "creator")

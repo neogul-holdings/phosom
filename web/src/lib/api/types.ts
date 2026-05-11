@@ -94,6 +94,7 @@ export type PhotoResponse = {
 
 export type AssetResponse = {
   id: number;
+  fileUuid: string;
   creatorId: number;
   creatorNickname: string;
   title: string;
@@ -137,6 +138,7 @@ export type AssetDetailCategory = {
 
 export type AssetDetail = {
   id: number;
+  fileUuid: string;
   title: string;
   description: string | null;
   imageUrl: string;
