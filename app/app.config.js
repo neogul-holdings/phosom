@@ -42,6 +42,10 @@ module.exports = ({ config: _expoConfig }) => {
 
   return {
     ...baseConfig,
-    plugins: [...(baseConfig.plugins ?? []), ...kakaoPlugin],
+    plugins: [
+      ...(baseConfig.plugins ?? []),
+      ...kakaoPlugin,
+      "@react-native-firebase/app",
+    ],
   };
 };
