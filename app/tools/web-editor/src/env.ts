@@ -12,7 +12,13 @@ function required(name: string, value: string | undefined): string {
 
 export const env = {
   apiBaseUrl: required('VITE_API_BASE_URL', import.meta.env.VITE_API_BASE_URL),
-  kakaoJsKey: required('VITE_KAKAO_JS_KEY', import.meta.env.VITE_KAKAO_JS_KEY),
+  /** 카카오 REST API 키 — authorize URL 의 client_id. JS SDK 키와 다름. */
+  kakaoRestKey: required('VITE_KAKAO_REST_KEY', import.meta.env.VITE_KAKAO_REST_KEY),
+  /** 카카오 콘솔에 등록된 Redirect URI. 절대 URL. */
+  kakaoRedirectUri: required(
+    'VITE_KAKAO_REDIRECT_URI',
+    import.meta.env.VITE_KAKAO_REDIRECT_URI,
+  ),
   // 선택 — 둘 다 있어야 도메인 치환 동작.
   s3Domain: import.meta.env.VITE_S3_DOMAIN ?? '',
   cloudfrontDomain: import.meta.env.VITE_CLOUDFRONT_DOMAIN ?? '',

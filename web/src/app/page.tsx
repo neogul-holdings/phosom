@@ -152,6 +152,17 @@ export default function App() {
       // 무시
     }
   }, [isAuthenticated]);
+  
+  // 휘발성 초기 상태(로그인 복원용) 사용 후 정리
+  useEffect(() => {
+    if (currentView !== 'camera') {
+      setInitialCameraShots([]);
+      setInitialCameraShowResult(false);
+    }
+    if (currentView !== 'editor') {
+      setEditorInitialAction(null);
+    }
+  }, [currentView]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -508,7 +519,7 @@ export default function App() {
             >
               {loginModalView === 'prompt' ? (
                 <>
-                  <div className="w-20 h-20 cotton-gradient rounded-2xl flex items-center justify-center mb-6 shadow-xl bg-white">
+                  <div className="w-20 h-20 bg-white/50 backdrop-blur-sm rounded-3xl flex items-center justify-center mb-6 border border-white/50 shadow-sm">
                     <img src="/logo.png" alt="logo" className="w-16 h-16 object-contain" />
                   </div>
                   <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>

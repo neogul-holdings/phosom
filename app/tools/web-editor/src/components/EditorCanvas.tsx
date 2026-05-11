@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -188,8 +189,37 @@ export function EditorCanvas({
     dragRef.current = null;
   };
 
+  // 컨테이너의 패딩(회색 여백) 영역 클릭 시 선택 해제 — stage 핸들러로는
+  // 캔버스 안쪽 빈 공간에서만 deselect 가 가능해 요소가 많은 프리셋에서
+  // 프리셋 정보 패널로 돌아가기 어려운 문제 회피.
+  const onContainerPointerDown = useCallback(
+    (e: ReactPointerEvent) => {
+      if (e.target !== e.currentTarget) return;
+      onSelect(null);
+    },
+    [onSelect],
+  );
+
+  // Esc 로 선택 해제 — 편집 모드일 때만, input/textarea 포커스 중에는 무시.
+  useEffect(() => {
+    if (previewMode) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
+      onSelect(null);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [previewMode, onSelect]);
+
   return (
-    <div ref={containerRef} className="canvas-container">
+    <div
+      ref={containerRef}
+      className="canvas-container"
+      onPointerDown={onContainerPointerDown}
+    >
       {totalScale > 0 && (
         <div
           ref={stageRef}
