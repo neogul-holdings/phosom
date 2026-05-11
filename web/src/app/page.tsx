@@ -152,6 +152,17 @@ export default function App() {
       // 무시
     }
   }, [isAuthenticated]);
+  
+  // 휘발성 초기 상태(로그인 복원용) 사용 후 정리
+  useEffect(() => {
+    if (currentView !== 'camera') {
+      setInitialCameraShots([]);
+      setInitialCameraShowResult(false);
+    }
+    if (currentView !== 'editor') {
+      setEditorInitialAction(null);
+    }
+  }, [currentView]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
