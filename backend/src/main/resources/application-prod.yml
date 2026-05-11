@@ -19,3 +19,4 @@ cors:
   allowed-origins:
     - https://phosom.me
     - https://www.phosom.me
+    - https://phosom-editor.ouor.workers.dev

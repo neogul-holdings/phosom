@@ -23,6 +23,13 @@ type Props = {
   canCapture: boolean;
   onExport: () => void;
   exporting: boolean;
+  // ── 서버 업로드 / 인증 ──────────────────────────────────────────────
+  /** 로그인된 사용자 닉네임. null 이면 비로그인. */
+  userNickname: string | null;
+  onLogin: () => void;
+  onLogout: () => void;
+  /** 서버 업로드 다이얼로그 열기. */
+  onPublish: () => void;
 };
 
 export function Toolbar({
@@ -33,6 +40,7 @@ export function Toolbar({
   previewMode, onTogglePreview,
   onCapture, captureLabel, canCapture,
   onExport, exporting,
+  userNickname, onLogin, onLogout, onPublish,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const imgRef = useRef<HTMLInputElement>(null);
@@ -52,6 +60,14 @@ export function Toolbar({
         <button onClick={() => fileRef.current?.click()} disabled={previewMode}>열기</button>
         <button onClick={onSave} className="primary" disabled={previewMode}>
           저장 (.frame.preset)
+        </button>
+        <button
+          onClick={onPublish}
+          className="primary"
+          disabled={previewMode || !userNickname}
+          title={userNickname ? '서버에 업로드' : '먼저 로그인 해주세요'}
+        >
+          ↑ 서버에 업로드
         </button>
         <input ref={fileRef} type="file" accept=".frame.preset,.zip,application/zip" style={{ display: 'none' }} onChange={onFileChange} />
       </div>
@@ -121,6 +137,20 @@ export function Toolbar({
         >
           {previewMode ? '✏️ 편집으로 돌아가기' : '▶ 미리보기'}
         </button>
+      </div>
+
+      {/* 인증 — 가장 오른쪽 */}
+      <div className="toolbar-group" style={{ marginLeft: 'auto' }}>
+        {userNickname ? (
+          <>
+            <span style={{ fontSize: 13, color: 'var(--ink2)' }}>
+              {userNickname}
+            </span>
+            <button onClick={onLogout}>로그아웃</button>
+          </>
+        ) : (
+          <button onClick={onLogin}>카카오 로그인</button>
+        )}
       </div>
     </div>
   );
