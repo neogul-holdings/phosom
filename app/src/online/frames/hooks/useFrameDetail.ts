@@ -2,7 +2,6 @@ import { File } from 'expo-file-system';
 import { useCallback, useEffect, useState } from 'react';
 
 import { hasBundledPresetById } from '@/lib/bundledPresets';
-import { isBookmarked } from '@/lib/bookmarks';
 import { presetPathOf } from '@/lib/paths';
 import { loadPreset, type LoadedPreset } from '@/lib/preset';
 import { locatePreset } from '@/lib/presetSource';
@@ -28,8 +27,6 @@ export type FrameDetailData = {
   error: string | null;
   serverFrame: Frame | null;
   setServerFrame: (f: Frame | ((prev: Frame | null) => Frame | null) | null) => void;
-  bookmarked: boolean;
-  setBookmarked: (v: boolean) => void;
   /** True when the preset is server-hosted (id not bundled and not on local disk). */
   isServerFrame: boolean;
   /**
@@ -60,7 +57,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
   const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [bookmarked, setBookmarked] = useState(false);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
   const [downloading, setDownloading] = useState(false);
   // Bumped by reload(); included in load-effect deps so the user can
@@ -121,11 +117,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
       cancelled = true;
     };
   }, [presetId, isServerFrame, userId, online, refreshKey]);
-
-  useEffect(() => {
-    if (!presetId) return;
-    isBookmarked(presetId).then(setBookmarked);
-  }, [presetId]);
 
   // Resolve preset bytes WITHOUT triggering a server download. The
   // shared locatePreset() handles the bundled / local / cached-server
@@ -197,8 +188,6 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     error,
     serverFrame,
     setServerFrame,
-    bookmarked,
-    setBookmarked,
     isServerFrame,
     isDownloaded,
     downloading,

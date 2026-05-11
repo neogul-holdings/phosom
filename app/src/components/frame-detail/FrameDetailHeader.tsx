@@ -7,16 +7,19 @@ import { goBackOrHome } from '@/lib/navigation';
 
 type Props = {
   title: string;
-  bookmarked: boolean;
-  onToggleBookmark: () => void;
+  /** Like state for the heart toggle. `null` = control hidden (e.g. the
+      frame is local-only and has no server identity to like against). */
+  liked: boolean | null;
+  onToggleLike?: () => void;
   /** When provided, renders a share button between the title and the
-      bookmark toggle. Caller decides eligibility — typically owner-
+      like toggle. Caller decides eligibility — typically owner-
       published frames whose visibility lets a non-creator open the
       shareId URL (PUBLIC / LINK_ONLY). */
   onShare?: () => void;
 };
 
-export function FrameDetailHeader({ title, bookmarked, onToggleBookmark, onShare }: Props) {
+export function FrameDetailHeader({ title, liked, onToggleLike, onShare }: Props) {
+  const showLike = liked !== null && !!onToggleLike;
   return (
     <View style={styles.topBar}>
       <RoundIconButton icon="chevron-left" onPress={goBackOrHome} iconSize={18} />
@@ -31,13 +34,15 @@ export function FrameDetailHeader({ title, bookmarked, onToggleBookmark, onShare
           iconSize={18}
         />
       )}
-      <RoundIconButton
-        icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
-        onPress={onToggleBookmark}
-        accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}
-        color={bookmarked ? ThemeA.accent : ThemeA.ink}
-        iconSize={18}
-      />
+      {showLike && (
+        <RoundIconButton
+          icon={liked ? 'heart-fill' : 'heart'}
+          onPress={onToggleLike}
+          accessibilityLabel={liked ? '좋아요 해제' : '좋아요'}
+          color={liked ? ThemeA.accent : ThemeA.ink}
+          iconSize={18}
+        />
+      )}
     </View>
   );
 }

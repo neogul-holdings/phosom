@@ -1,7 +1,7 @@
-// Encapsulates the four data domains the mypage screen reads from
-// (local frames, captured photos, server photos sync, bookmarks) plus
-// the focus-driven refresh wiring. Owning all of this in one hook
-// keeps the route component view-only and makes the ref patterns that
+// Encapsulates the data domains the mypage screen reads from
+// (local frames, captured photos, server photos sync) plus the
+// focus-driven refresh wiring. Owning all of this in one hook keeps
+// the route component view-only and makes the ref patterns that
 // guard against re-render churn auditable in one place.
 //
 // Callback identity rule
@@ -23,7 +23,6 @@ import { File } from 'expo-file-system';
 import { useFocusEffect } from 'expo-router';
 import { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 
-import { BookmarkedFrame, listBookmarkedFrames } from '@/lib/bookmarkedFrames';
 import { CapturedPhotoRecord, listCapturedPhotos } from '@/lib/capturedPhotos';
 import { presetThumbnailCachePath } from '@/lib/paths';
 import { syncRemotePhotos } from '@/lib/photoSync';
@@ -39,7 +38,6 @@ function thumbnailUriFor(presetId: string): string | undefined {
 export type MyPageDataState = {
   localFrames: LocalFrame[];
   photos: CapturedPhotoRecord[];
-  bookmarks: BookmarkedFrame[];
   /** Re-read local preset_index, refresh localFrames, return the new list
       (caller can look up the freshly-imported preset by id). */
   reloadLocalFrames: () => Promise<LocalFrame[]>;
@@ -56,12 +54,19 @@ type Args = {
   /** `useInfiniteMyFrames(...).refresh`. Mirrored through a ref so the
       effect dep list ignores its identity churn. */
   myFramesRefresh: () => void;
+  /** `useInfiniteLikedFrames(...).refresh`. Mirrored through a ref so
+      the focus effect can refresh the 좋아요 grid without subscribing
+      to its identity churn. */
+  likedFramesRefresh: () => void;
 };
 
-export function useMyPageData({ enabled, myFramesRefresh }: Args): MyPageDataState {
+export function useMyPageData({
+  enabled,
+  myFramesRefresh,
+  likedFramesRefresh,
+}: Args): MyPageDataState {
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
-  const [bookmarks, setBookmarks] = useState<BookmarkedFrame[]>([]);
 
   const reloadLocalFrames = useCallback(async () => {
     const entries = await reconcileIndex();
@@ -75,8 +80,10 @@ export function useMyPageData({ enabled, myFramesRefresh }: Args): MyPageDataSta
   }, []);
 
   const refreshFramesRef = useRef(myFramesRefresh);
+  const refreshLikesRef = useRef(likedFramesRefresh);
   useEffect(() => {
     refreshFramesRef.current = myFramesRefresh;
+    refreshLikesRef.current = likedFramesRefresh;
   });
 
   const syncingRef = useRef(false);
@@ -102,17 +109,19 @@ export function useMyPageData({ enabled, myFramesRefresh }: Args): MyPageDataSta
         // so the UI catches any rows that landed during this focus.
         listCapturedPhotos().then(setPhotos);
       }
-      listBookmarkedFrames().then(setBookmarks);
-      // The server-frame list is owned by useInfiniteMyFrames; refresh it
-      // here so deletions / new uploads from elsewhere surface on focus.
-      if (enabled) refreshFramesRef.current();
+      // The server-frame and liked-frame lists are owned by their
+      // respective hooks; refresh them here so deletions / new likes
+      // from elsewhere surface on focus.
+      if (enabled) {
+        refreshFramesRef.current();
+        refreshLikesRef.current();
+      }
     }, [reloadLocalFrames, enabled]),
   );
 
   return {
     localFrames,
     photos,
-    bookmarks,
     reloadLocalFrames,
     setPhotos,
     setLocalFrames,

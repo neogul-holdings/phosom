@@ -42,8 +42,6 @@ export default function FrameDetail() {
     error,
     serverFrame,
     setServerFrame,
-    bookmarked,
-    setBookmarked,
     isServerFrame,
     isDownloaded,
     downloading,
@@ -100,7 +98,6 @@ export default function FrameDetail() {
     updatingThumbnail,
     editThumbnail,
     exportFrame,
-    handleToggleBookmark,
   } = useFrameDetailMutations({
     loaded,
     resolvedPath,
@@ -109,7 +106,6 @@ export default function FrameDetail() {
     isLocalUserPreset,
     canEditThumbnail,
     presetId,
-    setBookmarked,
     setThumbnailOverride,
   });
   const { handleDownload, handleBlockedAction } = useFrameDetailDownload({
@@ -202,8 +198,8 @@ export default function FrameDetail() {
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <FrameDetailHeader
         title={displayName}
-        bookmarked={bookmarked}
-        onToggleBookmark={handleToggleBookmark}
+        liked={serverFrame ? (serverFrame.likedByMe ?? false) : null}
+        onToggleLike={serverFrame ? handleToggleLike : undefined}
         onShare={canShare ? handleShare : undefined}
       />
 
@@ -225,7 +221,6 @@ export default function FrameDetail() {
           online={online}
           serverFrame={serverFrame}
           showOfflineBanner={!!serverFrame || (!!presetId && !resolvedPath)}
-          onToggleLike={handleToggleLike}
         />
 
         {isOwner && serverFrame && (

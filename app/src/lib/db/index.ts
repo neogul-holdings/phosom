@@ -1,5 +1,6 @@
-// Single SQLite database for bookmarks, captured photos, the preset
-// index, and the asset store. This module is the only public entry
+// Single SQLite database for captured photos, the preset index, the
+// asset store, drafts, and user stickers. This module is the only
+// public entry
 // point — callers import { getDb } from '@/lib/db' and never reach
 // into ./schema or ./migrations directly.
 //

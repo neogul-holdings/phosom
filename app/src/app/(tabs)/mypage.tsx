@@ -9,13 +9,14 @@ import {
   deleteFrame,
   OfflineBanner,
   useCurrentUser,
+  useInfiniteLikedFrames,
   useInfiniteMyFrames,
   useOnlineStatus,
   type Frame,
 } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
-import { BookmarksTab } from '@/components/mypage/BookmarksTab';
 import { FramesTab } from '@/components/mypage/FramesTab';
+import { LikesTab } from '@/components/mypage/LikesTab';
 import { MypageHeader } from '@/components/mypage/MypageHeader';
 import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage/MypageTabs';
 import { PhotosTab } from '@/components/mypage/PhotosTab';
@@ -40,17 +41,19 @@ export default function MyPage() {
   }, [params.tab]);
   const online = useOnlineStatus();
   const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
+  const likedFramesState = useInfiniteLikedFrames({ enabled: !!user && online, pageSize: 20 });
   const myFrames = myFramesState.items;
+  const likedFrames = likedFramesState.items;
   const {
     localFrames,
     photos,
-    bookmarks,
     reloadLocalFrames,
     setPhotos,
     setLocalFrames,
   } = useMyPageData({
     enabled: !!user && online,
     myFramesRefresh: myFramesState.refresh,
+    likedFramesRefresh: likedFramesState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
   const { importing, handleImport } = useImportPreset({
@@ -118,7 +121,7 @@ export default function MyPage() {
           <ProfileCard
             user={user}
             frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            bookmarkCount={bookmarks.length}
+            likedCount={likedFrames.length}
             photoCount={photos.length}
           />
         </View>
@@ -126,7 +129,7 @@ export default function MyPage() {
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <StatsRow
             frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            bookmarkCount={bookmarks.length}
+            likedCount={likedFrames.length}
             photoCount={photos.length}
           />
         </View>
@@ -145,8 +148,8 @@ export default function MyPage() {
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
-          {tab === 'bookmarks' && (
-            <BookmarksTab bookmarks={bookmarks} onPress={(bm) => openFrameDetail(bm.openParams.presetId)} />
+          {tab === 'likes' && (
+            <LikesTab likedFrames={likedFrames} onPress={(f) => openFrameDetail(f.id)} />
           )}
         </View>
       </ScrollView>

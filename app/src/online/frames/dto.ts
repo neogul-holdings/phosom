@@ -40,6 +40,10 @@ export type ServerFrameDetail = {
     profileImageUrl: string | null;
   };
   categories: string[];
+  /** Server populates this from the JWT — anonymous viewers always get
+      false. Old server builds that predate the field omit it; we treat
+      undefined as false at the adapter. */
+  isLiked?: boolean;
 };
 
 // backend/.../FrameCreateResponse.java — server's create-time DTO. Lean
@@ -123,9 +127,11 @@ export function adaptFrameDetail(d: ServerFrameDetail): Frame {
       avatarUrl: d.creator.profileImageUrl,
     },
     createdAt: d.createdAt,
-    // Detail response doesn't include isLiked yet — call sites that need
-    // it should preserve the value from the listing response.
-    likedByMe: null,
+    // Anonymous viewers and old server builds that omit the field
+    // both resolve to false here. The header like toggle takes false
+    // as "not liked" so the heart starts outlined; the very first
+    // toggle reconciles against the real server state.
+    likedByMe: d.isLiked ?? false,
     isPublic: asVisibility(d.isPublic),
   };
 }
