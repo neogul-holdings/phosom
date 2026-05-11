@@ -55,6 +55,7 @@ export {
   likeAsset,
   listAssets,
   listAssetsByTag,
+  listMyAssets,
   searchAssets,
   unlikeAsset,
   updateAsset,

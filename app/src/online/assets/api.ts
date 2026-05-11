@@ -93,6 +93,16 @@ type ServerSlice<T> = {
   size: number;
 };
 
+// Spring Page<T> — used by /api/v1/users/me/assets
+type ServerPage<T> = {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  last: boolean;
+};
+
 function asVisibility(value: string | undefined | null): AssetVisibility {
   return value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
 }
@@ -175,6 +185,28 @@ export async function searchAssets(
     `/api/v1/assets/search?${qs.toString()}`,
   );
   return adaptSlice(res);
+}
+
+/** Assets the signed-in user has created. 401 if anonymous. Returns
+   both PUBLIC and PRIVATE assets owned by the caller (PRIVATE assets
+   are otherwise invisible through /assets / /assets/search). Drives
+   the sticker-rehydration flow after an app reinstall. */
+export async function listMyAssets(
+  params: { page?: number; size?: number } = {},
+): Promise<AssetPage> {
+  const qs = new URLSearchParams();
+  if (params.page !== undefined) qs.set('page', String(params.page));
+  if (params.size !== undefined) qs.set('size', String(params.size));
+  const suffix = qs.toString();
+  const path = `/api/v1/users/me/assets${suffix ? `?${suffix}` : ''}`;
+  console.log(`${TAG} listMyAssets page=${params.page ?? 0} size=${params.size ?? '?'}`);
+  const res = await request<ServerPage<ServerAssetSummary>>(path, { requireAuth: true });
+  return {
+    items: res.content.map(adaptAssetSummary),
+    page: res.number,
+    size: res.size,
+    hasMore: !res.last,
+  };
 }
 
 /** Tag-name based listing. The server expects an exact category name. */
