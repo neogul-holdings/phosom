@@ -19,7 +19,6 @@ export type PublishConfirm = {
 };
 
 type Props = {
-  thumbnail: Blob | null;
   /** 호출자가 실제 업로드를 수행하며 진행률을 onProgress 로 알린다. */
   onConfirm: (
     meta: PublishConfirm,
@@ -45,7 +44,7 @@ function progressMessage(info: ProgressInfo): string {
   }
 }
 
-export function PublishDialog({ thumbnail, onConfirm, onCancel }: Props) {
+export function PublishDialog({ onConfirm, onCancel }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState<PublicStatus>('PUBLIC');
@@ -65,8 +64,7 @@ export function PublishDialog({ thumbnail, onConfirm, onCancel }: Props) {
   };
 
   const disabledClose = status.kind === 'uploading';
-  const canSubmit =
-    title.trim().length > 0 && !!thumbnail && status.kind === 'idle';
+  const canSubmit = title.trim().length > 0 && status.kind === 'idle';
 
   const handleClose = () => {
     if (disabledClose) return;
@@ -102,12 +100,6 @@ export function PublishDialog({ thumbnail, onConfirm, onCancel }: Props) {
     >
       <div className="dialog" style={{ width: 360 }}>
         <h3>서버에 업로드</h3>
-
-        {!thumbnail && (
-          <div style={{ color: 'var(--danger)', fontSize: 12 }}>
-            먼저 미리보기에서 PNG 를 저장해 썸네일을 만들어 주세요.
-          </div>
-        )}
 
         <label className="field">
           <span style={{ fontSize: 12, color: 'var(--ink2)' }}>제목</span>
