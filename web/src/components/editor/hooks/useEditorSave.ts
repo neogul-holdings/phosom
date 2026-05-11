@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { framesApi } from "@/lib/api/frames";
 import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
+import { extractMetadataFromDsl } from "@/utils/dslUtils";
 
 export interface SavedFrameData {
   id: number;
@@ -108,7 +109,9 @@ export function useEditorSave() {
       const shareId = response.shareId;
       window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
 
-      // 5. 프레임 데이터 구성
+      // 5. 프레임 데이터 구성 (유틸리티 사용)
+      const metadata = extractMetadataFromDsl(dsl);
+      
       const frameData: SavedFrameData = {
         id: response.id,
         shareId,
@@ -118,26 +121,12 @@ export function useEditorSave() {
         type: {
           id: `custom-${shareId}`,
           name: frameName || "커스텀 프레임",
-          slots: (dsl as any).operations.filter((op: any) => op.op === "takeCamera").length,
-          slotData: (dsl as any).operations
-            .filter((op: any) => op.op === "takeCamera")
-            .sort((a: any, b: any) => a.slot - b.slot)
-            .map((op: any) => ({
-              centerX: op.x + op.width / 2,
-              centerY: op.y + op.height / 2,
-              width: op.width,
-              height: op.height,
-              angle: op.rotation || 0,
-              rx: op.borderRadius || 0,
-            })),
-          canvasSize: {
-            width: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080,
-            height: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920,
-          },
-          ratio: ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920) /
-            ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080),
+          slots: metadata.slotsCount,
+          slotData: metadata.slotData,
+          canvasSize: metadata.canvasSize,
+          ratio: metadata.ratio,
           category: 'custom',
-          operations: (dsl as any).operations,
+          operations: metadata.operations,
         },
       };
 

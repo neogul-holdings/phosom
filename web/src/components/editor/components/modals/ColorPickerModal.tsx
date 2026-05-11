@@ -46,7 +46,12 @@ export default function ColorPickerModal({
               </button>
             </div>
 
-            <div className="custom-picker-wrapper w-full mb-8">
+            <div className="custom-picker-wrapper w-full mb-8 
+              [&_.react-colorful]:w-full [&_.react-colorful]:h-[220px] [&_.react-colorful]:rounded-[2rem]
+              [&_.react-colorful__saturation]:border-b-[12px] [&_.react-colorful__saturation]:border-white [&_.react-colorful__saturation]:rounded-t-[2rem]
+              [&_.react-colorful__hue]:h-4 [&_.react-colorful__hue]:rounded-b-[2rem]
+              [&_.react-colorful__pointer]:w-7 [&_.react-colorful__pointer]:h-7 [&_.react-colorful__pointer]:border-4 [&_.react-colorful__pointer]:border-white [&_.react-colorful__pointer]:shadow-lg
+            ">
               <HexColorPicker color={color} onChange={onChange} />
             </div>
 
@@ -80,28 +85,6 @@ export default function ColorPickerModal({
               </button>
             </div>
           </motion.div>
-
-          <style jsx global>{`
-            .custom-picker-wrapper .react-colorful {
-              width: 100% !important;
-              height: 220px !important;
-              border-radius: 2rem !important;
-            }
-            .custom-picker-wrapper .react-colorful__saturation {
-              border-bottom: 12px solid white !important;
-              border-radius: 2rem 2rem 0 0 !important;
-            }
-            .custom-picker-wrapper .react-colorful__hue {
-              height: 16px !important;
-              border-radius: 0 0 2rem 2rem !important;
-            }
-            .custom-picker-wrapper .react-colorful__pointer {
-              width: 28px !important;
-              height: 28px !important;
-              border: 4px solid white !important;
-              box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
-            }
-          `}</style>
         </div>
       )}
     </AnimatePresence>

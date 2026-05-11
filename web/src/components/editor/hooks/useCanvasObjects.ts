@@ -28,7 +28,8 @@ export function useCanvasObjects({
     fabricCanvas.add(group);
     fabricCanvas.setActiveObject(group);
     fabricCanvas.renderAll();
-  }, [fabricCanvas, canvasSize, createSlotGroup]);
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, canvasSize, createSlotGroup, saveToHistory]);
 
   const addText = useCallback(() => {
     if (!fabricCanvas) return;
@@ -47,7 +48,8 @@ export function useCanvasObjects({
     fabricCanvas.add(text);
     fabricCanvas.setActiveObject(text);
     fabricCanvas.renderAll();
-  }, [fabricCanvas, canvasSize, fontSize]);
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, canvasSize, fontSize, saveToHistory]);
 
   const addSticker = useCallback((input: string) => {
     if (!fabricCanvas) return;
@@ -69,6 +71,7 @@ export function useCanvasObjects({
         fabricCanvas.add(img);
         fabricCanvas.setActiveObject(img);
         fabricCanvas.renderAll();
+        saveToHistory(fabricCanvas);
       }).catch(err => console.error(err));
     } else {
       const text = new IText(input, {
@@ -83,8 +86,9 @@ export function useCanvasObjects({
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);
       fabricCanvas.renderAll();
+      saveToHistory(fabricCanvas);
     }
-  }, [fabricCanvas, canvasSize]);
+  }, [fabricCanvas, canvasSize, saveToHistory]);
 
   const updateOrder = useCallback((direction: "up" | "down") => {
     if (!fabricCanvas) return;
@@ -104,7 +108,8 @@ export function useCanvasObjects({
     fabricCanvas.remove(...activeObjects);
     fabricCanvas.discardActiveObject();
     fabricCanvas.renderAll();
-  }, [fabricCanvas]);
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, saveToHistory]);
 
   const cloneObject = useCallback(async () => {
     if (!fabricCanvas) return;
