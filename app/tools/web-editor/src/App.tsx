@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
@@ -39,7 +39,8 @@ function App() {
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
 
-  const { user, accessToken, loginKakao, logout } = useAuth();
+  const { user, accessToken, loading: authLoading, error: authError, loginKakao, logout, clearError } = useAuth();
+  void authLoading; // 향후 로딩 UI 에 사용 — 현재는 빌드 경고 회피용 참조.
 
   // ── 미리보기 모드 ────────────────────────────────────────────────────
   const [previewMode, setPreviewMode] = useState(false);
@@ -235,13 +236,9 @@ function App() {
     }
   };
 
-  const onLogin = async () => {
-    try {
-      await loginKakao();
-    } catch (e) {
-      console.error(e);
-      alert('로그인 실패: ' + (e as Error).message);
-    }
+  const onLogin = () => {
+    // loginKakao() 는 location.href 를 바꾸는 redirect — Promise 가 아니다.
+    loginKakao();
   };
 
   const onLogout = async () => {
@@ -251,6 +248,14 @@ function App() {
       console.error(e);
     }
   };
+
+  // 콜백 처리 중 발생한 에러를 한 번만 표시.
+  useEffect(() => {
+    if (authError) {
+      alert('로그인 실패: ' + authError);
+      clearError();
+    }
+  }, [authError, clearError]);
 
   const onPublishConfirm = async (
     meta: {
