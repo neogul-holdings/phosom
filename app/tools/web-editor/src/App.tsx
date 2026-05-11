@@ -269,7 +269,10 @@ function App() {
     if (!accessToken) throw new Error('로그인이 필요해요.');
     // 업로드 시점의 캔버스를 그대로 캡쳐해 썸네일로 사용 — 사용자가
     // 별도로 미리보기→저장 단계를 거치지 않아도 되도록.
-    const thumbnail = await exportPreviewImage(preset, new Map());
+    // 빈 카메라 슬롯은 placeholder 로 표시해 어디가 촬영 영역인지 보이게 함.
+    const thumbnail = await exportPreviewImage(preset, new Map(), {
+      emptyCameraSlotPlaceholder: true,
+    });
     const result = await uploadFrame({
       preset,
       assetsByBlobUrl: assets,
