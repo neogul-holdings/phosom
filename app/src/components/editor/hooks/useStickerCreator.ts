@@ -25,7 +25,7 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { hashOfAssetSource, filenameOf } from '@/lib/assetSource';
 import { storePathFor } from '@/lib/assets/AssetStore';
-import { isSignedIn, publishSticker, type AssetVisibility } from '@/online';
+import { deleteAsset, isSignedIn, publishSticker, type AssetVisibility } from '@/online';
 
 const TAG = '[phosom:assets]';
 
@@ -125,10 +125,36 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
     confirmDeleteFrame({
       name: '스티커',
       onDelete: async () => {
+        console.log(
+          `${TAG} delete user sticker start id=${sticker.id} serverId=${sticker.serverId ?? '-'}`,
+        );
         try {
+          // Mirror the delete to the server when the row has a
+          // backend counterpart. Doing this BEFORE the local drop so a
+          // server failure (offline / 401) leaves the rail intact —
+          // otherwise the next syncRemoteStickers() pass would re-pull
+          // the same asset and the user would see the sticker pop back
+          // in, which looks like a bug. 404 from a server-side cleanup
+          // race still aborts here; the user can retry and the second
+          // attempt will only hit the local delete.
+          if (sticker.serverId) {
+            if (!(await isSignedIn())) {
+              promptLogin('스티커를 삭제하려면 로그인해 주세요.');
+              return;
+            }
+            console.log(
+              `${TAG} delete server asset serverId=${sticker.serverId}`,
+            );
+            await deleteAsset(sticker.serverId);
+          }
           await deleteUserSticker(sticker.id);
           setRefreshKey((n) => n + 1);
+          console.log(`${TAG} delete user sticker ok id=${sticker.id}`);
         } catch (e) {
+          console.warn(
+            `${TAG} delete user sticker failed id=${sticker.id} serverId=${sticker.serverId ?? '-'}`,
+            e,
+          );
           alertActionFailed('삭제 실패', e);
         }
       },
