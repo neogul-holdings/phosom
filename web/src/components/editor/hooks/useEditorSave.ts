@@ -45,6 +45,7 @@ export function useEditorSave() {
     frameColor,
     bgImage,
     visibility,
+    categoryIds,
     onSuccess,
   }: {
     fabricCanvas: any;
@@ -53,6 +54,7 @@ export function useEditorSave() {
     frameColor: string;
     bgImage: string | null;
     visibility: string | null;
+    categoryIds: number[];
     onSuccess?: () => void;
   }) => {
     if (!fabricCanvas || isSavingFrame) return;
@@ -101,7 +103,7 @@ export function useEditorSave() {
         imageUrl: fileUrl,
         recipeJson: recipeJson,
         isPublic: mappedStatus,
-        categoryIds: [],
+        categoryIds: categoryIds || [],
         price: 0
       });
 

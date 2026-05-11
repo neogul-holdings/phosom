@@ -29,7 +29,7 @@ export const assetsApi = {
     ),
 
   // 본인 스티커만 조회 가능 (서버에서 ownership 검증).
-  getById: (id: number) =>
+  getById: (id: number | string) =>
     unwrap(apiClient.get<ApiResponse<AssetDetail>>(`/assets/${id}`)),
 
   update: (id: number, req: AssetUpdateRequest) =>

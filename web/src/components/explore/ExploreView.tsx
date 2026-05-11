@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { motion } from 'motion/react';
-import { Search, Heart, Image as ImageIcon, Sticker, X, Plus } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Search, Heart, Image as ImageIcon, Sticker, X, Plus, Scissors } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import { fetchApi } from '@/lib/api';
@@ -9,6 +9,7 @@ import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { exploreStorage } from '@/utils/storage/exploreStorage';
+import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
 
 export interface ExploreViewProps {
   initialCategory?: string | null;
@@ -36,6 +37,7 @@ export default function ExploreView({
   syncLikedAssets
 }: ExploreViewProps & { initialCategory?: string | null }) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
+  const [showStickerOptions, setShowStickerOptions] = useState(false);
 
   const activeTabRef = React.useRef(activeMainTab);
   React.useEffect(() => {
@@ -140,8 +142,8 @@ export default function ExploreView({
     router.push('/frames/' + (shareId || frameId));
   };
 
-  const handleNavigateToAsset = (assetId: number) => {
-    router.push(`/assets/${assetId}`);
+  const handleNavigateToAsset = (assetId: number | string, fileUuid?: string) => {
+    router.push(`/assets/${fileUuid || assetId}`);
   };
 
   React.useEffect(() => {
@@ -165,8 +167,8 @@ export default function ExploreView({
   }, [searchQuery, debouncedSearchQuery, resetListState]);
 
   const filters = useMemo(() => activeMainTab === 'frames'
-    ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
-    : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
+    ? ['전체', ...FRAME_CATEGORIES.map(c => c.name)]
+    : ['전체', ...ASSET_CATEGORIES.map(c => c.name)]
     , [activeMainTab]);
 
   React.useEffect(() => {
@@ -415,13 +417,50 @@ export default function ExploreView({
                 />
               </div>
               {activeMainTab === 'assets' && (
-                <button
-                  onClick={() => onStartEditor?.('sticker-upload')}
-                  className="w-12 h-12 flex items-center justify-center bg-cotton-pink text-white rounded-2xl active:scale-95 transition-all shadow-md shrink-0"
-                  aria-label="스티커 만들기"
-                >
-                  <Plus size={24} />
-                </button>
+                <div className="relative shrink-0">
+                  <AnimatePresence>
+                    {showStickerOptions && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                        className="absolute bottom-full right-0 mb-3 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 flex flex-col gap-1 w-32 z-50 overflow-hidden"
+                      >
+                        <button
+                          onClick={() => {
+                            onStartEditor?.('sticker-upload:remove-bg');
+                            setShowStickerOptions(false);
+                          }}
+                          className="flex items-center gap-2 px-3 py-2.5 hover:bg-cotton-pink/5 rounded-xl transition-colors group"
+                        >
+                          <Scissors size={14} className="text-cotton-pink" />
+                          <span className="text-[11px] font-black text-gray-600 group-hover:text-cotton-pink">배경 제거</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            onStartEditor?.('sticker-upload:normal');
+                            setShowStickerOptions(false);
+                          }}
+                          className="flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 rounded-xl transition-colors group"
+                        >
+                          <ImageIcon size={14} className="text-gray-400" />
+                          <span className="text-[11px] font-black text-gray-600 group-hover:text-gray-900">원본 등록</span>
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  
+                  <button
+                    onClick={() => setShowStickerOptions(!showStickerOptions)}
+                    className={cn(
+                      "w-12 h-12 flex items-center justify-center rounded-2xl active:scale-95 transition-all shadow-md shrink-0",
+                      showStickerOptions ? "bg-gray-800 text-white rotate-45" : "bg-cotton-pink text-white"
+                    )}
+                    aria-label="스티커 만들기"
+                  >
+                    <Plus size={24} />
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -467,7 +506,7 @@ export default function ExploreView({
                   <div 
                     key={asset.id} 
                     className="relative group cursor-pointer"
-                    onClick={() => handleNavigateToAsset(asset.id)}
+                    onClick={() => handleNavigateToAsset(asset.id, asset.fileUuid)}
                   >
                     <div className="aspect-square bg-white rounded-2xl p-3 shadow-sm border border-gray-100 flex items-center justify-center transition-all hover:shadow-md hover:border-cotton-pink/30">
                       <img src={asset.imageUrl || asset.url} alt={asset.title || "asset"} className="w-full h-full object-contain drop-shadow-sm transition-transform group-hover:scale-105" referrerPolicy="no-referrer" />

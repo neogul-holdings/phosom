@@ -6,13 +6,15 @@ interface UseCanvasObjectsProps {
   canvasSize: { width: number; height: number };
   saveToHistory: (canvas: Canvas | null) => void;
   createSlotGroup: (left: number, top: number, width: number, height: number, name: string) => Group;
+  frameColor: string;
 }
 
 export function useCanvasObjects({
   fabricCanvas,
   canvasSize,
   saveToHistory,
-  createSlotGroup
+  createSlotGroup,
+  frameColor
 }: UseCanvasObjectsProps) {
   const [selectedObject, setSelectedObject] = useState<FabricObject | null>(null);
   const [fontSize, setFontSize] = useState(40);
@@ -33,13 +35,21 @@ export function useCanvasObjects({
 
   const addText = useCallback(() => {
     if (!fabricCanvas) return;
+    // 배경 밝기 감지
+    const hex = frameColor.replace("#", "");
+    const r = parseInt(hex.substring(0, 2), 16);
+    const g = parseInt(hex.substring(2, 4), 16);
+    const b = parseInt(hex.substring(4, 6), 16);
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const defaultFill = luminance < 0.5 ? "#FFFFFF" : "#000000";
+
     const text = new IText("텍스트 입력", {
       left: canvasSize.width / 2,
       top: canvasSize.height / 2,
       fontSize: fontSize,
       fontFamily: "Pretendard",
       fontWeight: "900",
-      fill: "#000000",
+      fill: defaultFill,
       originX: "center",
       originY: "center",
       textAlign: "center",
