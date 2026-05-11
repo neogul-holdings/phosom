@@ -28,12 +28,14 @@ export function beginKakaoLogin(): void {
   const state = generateState();
   sessionStorage.setItem(STATE_STORAGE_KEY, state);
 
+  // scope 파라미터를 명시적으로 넘기지 않는다 — 그러면 카카오 콘솔의
+  // "동의 항목 → 필수 동의" 설정만 동의 화면에 노출된다. 명시 시 콘솔에
+  // 등록되지 않은 동의항목이 포함되면 KOE205 로 거부됨.
   const params = new URLSearchParams({
     client_id: env.kakaoRestKey,
     redirect_uri: env.kakaoRedirectUri,
     response_type: 'code',
     state,
-    scope: 'profile_nickname profile_image account_email',
   });
   window.location.href = `${KAKAO_AUTHORIZE_URL}?${params.toString()}`;
 }
