@@ -26,7 +26,8 @@ import { TERMS } from '@/lib/constants/terms';
 import {
   ASSET_CATEGORIES,
   FRAME_CATEGORIES,
-  MAX_CATEGORY_SELECT,
+  MAX_FRAME_CATEGORY_SELECT,
+  MAX_ASSET_CATEGORY_SELECT,
   findFrameCategoryByName,
   type CategoryOption,
 } from '@/lib/constants/categories';
@@ -455,7 +456,8 @@ function FrameEditModal({
       <CategoryChipField
         categories={FRAME_CATEGORIES}
         selectedIds={categoryIds}
-        onToggle={(id) => setCategoryIds(toggleSingleSelect(categoryIds, id))}
+        onToggle={(id) => setCategoryIds(toggleSelect(categoryIds, id, MAX_FRAME_CATEGORY_SELECT))}
+        max={MAX_FRAME_CATEGORY_SELECT}
       />
       <VisibilityField
         options={['PUBLIC', 'LINK_ONLY', 'PRIVATE']}
@@ -527,7 +529,8 @@ function AssetEditModal({
       <CategoryChipField
         categories={ASSET_CATEGORIES}
         selectedIds={categoryIds}
-        onToggle={(id) => setCategoryIds(toggleSingleSelect(categoryIds, id))}
+        onToggle={(id) => setCategoryIds(toggleSelect(categoryIds, id, MAX_ASSET_CATEGORY_SELECT))}
+        max={MAX_ASSET_CATEGORY_SELECT}
       />
       <VisibilityField
         options={['PUBLIC', 'PRIVATE']}
@@ -539,12 +542,11 @@ function AssetEditModal({
   );
 }
 
-// MAX_CATEGORY_SELECT 가 1 일 때는 라디오처럼 동작 — 같은 칩 다시 누르면 해제, 다른 칩을 누르면 교체.
-// 추후 정책이 바뀌어 2 이상이 되면 여기 로직만 분기하면 된다.
-function toggleSingleSelect(current: number[], id: number): number[] {
+// 최대 선택 개수에 따른 토글 로직
+function toggleSelect(current: number[], id: number, max: number): number[] {
   if (current.includes(id)) return current.filter((x) => x !== id);
-  if (MAX_CATEGORY_SELECT === 1) return [id];
-  if (current.length >= MAX_CATEGORY_SELECT) return current;
+  if (max === 1) return [id];
+  if (current.length >= max) return current;
   return [...current, id];
 }
 
@@ -674,18 +676,20 @@ function CategoryChipField({
   categories,
   selectedIds,
   onToggle,
+  max,
 }: {
   categories: readonly CategoryOption[];
   selectedIds: number[];
   onToggle: (id: number) => void;
+  max: number;
 }) {
   return (
     <div className="space-y-2">
       <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
         카테고리
-        {MAX_CATEGORY_SELECT > 1 && (
+        {max > 1 && (
           <span className="ml-2 text-gray-300 normal-case tracking-normal">
-            최대 {MAX_CATEGORY_SELECT}개
+            최대 {max}개
           </span>
         )}
       </label>
