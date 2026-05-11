@@ -29,7 +29,8 @@ import {
   type TakeCameraOp,
 } from '@/lib/operations';
 
-import { createFrame, type Frame } from './api';
+import { createFrame } from './api';
+import type { Frame } from './types';
 import {
   uploadAndRewritePresetAssets,
   uploadFileByUri,

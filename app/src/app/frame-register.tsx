@@ -13,10 +13,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CategoryChipField, CategoryHint } from '@/components/CategoryChipField';
 import { useDialog } from '@/components/dialog/DialogProvider';
+import {
+  RegisterVisibility,
+  VisibilitySelector,
+} from '@/components/frame-detail/VisibilitySelector';
 import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { FRAME_CATEGORIES, toggleSingleSelect } from '@/lib/categories';
 import { alertActionFailed } from '@/lib/dialogs';
 import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
@@ -33,6 +39,17 @@ export default function FrameRegister() {
   const [thumbnailUri, setThumbnailUri] = useState(session?.thumbnailUri ?? '');
   const defaultThumb = session?.thumbnailUri ?? '';
   const [busy, setBusy] = useState(false);
+  // 안전 기본값: 신규 사용자가 무심코 등록해 의도치 않게 공개 피드에
+  // 노출되는 사고를 줄이기 위해 PUBLIC 대신 LINK_ONLY로 시작. 검색·
+  // 추천에는 노출되지 않지만 본인이 공유한 링크는 그대로 동작하므로,
+  // 실제 공개 의도가 있는 사용자는 selector에서 PUBLIC을 명시적으로
+  // 선택할 수 있다. selector는 4-way (PUBLIC / LINK_ONLY / PRIVATE
+  // / LOCAL_ONLY) — LOCAL_ONLY는 서버에 올리지 않는 옵션.
+  const [visibility, setVisibility] = useState<RegisterVisibility>('LINK_ONLY');
+  // 선택된 카테고리 id 목록. 서버 POST /frames의 categoryIds에 그대로
+  // 실린다. 빈 배열이면 카테고리 없이 등록 — 백엔드가 빈 List를
+  // 허용하므로 \"선택\"으로 둔다.
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
 
   const pickThumbnail = async () => {
     const uri = await pickThumbnailFromGallery();
@@ -86,11 +103,29 @@ export default function FrameRegister() {
       // 마이페이지 → 내 프레임 instead of the editor we just left.
       // dismissAll() pops create-layout/editor/frame-register, then we
       // switch the tab to mypage(frames) and push the detail on top.
+      console.log(
+        `[phosom:frames] register saved presetId=${preset.meta.id} visibility=${visibility}`,
+      );
       router.dismissAll();
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
+      // LOCAL_ONLY: 사용자가 명시적으로 \"미등록\"을 골랐으므로 업로드
+      // 프롬프트 없이 로컬 frame-detail로 이동.
+      // 그 외: 사용자가 이미 visibility를 골랐으므로 \"지금 게시 / 나중에\"
+      // 다이얼로그를 거치지 않고 autoUpload 파라미터로 즉시 업로드.
+      const detailParams: Record<string, string> = { presetId: preset.meta.id };
+      if (visibility !== 'LOCAL_ONLY') {
+        detailParams.autoUpload = '1';
+        detailParams.visibility = visibility;
+        // 카테고리 id 목록은 router param 단일 문자열로 직렬화 —
+        // frame-detail이 다시 number[]로 파싱해 uploadFrame에 전달.
+        // 빈 배열은 param 자체를 생략해 \"카테고리 없음\" 의미를 보존.
+        if (categoryIds.length > 0) {
+          detailParams.categoryIds = categoryIds.join(',');
+        }
+      }
       router.push({
         pathname: '/frame-detail',
-        params: { presetId: preset.meta.id, promptUpload: '1' },
+        params: detailParams,
       });
     } catch (e) {
       console.warn('register failed', e);
@@ -168,6 +203,28 @@ export default function FrameRegister() {
             />
           </View>
 
+          <View style={{ gap: 8 }}>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>카테고리 (선택)</Text>
+              <CategoryHint />
+            </View>
+            <CategoryChipField
+              categories={FRAME_CATEGORIES}
+              selectedIds={categoryIds}
+              onToggle={(id) => setCategoryIds((prev) => toggleSingleSelect(prev, id))}
+            />
+          </View>
+
+          <View style={{ gap: 6 }}>
+            <Text style={styles.label}>공개 범위</Text>
+            <VisibilitySelector
+              value={visibility}
+              onChange={setVisibility}
+              disabled={busy}
+              includeLocalOnly
+            />
+          </View>
+
           <Pressable
             onPress={register}
             disabled={busy || !name.trim()}
@@ -213,6 +270,7 @@ const styles = StyleSheet.create({
   },
   thumbActionText: { fontSize: 12, color: ThemeA.ink, fontWeight: '600' },
   label: { fontSize: 12, color: ThemeA.ink2, fontWeight: '600' },
+  labelRow: { flexDirection: 'row', alignItems: 'center' },
   input: {
     borderWidth: 1,
     borderColor: ThemeA.line,

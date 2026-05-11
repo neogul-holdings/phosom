@@ -17,6 +17,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -26,6 +27,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDialog } from '@/components/dialog/DialogProvider';
+import { useToast } from '@/components/toast/ToastProvider';
 import {
   contentTypeForExt,
   fetchCurrentUser,
@@ -75,6 +78,8 @@ export default function ProfileEditScreen() {
   const [pickedImageUri, setPickedImageUri] = useState<string | null>(null);
   const [pickedImageExt, setPickedImageExt] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const toast = useToast();
+  const dialog = useDialog();
 
   const nicknameDirty = nickname !== initialNickname;
   const imageDirty = !!pickedImageUri;
@@ -86,7 +91,25 @@ export default function ProfileEditScreen() {
     if (submitting) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      console.warn(`${TAG} gallery permission denied`);
+      console.warn(`${TAG} gallery permission denied canAskAgain=${perm.canAskAgain}`);
+      // Permanently denied: OS won't surface the dialog again, so a
+      // toast nudge is dead-end. Offer the system-settings shortcut
+      // via a confirm dialog instead. canAskAgain === true means the
+      // user hit "한 번 거부" — a soft toast is enough.
+      if (!perm.canAskAgain) {
+        const ok = await dialog.confirm({
+          title: '갤러리 권한이 필요해요',
+          message: '프로필 사진을 변경하려면 시스템 설정에서 갤러리 접근을 허용해 주세요.',
+          confirmText: '설정 열기',
+          cancelText: '취소',
+        });
+        if (ok) void Linking.openSettings();
+      } else {
+        toast.show({
+          kind: 'info',
+          message: '갤러리 권한이 거부되어 사진을 가져올 수 없어요.',
+        });
+      }
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -101,7 +124,7 @@ export default function ProfileEditScreen() {
     console.log(`${TAG} picked avatar ext=${ext}`);
     setPickedImageUri(asset.uri);
     setPickedImageExt(ext);
-  }, [submitting]);
+  }, [submitting, dialog, toast]);
 
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;

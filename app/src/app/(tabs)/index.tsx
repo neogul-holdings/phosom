@@ -19,9 +19,11 @@ import {
   useOnlineStatus,
   type Banner,
 } from '@/online';
+import { BrandMark } from '@/components/BrandMark';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { BannerCarousel } from '@/components/home/BannerCarousel';
 import { FeedCard } from '@/components/home/FeedCard';
+import { HomeGreeting } from '@/components/home/HomeGreeting';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
@@ -110,7 +112,7 @@ export default function HomeScreen() {
       ListHeaderComponent={
         <>
           <View style={styles.topBar}>
-            <Text style={styles.brand}>Phosom</Text>
+            <BrandMark size={28} />
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               <RoundIconButton
                 icon="bookmark"
@@ -122,7 +124,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            <Text style={styles.greetingCaption}>오늘의 프레임</Text>
+            <HomeGreeting />
             <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
           </View>
 
@@ -168,8 +170,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  brand: { fontSize: 28, color: ThemeA.ink, fontWeight: '500', letterSpacing: -0.5 },
-  greetingCaption: { fontSize: 13, color: ThemeA.ink2, marginBottom: 4 },
   greetingTitle: {
     fontSize: 22,
     color: ThemeA.ink,

@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import ImageCropPicker from 'react-native-image-crop-picker';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useDialog } from '@/components/dialog/DialogProvider';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
+import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
+import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
 import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
@@ -18,31 +18,24 @@ import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
+import { useFontPackPrompt } from '@/components/editor/hooks/useFontPackPrompt';
+import { useImageCrop } from '@/components/editor/hooks/useImageCrop';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
 import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
+import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
-import { useToast } from '@/components/toast/ToastProvider';
-import { ensureAllFonts, ensureFont, listMissingFontEntries } from '@/lib/fonts/fontLoader';
-import { getFontPackDecision, setFontPackDecision } from '@/lib/fonts/fontPackConsent';
+import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
-import { resolveAssetSource } from '@/lib/assetResolve';
-import { ingestAsset } from '@/lib/assets/AssetStore';
-import { loadPresetById } from '@/lib/presetSource';
-import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
-import { alertActionFailed } from '@/lib/dialogs';
-import { loadDraft, saveDraft } from '@/lib/drafts';
-import { asFileUri } from '@/lib/fileUri';
+import { saveDraft } from '@/lib/drafts';
 import {
   CreateCanvasOp,
-  DrawImageOp,
   Operation,
   Preset,
   uid,
 } from '@/lib/operations';
-import { buildStarterPreset } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
 /**
@@ -65,129 +58,15 @@ export default function EditorScreen() {
   const type = (params.type as any) ?? 'empty';
   const layout = params.layout ?? 'v';
 
-  const [initial, setInitial] = useState<Preset | null>(null);
-  const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-  const dialog = useDialog();
-  const toast = useToast();
-  const [fontDownload, setFontDownload] = useState<{
-    visible: boolean;
-    loaded: number;
-    total: number;
-  }>({ visible: false, loaded: 0, total: 0 });
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        if (params.draftId) {
-          // Resume an autosaved draft. The preset.meta.id matches the
-          // draftId so subsequent saveDraft calls overwrite the same
-          // archive, letting the user pick up where they left off
-          // without forking a new draft on every resume.
-          const loaded = await loadDraft(params.draftId);
-          if (!cancelled) {
-            setInitial(loaded.preset);
-            setExtractDir(loaded.extractDir);
-          }
-          return;
-        }
-        if (params.presetId) {
-          // loadPresetById covers bundled / local / cached-server in
-          // a single resolver — see lib/presetSource.ts for the
-          // canonical resolution order.
-          const loaded = await loadPresetById(params.presetId);
-          if (!loaded) {
-            if (!cancelled) {
-              setError('프리셋을 찾을 수 없어요. 먼저 다운로드해주세요.');
-            }
-            return;
-          }
-          if (!cancelled) {
-            setInitial(loaded.preset);
-            setExtractDir(loaded.extractDir);
-          }
-          return;
-        }
-        if (hasBundledPreset(type, layout)) {
-          const { preset, extractDir: bundledDir } = await loadBundledPreset(type, layout);
-          if (!cancelled) {
-            setInitial(preset);
-            setExtractDir(bundledDir);
-          }
-          return;
-        }
-        const built = buildStarterPreset({
-          type,
-          layout,
-          width: params.width ? Number(params.width) : undefined,
-          height: params.height ? Number(params.height) : undefined,
-        });
-        if (!cancelled) {
-          setInitial(built);
-          setExtractDir(undefined);
-        }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message ?? 'failed to load preset');
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [type, layout, params.width, params.height, params.presetId, params.draftId]);
-
-  // Offer the bulk font download once per device. Without it, the
-  // catalog entries only fetch when the user picks a chip — and an
-  // unloaded family causes the text op to render with no glyphs (the
-  // 안 보이는 텍스트 bug). We ask early so the user can opt in before
-  // they ever press 텍스트 추가.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const decision = await getFontPackDecision();
-      if (cancelled || decision !== null) return;
-      const missing = listMissingFontEntries();
-      if (missing.length === 0) {
-        // First-run state with bundled cache somehow already populated —
-        // record completion silently and skip the prompt.
-        await setFontPackDecision('completed');
-        return;
-      }
-      const totalMb = (
-        missing.reduce((sum, e) => sum + e.bytes, 0) / (1024 * 1024)
-      ).toFixed(0);
-      const ok = await dialog.confirm({
-        title: '폰트 받기',
-        message: `텍스트 작업에 쓰이는 한글 폰트 ${missing.length}종(약 ${totalMb}MB)을 받아둘까요? 받지 않은 폰트로 글자를 추가하면 화면에 보이지 않을 수 있어요.`,
-        confirmText: '지금 받기',
-        cancelText: '나중에',
-      });
-      if (cancelled) return;
-      if (!ok) {
-        await setFontPackDecision('declined');
-        return;
-      }
-      setFontDownload({ visible: true, loaded: 0, total: missing.length });
-      try {
-        await ensureAllFonts((loaded, total) => {
-          if (cancelled) return;
-          setFontDownload({ visible: true, loaded, total });
-        });
-        if (cancelled) return;
-        await setFontPackDecision('completed');
-        toast.show({ kind: 'success', message: '폰트를 모두 받았어요.' });
-      } catch (e) {
-        if (cancelled) return;
-        alertActionFailed('폰트 다운로드 실패', e);
-      } finally {
-        if (!cancelled) setFontDownload((s) => ({ ...s, visible: false }));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { initial, extractDir, error } = usePresetInitializer({
+    type,
+    layout,
+    presetId: params.presetId,
+    draftId: params.draftId,
+    width: params.width,
+    height: params.height,
+  });
+  const fontDownload = useFontPackPrompt();
 
   if (error) {
     return (
@@ -234,17 +113,16 @@ function EditorBody({
 }) {
   const insets = useSafeAreaInsets();
   // Autosave fires once per do (per usePresetHistory's onCommit
-  // contract). We only stage drafts for new frames — edits to an
-  // existing on-disk preset (presetId) trust the explicit save flow
-  // and would otherwise leak duplicate drafts that mirror published
-  // frames.
-  const handleCommit = useCallback(
-    (next: Preset) => {
-      if (presetId) return;
-      saveDraft(next);
-    },
-    [presetId],
-  );
+  // contract). Both new-frame and edit-mode sessions stage drafts so
+  // a back-out without explicit save still leaves a recoverable
+  // archive on disk. Edit-mode mirrors the canonical preset's id, so
+  // the explicit save path (useEditorSave) deletes the draft after
+  // packing the canonical archive — and listDrafts filters out
+  // drafts whose id matches an existing canonical archive in case
+  // the user X'd out before saving.
+  const handleCommit = useCallback((next: Preset) => {
+    saveDraft(next);
+  }, []);
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -304,76 +182,9 @@ function EditorBody({
   });
 
   const stickerCreator = useStickerCreator({ addSticker });
+  const [stickerBrowserOpen, setStickerBrowserOpen] = useState(false);
 
-  // Pop the OS-level cropper for the currently selected drawImage op.
-  // We use react-native-image-crop-picker's openCropper instead of the
-  // old Reanimated CropModal because the custom crop math didn't line
-  // up with the manipulator output on this SDK build.
-  //
-  // After cropping we also resize the bbox to the new image's aspect
-  // ratio. DrawImage uses contentFit: 'fill' so a cropped tall slice
-  // dropped into the original square bbox would visibly squish — keep
-  // the bbox centred and shrink the off-axis side to match the new
-  // aspect, fitting inside the previous footprint.
-  const openCropForSelection = async () => {
-    if (!selectedOp || selectedOp.op !== 'drawImage') return;
-    const targetId = selectedOp.id;
-    const opSource = (selectedOp as DrawImageOp).source;
-    if (!opSource) return;
-    // ImageCropPicker needs a file URI; resolve the AssetSource first.
-    let cropperPath: string;
-    try {
-      cropperPath = resolveAssetSource(opSource, { extractDir });
-    } catch {
-      return;
-    }
-    const prevW = (selectedOp as DrawImageOp).width;
-    const prevH = (selectedOp as DrawImageOp).height;
-    const prevX = (selectedOp as DrawImageOp).x;
-    const prevY = (selectedOp as DrawImageOp).y;
-    try {
-      const result = await ImageCropPicker.openCropper({
-        path: cropperPath,
-        mediaType: 'photo',
-        freeStyleCropEnabled: true,
-        compressImageQuality: 0.95,
-        includeExif: false,
-        cropperToolbarTitle: '자르기',
-        cropperChooseText: '완료',
-        cropperCancelText: '취소',
-      });
-      if (result?.path) {
-        // Ingest the cropped output so op.source stays canonical.
-        const ingested = await ingestAsset(asFileUri(result.path));
-        const newAspect =
-          result.width > 0 && result.height > 0 ? result.width / result.height : prevW / prevH;
-        // Largest box with newAspect that fits inside the previous bbox.
-        const prevAspect = prevW / prevH;
-        let nextW: number;
-        let nextH: number;
-        if (newAspect > prevAspect) {
-          nextW = prevW;
-          nextH = prevW / newAspect;
-        } else {
-          nextH = prevH;
-          nextW = prevH * newAspect;
-        }
-        const nextX = prevX + (prevW - nextW) / 2;
-        const nextY = prevY + (prevH - nextH) / 2;
-        updateOp(targetId, {
-          source: ingested.source,
-          x: nextX,
-          y: nextY,
-          width: nextW,
-          height: nextH,
-        } satisfies Partial<DrawImageOp>);
-      }
-    } catch (e) {
-      if ((e as { code?: string } | null)?.code !== 'E_PICKER_CANCELLED') {
-        alertActionFailed('자르기 실패', e);
-      }
-    }
-  };
+  const { openCropForSelection } = useImageCrop({ selectedOp, extractDir, updateOp });
 
   // Add a new empty text op and immediately enter inline edit mode so the
   // user types directly on the canvas. The keyboard shows up via the
@@ -492,6 +303,7 @@ function EditorBody({
             onAddText={addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
+            onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
             userStickerRefreshKey={stickerCreator.refreshKey}
             onCommitDraw={commitDrawing}
@@ -526,6 +338,18 @@ function EditorBody({
         visible={stickerCreator.open}
         onClose={stickerCreator.onClose}
         onComplete={stickerCreator.onComplete}
+      />
+      <StickerBrowserSheet
+        visible={stickerBrowserOpen}
+        onClose={() => setStickerBrowserOpen(false)}
+        onPicked={addSticker}
+      />
+      <StickerPublishSheet
+        visible={!!stickerCreator.publishCandidate}
+        previewUri={stickerCreator.publishCandidate?.fileUri ?? null}
+        publishing={stickerCreator.publishing}
+        onCancel={stickerCreator.onCancelPublish}
+        onPublish={stickerCreator.onConfirmPublish}
       />
     </View>
   );

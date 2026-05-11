@@ -10,7 +10,8 @@ export function useFrameMetadata(initialAction: any) {
   const [frameDesc, setFrameDesc] = useState("");
   const [visibility, setVisibility] = useState<string | null>(null);
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
-  
+  const [keywords, setKeywords] = useState<string[]>([]);
+
   // Registration modal state
   const [showRegistration, setShowRegistration] = useState(false);
   const [showTypeSelector, setShowTypeSelector] = useState(!initialAction);
@@ -30,6 +31,8 @@ export function useFrameMetadata(initialAction: any) {
     setVisibility,
     categoryIds,
     setCategoryIds,
+    keywords,
+    setKeywords,
     showRegistration,
     setShowRegistration,
     showTypeSelector,

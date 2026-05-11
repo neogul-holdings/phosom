@@ -1,23 +1,31 @@
-// Cream Pastel theme (CONCEPT A). Warm cream, peach, sage, rounded.
+// Cotton palette — externally aligned with the web app at phosom.me.
+// Coral primary on warm peach surfaces. Source of truth for colors:
+// the web's @theme block in src/app/globals.css. Field names are kept
+// (peach/peachDeep/accent/…) so existing call sites don't have to
+// change — only the hex values shift.
 
 export const ThemeA = {
-  bg: '#faf3e8',
-  bg2: '#f2e9d8',
-  card: '#ffffff',
-  ink: '#2b2418',
-  ink2: '#6b5f4c',
-  muted: '#a89a82',
-  peach: '#f6bfa0',
-  peachDeep: '#e8a07b',
-  sage: '#c5d3b6',
-  sageDeep: '#9fb58a',
-  cream: '#f4e5c8',
-  rose: '#edc3c1',
-  lilac: '#d5c7e0',
-  accent: '#e06b4b',
-  line: '#eadfc9',
-  danger: '#d04545',
-  shadow: 'rgba(43,36,24,0.12)',
+  bg: '#FFFFFF',         // bg-main — pure white, mirrors web's bg-bg-main
+  bg2: '#FAEAE5',        // surface — warm peach accent surface (hero, halo)
+  card: '#FFFFFF',       // card surface — same as bg, hierarchy comes from
+                         // line border + shadow rather than tonal contrast
+  ink: '#2C2C2A',        // raccoon-dark — primary text
+  ink2: '#888780',       // sub-text — secondary text
+  muted: '#B8B5AC',      // softer gray for tertiary text
+  peach: '#FCD5C8',      // cotton-purple — light peach (chips, tones)
+  peachDeep: '#F5A58A',  // cotton-blue — peach
+  sage: '#c5d3b6',       // (kept) — secondary tone
+  sageDeep: '#9fb58a',   // (kept) — secondary tone
+  cream: '#FEF0EC',      // cotton-yellow (kept for tones / preset bg picker)
+  rose: '#edc3c1',       // (kept) — secondary tone
+  lilac: '#d5c7e0',      // (kept) — secondary tone
+  accent: '#E8603C',     // cotton-pink — brand accent (CTA, highlights)
+  line: '#F1E6E1',       // soft warm line — visible on white bg without
+                         // looking dirty. Slightly lighter than the
+                         // previous warmer #EFE0DA so cards on white
+                         // breathe more.
+  danger: '#d04545',     // (kept)
+  shadow: 'rgba(44,44,42,0.12)',  // matches raccoon-dark
 } as const;
 
 export type Tone = 'peach' | 'sage' | 'blush' | 'cream' | 'lilac' | 'sky' | 'mono' | 'rose';

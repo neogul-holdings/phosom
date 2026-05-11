@@ -22,6 +22,15 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "phosom.me", "pathPrefix": "/frames" }
+          ]
+        }
+      ],
       "package": "com.ouor.phosom"
     },
     "web": {

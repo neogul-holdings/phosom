@@ -18,6 +18,7 @@ type Props = {
   onCamera: () => void;
   onAddSticker: (uri: string) => void;
   onRequestNewSticker: () => void;
+  onOpenStickerBrowser: () => void;
   onLongPressUserSticker?: (sticker: UserSticker) => void;
   userStickerRefreshKey?: number;
   onCommitDraw: () => void;
@@ -45,6 +46,7 @@ export function ToolPanel({
   onCamera,
   onAddSticker,
   onRequestNewSticker,
+  onOpenStickerBrowser,
   onLongPressUserSticker,
   userStickerRefreshKey,
   onCommitDraw,
@@ -84,6 +86,7 @@ export function ToolPanel({
         <StickerTool
           onAddSticker={onAddSticker}
           onRequestNewSticker={onRequestNewSticker}
+          onOpenBrowser={onOpenStickerBrowser}
           onLongPressUserSticker={onLongPressUserSticker}
           refreshKey={userStickerRefreshKey}
         />

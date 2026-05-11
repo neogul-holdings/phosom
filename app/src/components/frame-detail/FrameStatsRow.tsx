@@ -11,6 +11,9 @@ type Props = {
 };
 
 export function FrameStatsRow({ frame, onToggleLike }: Props) {
+  // downloadCount는 Frame 타입에 deprecated로 명시되어 있고 메인 서버는
+  // 더 이상 추적하지 않는 always-0 metric이라 칩 노출에서 제외. 좋아요만
+  // 표시해 사용자에게 의미 있는 정보만 남긴다.
   return (
     <View style={styles.row}>
       <Pressable
@@ -24,10 +27,6 @@ export function FrameStatsRow({ frame, onToggleLike }: Props) {
         />
         <Text style={styles.text}>{frame.likeCount}</Text>
       </Pressable>
-      <View style={styles.chip}>
-        <Icon name="download" size={14} color={ThemeA.ink2} />
-        <Text style={styles.text}>{frame.downloadCount}</Text>
-      </View>
     </View>
   );
 }

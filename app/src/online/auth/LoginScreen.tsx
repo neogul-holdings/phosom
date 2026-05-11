@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandMark } from '@/components/BrandMark';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
@@ -34,6 +36,10 @@ const TAG = '[phosom:auth]';
 // Kakao 브랜드 가이드 색상
 const KAKAO_YELLOW = '#FEE500';
 const KAKAO_BROWN = '#191919';
+
+const PRIVACY_URL = 'https://phosom.me/privacy';
+// TODO: 이용약관 URL이 게시되면 TERMS_URL을 추가하고 footnote 카피의
+// "이용약관" 부분도 동일한 패턴(Linking.openURL)으로 연결한다.
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -94,7 +100,7 @@ export default function LoginScreen() {
       />
 
       <View style={styles.hero}>
-        <Text style={styles.brand}>Phosom</Text>
+        <BrandMark size={40} />
         <Text style={styles.tag}>프레임을 공유하고 간직하세요.</Text>
       </View>
 
@@ -113,7 +119,16 @@ export default function LoginScreen() {
           )}
         </Pressable>
         <Text style={styles.footnote}>
-          로그인하면 Phosom의 이용약관과 개인정보 처리방침에 동의하게 됩니다.
+          로그인하면 Phosom의 이용약관과{' '}
+          <Text
+            style={styles.footnoteLink}
+            onPress={() => {
+              void Linking.openURL(PRIVACY_URL);
+            }}
+            accessibilityRole="link">
+            개인정보 처리방침
+          </Text>
+          에 동의하게 됩니다.
         </Text>
       </View>
     </View>
@@ -128,7 +143,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { alignItems: 'center', gap: 8 },
-  brand: { fontSize: 40, color: ThemeA.ink, fontWeight: '500', letterSpacing: -1 },
   tag: { fontSize: 14, color: ThemeA.ink2 },
   kakaoBtn: {
     flexDirection: 'row',
@@ -148,4 +162,8 @@ const styles = StyleSheet.create({
   },
   kakaoText: { fontSize: 15, fontWeight: '700', color: KAKAO_BROWN },
   footnote: { fontSize: 11, color: ThemeA.muted, textAlign: 'center', lineHeight: 16 },
+  footnoteLink: {
+    color: ThemeA.ink2,
+    textDecorationLine: 'underline',
+  },
 });

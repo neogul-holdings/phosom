@@ -1,23 +1,36 @@
-import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { goBackOrHome } from '@/lib/navigation';
 
 type Props = {
   title: string;
   bookmarked: boolean;
   onToggleBookmark: () => void;
+  /** When provided, renders a share button between the title and the
+      bookmark toggle. Caller decides eligibility — typically owner-
+      published frames whose visibility lets a non-creator open the
+      shareId URL (PUBLIC / LINK_ONLY). */
+  onShare?: () => void;
 };
 
-export function FrameDetailHeader({ title, bookmarked, onToggleBookmark }: Props) {
+export function FrameDetailHeader({ title, bookmarked, onToggleBookmark, onShare }: Props) {
   return (
     <View style={styles.topBar}>
-      <RoundIconButton icon="chevron-left" onPress={() => router.back()} iconSize={18} />
+      <RoundIconButton icon="chevron-left" onPress={goBackOrHome} iconSize={18} />
       <Text style={styles.topTitle} numberOfLines={1}>
         {title}
       </Text>
+      {onShare && (
+        <RoundIconButton
+          icon="share"
+          onPress={onShare}
+          accessibilityLabel="공유"
+          iconSize={18}
+        />
+      )}
       <RoundIconButton
         icon={bookmarked ? 'bookmark-fill' : 'bookmark'}
         onPress={onToggleBookmark}

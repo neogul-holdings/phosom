@@ -11,20 +11,7 @@
 // as on-screen rendering (background uses cover, everything else fills).
 
 import { Directory, File, Paths } from 'expo-file-system';
-import { Platform } from 'react-native';
-import {
-  FilterMode,
-  FontWeight,
-  ImageFormat,
-  MipmapMode,
-  PaintStyle,
-  Skia,
-  TextAlign,
-  type SkCanvas,
-  type SkImage,
-  type SkParagraphStyle,
-  type SkTextStyle,
-} from '@shopify/react-native-skia';
+import { ImageFormat, Skia } from '@shopify/react-native-skia';
 
 import {
   type ResolveCtx,
@@ -41,8 +28,9 @@ import {
   getRenderOps,
 } from '@/lib/operations';
 import { ensureFontsByFamily } from '@/lib/fonts/fontLoader';
-import { getSkiaFontProvider, isSkiaFontRegistered } from '@/lib/fonts/skiaFontProvider';
 
+import { drawDrawImageOp, drawTakeCameraOp } from './drawImageOp';
+import { drawDrawTextOp } from './drawTextOp';
 import { loadSkiaImage } from './loadSkiaImage';
 
 const COMPOSITES_DIR = Paths.cache.uri + 'composites/';
@@ -63,180 +51,6 @@ function formatTimestamp(d: Date = new Date()): string {
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
     `-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
   );
-}
-
-function resolveFontFamilies(family: string | undefined): string[] {
-  if (!family || family === 'System') {
-    return Platform.OS === 'ios' ? ['Helvetica Neue', 'Helvetica'] : ['sans-serif'];
-  }
-  if (family === 'serif') return ['serif', 'Times New Roman'];
-  if (family === 'monospace') return ['monospace', 'Courier'];
-  // Catalog font that wasn't loaded in time falls back to the system
-  // typeface — same look the user saw in the live preview.
-  if (!isSkiaFontRegistered(family)) {
-    return [family, Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif'];
-  }
-  return [family];
-}
-
-function resolveFontWeight(weight: DrawTextOp['weight']): FontWeight {
-  if (typeof weight === 'number') return numberToWeight(weight);
-  if (weight === 'bold') return FontWeight.Bold;
-  if (weight === 'normal' || weight === undefined) return FontWeight.Medium;
-  if (typeof weight === 'string' && /^\d+$/.test(weight)) {
-    return numberToWeight(parseInt(weight, 10));
-  }
-  return FontWeight.Medium;
-}
-
-function numberToWeight(n: number): FontWeight {
-  const rounded = Math.round(n / 100) * 100;
-  switch (rounded) {
-    case 100: return FontWeight.Thin;
-    case 200: return FontWeight.ExtraLight;
-    case 300: return FontWeight.Light;
-    case 400: return FontWeight.Normal;
-    case 500: return FontWeight.Medium;
-    case 600: return FontWeight.SemiBold;
-    case 700: return FontWeight.Bold;
-    case 800: return FontWeight.ExtraBold;
-    case 900: return FontWeight.Black;
-    default: return FontWeight.Medium;
-  }
-}
-
-function resolveTextAlign(align: DrawTextOp['align']): TextAlign {
-  if (align === 'left') return TextAlign.Left;
-  if (align === 'right') return TextAlign.Right;
-  return TextAlign.Center;
-}
-
-/**
- * Wrap a draw call with a translate+rotate transform centered on the bbox,
- * so the inner draw can use (0,0)-(w,h) local coordinates regardless of
- * rotation.
- */
-function withCenteredTransform(
-  canvas: SkCanvas,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  rotation: number,
-  draw: () => void,
-) {
-  canvas.save();
-  if (rotation) {
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    canvas.translate(cx, cy);
-    canvas.rotate(rotation, 0, 0);
-    canvas.translate(-w / 2, -h / 2);
-  } else {
-    canvas.translate(x, y);
-  }
-  draw();
-  canvas.restore();
-}
-
-function drawImageWithFit(
-  canvas: SkCanvas,
-  image: SkImage,
-  bboxW: number,
-  bboxH: number,
-  fit: 'cover' | 'fill',
-  opacity: number,
-) {
-  const sw = image.width();
-  const sh = image.height();
-  let src;
-  if (fit === 'fill') {
-    src = Skia.XYWHRect(0, 0, sw, sh);
-  } else {
-    const scale = Math.max(bboxW / sw, bboxH / sh);
-    const cropW = bboxW / scale;
-    const cropH = bboxH / scale;
-    src = Skia.XYWHRect((sw - cropW) / 2, (sh - cropH) / 2, cropW, cropH);
-  }
-  const dst = Skia.XYWHRect(0, 0, bboxW, bboxH);
-  const paint = Skia.Paint();
-  paint.setAlphaf(opacity);
-  // High-quality bilinear + mipmaps so 12MP downsamples cleanly into the
-  // typically smaller bbox.
-  canvas.drawImageRectOptions(image, src, dst, FilterMode.Linear, MipmapMode.Linear, paint);
-}
-
-function drawDrawImageOp(canvas: SkCanvas, op: DrawImageOp, image: SkImage) {
-  const fit: 'cover' | 'fill' = op.kind === 'background' ? 'cover' : 'fill';
-  const opacity = op.opacity ?? 1;
-  withCenteredTransform(canvas, op.x, op.y, op.width, op.height, op.rotation ?? 0, () => {
-    drawImageWithFit(canvas, image, op.width, op.height, fit, opacity);
-  });
-}
-
-function drawTakeCameraOp(canvas: SkCanvas, op: TakeCameraOp, image: SkImage) {
-  withCenteredTransform(canvas, op.x, op.y, op.width, op.height, op.rotation ?? 0, () => {
-    drawImageWithFit(canvas, image, op.width, op.height, 'cover', 1);
-  });
-}
-
-function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
-  const text = op.text ?? '';
-  if (!text) return;
-
-  const opacity = op.opacity ?? 1;
-  const fontSize = op.fontSize ?? 24;
-  const align = resolveTextAlign(op.align);
-  const fontFamilies = resolveFontFamilies(op.fontFamily);
-  const weight = resolveFontWeight(op.weight);
-
-  const paragraphStyle: SkParagraphStyle = {
-    textAlign: align,
-    maxLines: 3,
-    ellipsis: '…',
-  };
-
-  const baseTextStyle: SkTextStyle = {
-    fontFamilies,
-    fontSize,
-    fontStyle: { weight },
-  };
-
-  withCenteredTransform(canvas, op.x, op.y, op.width, op.height, op.rotation ?? 0, () => {
-    // Stroke pass underneath: render the same glyphs with a stroke paint as
-    // foregroundPaint so Skia outlines each character instead of filling.
-    const strokeColor = op.strokeColor;
-    if (strokeColor) {
-      const strokeWidth = op.strokeWidth ?? Math.max(1, Math.round(fontSize * 0.06));
-      const strokePaint = Skia.Paint();
-      strokePaint.setStyle(PaintStyle.Stroke);
-      strokePaint.setStrokeWidth(strokeWidth);
-      strokePaint.setColor(Skia.Color(strokeColor));
-      strokePaint.setAlphaf(opacity);
-
-      const strokeBuilder = Skia.ParagraphBuilder.Make(paragraphStyle, getSkiaFontProvider());
-      strokeBuilder.pushStyle(baseTextStyle, strokePaint);
-      strokeBuilder.addText(text);
-      strokeBuilder.pop();
-      const strokePara = strokeBuilder.build();
-      strokePara.layout(op.width);
-      const yOffset = Math.max(0, (op.height - strokePara.getHeight()) / 2);
-      strokePara.paint(canvas, 0, yOffset);
-    }
-
-    // Fill pass on top.
-    const fillBuilder = Skia.ParagraphBuilder.Make(paragraphStyle, getSkiaFontProvider());
-    const fillPaint = Skia.Paint();
-    fillPaint.setColor(Skia.Color(op.color ?? '#000000'));
-    fillPaint.setAlphaf(opacity);
-    fillBuilder.pushStyle(baseTextStyle, fillPaint);
-    fillBuilder.addText(text);
-    fillBuilder.pop();
-    const fillPara = fillBuilder.build();
-    fillPara.layout(op.width);
-    const yOffset = Math.max(0, (op.height - fillPara.getHeight()) / 2);
-    fillPara.paint(canvas, 0, yOffset);
-  });
 }
 
 /**
