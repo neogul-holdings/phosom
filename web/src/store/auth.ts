@@ -65,7 +65,8 @@ export const useAuthStore = create<AuthStore>()((set) => ({
   })),
   clearAuth: () => {
     set({
-      ...INITIAL_STATE
+      ...INITIAL_STATE,
+      isInitialized: true,
     });
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
