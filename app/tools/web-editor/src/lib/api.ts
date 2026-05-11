@@ -45,6 +45,10 @@ export type LoginResponse = {
   user: UserProfile;
 };
 
+export type ReissueResponse = {
+  accessToken: string;
+};
+
 export type ImagePrefix = 'PROFILES' | 'FRAMES' | 'ASSETS' | 'PHOTOS';
 
 export type PresignedUrlResponse = {
@@ -133,6 +137,13 @@ export const authApi = {
     request<LoginResponse>('/auth/login', { method: 'POST', json: req }),
   logout: (accessToken: string) =>
     request<null>('/auth/logout', { method: 'POST', accessToken }),
+  /** Refresh Token 쿠키로 새 access token 발급. accessToken 헤더 불필요. */
+  reissue: () => request<ReissueResponse>('/auth/reissue', { method: 'POST' }),
+};
+
+export const usersApi = {
+  getMe: (accessToken: string) =>
+    request<UserProfile>('/users/me', { accessToken }),
 };
 
 export const filesApi = {

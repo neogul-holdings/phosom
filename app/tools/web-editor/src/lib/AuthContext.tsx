@@ -20,13 +20,27 @@ import {
   type ReactNode,
 } from 'react';
 
-import { authApi, type UserProfile } from './api';
+import { authApi, usersApi, type UserProfile } from './api';
 import {
   beginKakaoLogin,
   clearKakaoCallbackFromUrl,
   consumeKakaoCallback,
   exchangeKakaoCode,
 } from './kakao';
+
+// 로컬에서 "이전에 한 번이라도 로그인했음" 만 표시 — 토큰 자체는 저장하지 않음.
+// 첫 방문자가 매번 /auth/reissue 401 을 맞지 않도록 가드 용도.
+const HAS_LOGGED_IN_KEY = 'phosom-editor.has-logged-in';
+
+function markLoggedIn() {
+  try { localStorage.setItem(HAS_LOGGED_IN_KEY, '1'); } catch { /* private mode */ }
+}
+function clearLoggedInFlag() {
+  try { localStorage.removeItem(HAS_LOGGED_IN_KEY); } catch { /* ignore */ }
+}
+function hasLoggedInBefore(): boolean {
+  try { return localStorage.getItem(HAS_LOGGED_IN_KEY) === '1'; } catch { return false; }
+}
 
 type AuthState = {
   user: UserProfile | null;
@@ -50,35 +64,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // StrictMode 의 더블 마운트로 같은 code 가 두 번 처리되는 것을 막는다.
-  const callbackHandledRef = useRef(false);
+  // StrictMode 의 더블 마운트로 초기화가 두 번 돌지 않도록 가드.
+  const bootHandledRef = useRef(false);
 
   useEffect(() => {
-    if (callbackHandledRef.current) return;
-    const callback = consumeKakaoCallback(window.location.search);
-    if (callback.kind === 'none') return;
-    callbackHandledRef.current = true;
-    clearKakaoCallbackFromUrl();
-
-    if (callback.kind === 'error') {
-      setError(callback.message);
-      return;
-    }
+    if (bootHandledRef.current) return;
+    bootHandledRef.current = true;
 
     let cancelled = false;
+    const callback = consumeKakaoCallback(window.location.search);
+
+    // 분기 1: 카카오 콜백이 있으면 그쪽이 우선 — code → token → 백엔드 로그인.
+    if (callback.kind !== 'none') {
+      clearKakaoCallbackFromUrl();
+      if (callback.kind === 'error') {
+        setError(callback.message);
+        return;
+      }
+      setLoading(true);
+      (async () => {
+        try {
+          const kakaoAccessToken = await exchangeKakaoCode(callback.code);
+          const res = await authApi.login({
+            provider: 'KAKAO',
+            accessToken: kakaoAccessToken,
+          });
+          if (cancelled) return;
+          setState({ user: res.user, accessToken: res.accessToken });
+          markLoggedIn();
+        } catch (e) {
+          if (cancelled) return;
+          setError(e instanceof Error ? e.message : '로그인에 실패했어요.');
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // 분기 2: 콜백이 없고 이전 로그인 흔적이 있으면 Refresh 쿠키로 세션 복구.
+    if (!hasLoggedInBefore()) return;
+
     setLoading(true);
     (async () => {
       try {
-        const kakaoAccessToken = await exchangeKakaoCode(callback.code);
-        const res = await authApi.login({
-          provider: 'KAKAO',
-          accessToken: kakaoAccessToken,
-        });
+        const reissue = await authApi.reissue();
+        const me = await usersApi.getMe(reissue.accessToken);
         if (cancelled) return;
-        setState({ user: res.user, accessToken: res.accessToken });
-      } catch (e) {
+        setState({ user: me, accessToken: reissue.accessToken });
+      } catch {
+        // refresh cookie 만료/누락 — 조용히 비로그인 상태로.
         if (cancelled) return;
-        setError(e instanceof Error ? e.message : '로그인에 실패했어요.');
+        clearLoggedInFlag();
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -97,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const token = state.accessToken;
     setState({ user: null, accessToken: null });
+    clearLoggedInFlag();
     if (token) await authApi.logout(token).catch(() => {});
   }, [state.accessToken]);
 
