@@ -21,7 +21,7 @@ import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload, autoUpload, visibility, categoryIds } =
+  const { presetId, promptUpload, autoUpload, visibility, categoryIds, liked } =
     useLocalSearchParams<{
       presetId?: string;
       promptUpload?: string;
@@ -35,21 +35,27 @@ export default function FrameDetail() {
           back into number[] before reaching uploadFrame. Empty/missing
           means \"no categories\". */
       categoryIds?: string;
+      /** "1"/"0" carrying the navigating listing's likedByMe so the
+          detail page can render the heart in the correct fill state on
+          mount. The detail endpoint doesn't include isLiked, so without
+          this hint the heart would always start outlined even when the
+          user already liked the frame. Omit for deep-link / share-link
+          entries where no listing state exists. */
+      liked?: string;
     }>();
+  const likedSeed = liked === '1' ? true : liked === '0' ? false : undefined;
   const {
     loaded,
     resolvedPath,
     error,
     serverFrame,
     setServerFrame,
-    bookmarked,
-    setBookmarked,
     isServerFrame,
     isDownloaded,
     downloading,
     download,
     reload,
-  } = useFrameDetail({ presetId });
+  } = useFrameDetail({ presetId, likedByMeSeed: likedSeed });
   // After updating the thumbnail we keep the picked URI here so the screen
   // shows the new image immediately. The cache from useFrameDetail would
   // still hold the old file until the user re-enters the screen.
@@ -100,7 +106,6 @@ export default function FrameDetail() {
     updatingThumbnail,
     editThumbnail,
     exportFrame,
-    handleToggleBookmark,
   } = useFrameDetailMutations({
     loaded,
     resolvedPath,
@@ -109,7 +114,6 @@ export default function FrameDetail() {
     isLocalUserPreset,
     canEditThumbnail,
     presetId,
-    setBookmarked,
     setThumbnailOverride,
   });
   const { handleDownload, handleBlockedAction } = useFrameDetailDownload({
@@ -202,8 +206,8 @@ export default function FrameDetail() {
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <FrameDetailHeader
         title={displayName}
-        bookmarked={bookmarked}
-        onToggleBookmark={handleToggleBookmark}
+        liked={serverFrame ? (serverFrame.likedByMe ?? false) : null}
+        onToggleLike={serverFrame ? handleToggleLike : undefined}
         onShare={canShare ? handleShare : undefined}
       />
 
@@ -225,7 +229,6 @@ export default function FrameDetail() {
           online={online}
           serverFrame={serverFrame}
           showOfflineBanner={!!serverFrame || (!!presetId && !resolvedPath)}
-          onToggleLike={handleToggleLike}
         />
 
         {isOwner && serverFrame && (

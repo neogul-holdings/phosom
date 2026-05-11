@@ -30,7 +30,7 @@ export function OfflineBanner({ message = '오프라인이에요. 일부 기능�
   };
   return (
     <View style={styles.row}>
-      <Icon name="bookmark" size={14} color={ThemeA.ink2} />
+      <Icon name="cloud" size={14} color={ThemeA.ink2} />
       <Text style={styles.text} numberOfLines={2}>
         {message}
       </Text>

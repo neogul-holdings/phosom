@@ -78,6 +78,19 @@ export async function listMyFrames(
   return adaptListing(res);
 }
 
+/** Frames the signed-in user has liked. 401 if anonymous. Mirrors
+   GET /api/v1/users/me/likes/frames — the server filters to PUBLIC
+   frames so a like on a frame that later goes PRIVATE won't appear
+   here. */
+export async function listMyLikedFrames(
+  params: { page?: number; size?: number } = {},
+): Promise<FramePage> {
+  const path = `/api/v1/users/me/likes/frames${pageQuery(params)}`;
+  console.log(`${TAG} listMyLikedFrames page=${params.page ?? 0}`);
+  const res = await request<ServerPage<ServerFrameSummary>>(path, { requireAuth: true });
+  return adaptListing(res);
+}
+
 /** Keyword search. Backend rejects an empty/blank keyword with 400, so
    the call site should withhold the request until the user has typed
    something — we don't proactively throw. Optional `tag` further

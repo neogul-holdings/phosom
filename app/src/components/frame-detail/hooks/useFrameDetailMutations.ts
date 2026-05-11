@@ -3,8 +3,6 @@ import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
-import { hasBundledPresetById } from '@/lib/bundledPresets';
-import { toggleBookmark, type BookmarkKind } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { exportPresetFile, SharingUnavailableError } from '@/lib/exportPreset';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
@@ -18,7 +16,6 @@ type Args = {
   isLocalUserPreset: boolean;
   canEditThumbnail: boolean;
   presetId: string | undefined;
-  setBookmarked: (v: boolean) => void;
   // The screen owns thumbnailOverride so the view-model can fold it into
   // displayThumbnail. We just publish the setter here.
   setThumbnailOverride: (v: string | null) => void;
@@ -30,17 +27,7 @@ export type FrameDetailMutations = {
   updatingThumbnail: boolean;
   editThumbnail: () => Promise<void>;
   exportFrame: () => Promise<void>;
-  handleToggleBookmark: () => Promise<void>;
 };
-
-function bookmarkKindFor(
-  presetId: string,
-  isLocalUserPreset: boolean,
-): BookmarkKind {
-  if (isLocalUserPreset) return 'local';
-  if (hasBundledPresetById(presetId)) return 'bundled';
-  return 'server';
-}
 
 export function useFrameDetailMutations({
   loaded,
@@ -50,19 +37,11 @@ export function useFrameDetailMutations({
   isLocalUserPreset,
   canEditThumbnail,
   presetId,
-  setBookmarked,
   setThumbnailOverride,
 }: Args): FrameDetailMutations {
   const dialog = useDialog();
   const [deleting, setDeleting] = useState(false);
   const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
-
-  const handleToggleBookmark = useCallback(async () => {
-    if (!presetId) return;
-    const kind = bookmarkKindFor(presetId, isLocalUserPreset);
-    const next = await toggleBookmark(presetId, kind);
-    setBookmarked(next);
-  }, [presetId, isLocalUserPreset, setBookmarked]);
 
   const editThumbnail = useCallback(async () => {
     if (!canEditThumbnail || !resolvedPath || updatingThumbnail || !loaded) return;
@@ -135,6 +114,5 @@ export function useFrameDetailMutations({
     updatingThumbnail,
     editThumbnail,
     exportFrame,
-    handleToggleBookmark,
   };
 }

@@ -100,6 +100,7 @@ export {
   listFrames,
   listFramesByTag,
   listMyFrames,
+  listMyLikedFrames,
   searchFrames,
   unlikeFrame,
   updateFrame,
@@ -144,6 +145,11 @@ export {
   useInfiniteMyFrames,
   type InfiniteMyFramesState,
 } from './frames/hooks/useInfiniteMyFrames';
+
+export {
+  useInfiniteLikedFrames,
+  type InfiniteLikedFramesState,
+} from './frames/hooks/useInfiniteLikedFrames';
 
 export {
   useFrameDetail,

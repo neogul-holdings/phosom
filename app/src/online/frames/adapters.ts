@@ -36,7 +36,7 @@ export function toFrameSummary(f: Frame): FrameSummary {
     id: f.id,
     // presetId is what frame-detail.tsx uses to resolve a bundled preset,
     // but now we route by server id — keep the field populated so existing
-    // bookmark/navigation code keeps working.
+    // navigation code keeps working.
     presetId: f.id,
     title: f.name,
     author: f.owner.name,

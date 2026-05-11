@@ -69,9 +69,17 @@ function buildFetcher(mode: ExploreMode): FrameQueryFetcher {
   }
 }
 
-function openFrame(frame: { presetId?: string }) {
+function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
   if (!frame.presetId) return;
-  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+  // Seed the detail page with the listing's likedByMe so the header
+  // heart renders in the correct fill on entry — the detail endpoint
+  // doesn't carry the flag. Caller passes the value it had for this
+  // frame; omit (undefined) when unknown.
+  const params: Record<string, string> = { presetId: frame.presetId };
+  if (likedByMe === true || likedByMe === false) {
+    params.liked = likedByMe ? '1' : '0';
+  }
+  router.push({ pathname: '/frame-detail', params });
 }
 
 export default function ExploreScreen() {
@@ -142,6 +150,18 @@ export default function ExploreScreen() {
       }
     }
     return [left, right];
+  }, [grid.items]);
+
+  // id → likedByMe lookup so the grid's `summary` items (which drop the
+  // raw Frame fields) can still pass the listing's like state into
+  // openFrame. Picks come from a separate listFrames() call without
+  // user context so we don't seed those — they always start outlined
+  // and reconcile on first toggle, which is fine for the small curated
+  // strip.
+  const likedById = useMemo(() => {
+    const m = new Map<string, boolean | null>();
+    for (const f of grid.items) m.set(f.id, f.likedByMe);
+    return m;
   }, [grid.items]);
 
   const isFiltered = mode.kind !== 'default';
@@ -220,7 +240,11 @@ export default function ExploreScreen() {
             {columns.map((col, ci) => (
               <View key={ci} style={{ flex: 1, gap: 10 }}>
                 {col.map((f) => (
-                  <ExploreGridCard key={f.id} frame={f} onPress={() => openFrame(f)} />
+                  <ExploreGridCard
+                    key={f.id}
+                    frame={f}
+                    onPress={() => openFrame(f, f.presetId ? likedById.get(f.presetId) ?? null : null)}
+                  />
                 ))}
               </View>
             ))}

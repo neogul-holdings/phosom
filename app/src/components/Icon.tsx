@@ -5,7 +5,7 @@ export type IconName =
   | 'home' | 'search' | 'plus' | 'camera' | 'user'
   | 'heart' | 'heart-fill' | 'download' | 'upload' | 'share'
   | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-down'
-  | 'close' | 'check' | 'bookmark' | 'bookmark-fill'
+  | 'close' | 'check'
   | 'grid' | 'feed' | 'text' | 'image' | 'sticker' | 'pen'
   | 'crop' | 'rotate' | 'trash' | 'layers'
   | 'flash' | 'flip' | 'timer' | 'settings' | 'more'
@@ -127,18 +127,6 @@ export function Icon({ name, size = 22, color = '#000', stroke = 1.8 }: Props) {
       return (
         <Svg {...common}>
           <Path d="m5 12 5 5 9-11" />
-        </Svg>
-      );
-    case 'bookmark':
-      return (
-        <Svg {...common}>
-          <Path d="M6 3h12v18l-6-4-6 4V3z" />
-        </Svg>
-      );
-    case 'bookmark-fill':
-      return (
-        <Svg {...common} fill={color}>
-          <Path d="M6 3h12v18l-6-4-6 4V3z" />
         </Svg>
       );
     case 'grid':

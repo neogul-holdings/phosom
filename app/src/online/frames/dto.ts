@@ -123,8 +123,11 @@ export function adaptFrameDetail(d: ServerFrameDetail): Frame {
       avatarUrl: d.creator.profileImageUrl,
     },
     createdAt: d.createdAt,
-    // Detail response doesn't include isLiked yet — call sites that need
-    // it should preserve the value from the listing response.
+    // The detail endpoint doesn't carry isLiked — the header heart
+    // starts outlined regardless, and a toggle reconciles against the
+    // real server state. Call sites that route via a listing keep
+    // the listing's likedByMe through setServerFrame() if they want
+    // an accurate initial fill.
     likedByMe: null,
     isPublic: asVisibility(d.isPublic),
   };

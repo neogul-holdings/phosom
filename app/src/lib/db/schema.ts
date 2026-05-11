@@ -9,18 +9,6 @@
 // the case where existing installs hold an older shape.
 
 export const SCHEMA_SQL = `
-  -- Bookmark targets identified by preset_id. Local presets resolve
-  -- through preset_index; bundled IDs come from bundledPresets.ts;
-  -- server IDs come from the backend. The discriminator stays in
-  -- 'kind' so consumers can tell apart the three identity sources
-  -- without re-running existence checks.
-  CREATE TABLE IF NOT EXISTS bookmarks (
-    preset_id TEXT PRIMARY KEY NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('bundled', 'server', 'local')),
-    added_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_bookmarks_added_at ON bookmarks(added_at DESC);
-
   -- Captured composite photos. filename is the basename inside
   -- documentDirectory/captured-photos/ — joined with the dir at
   -- render time via capturedPhotoUri(). server_id + image_url track
