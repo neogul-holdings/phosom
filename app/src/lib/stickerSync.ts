@@ -57,20 +57,26 @@ function extOfUrl(url: string): string {
  */
 export async function syncRemoteStickers(): Promise<StickerSyncResult> {
   if (!(await isSignedIn())) {
+    console.log(`${TAG} sync skipped reason=anonymous`);
     return { fetched: 0, inserted: 0 };
   }
+  console.log(`${TAG} sync start size=${PAGE_SIZE}`);
   const page = await withOfflineFallback(
     () => listMyAssets({ page: 0, size: PAGE_SIZE }),
     null,
   );
   if (!page) {
-    console.log(`${TAG} sync skipped (offline)`);
+    console.log(`${TAG} sync skipped reason=offline`);
     return { fetched: 0, inserted: 0 };
   }
   let inserted = 0;
+  let skipped = 0;
   for (const asset of page.items) {
     const existing = await findUserStickerByServerId(asset.id);
-    if (existing) continue;
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
     await insertRemoteOnlyUserSticker({
       serverId: asset.id,
       imageUrl: asset.imageUrl,
@@ -83,6 +89,8 @@ export async function syncRemoteStickers(): Promise<StickerSyncResult> {
     });
     inserted += 1;
   }
-  console.log(`${TAG} sync ok fetched=${page.items.length} inserted=${inserted}`);
+  console.log(
+    `${TAG} sync ok fetched=${page.items.length} inserted=${inserted} skipped=${skipped} hasMore=${page.hasMore}`,
+  );
   return { fetched: page.items.length, inserted };
 }

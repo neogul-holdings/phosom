@@ -33,6 +33,8 @@ import {
 import { getDb } from '../db';
 import { asFileUri } from '../fileUri';
 
+const TAG = '[phosom:stickers]';
+
 export type UserSticker = {
   id: string;
   /** Content-addressed source for the bytes. Undefined when the row
@@ -106,10 +108,14 @@ function makeId(): string {
  * file URI ready for ExpoImage.
  */
 export async function addUserSticker(sourceUri: string): Promise<UserSticker> {
+  console.log(`${TAG} addUserSticker ingest start uri=${sourceUri}`);
   const ingested = await ingestAsset(asFileUri(sourceUri));
   const id = makeId();
   const createdAt = Date.now();
   const db = await getDb();
+  console.log(
+    `${TAG} addUserSticker insert id=${id} hash=${ingested.hash.slice(0, 8)} ext=${ingested.ext}`,
+  );
   await db.runAsync(
     'INSERT INTO user_stickers (id, asset_hash, asset_ext, created_at) VALUES (?, ?, ?, ?)',
     id,
@@ -147,9 +153,14 @@ export async function listUserStickers(): Promise<UserSticker[]> {
     `SELECT id, asset_hash, asset_ext, created_at, server_id, image_url
      FROM user_stickers ORDER BY created_at DESC`,
   );
-  return rows
+  const result = rows
     .map(rowToSticker)
     .filter((s): s is UserSticker => !!s);
+  const remoteOnly = result.filter((s) => !s.source).length;
+  console.log(
+    `${TAG} listUserStickers rows=${rows.length} usable=${result.length} remoteOnly=${remoteOnly}`,
+  );
+  return result;
 }
 
 /**
@@ -164,6 +175,9 @@ export async function attachServerIdToUserSticker(
   imageUrl: string,
 ): Promise<void> {
   const db = await getDb();
+  console.log(
+    `${TAG} attachServerId localId=${localId} serverId=${serverId}`,
+  );
   await db.runAsync(
     'UPDATE user_stickers SET server_id = ?, image_url = ? WHERE id = ?',
     serverId,
@@ -203,10 +217,14 @@ export async function insertRemoteOnlyUserSticker(args: {
   createdAtMs: number;
 }): Promise<void> {
   const db = await getDb();
+  const id = makeId();
+  console.log(
+    `${TAG} insertRemoteOnly id=${id} serverId=${args.serverId} ext=${args.ext}`,
+  );
   await db.runAsync(
     `INSERT INTO user_stickers (id, asset_hash, asset_ext, created_at, server_id, image_url)
      VALUES (?, NULL, ?, ?, ?, ?)`,
-    makeId(),
+    id,
     args.ext,
     args.createdAtMs,
     args.serverId,
@@ -225,6 +243,9 @@ export async function attachIngestedBytesToUserSticker(args: {
   ext: string;
 }): Promise<void> {
   const db = await getDb();
+  console.log(
+    `${TAG} attachIngestedBytes localId=${args.localId} hash=${args.hash.slice(0, 8)} ext=${args.ext}`,
+  );
   await db.runAsync(
     'UPDATE user_stickers SET asset_hash = ?, asset_ext = ? WHERE id = ?',
     args.hash,
@@ -244,6 +265,7 @@ export async function attachIngestedBytesToUserSticker(args: {
  */
 export async function deleteUserSticker(id: string): Promise<void> {
   const db = await getDb();
+  console.log(`${TAG} deleteUserSticker id=${id}`);
   await db.runAsync('DELETE FROM user_stickers WHERE id = ?', id);
   await unpinOwner(ownerForSticker(id));
 }

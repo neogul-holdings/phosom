@@ -66,6 +66,7 @@ export function StickerTool({
     let cancelled = false;
     setServerLoading(true);
     setServerOffline(false);
+    console.log(`${TAG} inline list start size=${INLINE_PAGE_SIZE}`);
     withOfflineFallback(
       () => listAssets({ page: 0, size: INLINE_PAGE_SIZE }),
       null,
@@ -73,9 +74,11 @@ export function StickerTool({
       .then((page) => {
         if (cancelled) return;
         if (!page) {
+          console.log(`${TAG} inline list skipped reason=offline`);
           setServerOffline(true);
           setServerAssets([]);
         } else {
+          console.log(`${TAG} inline list ok count=${page.items.length}`);
           setServerAssets(page.items);
         }
       })
@@ -95,9 +98,13 @@ export function StickerTool({
   const handlePickServerAsset = useCallback(
     async (asset: AssetItem) => {
       if (downloadingId) return;
+      console.log(`${TAG} pick server asset id=${asset.id}`);
       setDownloadingId(asset.id);
       try {
         const ingested = await downloadAndIngestAsset(asset.imageUrl);
+        console.log(
+          `${TAG} pick server asset ok id=${asset.id} source=${ingested.source}`,
+        );
         onAddSticker(ingested.uri);
       } catch (e) {
         console.warn(`${TAG} download failed id=${asset.id}`, e);
@@ -116,11 +123,20 @@ export function StickerTool({
   const handlePickUserSticker = useCallback(
     async (sticker: UserSticker) => {
       if (sticker.source) {
+        console.log(`${TAG} pick local user sticker id=${sticker.id}`);
         onAddSticker(sticker.uri);
         return;
       }
-      if (!sticker.imageUrl) return;
+      if (!sticker.imageUrl) {
+        console.warn(
+          `${TAG} pick user sticker without source or imageUrl id=${sticker.id}`,
+        );
+        return;
+      }
       if (downloadingId === sticker.id) return;
+      console.log(
+        `${TAG} pick remote-only user sticker id=${sticker.id} serverId=${sticker.serverId ?? '?'} — ingesting`,
+      );
       setDownloadingId(sticker.id);
       try {
         const ingested = await downloadAndIngestAsset(sticker.imageUrl);
@@ -132,7 +148,14 @@ export function StickerTool({
             hash,
             ext,
           });
+        } else {
+          console.warn(
+            `${TAG} user sticker ingest produced non-content-addressed source id=${sticker.id}`,
+          );
         }
+        console.log(
+          `${TAG} pick remote-only user sticker ok id=${sticker.id} source=${ingested.source}`,
+        );
         onAddSticker(ingested.uri);
       } catch (e) {
         console.warn(`${TAG} user sticker ingest failed id=${sticker.id}`, e);
