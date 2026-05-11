@@ -6,7 +6,15 @@ import Script from "next/script";
  * GTM(Google Tag Manager) 초기화 컴포넌트
  */
 export default function GoogleTagManager() {
-  const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || "GTM-XXXXXXX"; // 여기에 GTM 아이디를 넣으세요!
+  const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
+
+  if (!GTM_ID) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn("[GTM] NEXT_PUBLIC_GTM_ID 환경변수가 설정되지 않았습니다. GTM이 비활성화됩니다.");
+    }
+    return null;
+  }
+
 
   return (
     <>

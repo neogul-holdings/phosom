@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAnalytics, isSupported } from "firebase/analytics";
+// Analytics는 GTM을 통해 수집하므로 Firebase Analytics 직접 초기화 불필요
 
 // Firebase 설정값 (화면에서 가져옴)
 const firebaseConfig = {
