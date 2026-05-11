@@ -41,9 +41,18 @@ import { alertActionFailed, promptLogin } from '@/lib/dialogs';
 // `<CategoryChips />` with the categories sourced from the server,
 // and thread the active filter into useInfiniteFrames.
 
-function openFrame(frame: { presetId?: string }) {
+function openFrame(frame: { presetId?: string; likedByMe?: boolean | null }) {
   if (!frame.presetId) return;
-  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+  // Seed the detail page with the listing's likedByMe so the header
+  // heart renders in the correct fill on entry — the detail endpoint
+  // doesn't carry the flag. Listing-derived items always have a
+  // boolean here, but `likedByMe` is typed `| null` on the Frame so
+  // we only forward when we actually know.
+  const params: Record<string, string> = { presetId: frame.presetId };
+  if (frame.likedByMe === true || frame.likedByMe === false) {
+    params.liked = frame.likedByMe ? '1' : '0';
+  }
+  router.push({ pathname: '/frame-detail', params });
 }
 
 export default function HomeScreen() {
@@ -168,7 +177,7 @@ export default function HomeScreen() {
           <FeedCard
             frame={item.summary}
             liked={item.frame.likedByMe ?? false}
-            onPress={() => openFrame(item.summary)}
+            onPress={() => openFrame({ presetId: item.summary.presetId, likedByMe: item.frame.likedByMe })}
             onToggleLike={() => handleToggleLike(item.frame)}
           />
         </View>

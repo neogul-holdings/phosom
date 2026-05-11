@@ -12,7 +12,21 @@ import { getFrame } from '../api';
 import type { Frame } from '../types';
 import { resolveServerPresetUri } from '../presetDownload';
 
-type Args = { presetId?: string };
+type Args = {
+  presetId?: string;
+  /**
+   * Pre-known `likedByMe` from the navigating listing. The main server's
+   * detail endpoint (`GET /api/v1/frames/{shareId}`) doesn't carry the
+   * isLiked flag, so the adapter sets it to null — without this seed,
+   * the header heart would always render outlined on entry from a
+   * listing even though the listing already knew the correct state.
+   * Listings (home/explore/mypage) pass the value they had so the
+   * detail page stays consistent with the screen the user came from.
+   * Anonymous viewers and deep-link entries omit it; the heart starts
+   * outlined and the first toggle reconciles against the server.
+   */
+  likedByMeSeed?: boolean;
+};
 
 const SHARE_ID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,7 +67,7 @@ export type FrameDetailData = {
   reload: () => void;
 };
 
-export function useFrameDetail({ presetId }: Args): FrameDetailData {
+export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailData {
   const [loaded, setLoaded] = useState<LoadedPreset | null>(null);
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +121,13 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
           console.log(
             `[phosom:frames] detail ok shareId=${presetId} serverId=${f.serverId} owner=${f.owner.id}`,
           );
-          setServerFrameState(f);
+          // Seed likedByMe from the navigating listing (see Args doc).
+          // We only override when the seed exists — anonymous viewers
+          // and deep-link entries leave it null and the heart starts
+          // outlined.
+          const seeded =
+            likedByMeSeed !== undefined ? { ...f, likedByMe: likedByMeSeed } : f;
+          setServerFrameState(seeded);
         }
       })
       .catch((err) =>
@@ -116,7 +136,7 @@ export function useFrameDetail({ presetId }: Args): FrameDetailData {
     return () => {
       cancelled = true;
     };
-  }, [presetId, isServerFrame, userId, online, refreshKey]);
+  }, [presetId, isServerFrame, userId, online, refreshKey, likedByMeSeed]);
 
   // Resolve preset bytes WITHOUT triggering a server download. The
   // shared locatePreset() handles the bundled / local / cached-server

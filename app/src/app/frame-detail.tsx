@@ -21,7 +21,7 @@ import { goBackOrHome } from '@/lib/navigation';
 
 export default function FrameDetail() {
   const insets = useSafeAreaInsets();
-  const { presetId, promptUpload, autoUpload, visibility, categoryIds } =
+  const { presetId, promptUpload, autoUpload, visibility, categoryIds, liked } =
     useLocalSearchParams<{
       presetId?: string;
       promptUpload?: string;
@@ -35,7 +35,15 @@ export default function FrameDetail() {
           back into number[] before reaching uploadFrame. Empty/missing
           means \"no categories\". */
       categoryIds?: string;
+      /** "1"/"0" carrying the navigating listing's likedByMe so the
+          detail page can render the heart in the correct fill state on
+          mount. The detail endpoint doesn't include isLiked, so without
+          this hint the heart would always start outlined even when the
+          user already liked the frame. Omit for deep-link / share-link
+          entries where no listing state exists. */
+      liked?: string;
     }>();
+  const likedSeed = liked === '1' ? true : liked === '0' ? false : undefined;
   const {
     loaded,
     resolvedPath,
@@ -47,7 +55,7 @@ export default function FrameDetail() {
     downloading,
     download,
     reload,
-  } = useFrameDetail({ presetId });
+  } = useFrameDetail({ presetId, likedByMeSeed: likedSeed });
   // After updating the thumbnail we keep the picked URI here so the screen
   // shows the new image immediately. The cache from useFrameDetail would
   // still hold the old file until the user re-enters the screen.

@@ -62,8 +62,13 @@ export default function MyPage() {
   });
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
 
-  const openFrameDetail = (presetId: string) =>
-    router.push({ pathname: '/frame-detail', params: { presetId } });
+  const openFrameDetail = (presetId: string, likedByMe?: boolean | null) => {
+    const params: Record<string, string> = { presetId };
+    if (likedByMe === true || likedByMe === false) {
+      params.liked = likedByMe ? '1' : '0';
+    }
+    router.push({ pathname: '/frame-detail', params });
+  };
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDeleteFrame({
@@ -149,7 +154,10 @@ export default function MyPage() {
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
           {tab === 'likes' && (
-            <LikesTab likedFrames={likedFrames} onPress={(f) => openFrameDetail(f.id)} />
+            <LikesTab
+              likedFrames={likedFrames}
+              onPress={(f) => openFrameDetail(f.id, true)}
+            />
           )}
         </View>
       </ScrollView>
