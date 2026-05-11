@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-import { FRAME_CATEGORIES, MAX_CATEGORY_SELECT } from "@/lib/constants/categories";
+import { FRAME_CATEGORIES, MAX_FRAME_CATEGORY_SELECT, ADMIN_ONLY_CATEGORIES } from "@/lib/constants/categories";
 
 interface FrameRegistrationModalProps {
   isOpen: boolean;
@@ -90,12 +90,12 @@ export default function FrameRegistrationModal({
                 <label className="text-sm font-bold text-gray-400">
                   카테고리
                 </label>
-                {MAX_CATEGORY_SELECT > 1 && (
-                  <span className="text-[10px] text-gray-300">최대 {MAX_CATEGORY_SELECT}개</span>
+                {MAX_FRAME_CATEGORY_SELECT > 1 && (
+                  <span className="text-[10px] text-gray-300">최대 {MAX_FRAME_CATEGORY_SELECT}개</span>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                {FRAME_CATEGORIES.map((cat) => (
+                {FRAME_CATEGORIES.filter(cat => !ADMIN_ONLY_CATEGORIES.includes(cat.id)).map((cat) => (
                   <Badge
                     key={cat.id}
                     className={cn(
@@ -108,11 +108,11 @@ export default function FrameRegistrationModal({
                       if (categoryIds.includes(cat.id)) {
                         setCategoryIds(categoryIds.filter((id) => id !== cat.id));
                       } else {
-                        if (categoryIds.length >= MAX_CATEGORY_SELECT) {
-                          if (MAX_CATEGORY_SELECT === 1) {
+                        if (categoryIds.length >= MAX_FRAME_CATEGORY_SELECT) {
+                          if (MAX_FRAME_CATEGORY_SELECT === 1) {
                             setCategoryIds([cat.id]);
                           } else {
-                            toast.error(`카테고리는 최대 ${MAX_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
+                            toast.error(`카테고리는 최대 ${MAX_FRAME_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
                           }
                           return;
                         }

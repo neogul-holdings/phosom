@@ -14,7 +14,7 @@ import { resizeAssetImageShortEdge } from "@/lib/image/compress";
 import { exploreStorage } from "@/utils/storage/exploreStorage";
 import { TERMS } from "@/lib/constants/terms";
 
-import { ASSET_CATEGORIES, MAX_CATEGORY_SELECT } from "@/lib/constants/categories";
+import { ASSET_CATEGORIES, MAX_ASSET_CATEGORY_SELECT } from "@/lib/constants/categories";
 
 export type AssetVisibility = "public" | "private";
 
@@ -429,8 +429,8 @@ export default function AssetCreationModal({
                     <div className="space-y-4">
                       <div className="flex items-center justify-between ml-1">
                         <label className="text-sm font-bold text-gray-400">카테고리</label>
-                        {MAX_CATEGORY_SELECT > 1 && (
-                          <span className="text-[10px] text-gray-300">최대 {MAX_CATEGORY_SELECT}개</span>
+                        {MAX_ASSET_CATEGORY_SELECT > 1 && (
+                          <span className="text-[10px] text-gray-300">최대 {MAX_ASSET_CATEGORY_SELECT}개</span>
                         )}
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -442,18 +442,30 @@ export default function AssetCreationModal({
                               categoryIds.includes(cat.id) ? "bg-cotton-pink text-white" : "bg-white text-gray-400 hover:bg-gray-50"
                             )}
                             onClick={() => {
+                              const isOther = cat.id === 7;
                               if (categoryIds.includes(cat.id)) {
                                 setCategoryIds(categoryIds.filter((id) => id !== cat.id));
                               } else {
-                                if (categoryIds.length >= MAX_CATEGORY_SELECT) {
-                                  if (MAX_CATEGORY_SELECT === 1) {
-                                    setCategoryIds([cat.id]);
-                                  } else {
-                                    toast.error(`카테고리는 최대 ${MAX_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
-                                  }
+                                // '기타'를 선택하는 경우: 기존 선택 모두 해제하고 '기타'만 선택
+                                if (isOther) {
+                                  setCategoryIds([7]);
                                   return;
                                 }
-                                setCategoryIds([...categoryIds, cat.id]);
+                                
+                                // 일반 카테고리를 선택하는 경우: '기타'가 이미 선택되어 있으면 '기타'를 해제
+                                let newIds = categoryIds.filter(id => id !== 7);
+
+                                if (newIds.length >= MAX_ASSET_CATEGORY_SELECT) {
+                                  if (MAX_ASSET_CATEGORY_SELECT === 1) {
+                                    newIds = [cat.id];
+                                  } else {
+                                    toast.error(`카테고리는 최대 ${MAX_ASSET_CATEGORY_SELECT}개까지 선택할 수 있어요.`);
+                                    return;
+                                  }
+                                } else {
+                                  newIds = [...newIds, cat.id];
+                                }
+                                setCategoryIds(newIds);
                               }
                             }}
                           >{cat.name}</Badge>

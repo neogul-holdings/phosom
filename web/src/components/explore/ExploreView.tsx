@@ -9,6 +9,7 @@ import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { exploreStorage } from '@/utils/storage/exploreStorage';
+import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
 
 export interface ExploreViewProps {
   initialCategory?: string | null;
@@ -165,8 +166,8 @@ export default function ExploreView({
   }, [searchQuery, debouncedSearchQuery, resetListState]);
 
   const filters = useMemo(() => activeMainTab === 'frames'
-    ? ['전체', '이벤트', '밈', '감성', '귀여움', '개그']
-    : ['전체', '밈', '텍스트', '말풍선', '꽃', '하트', '별', '음식', '리본', '기타']
+    ? ['전체', ...FRAME_CATEGORIES.map(c => c.name)]
+    : ['전체', ...ASSET_CATEGORIES.map(c => c.name)]
     , [activeMainTab]);
 
   React.useEffect(() => {
