@@ -159,7 +159,7 @@ export default function FrameRegistrationModal({
               onClick={onRegister}
               disabled={isRegistering}
               className={cn(
-                "w-full text-white rounded-3xl py-8 text-xl font-black shadow-[0_10px_30px_rgba(255,209,220,0.3)] transition-all flex items-center justify-center gap-3",
+                "w-full text-white rounded-2xl py-5 text-base font-bold shadow-lg transition-all flex items-center justify-center gap-3 active:scale-[0.98]",
                 isRegistering ? "bg-gray-300 cursor-not-allowed" : "bg-cotton-pink"
               )}
             >
