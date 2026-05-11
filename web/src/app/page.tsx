@@ -71,7 +71,7 @@ export default function App() {
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [pendingView, setPendingView] = useState<View | null>(null);
-  const [pendingAction, setPendingAction] = useState<'sticker-upload' | null>(null);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const likedFrameIds = useAuthStore(s => s.likedFrameIds);
   const likedAssetIds = useAuthStore(s => s.likedAssetIds);
@@ -88,7 +88,7 @@ export default function App() {
       );
     }
   }, [isAuthenticated]);
-  const [editorInitialAction, setEditorInitialAction] = useState<'sticker-upload' | null>(null);
+  const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -193,7 +193,7 @@ export default function App() {
 
 
 
-  const handleViewChange = (view: View, initialAction: 'sticker-upload' | null = null) => {
+  const handleViewChange = (view: View, initialAction: string | null = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
       setPendingView(view);
       setPendingAction(initialAction);
@@ -363,7 +363,7 @@ export default function App() {
       case 'editor': return (
         <EditorView
           onBack={() => {
-            const returnView = editorInitialAction === 'sticker-upload' ? 'explore' : 'home';
+            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : 'home';
             setEditorInitialAction(null);
             setCurrentView(returnView);
           }}

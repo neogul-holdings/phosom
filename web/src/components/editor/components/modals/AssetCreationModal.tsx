@@ -388,21 +388,25 @@ export default function AssetCreationModal({
                           }}
                           className="flex-1 rounded-xl py-6 font-bold border-2 border-gray-200 text-gray-600 hover:bg-gray-50"
                         >다시 하기</Button>
-                        <Button
-                          variant="outline"
-                          onClick={handleQuickComplete}
-                          disabled={isSubmitting}
-                          className="flex-1 rounded-xl py-6 font-bold border-2 border-cotton-pink/30 text-cotton-pink hover:bg-cotton-pink/5"
-                        >바로 사용하기</Button>
+                        {!initialAction?.startsWith("sticker-upload") && (
+                          <Button
+                            variant="outline"
+                            onClick={handleQuickComplete}
+                            disabled={isSubmitting}
+                            className="flex-1 rounded-xl py-6 font-bold border-2 border-cotton-pink/30 text-cotton-pink hover:bg-cotton-pink/5"
+                          >바로 사용하기</Button>
+                        )}
                         <Button
                           onClick={() => setBgRemovalStep("info")}
                           className="flex-1 rounded-xl py-6 font-bold cotton-gradient text-white shadow-xl transition-transform active:scale-95"
                         >등록하기</Button>
                       </div>
-                      <p className="text-[10px] text-gray-400 text-center leading-relaxed">
-                        '바로 사용하기'는 비공개로 저장되며,<br />
-                        나중에 '내 제작소'에서 공개 설정 및 정보를 수정할 수 있어요.
-                      </p>
+                      {!initialAction?.startsWith("sticker-upload") && (
+                        <p className="text-[10px] text-gray-400 text-center leading-relaxed">
+                          '바로 사용하기'는 비공개로 저장되며,<br />
+                          나중에 '내 제작소'에서 공개 설정 및 정보를 수정할 수 있어요.
+                        </p>
+                      )}
                     </div>
                   </div>
 
