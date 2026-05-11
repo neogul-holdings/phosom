@@ -16,6 +16,7 @@ import { useCallback, useState } from 'react';
 
 import {
   addUserSticker,
+  attachServerIdToUserSticker,
   deleteUserSticker,
   type UserSticker,
 } from '@/lib/assets/UserStickerStore';
@@ -35,6 +36,9 @@ type Args = {
 
 /** Snapshot of the just-saved local sticker passed to the publish sheet. */
 type PublishCandidate = {
+  /** Local user_stickers row id so we can write back server_id + image_url
+     after a successful publish. */
+  localId: string;
   fileUri: string;
   ext: string;
 };
@@ -81,7 +85,11 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
 
         // Publish-prompt second leg. We resolve the canonical store
         // path so the upload reads the deduped file instead of the
-        // possibly-transient picker output.
+        // possibly-transient picker output. addUserSticker always
+        // returns a content-addressed source — the optional typing on
+        // UserSticker.source exists only for the remote-sync path
+        // where bytes aren't yet ingested.
+        if (!sticker.source) return;
         const filePath = storePathFor(sticker.source);
         const hash = hashOfAssetSource(sticker.source);
         if (!filePath || !hash) {
@@ -101,7 +109,11 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
           cancelText: '나중에',
         });
         if (!ok) return;
-        setPublishCandidate({ fileUri: filePath, ext: extOfFilename(filenameOf(sticker.source)) });
+        setPublishCandidate({
+          localId: sticker.id,
+          fileUri: filePath,
+          ext: extOfFilename(filenameOf(sticker.source)),
+        });
       } catch (e) {
         alertActionFailed('스티커 저장 실패', e);
       }
@@ -147,6 +159,16 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
           isPublic: input.isPublic,
         });
         console.log(`${TAG} sticker publish ok id=${asset.id}`);
+        // Back-link the server identifiers onto the local row so a
+        // future syncRemoteStickers() pass can dedupe by server_id
+        // and a reinstall can recover this sticker from /users/me/assets.
+        await attachServerIdToUserSticker(
+          publishCandidate.localId,
+          asset.id,
+          asset.imageUrl,
+        ).catch((e) =>
+          console.warn(`${TAG} attachServerId failed localId=${publishCandidate.localId}`, e),
+        );
         toast.show({ kind: 'success', message: '스티커를 게시했어요.' });
         setPublishCandidate(null);
       } catch (e) {

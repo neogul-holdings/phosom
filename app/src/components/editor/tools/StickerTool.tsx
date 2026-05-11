@@ -4,7 +4,12 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
-import { listUserStickers, type UserSticker } from '@/lib/assets/UserStickerStore';
+import {
+  attachIngestedBytesToUserSticker,
+  listUserStickers,
+  type UserSticker,
+} from '@/lib/assets/UserStickerStore';
+import { filenameOf, hashOfAssetSource } from '@/lib/assetSource';
 import {
   downloadAndIngestAsset,
   listAssets,
@@ -103,6 +108,41 @@ export function StickerTool({
     [downloadingId, onAddSticker],
   );
 
+  // User sticker tap. Local-only rows (asset_hash set) hand the cached
+  // file URI straight to addSticker. Remote-synced rows whose bytes
+  // haven't been ingested yet (post-reinstall) download + ingest first
+  // so the canvas op references a stable content-addressed source
+  // instead of a remote CDN URL that breaks offline.
+  const handlePickUserSticker = useCallback(
+    async (sticker: UserSticker) => {
+      if (sticker.source) {
+        onAddSticker(sticker.uri);
+        return;
+      }
+      if (!sticker.imageUrl) return;
+      if (downloadingId === sticker.id) return;
+      setDownloadingId(sticker.id);
+      try {
+        const ingested = await downloadAndIngestAsset(sticker.imageUrl);
+        const hash = hashOfAssetSource(ingested.source);
+        const ext = filenameOf(ingested.source).split('.').pop() ?? 'png';
+        if (hash) {
+          await attachIngestedBytesToUserSticker({
+            localId: sticker.id,
+            hash,
+            ext,
+          });
+        }
+        onAddSticker(ingested.uri);
+      } catch (e) {
+        console.warn(`${TAG} user sticker ingest failed id=${sticker.id}`, e);
+      } finally {
+        setDownloadingId(null);
+      }
+    },
+    [downloadingId, onAddSticker],
+  );
+
   return (
     <>
       <Text style={toolStyles.label}>스티커</Text>
@@ -127,24 +167,37 @@ export function StickerTool({
           <Icon name="plus" size={20} color={ThemeA.ink2} />
         </Pressable>
 
-        {userStickers.map((s) => (
-          <Pressable
-            key={s.id}
-            onPress={() => onAddSticker(s.uri)}
-            onLongPress={onLongPressUserSticker ? () => onLongPressUserSticker(s) : undefined}
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: ThemeA.card,
-              borderWidth: 1,
-              borderColor: ThemeA.line,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Image source={{ uri: s.uri }} style={{ width: 34, height: 34 }} contentFit="contain" />
-          </Pressable>
-        ))}
+        {userStickers.map((s) => {
+          const busy = downloadingId === s.id;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => handlePickUserSticker(s)}
+              onLongPress={onLongPressUserSticker ? () => onLongPressUserSticker(s) : undefined}
+              disabled={busy}
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 12,
+                backgroundColor: ThemeA.card,
+                borderWidth: 1,
+                borderColor: ThemeA.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: busy ? 0.5 : 1,
+              }}>
+              {busy ? (
+                <ActivityIndicator color={ThemeA.muted} size="small" />
+              ) : (
+                <Image
+                  source={{ uri: s.uri }}
+                  style={{ width: 34, height: 34 }}
+                  contentFit="contain"
+                />
+              )}
+            </Pressable>
+          );
+        })}
 
         <View
           style={{
