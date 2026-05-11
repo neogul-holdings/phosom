@@ -4,8 +4,10 @@ import { X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { AssetResponse } from "@/lib/api/types";
 import { fetchApi } from "@/lib/api";
+import { assetsApi } from "@/lib/api/assets";
 import { ASSET_CATEGORIES } from "@/lib/constants/categories";
 import { cn } from "@/lib/utils";
+import { usePagedInfiniteQuery } from "@/hooks/common/usePagedInfiniteQuery";
 
 interface StickerBrowserModalProps {
   isOpen: boolean;
@@ -27,26 +29,39 @@ export default function StickerBrowserModal({
   likedAssets,
 }: StickerBrowserModalProps) {
   const [activeTab, setActiveTab] = React.useState<"all" | "liked" | "mine">("all");
-
-  // --- 상태 관리 ---
-  // 전체 에셋
-  const [localPublicAssets, setLocalPublicAssets] = React.useState<AssetResponse[]>(publicAssets);
-  const [publicPage, setPublicPage] = React.useState(0);
-  const [publicHasMore, setPublicHasMore] = React.useState(true);
-  const [isFetchingPublic, setIsFetchingPublic] = React.useState(false);
   const [activeCategory, setActiveCategory] = React.useState("전체");
 
-  // 좋아요 에셋
-  const [localLikedAssets, setLocalLikedAssets] = React.useState<AssetResponse[]>(likedAssets);
-  const [likedPage, setLikedPage] = React.useState(0);
-  const [likedHasMore, setLikedHasMore] = React.useState(true);
-  const [isFetchingLiked, setIsFetchingLiked] = React.useState(false);
+  // --- 1. 전체 에셋 쿼리 ---
+  const allQuery = usePagedInfiniteQuery<AssetResponse>({
+    queryKey: ["assets", "public", activeCategory],
+    queryFn: ({ page, size }) => {
+      let endpoint = "/assets";
+      const qs = new URLSearchParams({ page: page.toString(), size: size.toString() });
+      if (activeCategory !== "전체") {
+        endpoint = "/assets/tags";
+        qs.append("name", activeCategory);
+      }
+      return fetchApi(`${endpoint}?${qs.toString()}`);
+    },
+    size: 30,
+    enabled: isOpen && activeTab === "all",
+  });
 
-  // 내 에셋 (서버 저장분)
-  const [localMineAssets, setLocalMineAssets] = React.useState<AssetResponse[]>(serverAssets);
-  const [minePage, setMinePage] = React.useState(0);
-  const [mineHasMore, setMineHasMore] = React.useState(true);
-  const [isFetchingMine, setIsFetchingMine] = React.useState(false);
+  // --- 2. 좋아요 에셋 쿼리 ---
+  const likedQuery = usePagedInfiniteQuery<AssetResponse>({
+    queryKey: ["assets", "liked"],
+    queryFn: ({ page, size }) => assetsApi.getLikedAssets({ page, size }),
+    size: 30,
+    enabled: isOpen && activeTab === "liked",
+  });
+
+  // --- 3. 내 에셋 쿼리 ---
+  const mineQuery = usePagedInfiniteQuery<AssetResponse>({
+    queryKey: ["assets", "mine"],
+    queryFn: ({ page, size }) => assetsApi.getMyAssets({ page, size }),
+    size: 30,
+    enabled: isOpen && activeTab === "mine",
+  });
 
   // 방금 만든 로컬 에셋 (업로드 전 임시)
   const tempMyStickers = React.useMemo(() => 
@@ -54,123 +69,35 @@ export default function StickerBrowserModal({
     [myStickers]
   );
 
-  // --- 카테고리/초기 데이터 동기화 및 리셋 ---
-  React.useEffect(() => {
-    if (activeTab === "all") {
-      setPublicPage(0);
-      setPublicHasMore(true);
-      if (activeCategory === "전체") {
-        setLocalPublicAssets(publicAssets);
-      } else {
-        setLocalPublicAssets([]);
-      }
-    }
-  }, [activeCategory, publicAssets, activeTab]);
-
-  React.useEffect(() => {
-    if (likedPage === 0) setLocalLikedAssets(likedAssets);
-  }, [likedAssets, likedPage]);
-
-  React.useEffect(() => {
-    if (minePage === 0) setLocalMineAssets(serverAssets);
-  }, [serverAssets, minePage]);
-
   // --- 무한 스크롤 관찰자 ---
   const observerRef = React.useRef<HTMLDivElement>(null);
-
-  const handleObserver = React.useCallback((entries: IntersectionObserverEntry[]) => {
-    const target = entries[0];
-    if (!target.isIntersecting) return;
-
-    if (activeTab === "all" && publicHasMore && !isFetchingPublic) {
-      setPublicPage(prev => prev + 1);
-    } else if (activeTab === "liked" && likedHasMore && !isFetchingLiked) {
-      setLikedPage(prev => prev + 1);
-    } else if (activeTab === "mine" && mineHasMore && !isFetchingMine) {
-      setMinePage(prev => prev + 1);
-    }
-  }, [activeTab, publicHasMore, isFetchingPublic, likedHasMore, isFetchingLiked, mineHasMore, isFetchingMine]);
+  const currentQuery = activeTab === "all" ? allQuery : activeTab === "liked" ? likedQuery : mineQuery;
 
   React.useEffect(() => {
-    const observer = new IntersectionObserver(handleObserver, { threshold: 0.1 });
-    if (observerRef.current) observer.observe(observerRef.current);
-    return () => observer.disconnect();
-  }, [handleObserver]);
+    if (!observerRef.current || !currentQuery.hasNextPage || currentQuery.isFetchingNextPage) return;
 
-  // --- 데이터 페칭 로직 ---
-  
-  // 1. 전체 에셋 페칭
-  React.useEffect(() => {
-    // '전체' 카테고리이면서 페이지가 0인 경우에만 부모 데이터를 사용하므로 스킵
-    if ((publicPage === 0 && activeCategory === "전체") || !publicHasMore || isFetchingPublic) return;
-
-    const fetchMore = async () => {
-      setIsFetchingPublic(true);
-      try {
-        let endpoint = "/assets";
-        const qs = new URLSearchParams();
-        qs.append("size", "30");
-        qs.append("page", publicPage.toString());
-
-        if (activeCategory !== "전체") {
-          endpoint = "/assets/tags";
-          qs.append("name", activeCategory);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          currentQuery.fetchNextPage();
         }
+      },
+      { threshold: 0.1 }
+    );
 
-        const res = await fetchApi<any>(`${endpoint}?${qs.toString()}`);
-        const data = res.content || [];
-        setLocalPublicAssets(prev => {
-          if (publicPage === 0) return data;
-          const filtered = data.filter((d: any) => !prev.some(p => p.id === d.id));
-          return [...prev, ...filtered];
-        });
-        setPublicHasMore(!res.last);
-      } catch (err) {
-        console.error("Fetch error:", err);
-      } finally { setIsFetchingPublic(false); }
-    };
-    fetchMore();
-  }, [publicPage, activeCategory]);
-
-  // 2. 좋아요 에셋 페칭
-  React.useEffect(() => {
-    if (likedPage === 0 || !likedHasMore || isFetchingLiked) return;
-    const fetchMore = async () => {
-      setIsFetchingLiked(true);
-      try {
-        const res = await fetchApi<any>(`/users/me/likes/assets?size=30&page=${likedPage}`);
-        const data = res.content || [];
-        setLocalLikedAssets(prev => [...prev, ...data.filter((d: any) => !prev.some(p => p.id === d.id))]);
-        setLikedHasMore(!res.last);
-      } finally { setIsFetchingLiked(false); }
-    };
-    fetchMore();
-  }, [likedPage]);
-
-  // 3. 내 에셋 페칭
-  React.useEffect(() => {
-    if (minePage === 0 || !mineHasMore || isFetchingMine) return;
-    const fetchMore = async () => {
-      setIsFetchingMine(true);
-      try {
-        const res = await fetchApi<any>(`/users/me/assets?size=30&page=${minePage}`);
-        const data = res.content || [];
-        setLocalMineAssets(prev => [...prev, ...data.filter((d: any) => !prev.some(p => p.id === d.id))]);
-        setMineHasMore(!res.last);
-      } finally { setIsFetchingMine(false); }
-    };
-    fetchMore();
-  }, [minePage]);
+    observer.observe(observerRef.current);
+    return () => observer.disconnect();
+  }, [currentQuery.hasNextPage, currentQuery.isFetchingNextPage, activeTab, activeCategory]);
 
   // --- 렌더링 데이터 가공 ---
-  const renderList = React.useMemo(() => {
-    if (activeTab === "liked") return localLikedAssets;
-    if (activeTab === "mine") return [...tempMyStickers, ...localMineAssets];
-    return localPublicAssets;
-  }, [activeTab, localLikedAssets, localMineAssets, tempMyStickers, localPublicAssets]);
-
-  const hasMore = activeTab === "all" ? publicHasMore : activeTab === "liked" ? likedHasMore : mineHasMore;
-  const isFetching = activeTab === "all" ? isFetchingPublic : activeTab === "liked" ? isFetchingLiked : isFetchingMine;
+  const items = React.useMemo(() => {
+    const list = currentQuery.items || [];
+    // '내 스티커' 탭에서는 로컬 임시 스티커를 앞에 추가
+    if (activeTab === "mine") {
+      return [...tempMyStickers, ...list].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i);
+    }
+    return list;
+  }, [currentQuery.items, activeTab, tempMyStickers]);
 
   return (
     <AnimatePresence>
@@ -187,7 +114,6 @@ export default function StickerBrowserModal({
             </button>
           </header>
 
-          {/* 탭 바 */}
           <div className="flex px-6 bg-white border-b border-gray-50">
             {[
               { id: "all", label: "전체" },
@@ -203,22 +129,16 @@ export default function StickerBrowserModal({
               >
                 {tab.label}
                 {activeTab === tab.id && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-cotton-pink"
-                  />
+                  <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-0.5 bg-cotton-pink" />
                 )}
               </button>
             ))}
           </div>
 
-          {/* 카테고리 필터 (전체 탭에서만 표시) */}
-          <AnimatePresence>
+          <AnimatePresence mode="wait">
             {activeTab === "all" && (
               <motion.div 
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
+                initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden bg-white border-b border-gray-50"
               >
                 <div className="flex gap-2 overflow-x-auto p-4 scrollbar-hide">
@@ -228,9 +148,7 @@ export default function StickerBrowserModal({
                       onClick={() => setActiveCategory(cat)}
                       className={cn(
                         "shrink-0 px-4 py-1.5 rounded-full text-xs font-bold transition-all border",
-                        activeCategory === cat
-                          ? "bg-cotton-pink text-white border-cotton-pink shadow-sm"
-                          : "bg-white text-gray-500 border-gray-100 hover:bg-gray-50"
+                        activeCategory === cat ? "bg-cotton-pink text-white border-cotton-pink shadow-sm" : "bg-white text-gray-500 border-gray-100 hover:bg-gray-50"
                       )}
                     >
                       {cat}
@@ -243,9 +161,9 @@ export default function StickerBrowserModal({
 
           <ScrollArea className="flex-1 p-6">
             <div className="pb-32">
-              {renderList.length > 0 ? (
+              {items.length > 0 ? (
                 <div className="grid grid-cols-4 gap-4">
-                  {renderList.map((asset, i) => (
+                  {items.map((asset, i) => (
                     <button
                       key={`${activeTab}-${asset.id}-${i}`}
                       onClick={() => {
@@ -255,23 +173,19 @@ export default function StickerBrowserModal({
                       className="aspect-square bg-white rounded-2xl overflow-hidden transition-all border border-gray-100 hover:border-cotton-pink hover:shadow-md flex items-center justify-center p-1 group"
                     >
                       <img
-                        src={asset.imageUrl}
-                        alt={asset.title || "sticker"}
+                        src={asset.imageUrl} alt={asset.title || "sticker"}
                         className="max-w-full max-h-full object-contain group-hover:scale-110 transition-transform"
                       />
                     </button>
                   ))}
                 </div>
-              ) : !isFetching && (
-                <div className="py-20 text-center text-gray-300 text-sm font-medium">
-                  스티커가 없습니다.
-                </div>
+              ) : !currentQuery.isLoading && (
+                <div className="py-20 text-center text-gray-300 text-sm font-medium">스티커가 없습니다.</div>
               )}
 
-              {/* 로딩 및 무한 스크롤 관찰 포인트 */}
-              {hasMore && (
+              {currentQuery.hasNextPage && (
                 <div ref={observerRef} className="h-20 w-full flex items-center justify-center">
-                  {isFetching && (
+                  {currentQuery.isFetchingNextPage && (
                     <div className="w-6 h-6 border-2 border-cotton-pink border-t-transparent rounded-full animate-spin" />
                   )}
                 </div>
