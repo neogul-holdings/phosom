@@ -128,7 +128,7 @@ export function useFabricCanvas({
   const {
     selectedObject, setSelectedObject, fontSize, setFontSize,
     addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty
-  } = useCanvasObjects({ fabricCanvas, canvasSize, saveToHistory, createSlotGroup });
+  } = useCanvasObjects({ fabricCanvas, canvasSize, saveToHistory, createSlotGroup, frameColor });
 
   const initCanvas = useCallback(() => {
     if (!canvasRef.current || !containerRef.current) return;
@@ -194,6 +194,55 @@ export function useFabricCanvas({
     fabricCanvasRef.current = canvas;
     return () => { canvas.dispose(); };
   }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory, createSlotGroup, setSelectedObject]);
+
+  // [추가] 배경색 밝기 감지 및 대비 색상 적용 로직
+  useEffect(() => {
+    if (!fabricCanvas) return;
+
+    // 밝기 계산 함수 (Luminance)
+    const isDarkColor = (hex: string) => {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      return luminance < 0.5;
+    };
+
+    const isDark = isDarkColor(frameColor);
+    const contrastColor = isDark ? "rgba(255, 255, 255, 0.8)" : "rgba(0, 0, 0, 0.6)";
+    const subContrastColor = isDark ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.25)";
+    const slotFill = isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.05)";
+
+    // 캔버스의 모든 객체를 순회하며 슬롯과 텍스트 색상 업데이트
+    fabricCanvas.getObjects().forEach((obj: any) => {
+      // 사진 슬롯인 경우
+      if (obj.name && obj.name.startsWith("slot")) {
+        const objects = obj.getObjects ? obj.getObjects() : [];
+        if (objects.length >= 3) {
+          const rect = objects[0];
+          const icon = objects[1];
+          const label = objects[2];
+
+          rect.set({ 
+            stroke: contrastColor, 
+            fill: slotFill,
+            shadow: { color: isDark ? "rgba(0, 0, 0, 0.3)" : "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any
+          });
+          label.set({ fill: subContrastColor });
+          // 아이콘(이모지)은 기본적으로 색상이 있으나, 텍스트 스타일인 경우 대비를 위해 투명도 조절 가능
+          icon.set({ opacity: isDark ? 0.9 : 0.7 });
+        }
+      }
+      
+      // 사용자 텍스트인 경우 (기본 색상이 검은색/회색 계열일 때만 자동 전환)
+      if (obj.type === "text" || obj.type === "i-text") {
+        // 사용자가 명시적으로 색상을 바꾼 경우는 제외하고 기본값인 경우만 대응 가능
+        // 여기서는 간단하게 모든 텍스트에 대해 배경색이 극단적일 때 가독성 확보를 위한 처리 제안 가능
+      }
+    });
+
+    fabricCanvas.renderAll();
+  }, [fabricCanvas, frameColor]);
 
   useEffect(() => {
     if (!fabricCanvas) return;
