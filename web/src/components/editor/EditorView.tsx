@@ -52,9 +52,9 @@ export default function EditorView({
     frameName, setFrameName,
     frameDesc, setFrameDesc,
     visibility, setVisibility,
+    categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
     showTypeSelector, setShowTypeSelector,
-    keywords, setKeywords
   } = useFrameMetadata(initialAction);
 
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
@@ -95,7 +95,7 @@ export default function EditorView({
 
   const onSave = () => {
     handleSave({
-      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility,
+      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
       onSuccess: () => setShowRegistration(false)
     });
   };
@@ -188,7 +188,7 @@ export default function EditorView({
         />
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
       <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
       <AssetCreationModal
         isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction === "sticker-upload") onBack(); }}
