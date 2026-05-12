@@ -123,14 +123,18 @@ export default function EditorView({
       >
         <EditorHeader
           onBack={() => {
+            // sticker-upload 액션 중이면 탐색으로 복귀
+            if (initialAction?.startsWith('sticker-upload') || returnView === 'explore') {
+              onGoToExplore();
+              return;
+            }
+
+            // 그 외의 경우 (수정 모드 포함)
             const params = new URLSearchParams(window.location.search);
             const fromDetail = params.get('from') === 'detail';
             
             if (fromDetail) {
-              // 여전히 주소창에 정보가 있다면 (즉시 뒤로가기)
               router.back();
-            } else if (returnView === 'explore' || initialAction?.startsWith('sticker-upload')) {
-              onGoToExplore();
             } else {
               onBack();
             }
