@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from "react";
+import React, { useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ import DrawPanel from "./components/panels/DrawPanel";
 import BackgroundPanel from "./components/panels/BackgroundPanel";
 import ColorPickerModal from "./components/modals/ColorPickerModal";
 import SaveSuccessModal from "./components/modals/SaveSuccessModal";
+import EditorExitConfirmModal from "./components/modals/EditorExitConfirmModal";
 
 // Hooks
 import { useEditorHistory } from "./hooks/useEditorHistory";
@@ -103,6 +104,35 @@ export default function EditorView({
     myStickers, setMyStickers, serverAssets, publicAssets, likedAssets
   } = useEditorAssets();
 
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  const exitEditorNavigate = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromDetail = params.get("from") === "detail";
+    if (fromDetail) {
+      router.back();
+    } else {
+      onBack();
+    }
+  }, [router, onBack]);
+
+  const handleHeaderBackPress = useCallback(() => {
+    if (initialAction?.startsWith("sticker-upload") || returnView === "explore") {
+      onGoToExplore();
+      return;
+    }
+    if (!canUndo) {
+      exitEditorNavigate();
+      return;
+    }
+    setShowExitConfirm(true);
+  }, [initialAction, returnView, onGoToExplore, canUndo, exitEditorNavigate]);
+
+  const confirmExitEditor = useCallback(() => {
+    setShowExitConfirm(false);
+    exitEditorNavigate();
+  }, [exitEditorNavigate]);
+
   useEffect(() => {
     return initCanvas();
   }, [initCanvas]);
@@ -132,23 +162,7 @@ export default function EditorView({
         )}
       >
         <EditorHeader
-          onBack={() => {
-            // sticker-upload 액션 중이면 탐색으로 복귀
-            if (initialAction?.startsWith('sticker-upload') || returnView === 'explore') {
-              onGoToExplore();
-              return;
-            }
-
-            // 그 외의 경우 (수정 모드 포함)
-            const params = new URLSearchParams(window.location.search);
-            const fromDetail = params.get('from') === 'detail';
-            
-            if (fromDetail) {
-              router.back();
-            } else {
-              onBack();
-            }
-          }}
+          onBack={handleHeaderBackPress}
           onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
           canUndo={canUndo} canRedo={canRedo} onSave={() => setShowRegistration(true)}
           deviceOrientation={deviceOrientation}
@@ -256,6 +270,11 @@ export default function EditorView({
       />
       <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
       <SaveSuccessModal isOpen={saveSuccess} savedFrameInfo={savedFrameInfo} onShoot={onSaveFrame} onGoToExplore={onGoToExplore} />
+      <EditorExitConfirmModal
+        isOpen={showExitConfirm}
+        onCancel={() => setShowExitConfirm(false)}
+        onConfirm={confirmExitEditor}
+      />
       <ColorPickerModal isOpen={showPicker} onClose={() => setShowPicker(false)} color={frameColor} onChange={setFrameColor} />
     </div>
   );
