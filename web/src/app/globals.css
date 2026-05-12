@@ -20,6 +20,13 @@
 }
 
 @layer base {
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+  }
+
   body {
     @apply bg-bg-main text-raccoon-dark font-sans antialiased;
   }
