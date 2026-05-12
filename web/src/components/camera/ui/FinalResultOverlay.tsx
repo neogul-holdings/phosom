@@ -106,9 +106,9 @@ export function FinalResultOverlay({
         imageUrl: fileUrl
       });
 
-      toast.success("사진첩에 소중하게 저장되었습니다! ✨");
+      toast.success("피드에 소중하게 저장되었습니다! ✨");
 
-      // 사진첩 캐시 무효화 (즉시 반영을 위해)
+      // 피드 캐시 무효화 (즉시 반영을 위해)
       queryClient.invalidateQueries({ queryKey: ["users", "me", "photos"] });
 
       setIsServerSaved(true);
@@ -208,7 +208,7 @@ export function FinalResultOverlay({
             ) : (
               <CloudUpload size={24} />
             )}
-            {isSaving ? "저장 중..." : isServerSaved ? "✨ 사진첩으로 이동하기" : "사진첩에 저장하기"}
+            {isSaving ? "저장 중..." : isServerSaved ? "✨ 피드로 이동하기" : "피드에 저장하기"}
           </Button>
 
           <Button

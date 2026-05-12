@@ -192,7 +192,7 @@ export default function HomeView({
             >
               <div className="flex-1 z-10">
                 <h3 className="text-[17px] font-black text-raccoon-dark leading-tight">나만의 특별한 네컷,<br />지금 바로 만들어보세요!</h3>
-                <p className="text-[12px] text-raccoon-dark/60 font-bold mt-1">에디터 시작하기 →</p>
+                <p className="text-[12px] text-raccoon-dark/60 font-bold mt-1">제작 시작하기 →</p>
               </div>
               <motion.img
                 src="/phosom_mascot.png"
