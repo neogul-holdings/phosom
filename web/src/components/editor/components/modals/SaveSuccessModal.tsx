@@ -1,6 +1,8 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { Link as LinkIcon } from "lucide-react";
+import { toast } from "sonner";
 import type { SavedFrameData } from "../../hooks/useEditorSave";
 
 interface SaveSuccessModalProps {
@@ -16,6 +18,21 @@ export default function SaveSuccessModal({
   onShoot,
   onGoToExplore,
 }: SaveSuccessModalProps) {
+  // [기능 추가] 완성된 프레임의 링크를 클립보드에 복사하는 함수
+  const handleCopyLink = () => {
+    if (!savedFrameInfo?.shareId) return;
+    
+    // 공유용 URL 생성 (현재 도메인 + shareId 파라미터)
+    const shareUrl = `${window.location.origin}/?use_frame_id=${savedFrameInfo.shareId}`;
+    
+    // 클립보드 복사 시도
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      toast.success("링크가 복사되었습니다! 친구들에게 공유해보세요.");
+    }).catch(() => {
+      toast.error("링크 복사에 실패했습니다.");
+    });
+  };
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -66,6 +83,7 @@ export default function SaveSuccessModal({
               </div>
 
               <div className="w-full space-y-3">
+                {/* [1] 바로 촬영하기 버튼 */}
                 <Button
                   onClick={() => {
                     if (savedFrameInfo) {
@@ -76,6 +94,20 @@ export default function SaveSuccessModal({
                 >
                   바로 촬영하기
                 </Button>
+
+                {/* [2] 공유하기 버튼: 비공개(PRIVATE)가 아닐 때만 노출합니다. */}
+                {savedFrameInfo?.isPublic !== "PRIVATE" && (
+                  <Button
+                    variant="outline"
+                    onClick={handleCopyLink}
+                    className="w-full rounded-2xl py-8 font-black text-lg border-gray-200 text-gray-700 active:scale-95 transition-transform flex items-center justify-center gap-2"
+                  >
+                    <LinkIcon size={20} className="text-[#E8603C]" />
+                    프레임 링크 공유하기
+                  </Button>
+                )}
+
+                {/* [3] 탐색으로 돌아가기 버튼 */}
                 <Button
                   variant="ghost"
                   onClick={onGoToExplore}
