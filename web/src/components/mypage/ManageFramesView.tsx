@@ -37,8 +37,8 @@ import type {
   PublicStatus,
 } from '@/lib/api/types';
 
-const FRAME_QUERY_KEY = ['user', 'me', 'frames'] as const;
-const ASSET_QUERY_KEY = ['user', 'me', 'assets'] as const;
+const FRAME_QUERY_KEY = ['users', 'me', 'frames'] as const;
+const ASSET_QUERY_KEY = ['users', 'me', 'assets'] as const;
 const FRAME_PAGE_SIZE = 20;
 const ASSET_PAGE_SIZE = 20;
 
