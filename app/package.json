@@ -15,6 +15,8 @@
     "lint": "expo lint"
   },
   "dependencies": {
+    "@react-native-firebase/analytics": "^24.0.0",
+    "@react-native-firebase/app": "^24.0.0",
     "@react-native-google-signin/google-signin": "^16.1.2",
     "@react-native-seoul/kakao-login": "^5.4.2",
     "@react-navigation/bottom-tabs": "7.15.9",
@@ -29,7 +31,6 @@
     "expo-constants": "55.0.14",
     "expo-crypto": "~55.0.14",
     "expo-device": "55.0.15",
-    "expo-document-picker": "55.0.13",
     "expo-file-system": "55.0.16",
     "expo-font": "55.0.6",
     "expo-glass-effect": "55.0.10",
@@ -41,7 +42,6 @@
     "expo-media-library": "55.0.14",
     "expo-router": "55.0.12",
     "expo-secure-store": "~55.0.13",
-    "expo-sharing": "55.0.18",
     "expo-splash-screen": "55.0.18",
     "expo-sqlite": "55.0.15",
     "expo-status-bar": "55.0.5",

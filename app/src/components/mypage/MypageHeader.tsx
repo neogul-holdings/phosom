@@ -1,7 +1,7 @@
-// Top bar of the mypage route — title + the two round-button actions
-// (preset import / login·logout). Owns the auth-related branching so
-// the route component doesn't have to know about login modals,
-// offline-mode messaging, or sign-out confirmation flow.
+// Top bar of the mypage route — title + the login·logout action.
+// Owns the auth-related branching so the route component doesn't have
+// to know about login modals, offline-mode messaging, or sign-out
+// confirmation flow.
 
 import { router } from 'expo-router';
 import React from 'react';
@@ -17,13 +17,9 @@ type Props = {
   user: SessionUser | null;
   /** Online status from `useOnlineStatus()` — disables login when false. */
   online: boolean;
-  /** True while a preset import is in flight; disables the import button
-      and dims its color so rapid taps don't double-fire the picker. */
-  importing: boolean;
-  onImport: () => void;
 };
 
-export function MypageHeader({ user, online, importing, onImport }: Props) {
+export function MypageHeader({ user, online }: Props) {
   const dialog = useDialog();
   const toast = useToast();
 
@@ -54,24 +50,14 @@ export function MypageHeader({ user, online, importing, onImport }: Props) {
   return (
     <View style={styles.topBar}>
       <Text style={styles.title}>마이페이지</Text>
-      <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-        <RoundIconButton
-          icon="download"
-          onPress={onImport}
-          disabled={importing}
-          accessibilityLabel="프레임 가져오기"
-          color={importing ? ThemeA.muted : ThemeA.ink}
-          iconSize={18}
-        />
-        <RoundIconButton
-          icon={user ? 'log-out' : 'user'}
-          accessibilityLabel={user ? '로그아웃' : '로그인'}
-          iconSize={18}
-          disabled={!user && !online}
-          color={!user && !online ? ThemeA.muted : ThemeA.ink}
-          onPress={handleAuthAction}
-        />
-      </View>
+      <RoundIconButton
+        icon={user ? 'log-out' : 'user'}
+        accessibilityLabel={user ? '로그아웃' : '로그인'}
+        iconSize={18}
+        disabled={!user && !online}
+        color={!user && !online ? ThemeA.muted : ThemeA.ink}
+        onPress={handleAuthAction}
+      />
     </View>
   );
 }

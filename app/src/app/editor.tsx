@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +30,7 @@ import { ToolRail } from '@/components/editor/ToolRail';
 import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
+import { syncRemoteStickers } from '@/lib/stickerSync';
 import {
   CreateCanvasOp,
   Operation,
@@ -184,6 +185,32 @@ function EditorBody({
   const stickerCreator = useStickerCreator({ addSticker });
   const [stickerBrowserOpen, setStickerBrowserOpen] = useState(false);
 
+  // One-shot rehydration of server-side stickers on editor entry.
+  // After an app reinstall the local user_stickers table is empty but
+  // the user's previously-published stickers still live on the server;
+  // this pull restores them as remote-only rows so the rail shows
+  // them. The bumper merges into the StickerTool refresh key so the
+  // rail re-reads from SQLite once sync completes.
+  const [stickerSyncTick, setStickerSyncTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    console.log('[phosom:stickers] editor mount — running sync');
+    syncRemoteStickers()
+      .then((r) => {
+        if (cancelled) return;
+        if (r.inserted > 0) {
+          console.log(
+            `[phosom:stickers] editor sync inserted=${r.inserted}, bumping rail`,
+          );
+          setStickerSyncTick((t) => t + 1);
+        }
+      })
+      .catch((e) => console.warn('[phosom:stickers] editor sync failed', e));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const { openCropForSelection } = useImageCrop({ selectedOp, extractDir, updateOp });
 
   // Add a new empty text op and immediately enter inline edit mode so the
@@ -305,7 +332,7 @@ function EditorBody({
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
             onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
-            userStickerRefreshKey={stickerCreator.refreshKey}
+            userStickerRefreshKey={stickerCreator.refreshKey + stickerSyncTick}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}

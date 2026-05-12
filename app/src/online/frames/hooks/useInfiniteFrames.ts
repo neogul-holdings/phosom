@@ -42,6 +42,9 @@ export type InfiniteFramesState = {
   error: Error | null;
   loadMore: () => void;
   refresh: () => void;
+  /** Apply an in-memory patch to a single item (by Frame.id). Used for
+      optimistic like-toggles on the feed without forcing a refetch. */
+  patchItem: (id: string, patch: Partial<Frame>) => void;
 };
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -157,6 +160,10 @@ export function useInfiniteFrames({
     fetchPage(0, 'refresh');
   }, [enabled, fetchPage]);
 
+  const patchItem = useCallback((id: string, patch: Partial<Frame>) => {
+    setItems((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  }, []);
+
   return {
     items,
     hasMore,
@@ -166,5 +173,6 @@ export function useInfiniteFrames({
     error,
     loadMore,
     refresh,
+    patchItem,
   };
 }

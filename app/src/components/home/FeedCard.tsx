@@ -9,12 +9,12 @@ import { ThemeA } from '@/constants/theme';
 
 type Props = {
   frame: FrameSummary;
-  bookmarked: boolean;
+  liked: boolean;
   onPress: () => void;
-  onToggleBookmark: () => void;
+  onToggleLike: () => void;
 };
 
-export function FeedCard({ frame, bookmarked, onPress, onToggleBookmark }: Props) {
+export function FeedCard({ frame, liked, onPress, onToggleLike }: Props) {
   return (
     <Pressable style={styles.card} onPress={onPress}>
       <View style={{ height: 260, position: 'relative' }}>
@@ -31,14 +31,14 @@ export function FeedCard({ frame, bookmarked, onPress, onToggleBookmark }: Props
           style={styles.saveBtn}
           onPress={(e) => {
             e.stopPropagation();
-            onToggleBookmark();
+            onToggleLike();
           }}
           hitSlop={8}
-          accessibilityLabel={bookmarked ? '책갈피 해제' : '책갈피 추가'}>
+          accessibilityLabel={liked ? '좋아요 해제' : '좋아요'}>
           <Icon
-            name={bookmarked ? 'bookmark-fill' : 'bookmark'}
+            name={liked ? 'heart-fill' : 'heart'}
             size={18}
-            color={bookmarked ? ThemeA.accent : ThemeA.ink}
+            color={liked ? ThemeA.accent : ThemeA.ink}
           />
         </Pressable>
       </View>
@@ -50,7 +50,6 @@ export function FeedCard({ frame, bookmarked, onPress, onToggleBookmark }: Props
               <Text style={styles.author} numberOfLines={1}>{frame.author}</Text>
             ) : null}
           </View>
-          <Text style={styles.meta}>♡ {frame.likes.toLocaleString()}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {frame.tags.map((t) => (
@@ -88,7 +87,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
   author: { fontSize: 12, color: ThemeA.ink2, marginTop: 2 },
-  meta: { fontSize: 12, color: ThemeA.ink2 },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: ThemeA.bg2 },
   tagText: { fontSize: 11, color: ThemeA.ink2 },
 });

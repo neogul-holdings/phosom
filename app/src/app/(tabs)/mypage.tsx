@@ -9,19 +9,19 @@ import {
   deleteFrame,
   OfflineBanner,
   useCurrentUser,
+  useInfiniteLikedFrames,
   useInfiniteMyFrames,
   useOnlineStatus,
   type Frame,
 } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
-import { BookmarksTab } from '@/components/mypage/BookmarksTab';
 import { FramesTab } from '@/components/mypage/FramesTab';
+import { LikesTab } from '@/components/mypage/LikesTab';
 import { MypageHeader } from '@/components/mypage/MypageHeader';
 import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage/MypageTabs';
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
-import { useImportPreset } from '@/components/mypage/useImportPreset';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
@@ -40,27 +40,30 @@ export default function MyPage() {
   }, [params.tab]);
   const online = useOnlineStatus();
   const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
+  const likedFramesState = useInfiniteLikedFrames({ enabled: !!user && online, pageSize: 20 });
   const myFrames = myFramesState.items;
+  const likedFrames = likedFramesState.items;
   const {
     localFrames,
     photos,
-    bookmarks,
     reloadLocalFrames,
     setPhotos,
     setLocalFrames,
   } = useMyPageData({
     enabled: !!user && online,
     myFramesRefresh: myFramesState.refresh,
+    likedFramesRefresh: likedFramesState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
-  const { importing, handleImport } = useImportPreset({
-    reloadLocalFrames,
-    onImported: () => setTab('frames'),
-  });
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
 
-  const openFrameDetail = (presetId: string) =>
-    router.push({ pathname: '/frame-detail', params: { presetId } });
+  const openFrameDetail = (presetId: string, likedByMe?: boolean | null) => {
+    const params: Record<string, string> = { presetId };
+    if (likedByMe === true || likedByMe === false) {
+      params.liked = likedByMe ? '1' : '0';
+    }
+    router.push({ pathname: '/frame-detail', params });
+  };
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDeleteFrame({
@@ -105,12 +108,7 @@ export default function MyPage() {
         style={{ flex: 1, backgroundColor: ThemeA.bg }}
         contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
         showsVerticalScrollIndicator={false}>
-        <MypageHeader
-          user={user}
-          online={online}
-          importing={importing}
-          onImport={handleImport}
-        />
+        <MypageHeader user={user} online={online} />
 
         {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
 
@@ -118,7 +116,7 @@ export default function MyPage() {
           <ProfileCard
             user={user}
             frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            bookmarkCount={bookmarks.length}
+            likedCount={likedFrames.length}
             photoCount={photos.length}
           />
         </View>
@@ -126,7 +124,7 @@ export default function MyPage() {
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <StatsRow
             frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            bookmarkCount={bookmarks.length}
+            likedCount={likedFrames.length}
             photoCount={photos.length}
           />
         </View>
@@ -145,8 +143,11 @@ export default function MyPage() {
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
-          {tab === 'bookmarks' && (
-            <BookmarksTab bookmarks={bookmarks} onPress={(bm) => openFrameDetail(bm.openParams.presetId)} />
+          {tab === 'likes' && (
+            <LikesTab
+              likedFrames={likedFrames}
+              onPress={(f) => openFrameDetail(f.id, true)}
+            />
           )}
         </View>
       </ScrollView>

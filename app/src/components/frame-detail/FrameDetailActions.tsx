@@ -9,7 +9,6 @@ const DOWNLOAD_NUDGE = '이 프레임으로 촬영하려면 먼저 다운로드�
 type Props = {
   onShoot: () => void;
   onEdit: () => void;
-  onExport: () => void;
   onDelete?: () => void;
   canDelete?: boolean;
   deleting?: boolean;
@@ -32,7 +31,6 @@ type Props = {
 export function FrameDetailActions({
   onShoot,
   onEdit,
-  onExport,
   onDelete,
   canDelete,
   deleting,
@@ -93,12 +91,6 @@ export function FrameDetailActions({
           )}
         </Pressable>
       )}
-      <Pressable
-        style={[styles.editBtn, blocked && styles.dimmed]}
-        onPress={blocked ? handleBlocked : onExport}>
-        <Icon name="share" size={18} color={ThemeA.ink} />
-        <Text style={styles.editBtnText}>파일로 내보내기</Text>
-      </Pressable>
       {canDelete && onDelete && (
         <View style={styles.deleteWrap}>
           <Pressable

@@ -10,23 +10,27 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FrameSummary } from '@/api/mockApi';
 import {
+  isSignedIn,
+  likeFrame,
   listBanners,
   OfflineBanner,
   toFrameSummary,
+  unlikeFrame,
   useInfiniteFrames,
   useOnlineStatus,
   type Banner,
+  type Frame,
 } from '@/online';
 import { BrandMark } from '@/components/BrandMark';
 import { RoundIconButton } from '@/components/RoundIconButton';
+import { useToast } from '@/components/toast/ToastProvider';
 import { BannerCarousel } from '@/components/home/BannerCarousel';
 import { FeedCard } from '@/components/home/FeedCard';
 import { HomeGreeting } from '@/components/home/HomeGreeting';
 import { QuickActions } from '@/components/home/QuickActions';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
+import { alertActionFailed, promptLogin } from '@/lib/dialogs';
 
 // NOTE: Search button + CategoryChips were removed from this screen
 // because neither was wired to anything: the search icon had no
@@ -37,30 +41,33 @@ import { listBookmarks, toggleBookmark } from '@/lib/bookmarks';
 // `<CategoryChips />` with the categories sourced from the server,
 // and thread the active filter into useInfiniteFrames.
 
-function openFrame(frame: { presetId?: string }) {
+function openFrame(frame: { presetId?: string; likedByMe?: boolean | null }) {
   if (!frame.presetId) return;
-  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+  // Seed the detail page with the listing's likedByMe so the header
+  // heart renders in the correct fill on entry — the detail endpoint
+  // doesn't carry the flag. Listing-derived items always have a
+  // boolean here, but `likedByMe` is typed `| null` on the Frame so
+  // we only forward when we actually know.
+  const params: Record<string, string> = { presetId: frame.presetId };
+  if (frame.likedByMe === true || frame.likedByMe === false) {
+    params.liked = frame.likedByMe ? '1' : '0';
+  }
+  router.push({ pathname: '/frame-detail', params });
 }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const [banners, setBanners] = useState<Banner[]>([]);
   const online = useOnlineStatus();
   const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
+  const toast = useToast();
 
   // The hero is the highest-priority active banner from
   // /api/v1/banners — operations team curates the list. Refresh on
   // focus so a freshly-published banner shows up without a cold restart.
-  // Skip when offline; the bookmark refresh always runs because it's
-  // local-only.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      console.log('[phosom:frames] home focus — refreshing bookmarks');
-      listBookmarks().then((records) => {
-        if (!cancelled) setBookmarkedIds(new Set(records.map((r) => r.presetId)));
-      });
       if (online) {
         listBanners()
           .then((res) => {
@@ -79,25 +86,50 @@ export default function HomeScreen() {
     }, [online]),
   );
 
+  // Optimistic like toggle keyed by Frame.id (= shareId). Server is the
+  // source of truth — we flip the in-memory Frame.likedByMe immediately
+  // and roll back if the request fails.
+  const handleToggleLike = useCallback(
+    async (frame: Frame) => {
+      if (!online) {
+        toast.show({ kind: 'info', message: '오프라인이라 좋아요는 잠시 쉬어가요.' });
+        return;
+      }
+      if (!(await isSignedIn())) {
+        promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
+        return;
+      }
+      const wasLiked = frame.likedByMe ?? false;
+      const optimisticLiked = !wasLiked;
+      trending.patchItem(frame.id, { likedByMe: optimisticLiked });
+      try {
+        if (optimisticLiked) await likeFrame(frame.serverId);
+        else await unlikeFrame(frame.serverId);
+      } catch (e) {
+        console.warn(`[phosom:frames] home like failed serverId=${frame.serverId}`, e);
+        trending.patchItem(frame.id, { likedByMe: wasLiked });
+        alertActionFailed('좋아요 실패', e);
+      }
+    },
+    [online, toast, trending],
+  );
 
-  const handleToggleBookmark = useCallback(async (frame: FrameSummary) => {
-    if (!frame.presetId) return;
-    const id = frame.presetId;
-    setBookmarkedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-    await toggleBookmark(id, 'server');
-  }, []);
-
-  const summaries = useMemo(() => trending.items.map(toFrameSummary), [trending.items]);
+  // Map id → { Frame, FrameSummary }. FeedCard takes a FrameSummary for
+  // its display fields but the like toggle needs the underlying Frame
+  // (serverId for the API call, likedByMe for the optimistic flip).
+  const cards = useMemo(
+    () =>
+      trending.items.map((f) => ({
+        frame: f,
+        summary: toFrameSummary(f),
+      })),
+    [trending.items],
+  );
 
   return (
     <FlatList
-      data={summaries}
-      keyExtractor={(f) => f.id}
+      data={cards}
+      keyExtractor={(c) => c.frame.id}
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{
         paddingTop: insets.top + 4,
@@ -115,10 +147,10 @@ export default function HomeScreen() {
             <BrandMark size={28} />
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               <RoundIconButton
-                icon="bookmark"
+                icon="heart"
                 iconSize={20}
-                accessibilityLabel="책갈피 보기"
-                onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'bookmarks' } })}
+                accessibilityLabel="좋아요 한 프레임 보기"
+                onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'likes' } })}
               />
             </View>
           </View>
@@ -143,10 +175,10 @@ export default function HomeScreen() {
       renderItem={({ item }) => (
         <View style={{ paddingHorizontal: Spacing.five }}>
           <FeedCard
-            frame={item}
-            bookmarked={item.presetId ? bookmarkedIds.has(item.presetId) : false}
-            onPress={() => openFrame(item)}
-            onToggleBookmark={() => handleToggleBookmark(item)}
+            frame={item.summary}
+            liked={item.frame.likedByMe ?? false}
+            onPress={() => openFrame({ presetId: item.summary.presetId, likedByMe: item.frame.likedByMe })}
+            onToggleLike={() => handleToggleLike(item.frame)}
           />
         </View>
       )}

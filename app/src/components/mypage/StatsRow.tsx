@@ -5,15 +5,15 @@ import { ThemeA } from '@/constants/theme';
 
 type Props = {
   frameCount: number;
-  bookmarkCount: number;
+  likedCount: number;
   photoCount: number;
 };
 
-export function StatsRow({ frameCount, bookmarkCount, photoCount }: Props) {
+export function StatsRow({ frameCount, likedCount, photoCount }: Props) {
   return (
     <View style={styles.row}>
       <StatCard num={frameCount} label="만든 프레임" />
-      <StatCard num={bookmarkCount} label="책갈피" />
+      <StatCard num={likedCount} label="좋아요" />
       <StatCard num={photoCount} label="촬영 수" />
     </View>
   );

@@ -242,10 +242,10 @@ export async function listPresets(): Promise<string[]> {
     .map((f) => f.uri);
 }
 
-// `deletePreset` / `importPreset` live in ./presetLifecycle alongside the
-// other AssetStore-aware lifecycle steps; re-export here so existing
-// `import { ... } from '@/lib/preset'` call sites keep working.
-export { deletePreset, importPreset } from './presetLifecycle';
+// `deletePreset` lives in ./presetLifecycle alongside the other
+// AssetStore-aware lifecycle steps; re-export here so existing
+// `import { deletePreset } from '@/lib/preset'` call sites keep working.
+export { deletePreset } from './presetLifecycle';
 
 /**
  * Write just the thumbnail.png for a preset to the same cache path

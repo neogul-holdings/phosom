@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { OfflineBanner, type Frame } from '@/online';
-import { FrameStatsRow } from '@/components/frame-detail/FrameStatsRow';
 import { Icon } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
 
@@ -14,7 +13,6 @@ type Props = {
   online: boolean;
   serverFrame: Frame | null;
   showOfflineBanner: boolean;
-  onToggleLike: () => void;
 };
 
 export function FrameDetailMeta({
@@ -25,7 +23,6 @@ export function FrameDetailMeta({
   online,
   serverFrame,
   showOfflineBanner,
-  onToggleLike,
 }: Props) {
   return (
     <View style={styles.wrapper}>
@@ -45,7 +42,6 @@ export function FrameDetailMeta({
       {!online && showOfflineBanner ? (
         <OfflineBanner message="오프라인이라 좋아요와 게시는 잠시 쉬어가요." />
       ) : null}
-      {serverFrame && <FrameStatsRow frame={serverFrame} onToggleLike={onToggleLike} />}
     </View>
   );
 }

@@ -9,18 +9,6 @@
 // the case where existing installs hold an older shape.
 
 export const SCHEMA_SQL = `
-  -- Bookmark targets identified by preset_id. Local presets resolve
-  -- through preset_index; bundled IDs come from bundledPresets.ts;
-  -- server IDs come from the backend. The discriminator stays in
-  -- 'kind' so consumers can tell apart the three identity sources
-  -- without re-running existence checks.
-  CREATE TABLE IF NOT EXISTS bookmarks (
-    preset_id TEXT PRIMARY KEY NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('bundled', 'server', 'local')),
-    added_at INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_bookmarks_added_at ON bookmarks(added_at DESC);
-
   -- Captured composite photos. filename is the basename inside
   -- documentDirectory/captured-photos/ — joined with the dir at
   -- render time via capturedPhotoUri(). server_id + image_url track
@@ -76,17 +64,26 @@ export const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_asset_refs_owner ON asset_refs(owner);
 
   -- User-curated stickers. asset_hash + asset_ext together identify
-  -- the AssetStore entry; the row also pins it via a per-sticker
-  -- owner in asset_refs so deleting one sticker does not affect
-  -- others that happen to share the same bytes.
+  -- the AssetStore entry once the bytes have been ingested locally; the
+  -- row also pins it via a per-sticker owner in asset_refs so deleting
+  -- one sticker does not affect others that happen to share the same
+  -- bytes. server_id + image_url are populated when the sticker has a
+  -- server-side counterpart (either created via publishSticker or
+  -- pulled in by syncRemoteStickers); NULL means local-only. After a
+  -- remote-sync upsert the row may carry image_url with asset_hash
+  -- still NULL until the bytes are downloaded on first render/use —
+  -- the UI falls back to image_url in that interim.
   CREATE TABLE IF NOT EXISTS user_stickers (
     id TEXT PRIMARY KEY NOT NULL,
-    asset_hash TEXT NOT NULL REFERENCES assets(hash) ON DELETE CASCADE,
+    asset_hash TEXT REFERENCES assets(hash) ON DELETE CASCADE,
     asset_ext TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    server_id TEXT,
+    image_url TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_user_stickers_created_at ON user_stickers(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_user_stickers_hash ON user_stickers(asset_hash);
+  CREATE INDEX IF NOT EXISTS idx_user_stickers_server_id ON user_stickers(server_id);
 
   -- Editor drafts. Each row mirrors a .frame.preset zip under
   -- documentDirectory/drafts/<id>.frame.preset; the row carries the

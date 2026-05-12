@@ -2,11 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
-import { useDialog } from '@/components/dialog/DialogProvider';
-import { hasBundledPresetById } from '@/lib/bundledPresets';
-import { toggleBookmark, type BookmarkKind } from '@/lib/bookmarks';
 import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
-import { exportPresetFile, SharingUnavailableError } from '@/lib/exportPreset';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
 
@@ -18,7 +14,6 @@ type Args = {
   isLocalUserPreset: boolean;
   canEditThumbnail: boolean;
   presetId: string | undefined;
-  setBookmarked: (v: boolean) => void;
   // The screen owns thumbnailOverride so the view-model can fold it into
   // displayThumbnail. We just publish the setter here.
   setThumbnailOverride: (v: string | null) => void;
@@ -29,18 +24,7 @@ export type FrameDetailMutations = {
   handleDelete: () => void;
   updatingThumbnail: boolean;
   editThumbnail: () => Promise<void>;
-  exportFrame: () => Promise<void>;
-  handleToggleBookmark: () => Promise<void>;
 };
-
-function bookmarkKindFor(
-  presetId: string,
-  isLocalUserPreset: boolean,
-): BookmarkKind {
-  if (isLocalUserPreset) return 'local';
-  if (hasBundledPresetById(presetId)) return 'bundled';
-  return 'server';
-}
 
 export function useFrameDetailMutations({
   loaded,
@@ -50,19 +34,10 @@ export function useFrameDetailMutations({
   isLocalUserPreset,
   canEditThumbnail,
   presetId,
-  setBookmarked,
   setThumbnailOverride,
 }: Args): FrameDetailMutations {
-  const dialog = useDialog();
   const [deleting, setDeleting] = useState(false);
   const [updatingThumbnail, setUpdatingThumbnail] = useState(false);
-
-  const handleToggleBookmark = useCallback(async () => {
-    if (!presetId) return;
-    const kind = bookmarkKindFor(presetId, isLocalUserPreset);
-    const next = await toggleBookmark(presetId, kind);
-    setBookmarked(next);
-  }, [presetId, isLocalUserPreset, setBookmarked]);
 
   const editThumbnail = useCallback(async () => {
     if (!canEditThumbnail || !resolvedPath || updatingThumbnail || !loaded) return;
@@ -113,28 +88,10 @@ export function useFrameDetailMutations({
     });
   }, [deleting, serverFrame, isLocalUserPreset, presetId, displayName]);
 
-  const exportFrame = useCallback(async () => {
-    if (!resolvedPath) return;
-    try {
-      await exportPresetFile({ presetPath: resolvedPath, displayName });
-    } catch (e) {
-      if (e instanceof SharingUnavailableError) {
-        void dialog.alert({
-          title: '공유 불가',
-          message: '이 기기에서는 파일 공유를 지원하지 않아요.',
-        });
-        return;
-      }
-      alertActionFailed('내보내기 실패', e);
-    }
-  }, [resolvedPath, displayName, dialog]);
-
   return {
     deleting,
     handleDelete,
     updatingThumbnail,
     editThumbnail,
-    exportFrame,
-    handleToggleBookmark,
   };
 }
