@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef } from "react";
 import { Canvas } from "fabric";
 
+import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
+
 export function useEditorHistory() {
   const [history, setHistory] = useState<string[]>([]);
   const [redoStack, setRedoStack] = useState<string[]>([]);
@@ -43,6 +45,7 @@ export function useEditorHistory() {
     setHistory((h) => h.slice(0, -1));
 
     fabricCanvas.loadFromJSON(prev).then(() => {
+      refreshSlotCaptureLabels(fabricCanvas);
       fabricCanvas.requestRenderAll();
       setTimeout(() => {
         isInternalChangeRef.current = false;
@@ -60,6 +63,7 @@ export function useEditorHistory() {
     setHistory((h) => [...h, next]);
 
     fabricCanvas.loadFromJSON(next).then(() => {
+      refreshSlotCaptureLabels(fabricCanvas);
       fabricCanvas.renderAll();
       setTimeout(() => {
         isInternalChangeRef.current = false;

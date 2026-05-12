@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { Canvas, IText, FabricImage, Object as FabricObject, Group } from "fabric";
+import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 
 interface UseCanvasObjectsProps {
   fabricCanvas: Canvas | null;
@@ -29,6 +30,7 @@ export function useCanvasObjects({
     );
     fabricCanvas.add(group);
     fabricCanvas.setActiveObject(group);
+    refreshSlotCaptureLabels(fabricCanvas);
     fabricCanvas.renderAll();
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, canvasSize, createSlotGroup, saveToHistory]);
@@ -107,7 +109,8 @@ export function useCanvasObjects({
     
     if (direction === "up") fabricCanvas.bringObjectForward(activeObject);
     else fabricCanvas.sendObjectBackwards(activeObject);
-    
+
+    refreshSlotCaptureLabels(fabricCanvas);
     fabricCanvas.renderAll();
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
@@ -117,6 +120,7 @@ export function useCanvasObjects({
     const activeObjects = fabricCanvas.getActiveObjects();
     fabricCanvas.remove(...activeObjects);
     fabricCanvas.discardActiveObject();
+    refreshSlotCaptureLabels(fabricCanvas);
     fabricCanvas.renderAll();
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
@@ -130,6 +134,7 @@ export function useCanvasObjects({
     cloned.set({ left: activeObject.left! + 20, top: activeObject.top! + 20 });
     fabricCanvas.add(cloned);
     fabricCanvas.setActiveObject(cloned);
+    refreshSlotCaptureLabels(fabricCanvas);
     fabricCanvas.renderAll();
     saveToHistory(fabricCanvas);
   }, [fabricCanvas, saveToHistory]);
