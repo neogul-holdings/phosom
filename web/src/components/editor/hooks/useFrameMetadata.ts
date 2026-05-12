@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FRAME_TYPES } from "../constants";
 import type { FrameType } from "../constants";
+import { FRAME_CATEGORIES } from "@/lib/constants/categories";
 
 export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   const [frameColor, setFrameColor] = useState(editingFrameData?.backgroundColor || "#FFFFFF");
@@ -21,10 +22,8 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
     // API에서 오는 카테고리 이름 배열을 ID 배열로 변환
     return editingFrameData.categories
       .map((name: string) => {
-        const found = FRAME_TYPES.find(t => t.name === name) || { id: null };
-        // 여기서는 실제 카테고리 ID 매핑이 필요함. constants/categories.ts 참고 필요할 수도 있음.
-        // 하지만 일단 UI 상에서 선택된 상태를 유지하는 것이 중요함.
-        return null; 
+        const found = FRAME_CATEGORIES.find(c => c.name === name);
+        return found ? found.id : null;
       })
       .filter((id: any) => id !== null);
   });
