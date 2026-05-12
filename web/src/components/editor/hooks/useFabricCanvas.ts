@@ -11,6 +11,7 @@ import {
 } from "fabric";
 import { useCanvasDraw } from "./useCanvasDraw";
 import { useCanvasObjects } from "./useCanvasObjects";
+import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 
 interface UseFabricCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
@@ -181,8 +182,10 @@ export function useFabricCanvas({
               try {
                 const img = await FabricImage.fromURL(src, { crossOrigin: "anonymous" });
                 img.set({
-                  left: op.x * scaleX,
-                  top: op.y * scaleY,
+                  left: (op.x + op.width / 2) * scaleX,
+                  top: (op.y + op.height / 2) * scaleY,
+                  originX: "center",
+                  originY: "center",
                   scaleX: (op.width * scaleX) / img.width!,
                   scaleY: (op.height * scaleY) / img.height!,
                   angle: op.angle || op.rotation || 0,
@@ -208,6 +211,7 @@ export function useFabricCanvas({
             canvas.add(text);
           }
         }
+        refreshSlotCaptureLabels(canvas);
         canvas.renderAll();
         saveToHistory(canvas);
       };
@@ -234,11 +238,15 @@ export function useFabricCanvas({
         }
       } else {
         const sw = displayWidth * (1 - 2 * px);
-        const sh = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+        // 세로 스택 간격은 높이 기준(그리드 행 간격과 동일). displayWidth*gap이면 세로형에서 슬롯 높이가 과대 → 하단이 캔버스 밖으로 나감.
+        const sh =
+          (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) /
+          slotsCount;
         for (let i = 0; i < slotsCount; i++) {
           canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
         }
       }
+      refreshSlotCaptureLabels(canvas);
     }
 
     const initialJson = JSON.stringify(canvas.toObject(["name", "selectable", "evented", "hasControls", "hasBorders", "rx", "ry", "stroke", "strokeWidth", "strokeDashArray"]));

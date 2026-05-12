@@ -7,7 +7,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
@@ -27,12 +27,13 @@ import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
 import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
-import { parseFrameType } from '@/utils/frameUtils';
+import { parseFrameType, extractBackgroundFromFrame } from '@/utils/frameUtils';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
 export default function App() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, logout } = useAuth();
   const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
@@ -168,51 +169,14 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
-      // 세션 저장소 우선 확인 (내부 이동용), 그 다음 URL 파라미터 확인 (외부 공유 링크용)
-      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
-      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
-
-      if (useFrameId) {
-        // 세션 데이터는 사용 즉시 삭제
-        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
-
-        fetchApi<any>(`/frames/${useFrameId}`)
-          .then(res => {
-            const frame = res?.data || res || {};
-            
-            // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
-            if (frame.isPublic === 'PRIVATE') {
-              if (!user || user.id !== (frame.creatorId || frame.creator?.id)) {
-                toast.error("접근 권한이 없는 비공개 프레임입니다.");
-                // URL 파라미터만 제거하고 홈에 머무름
-                router.replace('/', { scroll: false });
-                return;
-              }
-            }
-
-            setSavedFrame({
-              id: frame.id || frame.frameId || null,
-              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-              backgroundColor: '#FFFFFF',
-              type: parseFrameType(frame),
-            });
-            setCurrentView('camera');
-            // Clean up the URL after consumption so Next.js forgets it
-            router.replace('/', { scroll: false });
-          })
-          .catch(err => {
-            console.error("Failed to fetch frame for deep link:", err);
-            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
-            router.replace('/', { scroll: false });
-          });
-      }
-
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
       const fromParam = searchParams.get('from');
+      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
+      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
 
       if (editFrameId) {
+        // [1순위] 수정/리믹스 모드 진입
         // 복귀 경로 설정
         if (fromParam === 'detail' || fromParam === 'explore') {
           setEditorReturnView('explore');
@@ -236,9 +200,40 @@ export default function App() {
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
+      } else if (useFrameId) {
+        // [2순위] 촬영 모드 진입 (기존 세션 데이터 소거)
+        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
+
+        fetchApi<any>(`/frames/${useFrameId}`)
+          .then(res => {
+            const frame = res?.data || res || {};
+            
+            // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
+            if (frame.isPublic === 'PRIVATE') {
+              if (!user || user.id !== (frame.creatorId || frame.creator?.id)) {
+                toast.error("접근 권한이 없는 비공개 프레임입니다.");
+                router.replace('/', { scroll: false });
+                return;
+              }
+            }
+
+            setSavedFrame({
+              id: frame.id || frame.frameId || null,
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: extractBackgroundFromFrame(frame),
+              type: parseFrameType(frame),
+            });
+            setCurrentView('camera');
+            router.replace('/', { scroll: false });
+          })
+          .catch(err => {
+            console.error("Failed to fetch frame for deep link:", err);
+            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+            router.replace('/', { scroll: false });
+          });
       }
     }
-  }, []);
+  }, [searchParams, user]);
 
 
 
@@ -369,7 +364,7 @@ export default function App() {
               setSavedFrame({
                 id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                backgroundColor: '#FFFFFF',
+                backgroundColor: extractBackgroundFromFrame(frame),
                 type: {
                   id: 'polaroid-standard',
                   name: frame.name,
@@ -411,7 +406,7 @@ export default function App() {
                 setSavedFrame({
                   id: detail.id,
                   url: detail.imageUrl,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
                 setCurrentView('camera');
@@ -421,7 +416,7 @@ export default function App() {
                 setSavedFrame({
                   id: frame.id || null,
                   url: frame.imageUrl || null,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
                 setCurrentView('camera');
@@ -438,12 +433,16 @@ export default function App() {
             setCurrentView(returnView);
           }}
           onSaveFrame={(frameData) => {
+            // [추가] 저장 후 바로 촬영으로 넘어갈 때 세션 찌꺼기 청소
+            sessionStorage.removeItem("phosom.pending_use_frame");
             setEditorInitialAction(null);
             setEditingFrameData(null);
             setSavedFrame(frameData);
             setCurrentView('camera');
           }}
           onGoToExplore={() => {
+            // [추가] 탐색으로 돌아갈 때도 세션 찌꺼기 제거
+            sessionStorage.removeItem("phosom.pending_use_frame");
             setEditorInitialAction(null);
             setEditingFrameData(null);
             setCurrentView('explore');
@@ -477,7 +476,7 @@ export default function App() {
                 setSavedFrame({
                   id: detail.id,
                   url: detail.imageUrl,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
                 setCurrentView('camera');
@@ -487,7 +486,7 @@ export default function App() {
                 setSavedFrame({
                   id: frame.id || null,
                   url: frame.imageUrl || null,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
                 setCurrentView('camera');
@@ -521,7 +520,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+    <div className="flex flex-col h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
       <div className="flex-1 relative bg-bg-main overflow-hidden">
         <AnimatePresence>
           <motion.div
@@ -538,7 +537,7 @@ export default function App() {
       </div>
 
       {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
-        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50 shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
+        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50 shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
           <NavButton
             active={currentView === 'home'}
             onClick={() => handleViewChange('home')}

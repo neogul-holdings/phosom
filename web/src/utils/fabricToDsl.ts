@@ -1,10 +1,66 @@
-export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
+/** HTMLImageElement 또는 Fabric Image의 로컬 비트맵 크기 (픽셀). */
+function getFabricImageNaturalSize(obj: any): { natW: number; natH: number } | null {
+    const el = obj._element ?? (typeof obj.getElement === "function" ? obj.getElement() : null);
+    if (el && el.naturalWidth > 0 && el.naturalHeight > 0) {
+        return { natW: el.naturalWidth, natH: el.naturalHeight };
+    }
+    const w = typeof obj.width === "number" ? obj.width : 0;
+    const h = typeof obj.height === "number" ? obj.height : 0;
+    if (w > 0 && h > 0) return { natW: w, natH: h };
+    return null;
+}
+
+/**
+ * 에디터 박스(W×H) 안에 들어가는 한도에서, 실제 이미지 종횡비와 맞는 최대 직사각형.
+ * Fabric 기본(origin 중심) 기준: (left, top)이 중심이므로 top-left = (left - W'/2, top - H'/2).
+ */
+function fitBoxToIntrinsicAspect(
+    obj: { left: number; top: number; getScaledWidth: () => number; getScaledHeight: () => number },
+    natW: number,
+    natH: number,
+): { x: number; y: number; width: number; height: number } {
+    const W = obj.getScaledWidth();
+    const H = obj.getScaledHeight();
+    const ar = natW / natH;
+    const br = W / H;
+    let Wp: number;
+    let Hp: number;
+    if (ar > br) {
+        Wp = W;
+        Hp = W / ar;
+    } else {
+        Hp = H;
+        Wp = H * ar;
+    }
+    return {
+        x: obj.left - Wp / 2,
+        y: obj.top - Hp / 2,
+        width: Wp,
+        height: Hp,
+    };
+}
+
+function resolveCanvasBackgroundForDsl(canvas: any, frameBackground?: string): string {
+    if (typeof frameBackground === "string" && frameBackground.trim() !== "") {
+        return frameBackground.trim();
+    }
+    const c = canvas.backgroundColor;
+    if (typeof c === "string" && c.trim() !== "") return c.trim();
+    return "#ffffff";
+}
+
+export function fabricCanvasToDsl(
+    canvas: any,
+    meta: { name: string; frameBackground?: string },
+): object {
     const TARGET_WIDTH = 1080;
     const scaleX = TARGET_WIDTH / canvas.width;
     const scaleY = TARGET_WIDTH / canvas.width; // 비율 유지
 
     const objects = canvas.getObjects();
     const operations: any[] = [];
+
+    const canvasBg = resolveCanvasBackgroundForDsl(canvas, meta.frameBackground);
 
     // 슬롯 객체들만 추출 (캔버스에 추가된 순서 유지)
     const slots = objects.filter((o: any) => (o.name || "").startsWith("slot") && !o.name?.includes("label"));
@@ -18,7 +74,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         id: "canvas",
         width: TARGET_WIDTH,
         height: Math.round(canvas.height * scaleY),
-        background: canvas.backgroundColor || "#ffffff",
+        background: canvasBg,
     });
 
     for (let i = 0; i < objects.length; i++) {
@@ -43,13 +99,29 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         }
 
         if (obj.type === "image" || obj.type === "Image") {
+            let out = { ...base };
+            const isSticker = name === "sticker";
+            const angle = (obj as any).angle || 0;
+            if (isSticker && Math.abs(angle) < 0.01) {
+                const nat = getFabricImageNaturalSize(obj);
+                if (nat) {
+                    const fitted = fitBoxToIntrinsicAspect(obj, nat.natW, nat.natH);
+                    out = {
+                        x: parseFloat((fitted.x * scaleX).toFixed(2)),
+                        y: parseFloat((fitted.y * scaleY).toFixed(2)),
+                        width: parseFloat((fitted.width * scaleX).toFixed(2)),
+                        height: parseFloat((fitted.height * scaleY).toFixed(2)),
+                        rotation: base.rotation,
+                    };
+                }
+            }
             operations.push({
                 op: "drawImage",
                 id: name || `img-${i}-${Date.now()}`,
                 source: (obj as any).getSrc?.() || (obj as any).src || (obj as any)._element?.src || "",
                 kind: name === "background" ? "background" : "sticker",
                 opacity: obj.opacity ?? 1,
-                ...base,
+                ...out,
             });
             continue;
         }
@@ -105,6 +177,8 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             updatedAt: Date.now(),
             schemaVersion: "1.0.0",
         },
+        /** recipeJson만 보고 배경색을 복원할 때 사용 (createCanvas.background와 동일) */
+        canvasBackground: canvasBg,
         operations,
     };
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ export default function EditorView({
   onSaveFrame,
   initialAction,
   editingFrameData,
+  returnView,
 }: {
   onBack: () => void;
   onSaveFrame: (data: SavedFrameData) => void;
@@ -63,6 +64,15 @@ export default function EditorView({
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
   const deviceOrientation = "portrait";
 
+  const initialOperations = useMemo(() => {
+    if (!editingFrameData?.recipeJson) return undefined;
+    try {
+      return JSON.parse(editingFrameData.recipeJson).operations;
+    } catch {
+      return undefined;
+    }
+  }, [editingFrameData?.recipeJson]);
+
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty,
@@ -70,7 +80,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
-    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson) : undefined
+    initialOperations
   });
 
   const {
@@ -123,14 +133,18 @@ export default function EditorView({
       >
         <EditorHeader
           onBack={() => {
+            // sticker-upload 액션 중이면 탐색으로 복귀
+            if (initialAction?.startsWith('sticker-upload') || returnView === 'explore') {
+              onGoToExplore();
+              return;
+            }
+
+            // 그 외의 경우 (수정 모드 포함)
             const params = new URLSearchParams(window.location.search);
             const fromDetail = params.get('from') === 'detail';
             
             if (fromDetail) {
-              // 여전히 주소창에 정보가 있다면 (즉시 뒤로가기)
               router.back();
-            } else if (returnView === 'explore' || initialAction?.startsWith('sticker-upload')) {
-              onGoToExplore();
             } else {
               onBack();
             }

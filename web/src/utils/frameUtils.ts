@@ -1,3 +1,37 @@
+const DEFAULT_FRAME_BACKGROUND = "#FFFFFF";
+
+/**
+ * API/목록용 프레임 객체에서 촬영 UI용 배경색(hex 등)을 뽑습니다.
+ * 우선순위: 객체의 backgroundColor → recipeJson 루트(canvasBackground 등) → createCanvas.background
+ */
+export function extractBackgroundFromFrame(frame: any): string {
+  if (!frame) return DEFAULT_FRAME_BACKGROUND;
+  if (typeof frame.backgroundColor === "string" && frame.backgroundColor.trim() !== "") {
+    return frame.backgroundColor.trim();
+  }
+  const raw = frame.recipeJson;
+  if (!raw) return DEFAULT_FRAME_BACKGROUND;
+  try {
+    const recipe = typeof raw === "string" ? JSON.parse(raw) : raw;
+    const rootBg =
+      recipe.canvasBackground ?? recipe.frameBackground ?? recipe.backgroundColor;
+    if (typeof rootBg === "string" && rootBg.trim() !== "") {
+      return rootBg.trim();
+    }
+    const ops = recipe.operations;
+    if (Array.isArray(ops)) {
+      const canvasOp = ops.find((o: any) => o.op === "createCanvas");
+      const fromOp = canvasOp?.background ?? canvasOp?.backgroundColor;
+      if (typeof fromOp === "string" && fromOp.trim() !== "") {
+        return fromOp.trim();
+      }
+    }
+  } catch {
+    // 파싱 실패 시 기본값
+  }
+  return DEFAULT_FRAME_BACKGROUND;
+}
+
 export const parseFrameType = (frame: any) => {
   try {
     if (frame.recipeJson) {

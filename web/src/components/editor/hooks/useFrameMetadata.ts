@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FRAME_TYPES } from "../constants";
 import type { FrameType } from "../constants";
 import { FRAME_CATEGORIES } from "@/lib/constants/categories";
+import { parseFrameType } from "@/utils/frameUtils";
 
 export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   const [frameColor, setFrameColor] = useState(editingFrameData?.backgroundColor || "#FFFFFF");
   const [bgImage, setBgImage] = useState<string | null>(editingFrameData?.backgroundImage || null);
   
-  // 만약 수정 모드라면 기존 타입을 찾아서 설정
-  const initialType = editingFrameData?.type 
-    ? (typeof editingFrameData.type === 'string' ? JSON.parse(editingFrameData.type) : editingFrameData.type)
+  // 수정 모드: recipeJson에서 type 메타를 파생. 신규 모드: 기본값.
+  const initialType: FrameType = editingFrameData
+    ? (parseFrameType(editingFrameData) as FrameType)
     : FRAME_TYPES[0];
 
   const [frameType, setFrameType] = useState<FrameType>(initialType);
@@ -28,6 +29,34 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
       .filter((id: any) => id !== null);
   });
   const [keywords, setKeywords] = useState<string[]>([]);
+
+  // [추가] 데이터가 외부에서 바뀔 경우(다른 프레임 클릭 등) 상태를 강제로 동기화
+  useEffect(() => {
+    if (editingFrameData) {
+      setFrameColor(editingFrameData.backgroundColor || "#FFFFFF");
+      setBgImage(editingFrameData.backgroundImage || null);
+      setFrameName(editingFrameData.title || "");
+      setFrameDesc(editingFrameData.description || "");
+      setVisibility(editingFrameData.isPublic || null);
+      
+      if (editingFrameData.type) {
+        const typeObj = typeof editingFrameData.type === 'string' 
+          ? JSON.parse(editingFrameData.type) 
+          : editingFrameData.type;
+        setFrameType(typeObj);
+      }
+
+      if (editingFrameData.categories) {
+        const ids = editingFrameData.categories
+          .map((name: string) => {
+            const found = FRAME_CATEGORIES.find(c => c.name === name);
+            return found ? found.id : null;
+          })
+          .filter((id: any) => id !== null);
+        setCategoryIds(ids);
+      }
+    }
+  }, [editingFrameData]);
 
   // Registration modal state
   const [showRegistration, setShowRegistration] = useState(false);
