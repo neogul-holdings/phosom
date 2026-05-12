@@ -35,6 +35,7 @@ export default function EditorView({
   onGoToExplore,
   onSaveFrame,
   initialAction,
+  editingFrameData,
 }: {
   onBack: () => void;
   onSaveFrame: (data: SavedFrameData) => void;
