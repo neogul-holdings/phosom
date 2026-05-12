@@ -55,6 +55,8 @@ export function useEditorSave() {
     bgImage: string | null;
     visibility: string | null;
     categoryIds: number[];
+    editingFrameId?: number | null;
+    editingFrameShareId?: string | null;
     onSuccess?: () => void;
   }) => {
     if (!fabricCanvas || isSavingFrame) return;
@@ -96,8 +98,9 @@ export function useEditorSave() {
       const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
       await uploadToPresignedUrl(presignedUrl, file);
 
-      // 4. API 등록
-      const response = await framesApi.create({
+      // 4. API 등록 또는 수정
+      let response;
+      const requestData = {
         title: frameName || "이름 없는 프레임",
         description: frameDesc,
         imageUrl: fileUrl,
@@ -105,7 +108,20 @@ export function useEditorSave() {
         isPublic: mappedStatus,
         categoryIds: categoryIds || [],
         price: 0
-      });
+      };
+
+      if (editingFrameId) {
+        await framesApi.update(editingFrameId, requestData);
+        response = {
+          id: editingFrameId,
+          shareId: editingFrameShareId || "",
+          title: requestData.title,
+          isPublic: requestData.isPublic,
+          createdAt: new Date().toISOString()
+        };
+      } else {
+        response = await framesApi.create(requestData);
+      }
 
       toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
       const shareId = response.shareId;

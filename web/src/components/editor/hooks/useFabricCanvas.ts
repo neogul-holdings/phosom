@@ -21,6 +21,7 @@ interface UseFabricCanvasProps {
   deviceOrientation: "portrait" | "landscape";
   saveToHistory: (canvas: Canvas | null) => void;
   setHistory: (history: any) => void;
+  initialOperations?: any[] | null;
 }
 
 export function useFabricCanvas({
@@ -32,6 +33,7 @@ export function useFabricCanvas({
   deviceOrientation,
   saveToHistory,
   setHistory,
+  initialOperations,
 }: UseFabricCanvasProps) {
   const [fabricCanvas, setFabricCanvas] = useState<Canvas | null>(null);
   const fabricCanvasRef = useRef<Canvas | null>(null);
@@ -147,35 +149,95 @@ export function useFabricCanvas({
     }
 
     setCanvasSize({ width: displayWidth, height: displayHeight });
-
+    
+    // 캔버스 초기화
     const canvas = new Canvas(canvasRef.current, {
       width: displayWidth, height: displayHeight, selection: true, preserveObjectStacking: true,
       backgroundColor: "#FFFFFF", perPixelTargeting: true, targetFindTolerance: 4,
     });
 
-    const px = frameType.paddingX ?? 0.06; const py = frameType.paddingY ?? 0.06;
-    const gap = frameType.gap ?? 0.06; const footer = frameType.footer ?? 0.15;
-    const slotsCount = frameType.slots || 1; const layout = (frameType as any).layout || "vertical";
+    // --- 복원 로직 시작 ---
+    if (initialOperations && initialOperations.length > 0) {
+      const storedW = frameType.canvasSize?.width || 1080;
+      const storedH = frameType.canvasSize?.height || (1080 * frameType.ratio);
+      const scaleX = displayWidth / storedW;
+      const scaleY = displayHeight / storedH;
 
-    if (layout === "grid") {
-      const cols = 2; const rows = Math.ceil(slotsCount / cols);
-      const gw = (displayWidth * (1 - 2 * px) - (cols - 1) * displayWidth * gap) / cols;
-      const gh = (displayHeight * (1 - footer - 2 * py) - (rows - 1) * displayHeight * gap) / rows;
-      for (let i = 0; i < slotsCount; i++) {
-        const col = i % cols; const row = Math.floor(i / cols);
-        canvas.add(createSlotGroup(displayWidth * px + col * (gw + displayWidth * gap) + gw / 2, displayHeight * py + row * (gh + displayHeight * gap) + gh / 2, gw, gh, `slot-${i}`));
-      }
-    } else if (layout === "horizontal") {
-      const sw = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
-      const sh = displayHeight * (1 - footer - 2 * py);
-      for (let i = 0; i < slotsCount; i++) {
-        canvas.add(createSlotGroup(displayWidth * px + i * (sw + displayWidth * gap) + sw / 2, displayHeight * py + sh / 2, sw, sh, `slot-${i}`));
-      }
+      const loadOps = async () => {
+        for (const op of initialOperations) {
+          if (op.op === "takeCamera") {
+            const group = createSlotGroup(
+              (op.x + op.width / 2) * scaleX,
+              (op.y + op.height / 2) * scaleY,
+              op.width * scaleX,
+              op.height * scaleY,
+              `slot-${op.slot ?? 0}`
+            );
+            if (op.angle) group.set({ angle: op.angle });
+            canvas.add(group);
+          } else if (op.op === "drawImage") {
+            const src = op.source || op.image_url;
+            if (src) {
+              try {
+                const img = await FabricImage.fromURL(src, { crossOrigin: "anonymous" });
+                img.set({
+                  left: op.x * scaleX,
+                  top: op.y * scaleY,
+                  scaleX: (op.width * scaleX) / img.width!,
+                  scaleY: (op.height * scaleY) / img.height!,
+                  angle: op.angle || op.rotation || 0,
+                  opacity: op.opacity ?? 1,
+                });
+                canvas.add(img);
+              } catch (e) { console.warn("Failed to load sticker during restore", e); }
+            }
+          } else if (op.op === "drawText") {
+            const text = new FabricText(op.text, {
+              left: (op.x + op.width / 2) * scaleX,
+              top: (op.y + op.height / 2) * scaleY,
+              fontSize: (op.fontSize || 40) * scaleX,
+              fill: op.color || "#000000",
+              fontFamily: op.fontFamily || "Pretendard",
+              fontWeight: op.weight || "normal",
+              textAlign: op.align || "center",
+              originX: "center",
+              originY: "center",
+              angle: op.rotation || op.angle || 0,
+              opacity: op.opacity ?? 1,
+            });
+            canvas.add(text);
+          }
+        }
+        canvas.renderAll();
+        saveToHistory(canvas);
+      };
+      loadOps();
     } else {
-      const sw = displayWidth * (1 - 2 * px);
-      const sh = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
-      for (let i = 0; i < slotsCount; i++) {
-        canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
+      // 기존 기본 레이아웃 생성 로직
+      const px = frameType.paddingX ?? 0.06; const py = frameType.paddingY ?? 0.06;
+      const gap = frameType.gap ?? 0.06; const footer = frameType.footer ?? 0.15;
+      const slotsCount = frameType.slots || 1; const layout = (frameType as any).layout || "vertical";
+
+      if (layout === "grid") {
+        const cols = 2; const rows = Math.ceil(slotsCount / cols);
+        const gw = (displayWidth * (1 - 2 * px) - (cols - 1) * displayWidth * gap) / cols;
+        const gh = (displayHeight * (1 - footer - 2 * py) - (rows - 1) * displayHeight * gap) / rows;
+        for (let i = 0; i < slotsCount; i++) {
+          const col = i % cols; const row = Math.floor(i / cols);
+          canvas.add(createSlotGroup(displayWidth * px + col * (gw + displayWidth * gap) + gw / 2, displayHeight * py + row * (gh + displayHeight * gap) + gh / 2, gw, gh, `slot-${i}`));
+        }
+      } else if (layout === "horizontal") {
+        const sw = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+        const sh = displayHeight * (1 - footer - 2 * py);
+        for (let i = 0; i < slotsCount; i++) {
+          canvas.add(createSlotGroup(displayWidth * px + i * (sw + displayWidth * gap) + sw / 2, displayHeight * py + sh / 2, sw, sh, `slot-${i}`));
+        }
+      } else {
+        const sw = displayWidth * (1 - 2 * px);
+        const sh = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+        for (let i = 0; i < slotsCount; i++) {
+          canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
+        }
       }
     }
 

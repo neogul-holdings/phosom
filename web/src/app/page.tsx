@@ -89,6 +89,7 @@ export default function App() {
     }
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
+  const [editingFrameData, setEditingFrameData] = useState<any | null>(null);
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -195,6 +196,26 @@ export default function App() {
           })
           .catch(err => {
             console.error("Failed to fetch frame for deep link:", err);
+            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+            router.replace('/', { scroll: false });
+          });
+      const editFrameId = searchParams.get('edit_frame_id');
+      const isRemix = searchParams.get('remix') === 'true';
+
+      if (editFrameId) {
+        fetchApi<any>(`/frames/${editFrameId}`)
+          .then(res => {
+            const detail = res?.data || res;
+            if (isRemix) {
+              setEditingFrameData({ ...detail, id: undefined });
+            } else {
+              setEditingFrameData(detail);
+            }
+            setCurrentView('editor');
+            router.replace('/', { scroll: false });
+          })
+          .catch(err => {
+            console.error("Failed to fetch frame for editing:", err);
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
@@ -394,20 +415,24 @@ export default function App() {
       case 'editor': return (
         <EditorView
           onBack={() => {
-            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : 'home';
+            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : editingFrameData ? 'manage-frames' : 'home';
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setCurrentView(returnView);
           }}
           onSaveFrame={(frameData) => {
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setSavedFrame(frameData);
             setCurrentView('camera');
           }}
           onGoToExplore={() => {
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setCurrentView('explore');
           }}
           initialAction={editorInitialAction}
+          editingFrameData={editingFrameData}
         />
       );
       case 'camera': return (

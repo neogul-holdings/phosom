@@ -40,6 +40,7 @@ export default function EditorView({
   onSaveFrame: (data: SavedFrameData) => void;
   onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
+  editingFrameData?: any | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -55,7 +56,7 @@ export default function EditorView({
     categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
     showTypeSelector, setShowTypeSelector,
-  } = useFrameMetadata(initialAction);
+  } = useFrameMetadata(initialAction, editingFrameData);
 
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
   const deviceOrientation = "portrait";
@@ -102,6 +103,8 @@ export default function EditorView({
   const onSave = () => {
     handleSave({
       fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
+      editingFrameId: editingFrameData?.id,
+      editingFrameShareId: editingFrameData?.shareId,
       onSuccess: () => setShowRegistration(false)
     });
   };
