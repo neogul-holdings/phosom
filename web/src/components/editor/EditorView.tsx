@@ -42,6 +42,7 @@ export default function EditorView({
   onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
   editingFrameData?: any | null;
+  returnView?: "home" | "explore" | "mypage" | "manage-frames";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -69,6 +70,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
+    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson) : undefined
   });
 
   const {
@@ -120,7 +122,20 @@ export default function EditorView({
         )}
       >
         <EditorHeader
-          onBack={onBack} onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
+          onBack={() => {
+            const params = new URLSearchParams(window.location.search);
+            const fromDetail = params.get('from') === 'detail';
+            
+            if (fromDetail) {
+              // 여전히 주소창에 정보가 있다면 (즉시 뒤로가기)
+              router.back();
+            } else if (returnView === 'explore' || initialAction?.startsWith('sticker-upload')) {
+              onGoToExplore();
+            } else {
+              onBack();
+            }
+          }}
+          onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
           canUndo={canUndo} canRedo={canRedo} onSave={() => setShowRegistration(true)}
           deviceOrientation={deviceOrientation}
         />

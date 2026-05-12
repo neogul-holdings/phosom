@@ -46,6 +46,8 @@ export function useEditorSave() {
     bgImage,
     visibility,
     categoryIds,
+    editingFrameId,
+    editingFrameShareId,
     onSuccess,
   }: {
     fabricCanvas: any;
