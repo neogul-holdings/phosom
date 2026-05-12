@@ -125,7 +125,8 @@ export function useEditorSave() {
 
       toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
       const shareId = response.shareId;
-      window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
+      // [수정] 주소창 대신 세션 저장소를 사용하여 뒤로가기 시의 내비게이션 충돌 방지
+      sessionStorage.setItem("phosom.pending_use_frame", shareId);
 
       // 5. 프레임 데이터 구성 (유틸리티 사용)
       const metadata = extractMetadataFromDsl(dsl);

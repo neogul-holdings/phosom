@@ -168,8 +168,14 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      const useFrameId = searchParams.get('use_frame_id');
+      // 세션 저장소 우선 확인 (내부 이동용), 그 다음 URL 파라미터 확인 (외부 공유 링크용)
+      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
+      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
+
       if (useFrameId) {
+        // 세션 데이터는 사용 즉시 삭제
+        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
+
         fetchApi<any>(`/frames/${useFrameId}`)
           .then(res => {
             const frame = res?.data || res || {};
