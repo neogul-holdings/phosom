@@ -205,6 +205,8 @@ export default function App() {
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
+      }
+
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
 
