@@ -234,7 +234,10 @@ export function useFabricCanvas({
         }
       } else {
         const sw = displayWidth * (1 - 2 * px);
-        const sh = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+        // 세로 스택 간격은 높이 기준(그리드 행 간격과 동일). displayWidth*gap이면 세로형에서 슬롯 높이가 과대 → 하단이 캔버스 밖으로 나감.
+        const sh =
+          (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) /
+          slotsCount;
         for (let i = 0; i < slotsCount; i++) {
           canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
         }
