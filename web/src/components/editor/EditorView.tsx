@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,15 @@ export default function EditorView({
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
   const deviceOrientation = "portrait";
 
+  const initialOperations = useMemo(() => {
+    if (!editingFrameData?.recipeJson) return undefined;
+    try {
+      return JSON.parse(editingFrameData.recipeJson).operations;
+    } catch {
+      return undefined;
+    }
+  }, [editingFrameData?.recipeJson]);
+
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty,
@@ -71,7 +80,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
-    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson).operations : undefined
+    initialOperations
   });
 
   const {
