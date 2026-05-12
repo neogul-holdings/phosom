@@ -520,7 +520,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
+    <div className="flex flex-col h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
       <div className="flex-1 relative bg-bg-main overflow-hidden">
         <AnimatePresence>
           <motion.div
