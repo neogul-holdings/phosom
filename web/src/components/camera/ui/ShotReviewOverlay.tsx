@@ -1,8 +1,7 @@
-import { useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
-import { getSlotRect } from "../utils/slotUtils";
+import { DrawPathLayer } from "../DrawPathLayer";
 
 interface ShotReviewOverlayProps {
   pendingShot: string | null;
@@ -25,80 +24,6 @@ export function ShotReviewOverlay({
   retakeShot,
   isNukkiMode,
 }: ShotReviewOverlayProps) {
-  const pathCanvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    if (pathCanvasRef.current && selectedFrameType?.operations) {
-      const canvas = pathCanvasRef.current;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      
-      const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-      canvas.width = canvasSize.width;
-      canvas.height = canvasSize.height;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-      const totalW = canvas.width;
-      const totalH = canvas.height;
-
-      const drawAllPaths = async () => {
-        for (const op of pathOps) {
-          const dx = op.x;
-          const dy = op.y;
-          const dw = op.width;
-          const dh = op.height;
-
-          // 배율 계산
-          const currentCanvasScale = totalW / (selectedFrameType.canvasSize?.width || 1080);
-          let finalScale = (op.dslScaleX || (op.unscaledWidth > 1 ? (dw / op.unscaledWidth) : 1));
-          finalScale *= currentCanvasScale;
-
-          if (op.imageSource) {
-            try {
-              const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-                const i = new Image();
-                i.onload = () => resolve(i);
-                i.onerror = reject;
-                i.src = op.imageSource!;
-              });
-              ctx.save();
-              ctx.globalAlpha = op.opacity ?? 1;
-              ctx.translate(dx + dw / 2, dy + dh / 2);
-              if (op.rotation) ctx.rotate((op.rotation * Math.PI) / 180);
-              ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
-              ctx.restore();
-            } catch (e) { console.warn("Path image load failed in review:", e); }
-          } else {
-            ctx.save();
-            ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-            ctx.globalAlpha = op.opacity ?? 1;
-            
-            ctx.translate(dx + dw / 2, dy + dh / 2);
-            const rot = op.rotation || op.angle || 0;
-            if (rot) ctx.rotate((rot * Math.PI) / 180);
-            
-            // 배율 계산: 리뷰 캔버스는 이미 1080px 기준이므로 dslScaleX만 적용
-            const finalPathScale = op.dslScaleX || 1;
-            ctx.scale(finalPathScale, finalPathScale);
-            ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-            
-            const p = new Path2D(op.path);
-            ctx.strokeStyle = op.stroke || "#000000";
-            // 선 굵기 보정: 컨텍스트 배율을 고려하여 원래의 굵기 유지
-            ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            
-            ctx.stroke(p);
-            ctx.restore();
-          }
-        }
-      };
-      drawAllPaths();
-    }
-  }, [selectedFrameType, pendingShot]);
-
   if (!selectedFrameType || !pendingShot) return null;
 
   return (
@@ -235,15 +160,20 @@ export function ShotReviewOverlay({
                 );
               }
 
+              if (op.op === "drawPath") {
+                return (
+                  <DrawPathLayer
+                    key={`path-${op.id ?? opIdx}`}
+                    op={op}
+                    canvasSize={canvasSize}
+                    zIndex={zIdx}
+                  />
+                );
+              }
+
               return null;
             })}
 
-            {/* pathCanvas: drawPath 전용 — 항상 최상단 고정 (z-50) */}
-            <canvas
-               ref={pathCanvasRef}
-               className="absolute inset-0 w-full h-full pointer-events-none"
-               style={{ zIndex: 100, width: "100%", height: "100%" }}
-            />
           </div>
         </div>
 
