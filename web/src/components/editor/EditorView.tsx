@@ -69,6 +69,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
+    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson) : undefined
   });
 
   const {
@@ -120,7 +121,18 @@ export default function EditorView({
         )}
       >
         <EditorHeader
-          onBack={onBack} onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
+          onBack={() => {
+            // URL 파라미터를 확인하여 탐색에서 왔는지 체크
+            const params = new URLSearchParams(window.location.search);
+            const fromExplore = params.get('from') === 'explore' || initialAction?.startsWith('sticker-upload');
+            
+            if (fromExplore) {
+              onGoToExplore();
+            } else {
+              onBack();
+            }
+          }}
+          onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
           canUndo={canUndo} canRedo={canRedo} onSave={() => setShowRegistration(true)}
           deviceOrientation={deviceOrientation}
         />
