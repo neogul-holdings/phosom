@@ -129,9 +129,14 @@ export function useCanvasObjects({
     if (!fabricCanvas) return;
     const activeObject = fabricCanvas.getActiveObject();
     if (!activeObject) return;
-    
+
     const cloned = await activeObject.clone();
     cloned.set({ left: activeObject.left! + 20, top: activeObject.top! + 20 });
+    // Fabric clone()는 toObject/loadFromJSON 경로라 커스텀 `name`이 빠짐 → fabricCanvasToDsl에서 takeCamera로 안 나감
+    const origName = (activeObject as unknown as { name?: string }).name;
+    if (origName?.startsWith("slot") && !origName.includes("label")) {
+      (cloned as unknown as { name?: string }).name = `slot-manual-${Date.now()}`;
+    }
     fabricCanvas.add(cloned);
     fabricCanvas.setActiveObject(cloned);
     refreshSlotCaptureLabels(fabricCanvas);
