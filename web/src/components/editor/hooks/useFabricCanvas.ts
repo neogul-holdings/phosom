@@ -11,6 +11,7 @@ import {
 } from "fabric";
 import { useCanvasDraw } from "./useCanvasDraw";
 import { useCanvasObjects } from "./useCanvasObjects";
+import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 
 interface UseFabricCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
@@ -208,6 +209,7 @@ export function useFabricCanvas({
             canvas.add(text);
           }
         }
+        refreshSlotCaptureLabels(canvas);
         canvas.renderAll();
         saveToHistory(canvas);
       };
@@ -242,6 +244,7 @@ export function useFabricCanvas({
           canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
         }
       }
+      refreshSlotCaptureLabels(canvas);
     }
 
     const initialJson = JSON.stringify(canvas.toObject(["name", "selectable", "evented", "hasControls", "hasBorders", "rx", "ry", "stroke", "strokeWidth", "strokeDashArray"]));
