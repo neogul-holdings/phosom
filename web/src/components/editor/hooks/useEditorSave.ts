@@ -86,7 +86,10 @@ export function useEditorSave() {
       }
 
       // 1. DSL 변환
-      const dsl = fabricCanvasToDsl(fabricCanvas, { name: frameName || "이름 없는 프레임" });
+      const dsl = fabricCanvasToDsl(fabricCanvas, {
+        name: frameName || "이름 없는 프레임",
+        frameBackground: frameColor,
+      });
       const recipeJson = JSON.stringify(dsl);
 
       // 2. 썸네일 캡처
