@@ -5,7 +5,6 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
 
     const objects = canvas.getObjects();
     const operations: any[] = [];
-    const pathOperations: any[] = [];
 
     // 슬롯 객체들만 추출 (캔버스에 추가된 순서 유지)
     const slots = objects.filter((o: any) => (o.name || "").startsWith("slot") && !o.name?.includes("label"));
@@ -77,7 +76,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 
                 : (obj as any).path;
             
-            pathOperations.push({
+            operations.push({
                 op: "drawPath",
                 id: name || `path-${i}-${Date.now()}`,
                 path: pathData,
@@ -97,8 +96,6 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             continue;
         }
     }
-
-    operations.push(...pathOperations);
 
     return {
         meta: {
