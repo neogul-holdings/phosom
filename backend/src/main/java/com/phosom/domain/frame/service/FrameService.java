@@ -102,6 +102,7 @@ public class FrameService {
                     .frame(frameRepository.getReferenceById(frameId))
                     .build();
             likedFrameRepository.save(liked);
+            frameRepository.incrementLikeCount(frameId);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
@@ -114,6 +115,7 @@ public class FrameService {
             throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
         }
         likedFrameRepository.deleteById(id);
+        frameRepository.decrementLikeCount(frameId);
     }
 
     public Page<FrameResponse> getMyFrames(Long userId, Pageable pageable) {
@@ -160,7 +162,12 @@ public class FrameService {
             }
         }
 
-        return FrameDetailResponse.from(frame);
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedFrameRepository.existsById(new LikedFrameId(userId, frame.getId()));
+        }
+
+        return FrameDetailResponse.from(frame, isLiked);
     }
 
     @Transactional

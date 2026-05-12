@@ -8,7 +8,6 @@ import React, {
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 import { FRAME_TYPES, SCENES } from "./constants";
 import { useCamera } from "./hooks/useCamera";
@@ -23,6 +22,7 @@ import { ShotReviewOverlay } from "./ui/ShotReviewOverlay";
 import { FinalResultOverlay } from "./ui/FinalResultOverlay";
 import { NukkiPreview } from "./ui/NukkiPreview";
 import { SlotVideo } from "./ui/SlotVideo";
+import { DrawPathLayer } from "./DrawPathLayer";
 
 interface CameraViewProps {
   frameData?: {
@@ -61,7 +61,6 @@ export default function CameraView({
   const virtualCanvasRef = useRef<HTMLCanvasElement>(null);
   const resultCanvasRef = useRef<HTMLCanvasElement>(null);
   const frameContainerRef = useRef<HTMLDivElement>(null);
-  const pathCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // 커스텀 훅 사용
   const {
@@ -508,57 +507,6 @@ export default function CameraView({
     }
   }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
 
-  useEffect(() => {
-    if (pathCanvasRef.current && selectedFrameType?.operations) {
-      const canvas = pathCanvasRef.current;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      
-      const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
-      canvas.width = canvasSize.width;
-      canvas.height = canvasSize.height;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      const pathOps = selectedFrameType.operations.filter((op: any) => op.op === "drawPath");
-      
-      const renderPath = (op: any) => {
-        const dx = op.x;
-        const dy = op.y;
-        const dw = op.width;
-        const dh = op.height;
-
-        const scale = canvas.width / (selectedFrameType.canvasSize.width || 1080);
-
-        ctx.save();
-        ctx.globalAlpha = op.opacity ?? 1;
-        ctx.globalCompositeOperation = op.globalCompositeOperation || "source-over";
-        
-        ctx.translate(dx + dw / 2, dy + dh / 2);
-        const rot = op.rotation || op.angle || 0;
-        if (rot) ctx.rotate((rot * Math.PI) / 180);
-        
-        // 배율 계산: DSL 상의 배율에 현재 컨테이너 배율(scale)을 곱함
-        const finalPathScale = (op.dslScaleX || 1) * scale;
-        ctx.scale(finalPathScale, finalPathScale);
-        ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
-        
-        const p = new Path2D(op.path);
-        ctx.strokeStyle = op.stroke || "#000000";
-        // 선 굵기 보정: 컨텍스트 배율을 고려하여 원래의 굵기 유지
-        ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        
-        ctx.stroke(p);
-        ctx.restore();
-      };
-
-      for (const op of pathOps) {
-        renderPath(op);
-      }
-    }
-  }, [selectedFrameType]);
-
   return (
     <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden font-jua">
       <canvas ref={virtualCanvasRef} className="hidden" />
@@ -602,7 +550,7 @@ export default function CameraView({
 
           {/* 통합 렌더링 엔진: operations 배열 순서대로 실시간 화면 구성 */}
           {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
-            const canvasSize = selectedFrameType.canvasSize;
+            const canvasSize = selectedFrameType.canvasSize ?? { width: 1080, height: 1920 };
             const zIdx = opIdx + 1;
 
             // [A] 카메라 슬롯 (Live Video / Photo)
@@ -691,18 +639,19 @@ export default function CameraView({
               );
             }
 
+            if (op.op === "drawPath") {
+              return (
+                <DrawPathLayer
+                  key={`path-${op.id ?? opIdx}`}
+                  op={op}
+                  canvasSize={canvasSize}
+                  zIndex={zIdx}
+                />
+              );
+            }
+
             return null;
           })}
-
-          {/* 패스 캔버스: 낙서 등 (항상 최상단, 결과/리뷰 화면에서는 숨김) */}
-          <canvas
-            ref={pathCanvasRef}
-            className={cn(
-              "absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-300",
-              (showResult || !!pendingShot) ? "opacity-0" : "opacity-100"
-            )}
-            style={{ zIndex: 100, width: "100%", height: "100%" }}
-          />
 
           <AnimatePresence>
             {showFlash && (

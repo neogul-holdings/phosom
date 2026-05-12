@@ -215,30 +215,6 @@ export default function App() {
     setCurrentView(view);
   };
 
-  const handleToggleSaveAsset = async (id: number) => {
-    if (!isAuthenticated) {
-      setShowLoginModal(true);
-      return;
-    }
-    const isLiking = !likedAssetIds.includes(id);
-
-    // 전역 저장소 업데이트 (Optimistic Update)
-    toggleLikedAssetStore(id);
-
-    try {
-      if (isLiking) {
-        await fetchApi(`/assets/${id}/likes`, { method: 'POST' });
-      } else {
-        await fetchApi(`/assets/${id}/likes`, { method: 'DELETE' });
-      }
-      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
-    } catch (err) {
-      console.error("Failed to toggle asset like", err);
-      // 실패 시 다시 토글하여 원복
-      toggleLikedAssetStore(id);
-    }
-  };
-
   const startKakaoLogin = () => {
     const intent = {
       view: pendingView || currentView,
@@ -252,31 +228,6 @@ export default function App() {
       JSON.stringify(intent),
     );
     window.location.href = buildKakaoAuthUrl();
-  };
-
-  const toggleLike = async (id: number, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    if (!isAuthenticated) {
-      setShowLoginModal(true);
-      return;
-    }
-    const isLiking = !likedFrameIds.includes(id);
-
-    // 전역 저장소 업데이트 (Optimistic Update)
-    toggleLikedFrameStore(id);
-
-    try {
-      if (isLiking) {
-        await fetchApi(`/frames/${id}/likes`, { method: 'POST' });
-      } else {
-        await fetchApi(`/frames/${id}/likes`, { method: 'DELETE' });
-      }
-      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
-    } catch (err) {
-      console.error("Failed to toggle frame like", err);
-      // 실패 시 다시 토글하여 원복
-      toggleLikedFrameStore(id);
-    }
   };
 
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
@@ -297,6 +248,73 @@ export default function App() {
     setLikedAssetIds(Array.from(currentSet));
   }, [likedAssetIds, setLikedAssetIds]);
 
+  const toggleLike = async (id: number | string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!isAuthenticated) {
+      setShowLoginModal(true);
+      return;
+    }
+    const numericId = Number(id);
+    const isLiking = !likedFrameIds.includes(numericId);
+
+    // 1. 좋아요 상태 즉시 반영 (Optimistic Update)
+    toggleLikedFrameStore(numericId);
+    
+    // 2. 캐시 업데이트 (HomeView 등의 likeCount)
+    const queryKeys = [['frames', 'trending'], ['frames', 'new']];
+    queryKeys.forEach(key => {
+      queryClient.setQueryData(key, (old: any) => {
+        if (!old) return old;
+        const items = Array.isArray(old) ? old : (old.content || old.data || []);
+        const updatedItems = items.map((item: any) =>
+          Number(item.id) === numericId
+            ? { ...item, likeCount: Math.max(0, (item.likeCount || 0) + (isLiking ? 1 : -1)) }
+            : item
+        );
+        return Array.isArray(old) ? updatedItems : { ...old, content: updatedItems };
+      });
+    });
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/frames/${numericId}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/frames/${numericId}/likes`, { method: 'DELETE' });
+      }
+      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'frames'] });
+    } catch (err) {
+      console.error("Failed to toggle frame like:", err);
+      // 실패 시 롤백
+      toggleLikedFrameStore(numericId);
+      toast.error("처리 중 오류가 발생했습니다.");
+    }
+  };
+
+  const handleToggleSaveAsset = async (id: number | string) => {
+    if (!isAuthenticated) {
+      setShowLoginModal(true);
+      return;
+    }
+    const numericId = Number(id);
+    const isLiking = !likedAssetIds.includes(numericId);
+
+    // 전역 저장소 업데이트 (Optimistic Update)
+    toggleLikedAssetStore(numericId);
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/assets/${numericId}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/assets/${numericId}/likes`, { method: 'DELETE' });
+      }
+      queryClient.invalidateQueries({ queryKey: ['users', 'me', 'likes', 'assets'] });
+    } catch (err) {
+      console.error("Failed to toggle asset like:", err);
+      toggleLikedAssetStore(numericId);
+      toast.error("처리 중 오류가 발생했습니다.");
+    }
+  };
+
   const [lastShots, setLastShots] = useState<string[]>([]);
 
   const renderView = () => {
@@ -307,35 +325,37 @@ export default function App() {
         />
       );
       case 'home': return (
-        <HomeView
-          onStartEditor={() => handleViewChange('editor')}
-          onUseFrame={(frame) => {
-            setSavedFrame({
-              id: frame.id || frame.frameId || null,
-              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-              backgroundColor: '#FFFFFF',
-              type: {
-                id: 'polaroid-standard',
-                name: frame.name,
-                ratio: 1.2,
-                slots: 1,
-                paddingX: 0.08,
-                paddingY: 0.08,
-                footer: 0.22,
-                category: 'polaroid'
-              }
-            });
-            setCurrentView('camera');
-          }}
-          onExplore={(category) => {
-            setExploreCategory(category);
-            setCurrentView('explore');
-          }}
-          onLogoClick={() => setCurrentView('landing')}
-          likedFrames={likedFrameIds}
-          toggleLike={toggleLike}
-          syncLikedFrames={syncLikedFrames}
-        />
+          <HomeView
+            onStartEditor={() => handleViewChange('editor')}
+            onUseFrame={(frame) => {
+              setSavedFrame({
+                id: frame.id || frame.frameId || null,
+                url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+                backgroundColor: '#FFFFFF',
+                type: {
+                  id: 'polaroid-standard',
+                  name: frame.name,
+                  ratio: 1.2,
+                  slots: 1,
+                  paddingX: 0.08,
+                  paddingY: 0.08,
+                  footer: 0.22,
+                  category: 'polaroid'
+                }
+              });
+              setCurrentView('camera');
+            }}
+            onViewFrameDetail={(id, shareId) => router.push(`/frames/${shareId || id}`)}
+            onViewAssetDetail={(id, uuid) => router.push(`/assets/${uuid || id}`)}
+            onExplore={(category) => {
+              setExploreCategory(category);
+              setCurrentView('explore');
+            }}
+            onLogoClick={() => setCurrentView('landing')}
+            likedFrames={likedFrameIds}
+            toggleLike={toggleLike}
+            syncLikedFrames={syncLikedFrames}
+          />
       );
       case 'explore': return (
         <ExploreView
@@ -444,6 +464,8 @@ export default function App() {
         <HomeView
           onStartEditor={() => handleViewChange('editor')}
           onUseFrame={() => { }}
+          onViewFrameDetail={(id, shareId) => router.push(`/frames/${shareId || id}`)}
+          onViewAssetDetail={(id, uuid) => router.push(`/assets/${uuid || id}`)}
           onExplore={(category) => {
             setExploreCategory(category);
             handleViewChange('explore');

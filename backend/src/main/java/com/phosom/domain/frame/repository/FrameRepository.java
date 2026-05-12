@@ -67,4 +67,12 @@ public interface FrameRepository extends JpaRepository<Frame, Long> {
 
     @EntityGraph(attributePaths = {"creator", "frameCategories", "frameCategories.category"})
     Optional<Frame> findWithCreatorByShareId(UUID shareId);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Frame f SET f.likeCount = f.likeCount + 1 WHERE f.id = :id")
+    void incrementLikeCount(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Frame f SET f.likeCount = f.likeCount - 1 WHERE f.id = :id AND f.likeCount > 0")
+    void decrementLikeCount(@Param("id") Long id);
 }

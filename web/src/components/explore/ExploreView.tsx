@@ -35,7 +35,7 @@ export default function ExploreView({
   onLogoClick,
   syncLikedFrames,
   syncLikedAssets
-}: ExploreViewProps & { initialCategory?: string | null }) {
+}: ExploreViewProps) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
   const [showStickerOptions, setShowStickerOptions] = useState(false);
 
@@ -92,17 +92,16 @@ export default function ExploreView({
       if (state) {
         if (state.tab) setActiveMainTab(state.tab);
         if (state.filter) setActiveFilter(state.filter);
-        if (state.query !== undefined) setSearchQuery(state.query);
-        if (state.frames) setFrames(state.frames);
-        if (state.assets) setAssets(state.assets);
-        if (state.frameHasMore !== undefined) setFrameHasMore(state.frameHasMore);
-        if (state.assetHasMore !== undefined) setAssetHasMore(state.assetHasMore);
+        if (state.query !== undefined) {
+          setSearchQuery(state.query);
+          setDebouncedSearchQuery(state.query);
+        }
 
-        // 복구된 상태를 기록에 동기화하여 중복 호출 방지
-        lastFetchedFramePage.current = state.framePage ?? 0;
-        lastFetchedAssetPage.current = state.assetPage ?? 0;
-        lastFetchedFilter.current = state.filter ?? '전체';
-        lastFetchedQuery.current = state.query ?? '';
+        // 목록은 복구하지 않음 — 항상 API로 받도록 페치 추적 초기화
+        lastFetchedFramePage.current = -1;
+        lastFetchedAssetPage.current = -1;
+        lastFetchedFilter.current = '';
+        lastFetchedQuery.current = '';
       }
 
       const savedScroll = exploreStorage.loadScroll();
@@ -125,18 +124,12 @@ export default function ExploreView({
           tab: activeMainTab,
           filter: activeFilter,
           query: searchQuery,
-          frames: frames.slice(0, 100), // 최근 100개만 유지 (용량 폭발 방지)
-          assets: assets.slice(0, 100),
-          framePage: Math.min(framePage, 4), // 100개 기준 (20개씩 5페이지)
-          assetPage: Math.min(assetPage, 4),
-          frameHasMore,
-          assetHasMore
         });
       }, 800);
 
       return () => clearTimeout(handler);
     }
-  }, [activeMainTab, activeFilter, searchQuery, frames, assets, framePage, assetPage, frameHasMore, assetHasMore]);
+  }, [activeMainTab, activeFilter, searchQuery]);
 
   const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
     router.push('/frames/' + (shareId || frameId));
@@ -356,7 +349,7 @@ export default function ExploreView({
       abortController.abort();
       fetchingRef.current = false;
     };
-  }, [activeMainTab, activeFilter, debouncedSearchQuery, framePage, assetPage, frameHasMore, assetHasMore, syncLikedFrames, syncLikedAssets]);
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, framePage, assetPage, frameHasMore, assetHasMore]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -517,21 +510,23 @@ export default function ExploreView({
                           <h4 className="text-[11px] font-bold text-raccoon-dark truncate group-hover:text-cotton-pink transition-colors">{asset.title || '스티커'}</h4>
                           <p className="text-[9px] font-bold text-gray-400 truncate tracking-tight">@{asset.creatorNickname || asset.author || '제작자'}</p>
                         </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleSaveAsset(asset.id);
-                          }}
-                          className="p-2.5 -mr-2.5 -mt-1.5 rounded-full transition-colors shrink-0"
-                        >
-                          <Heart
-                            size={16}
-                            className={cn(
-                              "transition-colors",
-                              isSaved ? "fill-cotton-pink text-cotton-pink" : "text-gray-300"
-                            )}
-                          />
-                        </button>
+                        <div className="flex flex-col items-center -mr-2.5 -mt-1.5 shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleSaveAsset(asset.id);
+                            }}
+                            className="p-2.5 rounded-full transition-colors"
+                          >
+                            <Heart
+                              size={16}
+                              className={cn(
+                                "transition-colors",
+                                isSaved ? "fill-cotton-pink text-cotton-pink" : "text-gray-300"
+                              )}
+                            />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -551,7 +546,11 @@ export default function ExploreView({
                   frame={frame}
                   onClick={() => handleNavigateToFrame(frame.id, frame.shareId)}
                   liked={likedFrames.includes(frame.id)}
-                  onToggleLike={(e?: React.MouseEvent) => toggleLike(frame.id, e)}
+                  onToggleLike={(e?: React.MouseEvent) => {
+                    toggleLike(frame.id, e);
+                  }}
+                  showLike={true}
+                  showCount={false}
                 />
               ))}
               {frames.length === 0 && !isFrameLoading && (

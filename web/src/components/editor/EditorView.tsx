@@ -64,7 +64,7 @@ export default function EditorView({
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
-    brushType, setBrushType, eraserMode, setEraserMode, fontSize, setFontSize
+    fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
   });
@@ -93,6 +93,12 @@ export default function EditorView({
     return initCanvas();
   }, [initCanvas]);
 
+  useEffect(() => {
+    if (activeTab !== "draw") {
+      setIsDrawing(false);
+    }
+  }, [activeTab, setIsDrawing]);
+
   const onSave = () => {
     handleSave({
       fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
@@ -118,11 +124,12 @@ export default function EditorView({
         <FrameCanvas
           canvasRef={canvasRef} canvasSize={canvasSize} deviceOrientation={deviceOrientation}
           isDrawing={isDrawing}
-          onCanvasClick={(e) => {
-            if (e.target === e.currentTarget) {
-              if (isDrawing) setIsDrawing(false);
-              setActiveTab(null);
-            }
+          onOuterPaddingClick={() => {
+            if (isDrawing) setIsDrawing(false);
+            setActiveTab(null);
+          }}
+          onCanvasElementClick={() => {
+            if (isDrawing) setIsDrawing(false);
           }}
         />
 
@@ -148,7 +155,14 @@ export default function EditorView({
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
                 {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
-                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={setIsDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
+                {activeTab === "draw" && (
+                  <DrawPanel
+                    brushWidth={brushWidth}
+                    setBrushWidth={setBrushWidth}
+                    brushColor={brushColor}
+                    setBrushColor={setBrushColor}
+                  />
+                )}
                 {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} onOpenPicker={() => setShowPicker(true)} />}
               </div>
             </motion.div>
@@ -159,26 +173,38 @@ export default function EditorView({
           {activeTab === "draw" && isMinimized && (
             <motion.div
               initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
-              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-4 px-5 py-3 bg-white/95 backdrop-blur-md rounded-full shadow-2xl border border-white/50 w-max flex-nowrap"
+              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex w-max flex-nowrap items-center gap-4 rounded-full border border-white/50 bg-white/95 px-5 py-3 shadow-2xl backdrop-blur-md"
             >
-              <div className="flex items-center gap-2.5 pr-3 border-r border-gray-100 flex-shrink-0">
-                <div className="w-5 h-5 rounded-full border border-gray-100 shadow-inner flex-shrink-0" style={{ backgroundColor: brushType === "eraser" ? "#ffffff" : brushColor }} />
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight whitespace-nowrap">{brushType === "eraser" ? "Eraser" : `${brushWidth}px`}</span>
+              <div className="flex flex-shrink-0 items-center gap-2.5 border-r border-gray-100 pr-3">
+                <div className="h-5 w-5 flex-shrink-0 rounded-full border border-gray-100 shadow-inner" style={{ backgroundColor: brushColor }} />
+                <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-tight text-gray-400">{brushWidth}px</span>
               </div>
-              <button onClick={() => { setPanelHeight(300); setIsMinimized(false); }} className="flex items-center gap-1.5 px-3 py-1 hover:bg-gray-50 rounded-full transition-colors group flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setPanelHeight(300);
+                  setIsMinimized(false);
+                }}
+                className="group flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-1 transition-colors hover:bg-gray-50"
+              >
                 <ChevronUp size={16} className="text-gray-400 group-hover:text-gray-600" />
-                <span className="text-xs font-bold text-gray-500 whitespace-nowrap">설정</span>
+                <span className="whitespace-nowrap text-xs font-bold text-gray-500">설정</span>
               </button>
-              <button onClick={() => setActiveTab(null)} className="flex items-center gap-1.5 px-3 py-1 bg-red-50 hover:bg-red-100 rounded-full transition-colors group flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab(null)}
+                className="group flex flex-shrink-0 items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 transition-colors hover:bg-red-100"
+              >
                 <X size={14} className="text-red-400 group-hover:text-red-500" />
-                <span className="text-xs font-bold text-red-500 whitespace-nowrap">종료</span>
+                <span className="whitespace-nowrap text-xs font-bold text-red-500">종료</span>
               </button>
             </motion.div>
           )}
         </AnimatePresence>
 
         <EditorToolbar
-          activeTab={activeTab} onTabChange={(id) => handleTabChange(id, setIsDrawing)}
+          activeTab={activeTab}
+          onTabChange={(id) => handleTabChange(id, setIsDrawing, activeTab)}
           selectedObject={selectedObject} isMinimized={isMinimized}
           onUpdateOrder={updateOrder} onClone={cloneObject} onDelete={deleteSelected}
           onDeselect={() => {

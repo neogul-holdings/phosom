@@ -19,7 +19,9 @@ public record FrameDetailResponse(
         PublicStatus isPublic,
         LocalDateTime createdAt,
         CreatorInfo creator,
-        List<String> categories
+        List<String> categories,
+        boolean isLiked,
+        Integer likeCount
 ) {
     public record CreatorInfo(
             Long id,
@@ -35,7 +37,7 @@ public record FrameDetailResponse(
         }
     }
 
-    public static FrameDetailResponse from(Frame frame) {
+    public static FrameDetailResponse from(Frame frame, boolean isLiked) {
         return new FrameDetailResponse(
                 frame.getId(),
                 frame.getShareId(),
@@ -49,7 +51,9 @@ public record FrameDetailResponse(
                 CreatorInfo.from(frame.getCreator()),
                 frame.getFrameCategories().stream()
                         .map(fc -> fc.getCategory().getName())
-                        .toList()
+                        .toList(),
+                isLiked,
+                frame.getLikeCount()
         );
     }
 }

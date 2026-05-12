@@ -12,7 +12,8 @@ public record AssetResponse(
         String title,
         String imageUrl,
         String isPublic,
-        boolean isLiked
+        boolean isLiked,
+        Integer likeCount
 ) {
     public static AssetResponse from(Asset asset, boolean isLiked) {
         return new AssetResponse(
@@ -23,7 +24,8 @@ public record AssetResponse(
                 asset.getTitle(),
                 asset.getImageUrl(),
                 asset.getIsPublic().name(),
-                isLiked
+                isLiked,
+                asset.getLikeCount()
         );
     }
 }

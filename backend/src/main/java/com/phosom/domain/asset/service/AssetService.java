@@ -179,6 +179,7 @@ public class AssetService {
                     .asset(assetRepository.getReferenceById(assetId))
                     .build();
             likedAssetRepository.save(liked);
+            assetRepository.incrementLikeCount(assetId);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
@@ -191,6 +192,7 @@ public class AssetService {
             throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
         }
         likedAssetRepository.deleteById(id);
+        assetRepository.decrementLikeCount(assetId);
     }
 
     public Page<AssetResponse> getMyAssets(Long userId, Pageable pageable) {
@@ -220,7 +222,12 @@ public class AssetService {
             }
         }
 
-        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(asset.getId()));
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedAssetRepository.existsById(new LikedAssetId(userId, asset.getId()));
+        }
+
+        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(asset.getId()), isLiked);
     }
 
     public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {
