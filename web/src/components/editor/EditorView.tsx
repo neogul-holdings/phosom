@@ -42,6 +42,7 @@ export default function EditorView({
   onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
   editingFrameData?: any | null;
+  returnView?: "home" | "explore" | "mypage" | "manage-frames";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -122,11 +123,13 @@ export default function EditorView({
       >
         <EditorHeader
           onBack={() => {
-            // URL 파라미터를 확인하여 탐색에서 왔는지 체크
             const params = new URLSearchParams(window.location.search);
-            const fromExplore = params.get('from') === 'explore' || initialAction?.startsWith('sticker-upload');
+            const fromDetail = params.get('from') === 'detail';
             
-            if (fromExplore) {
+            if (fromDetail) {
+              // 여전히 주소창에 정보가 있다면 (즉시 뒤로가기)
+              router.back();
+            } else if (returnView === 'explore' || initialAction?.startsWith('sticker-upload')) {
               onGoToExplore();
             } else {
               onBack();
