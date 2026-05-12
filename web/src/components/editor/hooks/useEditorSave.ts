@@ -9,6 +9,7 @@ export interface SavedFrameData {
   id: number;
   shareId: string;
   url: string;
+  isPublic: "PUBLIC" | "LINK_ONLY" | "PRIVATE";
   backgroundColor: string;
   backgroundImage?: string;
   type: {
@@ -140,6 +141,7 @@ export function useEditorSave() {
         id: response.id,
         shareId,
         url: fileUrl,
+        isPublic: mappedStatus,
         backgroundColor: frameColor,
         backgroundImage: bgImage ?? undefined,
         type: {
