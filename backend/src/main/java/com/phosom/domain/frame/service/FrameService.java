@@ -162,7 +162,12 @@ public class FrameService {
             }
         }
 
-        return FrameDetailResponse.from(frame);
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedFrameRepository.existsById(new LikedFrameId(userId, frame.getId()));
+        }
+
+        return FrameDetailResponse.from(frame, isLiked);
     }
 
     @Transactional

@@ -222,7 +222,12 @@ public class AssetService {
             }
         }
 
-        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(asset.getId()));
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedAssetRepository.existsById(new LikedAssetId(userId, asset.getId()));
+        }
+
+        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(asset.getId()), isLiked);
     }
 
     public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {
