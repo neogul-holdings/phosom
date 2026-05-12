@@ -71,7 +71,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
-    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson) : undefined
+    initialOperations: editingFrameData?.recipeJson ? JSON.parse(editingFrameData.recipeJson).operations : undefined
   });
 
   const {

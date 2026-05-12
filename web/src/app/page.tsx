@@ -537,7 +537,7 @@ export default function App() {
       </div>
 
       {currentView !== 'landing' && currentView !== 'camera' && currentView !== 'editor' && (
-        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50 shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
+        <nav className="bg-white/80 backdrop-blur-xl border-t border-cotton-pink/10 px-6 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50 shadow-[0_-10px_20px_rgba(232,96,60,0.05)]">
           <NavButton
             active={currentView === 'home'}
             onClick={() => handleViewChange('home')}
