@@ -182,8 +182,10 @@ export function useFabricCanvas({
               try {
                 const img = await FabricImage.fromURL(src, { crossOrigin: "anonymous" });
                 img.set({
-                  left: op.x * scaleX,
-                  top: op.y * scaleY,
+                  left: (op.x + op.width / 2) * scaleX,
+                  top: (op.y + op.height / 2) * scaleY,
+                  originX: "center",
+                  originY: "center",
                   scaleX: (op.width * scaleX) / img.width!,
                   scaleY: (op.height * scaleY) / img.height!,
                   angle: op.angle || op.rotation || 0,
