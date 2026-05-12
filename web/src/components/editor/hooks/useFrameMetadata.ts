@@ -2,14 +2,15 @@ import { useState, useEffect } from "react";
 import { FRAME_TYPES } from "../constants";
 import type { FrameType } from "../constants";
 import { FRAME_CATEGORIES } from "@/lib/constants/categories";
+import { parseFrameType } from "@/utils/frameUtils";
 
 export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   const [frameColor, setFrameColor] = useState(editingFrameData?.backgroundColor || "#FFFFFF");
   const [bgImage, setBgImage] = useState<string | null>(editingFrameData?.backgroundImage || null);
   
-  // 만약 수정 모드라면 기존 타입을 찾아서 설정
-  const initialType = editingFrameData?.type 
-    ? (typeof editingFrameData.type === 'string' ? JSON.parse(editingFrameData.type) : editingFrameData.type)
+  // 수정 모드: recipeJson에서 type 메타를 파생. 신규 모드: 기본값.
+  const initialType: FrameType = editingFrameData
+    ? (parseFrameType(editingFrameData) as FrameType)
     : FRAME_TYPES[0];
 
   const [frameType, setFrameType] = useState<FrameType>(initialType);
