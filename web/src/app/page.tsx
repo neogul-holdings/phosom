@@ -7,7 +7,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
@@ -33,6 +33,7 @@ type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'm
 
 export default function App() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, logout } = useAuth();
   const queryClient = useQueryClient();
   const welcomeBannerPending = useAuthStore((s) => s.welcomeBannerPending);
@@ -168,7 +169,6 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
       const fromParam = searchParams.get('from');
@@ -233,7 +233,7 @@ export default function App() {
           });
       }
     }
-  }, []);
+  }, [searchParams, user]);
 
 
 
@@ -441,6 +441,8 @@ export default function App() {
             setCurrentView('camera');
           }}
           onGoToExplore={() => {
+            // [추가] 탐색으로 돌아갈 때도 세션 찌꺼기 제거
+            sessionStorage.removeItem("phosom.pending_use_frame");
             setEditorInitialAction(null);
             setEditingFrameData(null);
             setCurrentView('explore');
