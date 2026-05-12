@@ -169,50 +169,14 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      // 세션 저장소 우선 확인 (내부 이동용), 그 다음 URL 파라미터 확인 (외부 공유 링크용)
-      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
-      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
-
-      if (useFrameId) {
-        // 세션 데이터는 사용 즉시 삭제
-        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
-
-        fetchApi<any>(`/frames/${useFrameId}`)
-          .then(res => {
-            const frame = res?.data || res || {};
-            
-            // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
-            if (frame.isPublic === 'PRIVATE') {
-              if (!user || user.id !== (frame.creatorId || frame.creator?.id)) {
-                toast.error("접근 권한이 없는 비공개 프레임입니다.");
-                // URL 파라미터만 제거하고 홈에 머무름
-                router.replace('/', { scroll: false });
-                return;
-              }
-            }
-
-            setSavedFrame({
-              id: frame.id || frame.frameId || null,
-              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-              backgroundColor: '#FFFFFF',
-              type: parseFrameType(frame),
-            });
-            setCurrentView('camera');
-            // Clean up the URL after consumption so Next.js forgets it
-            router.replace('/', { scroll: false });
-          })
-          .catch(err => {
-            console.error("Failed to fetch frame for deep link:", err);
-            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
-            router.replace('/', { scroll: false });
-          });
-      }
-
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
       const fromParam = searchParams.get('from');
+      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
+      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
 
       if (editFrameId) {
+        // [1순위] 수정/리믹스 모드 진입
         // 복귀 경로 설정
         if (fromParam === 'detail' || fromParam === 'explore') {
           setEditorReturnView('explore');
@@ -233,6 +197,37 @@ export default function App() {
           })
           .catch(err => {
             console.error("Failed to fetch frame for editing:", err);
+            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+            router.replace('/', { scroll: false });
+          });
+      } else if (useFrameId) {
+        // [2순위] 촬영 모드 진입 (기존 세션 데이터 소거)
+        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
+
+        fetchApi<any>(`/frames/${useFrameId}`)
+          .then(res => {
+            const frame = res?.data || res || {};
+            
+            // 권한 체크: 비공개(PRIVATE)인 경우 제작자 본인만 접근 가능
+            if (frame.isPublic === 'PRIVATE') {
+              if (!user || user.id !== (frame.creatorId || frame.creator?.id)) {
+                toast.error("접근 권한이 없는 비공개 프레임입니다.");
+                router.replace('/', { scroll: false });
+                return;
+              }
+            }
+
+            setSavedFrame({
+              id: frame.id || frame.frameId || null,
+              url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
+              backgroundColor: '#FFFFFF',
+              type: parseFrameType(frame),
+            });
+            setCurrentView('camera');
+            router.replace('/', { scroll: false });
+          })
+          .catch(err => {
+            console.error("Failed to fetch frame for deep link:", err);
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
@@ -438,6 +433,8 @@ export default function App() {
             setCurrentView(returnView);
           }}
           onSaveFrame={(frameData) => {
+            // [추가] 저장 후 바로 촬영으로 넘어갈 때 세션 찌꺼기 청소
+            sessionStorage.removeItem("phosom.pending_use_frame");
             setEditorInitialAction(null);
             setEditingFrameData(null);
             setSavedFrame(frameData);
