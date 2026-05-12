@@ -172,6 +172,8 @@ export default function App() {
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
       const fromParam = searchParams.get('from');
+      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
+      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
 
       if (editFrameId) {
         // [1순위] 수정/리믹스 모드 진입
@@ -229,6 +231,7 @@ export default function App() {
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
+      }
     }
   }, []);
 
