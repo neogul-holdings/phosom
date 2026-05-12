@@ -89,6 +89,7 @@ export default function App() {
     }
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
+  const [editingFrameData, setEditingFrameData] = useState<any | null>(null);
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -167,8 +168,14 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      const useFrameId = searchParams.get('use_frame_id');
+      // 세션 저장소 우선 확인 (내부 이동용), 그 다음 URL 파라미터 확인 (외부 공유 링크용)
+      const pendingUseFrame = sessionStorage.getItem("phosom.pending_use_frame");
+      const useFrameId = pendingUseFrame || searchParams.get('use_frame_id');
+
       if (useFrameId) {
+        // 세션 데이터는 사용 즉시 삭제
+        if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
+
         fetchApi<any>(`/frames/${useFrameId}`)
           .then(res => {
             const frame = res?.data || res || {};
@@ -195,6 +202,28 @@ export default function App() {
           })
           .catch(err => {
             console.error("Failed to fetch frame for deep link:", err);
+            toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+            router.replace('/', { scroll: false });
+          });
+      }
+
+      const editFrameId = searchParams.get('edit_frame_id');
+      const isRemix = searchParams.get('remix') === 'true';
+
+      if (editFrameId) {
+        fetchApi<any>(`/frames/${editFrameId}`)
+          .then(res => {
+            const detail = res?.data || res;
+            if (isRemix) {
+              setEditingFrameData({ ...detail, id: undefined });
+            } else {
+              setEditingFrameData(detail);
+            }
+            setCurrentView('editor');
+            router.replace('/', { scroll: false });
+          })
+          .catch(err => {
+            console.error("Failed to fetch frame for editing:", err);
             toast.error("프레임 정보를 불러오는 데 실패했습니다.");
             router.replace('/', { scroll: false });
           });
@@ -394,20 +423,24 @@ export default function App() {
       case 'editor': return (
         <EditorView
           onBack={() => {
-            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : 'home';
+            const returnView = editorInitialAction?.startsWith('sticker-upload') ? 'explore' : editingFrameData ? 'manage-frames' : 'home';
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setCurrentView(returnView);
           }}
           onSaveFrame={(frameData) => {
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setSavedFrame(frameData);
             setCurrentView('camera');
           }}
           onGoToExplore={() => {
             setEditorInitialAction(null);
+            setEditingFrameData(null);
             setCurrentView('explore');
           }}
           initialAction={editorInitialAction}
+          editingFrameData={editingFrameData}
         />
       );
       case 'camera': return (

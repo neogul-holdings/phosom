@@ -1,20 +1,37 @@
 import { useState } from "react";
 import { FRAME_TYPES } from "../constants";
 import type { FrameType } from "../constants";
+import { FRAME_CATEGORIES } from "@/lib/constants/categories";
 
-export function useFrameMetadata(initialAction: any) {
-  const [frameColor, setFrameColor] = useState("#FFFFFF");
-  const [bgImage, setBgImage] = useState<string | null>(null);
-  const [frameType, setFrameType] = useState<FrameType>(FRAME_TYPES[0]);
-  const [frameName, setFrameName] = useState("");
-  const [frameDesc, setFrameDesc] = useState("");
-  const [visibility, setVisibility] = useState<string | null>(null);
-  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
+  const [frameColor, setFrameColor] = useState(editingFrameData?.backgroundColor || "#FFFFFF");
+  const [bgImage, setBgImage] = useState<string | null>(editingFrameData?.backgroundImage || null);
+  
+  // 만약 수정 모드라면 기존 타입을 찾아서 설정
+  const initialType = editingFrameData?.type 
+    ? (typeof editingFrameData.type === 'string' ? JSON.parse(editingFrameData.type) : editingFrameData.type)
+    : FRAME_TYPES[0];
+
+  const [frameType, setFrameType] = useState<FrameType>(initialType);
+  const [frameName, setFrameName] = useState(editingFrameData?.title || "");
+  const [frameDesc, setFrameDesc] = useState(editingFrameData?.description || "");
+  const [visibility, setVisibility] = useState<string | null>(editingFrameData?.isPublic || null);
+  
+  const [categoryIds, setCategoryIds] = useState<number[]>(() => {
+    if (!editingFrameData?.categories) return [];
+    // API에서 오는 카테고리 이름 배열을 ID 배열로 변환
+    return editingFrameData.categories
+      .map((name: string) => {
+        const found = FRAME_CATEGORIES.find(c => c.name === name);
+        return found ? found.id : null;
+      })
+      .filter((id: any) => id !== null);
+  });
   const [keywords, setKeywords] = useState<string[]>([]);
 
   // Registration modal state
   const [showRegistration, setShowRegistration] = useState(false);
-  const [showTypeSelector, setShowTypeSelector] = useState(!initialAction);
+  const [showTypeSelector, setShowTypeSelector] = useState(!initialAction && !editingFrameData);
 
   return {
     frameColor,

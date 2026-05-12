@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { ChevronLeft, Camera, Heart, Share2, User } from 'lucide-react';
+import { ChevronLeft, Camera, Heart, Share2, User, Pencil } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -278,14 +278,34 @@ export default function FrameDetailPage() {
 
       {/* Floating Action Bar */}
       <div className="absolute bottom-0 left-0 right-0 px-6 pt-12 pb-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white/95 to-transparent z-50">
-        <Button
-          onClick={handleUseFrame}
-          disabled={loading}
-          className="w-full py-6 rounded-2xl font-bold text-[15px] cotton-gradient text-white shadow-xl shadow-cotton-pink/20 flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform active:scale-95 border-none disabled:opacity-50 disabled:grayscale-[0.5]"
-        >
-          <Camera size={18} />
-          {loading ? '정보를 불러오는 중...' : '이 프레임으로 사진 촬영하기'}
-        </Button>
+        <div className="flex gap-3">
+          <Button
+            onClick={handleUseFrame}
+            disabled={loading}
+            className="flex-[2] py-6 rounded-2xl font-bold text-[15px] cotton-gradient text-white shadow-xl shadow-cotton-pink/20 flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform active:scale-95 border-none disabled:opacity-50 disabled:grayscale-[0.5]"
+          >
+            <Camera size={18} />
+            {loading ? '정보를 불러오는 중...' : '촬영하기'}
+          </Button>
+
+          {frame && (
+            <Button
+              onClick={() => {
+                if (user && user.id === frame.creator?.id) {
+                  router.replace(`/?edit_frame_id=${id}`);
+                } else {
+                  // 다른 사람의 프레임이면 '가져오기' (레시피 복제)
+                  router.replace(`/?edit_frame_id=${id}&remix=true`);
+                }
+              }}
+              variant="outline"
+              className="flex-1 py-6 rounded-2xl font-bold text-[15px] border-2 border-gray-100 text-gray-500 hover:bg-gray-50 hover:text-raccoon-dark transition-all active:scale-95"
+            >
+              <Pencil size={18} className="mr-1" />
+              {user && user.id === frame.creator?.id ? '수정' : '가져오기'}
+            </Button>
+          )}
+        </div>
       </div>
       {/* Image Expansion Modal */}
       <AnimatePresence>
