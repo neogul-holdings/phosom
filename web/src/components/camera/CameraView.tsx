@@ -23,6 +23,8 @@ import { FinalResultOverlay } from "./ui/FinalResultOverlay";
 import { NukkiPreview } from "./ui/NukkiPreview";
 import { SlotVideo } from "./ui/SlotVideo";
 import { DrawPathLayer } from "./DrawPathLayer";
+import { DrawTextOpLayer } from "./ui/DrawTextOpLayer";
+import { fillDrawTextOpMultiline } from "./utils/drawTextOpCanvas";
 
 interface CameraViewProps {
   frameData?: {
@@ -439,17 +441,14 @@ export default function CameraView({
               continue;
             }
 
-            // [C] 텍스트
+            // [C] 텍스트 (줄바꿈·박스 너비 자동 줄바꿈)
             if (op.op === "drawText") {
               ctx.save();
-              ctx.font = `${op.weight || "normal"} ${op.fontSize * scale}px ${op.fontFamily || "sans-serif"}`;
-              ctx.fillStyle = op.color || "#000000";
-              ctx.globalAlpha = op.opacity ?? 1;
-              ctx.textAlign = (op.align as CanvasTextAlign) || "center";
-              ctx.textBaseline = "middle";
               ctx.translate(dx + dw / 2, dy + dh / 2);
-              if (op.rotation || op.angle) ctx.rotate(((op.rotation || op.angle) * Math.PI) / 180);
-              ctx.fillText(op.text, 0, 0);
+              if (op.rotation || op.angle) {
+                ctx.rotate(((op.rotation || op.angle) * Math.PI) / 180);
+              }
+              fillDrawTextOpMultiline(ctx, op, scale, dw, dh);
               ctx.restore();
               continue;
             }
@@ -611,31 +610,12 @@ export default function CameraView({
             // [C] 텍스트
             if (op.op === "drawText") {
               return (
-                <div
+                <DrawTextOpLayer
                   key={`text-${opIdx}`}
-                  className="absolute pointer-events-none overflow-hidden"
-                  style={{
-                    zIndex: zIdx,
-                    left: `${(op.x / canvasSize.width) * 100}%`,
-                    top: `${(op.y / canvasSize.height) * 100}%`,
-                    width: `${(op.width / canvasSize.width) * 100}%`,
-                    height: `${(op.height / canvasSize.height) * 100}%`,
-                    fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`, // 컨테이너 기준 폰트 크기
-                    color: op.color,
-                    fontFamily: op.fontFamily || "inherit",
-                    fontWeight: op.weight || "normal",
-                    textAlign: (op.align as any) || "center",
-                    transform: `rotate(${op.rotation || op.angle || 0}deg)`,
-                    transformOrigin: "center",
-                    opacity: op.opacity ?? 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {op.text}
-                </div>
+                  op={op}
+                  canvasSize={canvasSize}
+                  zIndex={zIdx}
+                />
               );
             }
 

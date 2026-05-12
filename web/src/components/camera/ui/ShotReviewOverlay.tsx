@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
 import { DrawPathLayer } from "../DrawPathLayer";
+import { DrawTextOpLayer } from "./DrawTextOpLayer";
 
 interface ShotReviewOverlayProps {
   pendingShot: string | null;
@@ -132,31 +133,12 @@ export function ShotReviewOverlay({
               // [C] 텍스트
               if (op.op === "drawText") {
                 return (
-                  <div
+                  <DrawTextOpLayer
                     key={`text-${opIdx}`}
-                    className="absolute pointer-events-none overflow-hidden"
-                    style={{
-                      zIndex: zIdx,
-                      left: `${(op.x / canvasSize.width) * 100}%`,
-                      top: `${(op.y / canvasSize.height) * 100}%`,
-                      width: `${(op.width / canvasSize.width) * 100}%`,
-                      height: `${(op.height / canvasSize.height) * 100}%`,
-                      fontSize: `${(op.fontSize / canvasSize.width) * 100}cqw`,
-                      color: op.color,
-                      fontFamily: op.fontFamily || "inherit",
-                      fontWeight: op.weight || "normal",
-                      textAlign: (op.align as any) || "center",
-                      transform: `rotate(${op.rotation || op.angle || 0}deg)`,
-                      transformOrigin: "center",
-                      opacity: op.opacity ?? 1,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: op.align === "left" ? "flex-start" : op.align === "right" ? "flex-end" : "center",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {op.text}
-                  </div>
+                    op={op}
+                    canvasSize={canvasSize}
+                    zIndex={zIdx}
+                  />
                 );
               }
 
