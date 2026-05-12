@@ -40,13 +40,27 @@ function fitBoxToIntrinsicAspect(
     };
 }
 
-export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
+function resolveCanvasBackgroundForDsl(canvas: any, frameBackground?: string): string {
+    if (typeof frameBackground === "string" && frameBackground.trim() !== "") {
+        return frameBackground.trim();
+    }
+    const c = canvas.backgroundColor;
+    if (typeof c === "string" && c.trim() !== "") return c.trim();
+    return "#ffffff";
+}
+
+export function fabricCanvasToDsl(
+    canvas: any,
+    meta: { name: string; frameBackground?: string },
+): object {
     const TARGET_WIDTH = 1080;
     const scaleX = TARGET_WIDTH / canvas.width;
     const scaleY = TARGET_WIDTH / canvas.width; // 비율 유지
 
     const objects = canvas.getObjects();
     const operations: any[] = [];
+
+    const canvasBg = resolveCanvasBackgroundForDsl(canvas, meta.frameBackground);
 
     // 슬롯 객체들만 추출 (캔버스에 추가된 순서 유지)
     const slots = objects.filter((o: any) => (o.name || "").startsWith("slot") && !o.name?.includes("label"));
@@ -60,7 +74,7 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
         id: "canvas",
         width: TARGET_WIDTH,
         height: Math.round(canvas.height * scaleY),
-        background: canvas.backgroundColor || "#ffffff",
+        background: canvasBg,
     });
 
     for (let i = 0; i < objects.length; i++) {
@@ -163,6 +177,8 @@ export function fabricCanvasToDsl(canvas: any, meta: { name: string }): object {
             updatedAt: Date.now(),
             schemaVersion: "1.0.0",
         },
+        /** recipeJson만 보고 배경색을 복원할 때 사용 (createCanvas.background와 동일) */
+        canvasBackground: canvasBg,
         operations,
     };
 }

@@ -27,7 +27,7 @@ import { framesApi } from '@/lib/api/frames';
 import { assetsApi } from '@/lib/api/assets';
 import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
-import { parseFrameType } from '@/utils/frameUtils';
+import { parseFrameType, extractBackgroundFromFrame } from '@/utils/frameUtils';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
@@ -194,7 +194,7 @@ export default function App() {
             setSavedFrame({
               id: frame.id || frame.frameId || null,
               url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-              backgroundColor: '#FFFFFF',
+              backgroundColor: extractBackgroundFromFrame(frame),
               type: parseFrameType(frame),
             });
             setCurrentView('camera');
@@ -369,7 +369,7 @@ export default function App() {
               setSavedFrame({
                 id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
-                backgroundColor: '#FFFFFF',
+                backgroundColor: extractBackgroundFromFrame(frame),
                 type: {
                   id: 'polaroid-standard',
                   name: frame.name,
@@ -411,7 +411,7 @@ export default function App() {
                 setSavedFrame({
                   id: detail.id,
                   url: detail.imageUrl,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
                 setCurrentView('camera');
@@ -421,7 +421,7 @@ export default function App() {
                 setSavedFrame({
                   id: frame.id || null,
                   url: frame.imageUrl || null,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
                 setCurrentView('camera');
@@ -477,7 +477,7 @@ export default function App() {
                 setSavedFrame({
                   id: detail.id,
                   url: detail.imageUrl,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
                 setCurrentView('camera');
@@ -487,7 +487,7 @@ export default function App() {
                 setSavedFrame({
                   id: frame.id || null,
                   url: frame.imageUrl || null,
-                  backgroundColor: '#FFFFFF',
+                  backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
                 setCurrentView('camera');
