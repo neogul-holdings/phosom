@@ -122,8 +122,8 @@ export function useFabricCanvas({
   // Initialize Sub-hooks
   const {
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
-    brushType, setBrushType, eraserMode, setEraserMode, toggleDrawing
-  } = useCanvasDraw(fabricCanvas, frameColor);
+    toggleDrawing
+  } = useCanvasDraw(fabricCanvas);
 
   const {
     selectedObject, setSelectedObject, fontSize, setFontSize,
@@ -265,6 +265,6 @@ export function useFabricCanvas({
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
-    brushType, setBrushType, eraserMode, setEraserMode, fontSize, setFontSize
+    fontSize, setFontSize
   };
 }

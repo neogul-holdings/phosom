@@ -35,10 +35,8 @@ export default function EditorToolbar({
     { id: "background", label: "배경", icon: <Palette size={22} /> },
   ];
 
-  const showObjectToolbar = selectedObject && 
-                           selectedObject.type !== "path" && 
-                           activeTab !== "draw" && 
-                           (!activeTab || isMinimized);
+  const showObjectToolbar =
+    selectedObject && activeTab !== "draw" && (!activeTab || isMinimized);
 
   return (
     <div className="flex flex-col">

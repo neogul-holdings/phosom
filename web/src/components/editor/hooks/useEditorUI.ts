@@ -20,18 +20,29 @@ export function useEditorUI() {
     }
   }, [activeTab]);
 
-  const handleTabChange = useCallback((tabId: string, setIsDrawing?: (val: boolean) => void) => {
-    setActiveTab((prev) => {
-      const isCurrentTab = prev === tabId;
-      const nextTab = isCurrentTab ? null : tabId;
-      
-      if (tabId === "draw" && !isCurrentTab && setIsDrawing) {
+  /**
+   * currentTab: caller passes latest activeTab so a second tap on "그리기"
+   * can re-enable drawing instead of toggling the panel closed.
+   */
+  const handleTabChange = useCallback(
+    (tabId: string, setIsDrawing?: (val: boolean) => void, currentTab?: string | null) => {
+      if (tabId === "draw" && currentTab === "draw") {
+        setIsDrawing?.(false);
+        queueMicrotask(() => setIsDrawing?.(true));
+        return;
+      }
+      let nextTab: string | null = null;
+      setActiveTab((prev) => {
+        const isCurrentTab = prev === tabId;
+        nextTab = isCurrentTab ? null : tabId;
+        return nextTab;
+      });
+      if (setIsDrawing && nextTab === "draw") {
         setIsDrawing(true);
       }
-      
-      return nextTab;
-    });
-  }, []);
+    },
+    []
+  );
 
   const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {
     if (!isResizing.current) return;
