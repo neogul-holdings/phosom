@@ -90,6 +90,7 @@ export default function App() {
   }, [isAuthenticated]);
   const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
   const [editingFrameData, setEditingFrameData] = useState<any | null>(null);
+  const [editorReturnView, setEditorReturnView] = useState<View>('home');
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -209,8 +210,16 @@ export default function App() {
 
       const editFrameId = searchParams.get('edit_frame_id');
       const isRemix = searchParams.get('remix') === 'true';
+      const fromParam = searchParams.get('from');
 
       if (editFrameId) {
+        // 복귀 경로 설정
+        if (fromParam === 'detail' || fromParam === 'explore') {
+          setEditorReturnView('explore');
+        } else if (fromParam === 'manage-frames') {
+          setEditorReturnView('manage-frames');
+        }
+
         fetchApi<any>(`/frames/${editFrameId}`)
           .then(res => {
             const detail = res?.data || res;
@@ -441,6 +450,7 @@ export default function App() {
           }}
           initialAction={editorInitialAction}
           editingFrameData={editingFrameData}
+          returnView={editorReturnView}
         />
       );
       case 'camera': return (

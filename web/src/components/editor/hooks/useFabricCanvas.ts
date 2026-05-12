@@ -261,7 +261,7 @@ export function useFabricCanvas({
     setFabricCanvas(canvas);
     fabricCanvasRef.current = canvas;
     return () => { canvas.dispose(); };
-  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory, createSlotGroup, setSelectedObject]);
+  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory, createSlotGroup, setSelectedObject, initialOperations]);
 
   // [추가] 배경색 밝기 감지 및 대비 색상 적용 로직
   useEffect(() => {

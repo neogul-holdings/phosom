@@ -292,10 +292,10 @@ export default function FrameDetailPage() {
             <Button
               onClick={() => {
                 if (user && user.id === frame.creator?.id) {
-                  router.replace(`/?edit_frame_id=${id}`);
+                  router.push(`/?edit_frame_id=${id}&from=detail`);
                 } else {
                   // 다른 사람의 프레임이면 '가져오기' (레시피 복제)
-                  router.replace(`/?edit_frame_id=${id}&remix=true`);
+                  router.push(`/?edit_frame_id=${id}&remix=true&from=detail`);
                 }
               }}
               variant="outline"
