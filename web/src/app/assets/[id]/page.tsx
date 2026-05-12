@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { ChevronLeft, Sticker, Heart, User } from 'lucide-react';
+import { ChevronLeft, Heart, Sticker, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { fetchApi } from '@/lib/api';
-import { assetsApi } from '@/lib/api/assets';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -16,10 +15,9 @@ export default function AssetDetailPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
-  const { user, isAuthenticated, setShowLoginModal } = useAuthStore();
-  
-  // 피드백 반영: 전역 상태를 단일 진실 공급원으로 활용
-  const likedAssetIds = useAuthStore(s => s.likedAssetIds);
+  const user = useAuthStore(s => s.user);
+  const isAuthenticated = useAuthStore(s => s.isAuthenticated);
+  const setShowLoginModal = useAuthStore(s => s.setShowLoginModal);
   const toggleLikedAssetStore = useAuthStore(s => s.toggleLikedAsset);
 
   const [asset, setAsset] = useState<any>(null);
@@ -68,40 +66,47 @@ export default function AssetDetailPage() {
     );
   }
 
-  const isLiked = asset ? likedAssetIds.includes(asset.id) : false;
+  const handleBack = () => {
+    router.back();
+  };
 
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!asset) return;
+    if (!asset?.id) return;
     
     if (!isAuthenticated) {
       setShowLoginModal(true);
       return;
     }
     
-    const numericId = asset.id;
+    const numericId = Number(asset.id);
+    const isLiking = !asset.isLiked;
     
-    // 피드백 반영: 전역 상태 토글 함수 호출 (Optimistic Update 지원)
+    // 낙관적 업데이트: 지역 상태와 전역 상태 모두 즉시 반영
+    setAsset((prev: any) => ({
+      ...prev,
+      isLiked: isLiking,
+      likeCount: Math.max(0, (prev.likeCount || 0) + (isLiking ? 1 : -1))
+    }));
     toggleLikedAssetStore(numericId);
     
     try {
-      if (isLiked) {
-        await assetsApi.unlike(numericId);
-        toast.success("찜 목록에서 제거되었습니다.");
+      if (isLiking) {
+        await fetchApi(`/assets/${numericId}/likes`, { method: 'POST' });
       } else {
-        await assetsApi.like(numericId);
-        toast.success("찜 목록에 추가되었습니다!");
+        await fetchApi(`/assets/${numericId}/likes`, { method: 'DELETE' });
       }
     } catch (err) {
       console.error("Failed to toggle like:", err);
-      // 에러 발생 시 다시 토글하여 원복
+      // 롤백
+      setAsset((prev: any) => ({
+        ...prev,
+        isLiked: !isLiking,
+        likeCount: Math.max(0, (prev.likeCount || 0) + (!isLiking ? 1 : -1))
+      }));
       toggleLikedAssetStore(numericId);
-      toast.error("요청 처리에 실패했습니다.");
+      toast.error("처리 중 오류가 발생했습니다.");
     }
-  };
-
-  const handleBack = () => {
-    router.back();
   };
 
   return (
@@ -196,17 +201,21 @@ export default function AssetDetailPage() {
                   </div>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col items-center gap-1">
                 <button
                   onClick={handleLike}
                   disabled={loading}
-                  className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
+                  className={cn(
+                    "p-3 rounded-full shrink-0 transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50",
+                    asset?.isLiked ? "bg-cotton-pink/10 text-cotton-pink" : "bg-gray-50 text-gray-400"
+                  )}
                 >
                   <Heart 
                     size={20} 
-                    className={cn("transition-colors", isLiked ? "fill-cotton-pink text-cotton-pink" : "text-gray-400")} 
+                    className={cn("transition-colors", asset?.isLiked ? "fill-cotton-pink text-cotton-pink" : "text-gray-400")} 
                   />
                 </button>
+                <span className="text-[10px] font-black text-raccoon-dark/40">{asset?.likeCount || 0}</span>
               </div>
             </div>
 

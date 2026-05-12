@@ -92,6 +92,45 @@ export default function FrameDetailPage() {
     }
   };
 
+  const toggleLikedFrameStore = useAuthStore(s => s.toggleLikedFrame);
+
+  const handleLike = async () => {
+    if (!user) {
+      toast.error("로그인이 필요한 서비스입니다.");
+      return;
+    }
+    if (!frame?.id) return;
+
+    const numericId = Number(frame.id);
+    const isLiking = !frame.isLiked;
+    
+    // 낙관적 업데이트: 지역 상태와 전역 상태 모두 즉시 반영
+    setFrame(prev => ({
+      ...prev,
+      isLiked: isLiking,
+      likeCount: Math.max(0, (prev.likeCount || 0) + (isLiking ? 1 : -1))
+    }));
+    toggleLikedFrameStore(numericId);
+
+    try {
+      if (isLiking) {
+        await fetchApi(`/frames/${numericId}/likes`, { method: 'POST' });
+      } else {
+        await fetchApi(`/frames/${numericId}/likes`, { method: 'DELETE' });
+      }
+    } catch (err) {
+      console.error("Failed to toggle like:", err);
+      // 롤백
+      setFrame(prev => ({
+        ...prev,
+        isLiked: !isLiking,
+        likeCount: Math.max(0, (prev.likeCount || 0) + (!isLiking ? 1 : -1))
+      }));
+      toggleLikedFrameStore(numericId);
+      toast.error("처리 중 오류가 발생했습니다.");
+    }
+  };
+
   const handleBack = () => {
     if (window.history.length <= 2) {
       router.replace('/');
@@ -179,15 +218,35 @@ export default function FrameDetailPage() {
                   <div className="h-20" /> /* Space for content while loading */
                 )}
               </div>
-              {frame?.isPublic !== 'PRIVATE' && (
-                <button
-                  onClick={handleShare}
-                  disabled={loading}
-                  className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
-                >
-                  <Share2 size={18} />
-                </button>
-              )}
+              <div className="flex items-start gap-2">
+                {frame?.isPublic !== 'PRIVATE' && (
+                  <div className="flex flex-col items-center gap-1">
+                    <button
+                      onClick={handleLike}
+                      disabled={loading}
+                      className={cn(
+                        "p-3 rounded-full shrink-0 transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50",
+                        frame?.isLiked ? "bg-cotton-pink/10 text-cotton-pink" : "bg-gray-50 text-gray-400"
+                      )}
+                    >
+                      <Heart size={18} fill={frame?.isLiked ? "currentColor" : "none"} />
+                    </button>
+                    <span className="text-[10px] font-black text-raccoon-dark/40">{frame?.likeCount || 0}</span>
+                  </div>
+                )}
+                {frame?.isPublic !== 'PRIVATE' && (
+                  <div className="flex flex-col items-center gap-1">
+                    <button
+                      onClick={handleShare}
+                      disabled={loading}
+                      className="p-3 bg-gray-50 rounded-full shrink-0 text-gray-400 hover:text-cotton-pink transition-all active:scale-95 shadow-sm border border-gray-100 disabled:opacity-50"
+                    >
+                      <Share2 size={18} />
+                    </button>
+                    <span className="text-[10px] font-black text-raccoon-dark/40">공유</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-3 py-4 border-y border-gray-50">
