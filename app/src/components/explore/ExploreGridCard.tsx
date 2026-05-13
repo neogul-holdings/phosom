@@ -29,7 +29,6 @@ export function ExploreGridCard({ frame, onPress }: Props) {
         {frame.author ? (
           <Text style={styles.author} numberOfLines={1}>{frame.author}</Text>
         ) : null}
-        <Text style={styles.meta}>♡ {frame.likes}</Text>
       </View>
     </Pressable>
   );
@@ -45,5 +44,4 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 12, fontWeight: '700', color: ThemeA.ink },
   author: { fontSize: 11, color: ThemeA.ink2, marginTop: 2 },
-  meta: { fontSize: 10, color: ThemeA.ink2, marginTop: 2 },
 });

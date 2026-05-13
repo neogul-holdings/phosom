@@ -36,16 +36,25 @@ const TAG = '[phosom:frames]';
  * listing endpoint. `extra` lets endpoint-specific params (keyword,
  * tag name, …) ride along; entries with an empty string value are
  * skipped so callers don't have to special-case "tag is undefined".
- * Returns "" when no parameters are present so callers always get a
- * suffix safe to concatenate to the path.
+ * Array values become repeated params (`?sort=A&sort=B`), which is how
+ * Spring expects multi-key sort to be transmitted. Returns "" when no
+ * parameters are present so callers always get a suffix safe to
+ * concatenate to the path.
  */
 function pageQuery(
   p: { page?: number; size?: number },
-  extra: Record<string, string | undefined> = {},
+  extra: Record<string, string | string[] | undefined> = {},
 ): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(extra)) {
-    if (v !== undefined && v !== '') qs.set(k, v);
+    if (v === undefined) continue;
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item !== undefined && item !== '') qs.append(k, item);
+      }
+    } else if (v !== '') {
+      qs.set(k, v);
+    }
   }
   if (p.page !== undefined) qs.set('page', String(p.page));
   if (p.size !== undefined) qs.set('size', String(p.size));
@@ -56,24 +65,34 @@ function pageQuery(
 // ─── Listings ───────────────────────────────────────────────────
 
 /**
- * Map our coarse `FrameSort` enum to the Spring `?sort=field,direction`
- * query string the backend actually understands. Returns undefined for
- * the default ordering (which the server stamps as createdAt DESC + id),
- * so the param drops out of the URL entirely.
+ * Map our coarse `FrameSort` enum to one or more Spring sort
+ * expressions. We always tack on `id,desc` as a tie-breaker so paging
+ * is stable even when many rows share the primary sort key (every
+ * unliked frame ties at likeCount=0; same-second uploads tie on
+ * createdAt). Web does the same thing.
  *
- * Web's HomeView passes raw Spring strings (e.g. `likeCount,desc`,
- * `createdAt,desc`); we accept either shape so the home redesign and
- * legacy callers can coexist.
+ * Returns undefined for legacy enum values the server can't honor,
+ * so the sort param drops out and the server's @PageableDefault wins.
+ *
+ * Accepts Spring strings (`createdAt,desc`) too — caller can supply
+ * raw if they want. A single Spring string gets the id tiebreaker
+ * appended; an array is taken as-is.
  */
-function resolveFrameSort(sort: FrameSort | string | undefined): string | undefined {
+function resolveFrameSort(
+  sort: FrameSort | string | string[] | undefined,
+): string[] | undefined {
   if (sort === undefined) return undefined;
-  // Already a Spring expression with a comma → trust the caller.
-  if (typeof sort === 'string' && sort.includes(',')) return sort;
+  if (Array.isArray(sort)) return sort.length > 0 ? sort : undefined;
+  // Already a Spring expression with a comma → trust the caller, just
+  // append id tie-breaker.
+  if (typeof sort === 'string' && sort.includes(',')) {
+    return [sort, 'id,desc'];
+  }
   switch (sort) {
     case 'newest':
-      return 'createdAt,desc';
+      return ['createdAt,desc', 'id,desc'];
     case 'popular':
-      return 'likeCount,desc';
+      return ['likeCount,desc', 'id,desc'];
     case 'downloaded':
       // Backend has no downloaded counter post-migration; fall back to
       // default ordering rather than crashing the request.
@@ -84,16 +103,13 @@ function resolveFrameSort(sort: FrameSort | string | undefined): string | undefi
 }
 
 export async function listFrames(
-  params: { page?: number; size?: number; sort?: FrameSort | string } = {},
+  params: { page?: number; size?: number; sort?: FrameSort | string | string[] } = {},
 ): Promise<FramePage> {
-  // Spring expects `sort=field,direction`. Pass it through as-is when
-  // caller already supplied that shape; otherwise translate from our
-  // FrameSort enum.
   const sortParam = resolveFrameSort(params.sort);
   const path = `/api/v1/frames${pageQuery(params, { sort: sortParam })}`;
   console.log(
     `${TAG} listFrames page=${params.page ?? 0} size=${params.size ?? '?'}` +
-      (sortParam ? ` sort=${sortParam}` : ''),
+      (sortParam ? ` sort=${sortParam.join('|')}` : ''),
   );
   const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
@@ -125,16 +141,26 @@ export async function listMyLikedFrames(
 /** Keyword search. Backend rejects an empty/blank keyword with 400, so
    the call site should withhold the request until the user has typed
    something — we don't proactively throw. Optional `tag` further
-   constrains by category name. */
+   constrains by category name. `sort` accepts the same shapes as
+   listFrames (FrameSort enum, raw Spring string, or string[]). */
 export async function searchFrames(
-  params: { keyword: string; tag?: string; page?: number; size?: number },
+  params: {
+    keyword: string;
+    tag?: string;
+    page?: number;
+    size?: number;
+    sort?: FrameSort | string | string[];
+  },
 ): Promise<FramePage> {
+  const sortParam = resolveFrameSort(params.sort);
   const path = `/api/v1/frames/search${pageQuery(params, {
     keyword: params.keyword,
     tag: params.tag,
+    sort: sortParam,
   })}`;
   console.log(
-    `${TAG} searchFrames keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}`,
+    `${TAG} searchFrames keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}` +
+      (sortParam ? ` sort=${sortParam.join('|')}` : ''),
   );
   const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
@@ -142,10 +168,17 @@ export async function searchFrames(
 
 /** Tag-name based listing. Server expects an exact category name. */
 export async function listFramesByTag(
-  params: { name: string; page?: number; size?: number },
+  params: { name: string; page?: number; size?: number; sort?: FrameSort | string | string[] },
 ): Promise<FramePage> {
-  const path = `/api/v1/frames/tags${pageQuery(params, { name: params.name })}`;
-  console.log(`${TAG} listFramesByTag name="${params.name}" page=${params.page ?? 0}`);
+  const sortParam = resolveFrameSort(params.sort);
+  const path = `/api/v1/frames/tags${pageQuery(params, {
+    name: params.name,
+    sort: sortParam,
+  })}`;
+  console.log(
+    `${TAG} listFramesByTag name="${params.name}" page=${params.page ?? 0}` +
+      (sortParam ? ` sort=${sortParam.join('|')}` : ''),
+  );
   const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
 }
