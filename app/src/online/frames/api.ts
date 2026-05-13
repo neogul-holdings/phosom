@@ -71,12 +71,11 @@ function pageQuery(
  * unliked frame ties at likeCount=0; same-second uploads tie on
  * createdAt). Web does the same thing.
  *
- * Returns undefined for legacy enum values the server can't honor,
- * so the sort param drops out and the server's @PageableDefault wins.
- *
- * Accepts Spring strings (`createdAt,desc`) too — caller can supply
- * raw if they want. A single Spring string gets the id tiebreaker
- * appended; an array is taken as-is.
+ * Accepts Spring strings (`createdAt,desc`) too as an escape hatch —
+ * caller can supply raw if they need a sort the enum doesn't cover.
+ * A single Spring string gets the id tiebreaker appended; an array is
+ * taken as-is. Unknown enum values fall back to the server's
+ * @PageableDefault rather than crashing the request.
  */
 function resolveFrameSort(
   sort: FrameSort | string | string[] | undefined,
@@ -89,14 +88,10 @@ function resolveFrameSort(
     return [sort, 'id,desc'];
   }
   switch (sort) {
-    case 'newest':
+    case 'latest':
       return ['createdAt,desc', 'id,desc'];
     case 'popular':
       return ['likeCount,desc', 'id,desc'];
-    case 'downloaded':
-      // Backend has no downloaded counter post-migration; fall back to
-      // default ordering rather than crashing the request.
-      return undefined;
     default:
       return undefined;
   }
