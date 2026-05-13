@@ -81,6 +81,7 @@ export default function EditorView({
     fontSize, setFontSize
   } = useFabricCanvas({
     canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
+    setFrameColor,
     initialOperations
   });
 
