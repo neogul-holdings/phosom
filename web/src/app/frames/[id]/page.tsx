@@ -9,13 +9,17 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
+import { useAuth } from '@/hooks/auth/useAuth';
 import { toast } from 'sonner';
+import LoginModal from '@/components/auth/LoginModal';
 
 export default function FrameDetailPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id;
   const user = useAuthStore(s => s.user);
+  const { isAuthenticated } = useAuth();
+  const [showLoginModal, setShowLoginModal] = useState(false);
 
   const [frame, setFrame] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -292,6 +296,10 @@ export default function FrameDetailPage() {
           {frame && (
             <Button
               onClick={() => {
+                if (!isAuthenticated) {
+                  setShowLoginModal(true);
+                  return;
+                }
                 if (user && user.id === frame.creator?.id) {
                   router.push(`/?edit_frame_id=${id}&from=detail`);
                 } else {
@@ -331,6 +339,10 @@ export default function FrameDetailPage() {
           </motion.div>
         )}
       </AnimatePresence>
+      <LoginModal 
+        isOpen={showLoginModal} 
+        onClose={() => setShowLoginModal(false)} 
+      />
     </div>
   );
 }

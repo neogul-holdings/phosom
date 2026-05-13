@@ -28,6 +28,7 @@ import { assetsApi } from '@/lib/api/assets';
 import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
 import { parseFrameType, extractBackgroundFromFrame } from '@/utils/frameUtils';
+import LoginModal from '@/components/auth/LoginModal';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
@@ -95,7 +96,6 @@ export default function App() {
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
-  const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
   const [loginError, setLoginError] = useState<string | null>(null);
   const intentRestoredRef = useRef(false);
 
@@ -177,6 +177,14 @@ export default function App() {
 
       if (editFrameId) {
         // [1순위] 수정/리믹스 모드 진입
+        
+        // 로그인 체크: 비로그인 시 모달 표시 후 중단
+        if (!isAuthenticated) {
+          setPendingView('editor');
+          setShowLoginModal(true);
+          return;
+        }
+
         // 복귀 경로 설정
         if (fromParam === 'detail' || fromParam === 'explore') {
           setEditorReturnView('explore');
@@ -233,7 +241,7 @@ export default function App() {
           });
       }
     }
-  }, [searchParams, user]);
+  }, [searchParams, user, isAuthenticated]);
 
 
 
@@ -246,21 +254,6 @@ export default function App() {
     }
     setEditorInitialAction(initialAction);
     setCurrentView(view);
-  };
-
-  const startKakaoLogin = () => {
-    const intent = {
-      view: pendingView || currentView,
-      action: pendingAction,
-      savedFrame: savedFrame,
-      shots: cameraStateRef.current.shots,
-      showResult: cameraStateRef.current.showResult
-    };
-    sessionStorage.setItem(
-      STORAGE_KEYS.PENDING_INTENT,
-      JSON.stringify(intent),
-    );
-    window.location.href = buildKakaoAuthUrl();
   };
 
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
@@ -564,90 +557,10 @@ export default function App() {
           />
         </nav>
       )}
-
-      <AnimatePresence>
-        {showLoginModal && (
-          <div className="absolute inset-0 z-[100] flex items-center justify-center p-6">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowLoginModal(false)}
-              className="absolute inset-0 bg-black/20 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 20 }}
-              className="bg-white/70 backdrop-blur-2xl rounded-3xl p-10 w-full max-w-xs border border-white/50 shadow-2xl relative flex flex-col items-center text-center"
-            >
-              {loginModalView === 'prompt' ? (
-                <>
-                  <div className="w-20 h-20 bg-white/50 backdrop-blur-sm rounded-3xl flex items-center justify-center mb-6 border border-white/50 shadow-sm">
-                    <img src="/logo.png" alt="logo" className="w-16 h-16 object-contain" />
-                  </div>
-                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">로그인이 필요해요!</h3>
-                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
-                    제작하기와 마이페이지 기능은<br />로그인 후 이용하실 수 있습니다.
-                  </p>
-                  <div className="flex flex-col gap-3 w-full">
-                    <button
-                      onClick={() => setLoginModalView('methods')}
-                      className="w-full py-4 cotton-gradient text-white rounded-xl font-bold shadow-xl transition-transform active:scale-95"
-                    >
-                      로그인하기
-                    </button>
-                    <button
-                      onClick={() => setShowLoginModal(false)}
-                      className="w-full py-4 bg-white/50 text-gray-400 rounded-xl font-bold transition-colors hover:bg-white/80"
-                    >
-                      나중에 하기
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-full flex justify-start mb-4">
-                    <button
-                      onClick={() => setLoginModalView('prompt')}
-                      className="p-2 text-gray-400 hover:text-raccoon-dark transition-colors"
-                    >
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </button>
-                  </div>
-                  <h3 className="text-2xl font-black text-raccoon-dark mb-2">반가워요!</h3>
-                  <p className="text-sm text-gray-500 font-medium mb-8 leading-relaxed">
-                    소셜 계정으로 간편하게 시작하세요.
-                  </p>
-                  <div className="flex flex-col gap-4 w-full">
-                    {/* 구글 로그인은 현재 개발 중이므로 환경 변수나 상수로 제어 */}
-                    {false && (
-                      <button
-                        disabled
-                        className="w-full py-4 bg-white border border-gray-100 rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
-                      >
-                        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="google" className="w-5 h-5" />
-                        <span className="text-raccoon-dark text-sm">구글로 시작하기 (준비 중)</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={startKakaoLogin}
-                      className="w-full py-4 bg-[#FEE500] rounded-xl font-bold shadow-sm flex items-center justify-center gap-3 transition-all hover:bg-[#FADA0A] active:scale-95"
-                    >
-                      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E" />
-                      </svg>
-                      <span className="text-[#3C1E1E] text-sm">카카오로 시작하기</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <LoginModal 
+        isOpen={showLoginModal} 
+        onClose={() => setShowLoginModal(false)} 
+      />
 
       <AnimatePresence>
         {welcomeBannerPending && (
