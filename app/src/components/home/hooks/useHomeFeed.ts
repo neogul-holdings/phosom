@@ -1,7 +1,7 @@
 // 홈 큐레이션 화면의 두 fetch를 묶어 관리하는 훅.
 //
-//   trendingFrames — listFrames({ size: 10, sort: 'likeCount,desc' })
-//   newFrames      — listFrames({ size: 10, sort: 'createdAt,desc' })
+//   trendingFrames — listFrames({ size: 10, sort: 'popular' })
+//   newFrames      — listFrames({ size: 10, sort: 'latest' })
 //
 // 두 fetch는 병렬로 발사하고 통합 loading state를 노출. (인기 스티커
 // 섹션은 1.1.2 디자인 라운드에서 제거됐다 — 후속 작업에서 자체
@@ -49,11 +49,11 @@ export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
       try {
         const [trending, fresh] = await Promise.all([
           withOfflineFallback(
-            () => listFrames({ size: PAGE_SIZE, sort: 'likeCount,desc' }),
+            () => listFrames({ size: PAGE_SIZE, sort: 'popular' }),
             null,
           ),
           withOfflineFallback(
-            () => listFrames({ size: PAGE_SIZE, sort: 'createdAt,desc' }),
+            () => listFrames({ size: PAGE_SIZE, sort: 'latest' }),
             null,
           ),
         ]);
