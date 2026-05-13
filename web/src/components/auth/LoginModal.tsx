@@ -68,9 +68,11 @@ export default function LoginModal({ isOpen, onClose, onLoginStart }: LoginModal
                 <div className="flex flex-col gap-3 w-full">
                   <button
                     onClick={startKakaoLogin}
-                    className="w-full py-4 bg-[#FEE500] text-black rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
+                    className="w-full py-4 bg-[#FEE500] text-[#3C1E1E] rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
                   >
-                    <img src="https://developers.kakao.com/assets/img/lib/logos/kakaotalk_sharing_btn_medium.png" className="w-5 h-5" alt="kakao" />
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M10 2C4.47715 2 0 5.35786 0 9.5C0 12.3248 2.06497 14.7766 5.16667 16.0827L4.16667 19.5L7.83333 17.1121C8.52335 17.2023 9.25 17.25 10 17.25C15.5228 17.25 20 13.8921 20 9.75C20 5.60786 15.5228 2.25 10 2.25V2Z" fill="#3C1E1E" />
+                    </svg>
                     카카오로 시작하기
                   </button>
                   <button
