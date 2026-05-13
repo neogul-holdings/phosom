@@ -98,6 +98,7 @@ export default function App() {
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
   const [loginError, setLoginError] = useState<string | null>(null);
   const intentRestoredRef = useRef(false);
+  const prevViewRef = useRef<View>('landing');
 
   // 콜백에서 전달된 로그인 에러 메시지를 1회 픽업
   useEffect(() => {
@@ -157,8 +158,10 @@ export default function App() {
   }, [isAuthenticated]);
   
   // 휘발성 초기 상태(로그인 복원용) 사용 후 정리
+  // 직전 뷰가 해당 뷰였을 때만 정리하여, 인텐트 복원으로 첫 마운트되는 경우
+  // 같은 commit phase의 cleanup이 복원값을 덮어쓰지 않도록 함
   useEffect(() => {
-    if (currentView !== 'camera') {
+    if (prevViewRef.current === 'camera' && currentView !== 'camera') {
       setInitialCameraShots([]);
       setInitialCameraShowResult(false);
     }
