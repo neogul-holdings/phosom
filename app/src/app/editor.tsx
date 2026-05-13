@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { EditorBottomLayer } from '@/components/editor/EditorBottomLayer';
 import { EditorOverlays } from '@/components/editor/EditorOverlays';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
 import {
@@ -29,8 +30,6 @@ import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
-import { ToolPanel } from '@/components/editor/ToolPanel';
-import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
 import { CreateCanvasOp, Preset } from '@/lib/operations';
@@ -243,38 +242,30 @@ function EditorBody({
         />
       </View>
 
-      <Animated.View
-        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, bottomPanelStyle]}>
-        <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
-          <ToolPanel
-            tool={tool}
-            onAddPhoto={addPhotoSlot}
-            onGallery={() => pickImage('image')}
-            onCamera={takePhoto}
-            onCommitDraw={commitDrawing}
-            onClearDraw={() => drawRef.current?.clear()}
-            onBg={setBg}
-            text={text}
-            draw={draw}
-            sticker={{
-              onAddSticker: addSticker,
-              onRequestNewSticker: stickerCreator.onRequestOpen,
-              onOpenBrowser: () => setStickerBrowserOpen(true),
-              onLongPressUserSticker: stickerCreator.onLongPressUserSticker,
-              refreshKey: stickerCreator.refreshKey + stickerSyncTick,
-            }}
-          />
-        </View>
-
-        <ToolRail
-          tool={tool}
-          onSelect={(t) => {
-            exitTextEdit();
-            setTool(t);
-          }}
-          bottomInset={Math.max(insets.bottom, 10)}
-        />
-      </Animated.View>
+      <EditorBottomLayer
+        tool={tool}
+        onSelectTool={(t) => {
+          exitTextEdit();
+          setTool(t);
+        }}
+        bottomInset={Math.max(insets.bottom, 10)}
+        bottomPanelStyle={bottomPanelStyle}
+        text={text}
+        draw={draw}
+        sticker={{
+          onAddSticker: addSticker,
+          onRequestNewSticker: stickerCreator.onRequestOpen,
+          onOpenBrowser: () => setStickerBrowserOpen(true),
+          onLongPressUserSticker: stickerCreator.onLongPressUserSticker,
+          refreshKey: stickerCreator.refreshKey + stickerSyncTick,
+        }}
+        onAddPhoto={addPhotoSlot}
+        onGallery={() => pickImage('image')}
+        onCamera={takePhoto}
+        onCommitDraw={commitDrawing}
+        onClearDraw={() => drawRef.current?.clear()}
+        onBg={setBg}
+      />
 
       <EditorOverlays
         stickerCreator={stickerCreator}
