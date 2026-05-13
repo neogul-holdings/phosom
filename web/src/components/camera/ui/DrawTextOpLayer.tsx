@@ -51,8 +51,7 @@ export function DrawTextOpLayer({
           fontFamily: op.fontFamily || "inherit",
           fontWeight: op.weight || "normal",
           textAlign: (align as CSSProperties["textAlign"]) || "center",
-          whiteSpace: "pre-wrap",
-          wordBreak: "break-word",
+          whiteSpace: "pre",
           lineHeight: 1.16,
         }}
       >
