@@ -1,21 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CanvasFitter } from '@/components/editor/CanvasFitter';
-import { CanvasViewport } from '@/components/editor/CanvasViewport';
-import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { DrawingBoardHandle } from '@/components/editor/DrawingBoard';
 import { EditorBottomLayer } from '@/components/editor/EditorBottomLayer';
+import { EditorCanvasLayer } from '@/components/editor/EditorCanvasLayer';
 import { EditorOverlays } from '@/components/editor/EditorOverlays';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
-import {
-  BOTTOM_PANEL_RESERVE,
-  TOP_BAR_HEIGHT,
-  Tool,
-} from '@/components/editor/editorConstants';
-import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
+import { Tool } from '@/components/editor/editorConstants';
+import { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
@@ -122,23 +116,16 @@ function EditorBody({
   const canvasOp = preset.operations[0] as CreateCanvasOp;
   const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
 
-  const {
-    selectedId,
-    editingId,
-    setSelectedId,
-    enterTextEdit,
-    exitTextEdit,
-    addOpAndSelect,
-    deleteOpAndClear,
-  } = useEditorSelection({
+  const selection = useEditorSelection({
     operations: preset.operations,
     beginSession,
     endSession,
     addOp,
     deleteOp,
   });
+  const { selectedId, exitTextEdit, setSelectedId, enterTextEdit, addOpAndSelect } = selection;
 
-  const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
+  const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(selection.editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
@@ -183,53 +170,24 @@ function EditorBody({
   // canvas to nothing when the text input is focused.
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
-      <Animated.View style={[{ flex: 1 }, canvasShiftStyle]}>
-        <Pressable
-          style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
-          onPress={() => {
-            exitTextEdit();
-            setSelectedId(null);
-          }}>
-          <CanvasFitter
-          render={(w, h) => (
-            <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
-              <EditorCanvas
-                ref={canvasRef}
-                preset={preset}
-                selectedId={selectedId}
-                onSelect={(id) => {
-                  if (editingId && id !== editingId) exitTextEdit();
-                  setSelectedId(id);
-                }}
-                onChangeOp={updateOp}
-                onChangeOpStart={beginSession}
-                onChangeOpEnd={endSession}
-                editingId={editingId}
-                onEnterEdit={enterTextEdit}
-                maxWidth={w}
-                maxHeight={h}
-                canCropSelected={selectedOp?.op === 'drawImage'}
-                onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
-                onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
-                onCropSelected={openCropForSelection}
-                onDeleteSelected={() => selectedId && deleteOpAndClear(selectedId)}
-                drawingOverlay={
-                  tool === 'draw' ? (
-                    <DrawingBoard
-                      ref={drawRef}
-                      color={draw.drawColor}
-                      strokeWidth={draw.drawSize}
-                      style={{ flex: 1 }}
-                    />
-                  ) : undefined
-                }
-                resolveCtx={{ extractDir }}
-              />
-            </CanvasViewport>
-          )}
-        />
-        </Pressable>
-      </Animated.View>
+      <EditorCanvasLayer
+        preset={preset}
+        canvasRef={canvasRef}
+        drawRef={drawRef}
+        selection={selection}
+        tool={tool}
+        draw={draw}
+        topInset={insets.top + 4}
+        canvasShiftStyle={canvasShiftStyle}
+        canCropSelected={selectedOp?.op === 'drawImage'}
+        onChangeOp={updateOp}
+        onChangeOpStart={beginSession}
+        onChangeOpEnd={endSession}
+        onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+        onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+        onCropSelected={openCropForSelection}
+        extractDir={extractDir}
+      />
 
       <View style={{ position: 'absolute', top: insets.top + 4, left: 0, right: 0 }}>
         <EditorTopBar
