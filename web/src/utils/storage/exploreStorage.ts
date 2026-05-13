@@ -1,5 +1,5 @@
 /**
- * Explore 화면의 상태(탭, 필터, 검색어)를 sessionStorage에서 관리합니다.
+ * Explore 화면의 상태(탭, 필터, 검색어, 정렬)를 sessionStorage에서 관리합니다.
  * 프레임/에셋 목록은 저장하지 않아 새로고침·재진입 시 서버에서 다시 받습니다. (스크롤 위치는 SCROLL_KEY)
  */
 
@@ -8,11 +8,15 @@ const SCROLL_KEY = 'phosom_explore_scroll';
 
 export type ExploreTab = 'frames' | 'assets';
 
+/** 탐색 목록 정렬: 최신순(기본) | 좋아요 수 인기순 */
+export type ExploreSortMode = 'latest' | 'popular';
+
 /** 세션에 저장하는 필드만 (목록 배열은 제외) */
 export interface ExploreState {
   tab?: ExploreTab;
   filter?: string;
   query?: string;
+  sortMode?: ExploreSortMode;
 }
 
 export const exploreStorage = {
