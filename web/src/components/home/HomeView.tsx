@@ -140,7 +140,15 @@ export default function HomeView({
                   transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
                 >
                   {banners.length > 0 ? banners.map((banner, index) => (
-                    <BannerCard key={banner.id} item={banner} index={index} onClick={() => onExplore('전체')} />
+                    <BannerCard
+                      key={banner.id}
+                      item={banner}
+                      index={index}
+                      onClick={() => {
+                        exploreStorage.setTabHint('frames', '전체');
+                        onExplore('전체');
+                      }}
+                    />
                   )) : (
                     <div className="min-w-full h-[170px] rounded-[20px] bg-white/50 animate-pulse" />
                   )}
@@ -165,7 +173,10 @@ export default function HomeView({
           {/* 인기 프레임 섹션 */}
           <HomeSection
             title="요즘 뜨는 프레임 🔥"
-            onMore={() => onExplore('전체')}
+            onMore={() => {
+              exploreStorage.setTabHint('frames', '전체');
+              onExplore('전체');
+            }}
           >
             {isTrendingLoading ? (
               [...Array(5)].map((_, i) => (
@@ -210,7 +221,10 @@ export default function HomeView({
           {/* 신규 프레임 섹션 */}
           <HomeSection
             title="방금 올라온 신작 ✨"
-            onMore={() => onExplore('전체')}
+            onMore={() => {
+              exploreStorage.setTabHint('frames', '전체');
+              onExplore('전체');
+            }}
           >
             {isNewLoading ? (
               [...Array(5)].map((_, i) => (
@@ -231,7 +245,10 @@ export default function HomeView({
           {/* 인기 스티커 섹션 */}
           <HomeSection
             title="인기 급상승 스티커 ❤️"
-            onMore={() => onExplore('스티커')}
+            onMore={() => {
+              exploreStorage.setTabHint('assets', '전체');
+              onExplore('전체');
+            }}
           >
             {isAssetsLoading ? (
               [...Array(5)].map((_, i) => (
