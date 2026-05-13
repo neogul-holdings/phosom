@@ -7,10 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CanvasFitter } from '@/components/editor/CanvasFitter';
 import { CanvasViewport } from '@/components/editor/CanvasViewport';
 import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { EditorOverlays } from '@/components/editor/EditorOverlays';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
-import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
-import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
-import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
 import {
   BOTTOM_PANEL_RESERVE,
   TOP_BAR_HEIGHT,
@@ -278,22 +276,11 @@ function EditorBody({
         />
       </Animated.View>
 
-      <StickerCreatorModal
-        visible={stickerCreator.open}
-        onClose={stickerCreator.onClose}
-        onComplete={stickerCreator.onComplete}
-      />
-      <StickerBrowserSheet
-        visible={stickerBrowserOpen}
-        onClose={() => setStickerBrowserOpen(false)}
-        onPicked={addSticker}
-      />
-      <StickerPublishSheet
-        visible={!!stickerCreator.publishCandidate}
-        previewUri={stickerCreator.publishCandidate?.fileUri ?? null}
-        publishing={stickerCreator.publishing}
-        onCancel={stickerCreator.onCancelPublish}
-        onPublish={stickerCreator.onConfirmPublish}
+      <EditorOverlays
+        stickerCreator={stickerCreator}
+        stickerBrowserOpen={stickerBrowserOpen}
+        onCloseStickerBrowser={() => setStickerBrowserOpen(false)}
+        onPickStickerFromBrowser={addSticker}
       />
     </View>
   );
