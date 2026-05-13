@@ -27,6 +27,7 @@ import { alertActionFailed } from '@/lib/dialogs';
 import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
 import { getCanvasOp } from '@/lib/operations';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { packPreset } from '@/lib/preset';
 
@@ -108,24 +109,17 @@ export default function FrameRegister() {
       );
       router.dismissAll();
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'frames' } });
-      // LOCAL_ONLY: 사용자가 명시적으로 \"미등록\"을 골랐으므로 업로드
+      // LOCAL_ONLY: 사용자가 명시적으로 미등록을 골랐으므로 업로드
       // 프롬프트 없이 로컬 frame-detail로 이동.
-      // 그 외: 사용자가 이미 visibility를 골랐으므로 \"지금 게시 / 나중에\"
-      // 다이얼로그를 거치지 않고 autoUpload 파라미터로 즉시 업로드.
-      const detailParams: Record<string, string> = { presetId: preset.meta.id };
-      if (visibility !== 'LOCAL_ONLY') {
-        detailParams.autoUpload = '1';
-        detailParams.visibility = visibility;
-        // 카테고리 id 목록은 router param 단일 문자열로 직렬화 —
-        // frame-detail이 다시 number[]로 파싱해 uploadFrame에 전달.
-        // 빈 배열은 param 자체를 생략해 \"카테고리 없음\" 의미를 보존.
-        if (categoryIds.length > 0) {
-          detailParams.categoryIds = categoryIds.join(',');
-        }
-      }
-      router.push({
-        pathname: '/frame-detail',
-        params: detailParams,
+      // 그 외: 사용자가 이미 visibility를 골랐으므로 즉시 게시(autoUpload).
+      // openFrameDetail이 categoryIds 직렬화 + autoUpload 파람 빌드를
+      // 모두 담당하므로 호출부는 의도만 표현한다.
+      const wantsAutoUpload = visibility !== 'LOCAL_ONLY';
+      openFrameDetail({
+        presetId: preset.meta.id,
+        autoUpload: wantsAutoUpload,
+        visibility: wantsAutoUpload ? visibility : undefined,
+        categoryIds: wantsAutoUpload ? categoryIds : undefined,
       });
     } catch (e) {
       console.warn('register failed', e);

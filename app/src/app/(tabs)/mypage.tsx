@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,7 @@ import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
 export default function MyPage() {
   const insets = useSafeAreaInsets();
@@ -71,14 +72,6 @@ export default function MyPage() {
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
-
-  const openFrameDetail = (presetId: string, likedByMe?: boolean | null) => {
-    const params: Record<string, string> = { presetId };
-    if (likedByMe === true || likedByMe === false) {
-      params.liked = likedByMe ? '1' : '0';
-    }
-    router.push({ pathname: '/frame-detail', params });
-  };
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDeleteFrame({
@@ -151,8 +144,8 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              onOpenServer={(f) => openFrameDetail(f.id)}
-              onOpenLocal={(f) => openFrameDetail(f.presetId)}
+              onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
+              onOpenLocal={(f) => openFrameDetail({ presetId: f.presetId })}
               onLongPressServer={confirmDeleteMyFrame}
               onLongPressLocal={confirmDeleteLocalFrame}
             />
@@ -161,7 +154,7 @@ export default function MyPage() {
           {tab === 'likes' && (
             <LikesTab
               likedFrames={likedFrames}
-              onPress={(f) => openFrameDetail(f.id, true)}
+              onPress={(f) => openFrameDetail({ presetId: f.id, likedByMe: true })}
             />
           )}
         </View>

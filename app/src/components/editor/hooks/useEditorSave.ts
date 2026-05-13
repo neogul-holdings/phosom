@@ -17,6 +17,7 @@ import type { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { alertActionFailed } from '@/lib/dialogs';
 import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
@@ -52,9 +53,10 @@ export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: A
         // disk, drop the draft so it doesn't surface in the create
         // tab's "이어서 작업하기" list.
         await deleteDraft(updatedPreset.meta.id).catch(() => {});
-        router.replace({
-          pathname: '/frame-detail',
-          params: { presetId: updatedPreset.meta.id, promptUpload: '1' },
+        openFrameDetail({
+          presetId: updatedPreset.meta.id,
+          promptUpload: true,
+          replace: true,
         });
       } else {
         EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
