@@ -43,6 +43,11 @@ export type InfiniteFrameQueryState = {
   error: Error | null;
   loadMore: () => void;
   refresh: () => void;
+  /** Apply an in-memory transformation to the current list. Used for
+      optimistic edits (like-toggle patch, optimistic delete) so a
+      surface doesn't need to refetch just to flip a flag. The updater
+      receives the latest items and must return a new array. */
+  mutate: (updater: (prev: Frame[]) => Frame[]) => void;
 };
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -159,6 +164,10 @@ export function useInfiniteFrameQuery({
     fetchPage(0, 'refresh');
   }, [enabled, fetchPage]);
 
+  const mutate = useCallback((updater: (prev: Frame[]) => Frame[]) => {
+    setItems(updater);
+  }, []);
+
   return {
     items,
     hasMore,
@@ -168,5 +177,6 @@ export function useInfiniteFrameQuery({
     error,
     loadMore,
     refresh,
+    mutate,
   };
 }
