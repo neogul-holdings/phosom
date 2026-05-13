@@ -261,11 +261,8 @@ function EditorBody({
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
-            drawColor={draw.drawColor}
-            drawSize={draw.drawSize}
-            setDrawColor={draw.setDrawColor}
-            setDrawSize={draw.setDrawSize}
             text={text}
+            draw={draw}
           />
         </View>
 

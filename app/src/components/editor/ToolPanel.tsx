@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Tool } from '@/components/editor/editorConstants';
+import type { DrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import type { TextToolState } from '@/components/editor/hooks/useTextToolState';
 import { BgTool } from '@/components/editor/tools/BgTool';
 import { DrawTool } from '@/components/editor/tools/DrawTool';
@@ -24,11 +25,8 @@ type Props = {
   onCommitDraw: () => void;
   onClearDraw: () => void;
   onBg: (c: string) => void;
-  drawColor: string;
-  drawSize: number;
-  setDrawColor: (c: string) => void;
-  setDrawSize: (s: number) => void;
   text: TextToolState;
+  draw: DrawToolState;
 };
 
 export function ToolPanel({
@@ -44,11 +42,8 @@ export function ToolPanel({
   onCommitDraw,
   onClearDraw,
   onBg,
-  drawColor,
-  drawSize,
-  setDrawColor,
-  setDrawSize,
   text,
+  draw,
 }: Props) {
   return (
     <View style={styles.panel}>
@@ -65,14 +60,7 @@ export function ToolPanel({
         />
       )}
       {tool === 'draw' && (
-        <DrawTool
-          drawColor={drawColor}
-          drawSize={drawSize}
-          setDrawColor={setDrawColor}
-          setDrawSize={setDrawSize}
-          onCommitDraw={onCommitDraw}
-          onClearDraw={onClearDraw}
-        />
+        <DrawTool draw={draw} onCommitDraw={onCommitDraw} onClearDraw={onClearDraw} />
       )}
       {tool === 'bg' && <BgTool onBg={onBg} />}
     </View>
