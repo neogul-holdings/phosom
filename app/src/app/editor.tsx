@@ -253,16 +253,18 @@ function EditorBody({
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddSticker={addSticker}
-            onRequestNewSticker={stickerCreator.onRequestOpen}
-            onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
-            onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
-            userStickerRefreshKey={stickerCreator.refreshKey + stickerSyncTick}
             onCommitDraw={commitDrawing}
             onClearDraw={() => drawRef.current?.clear()}
             onBg={setBg}
             text={text}
             draw={draw}
+            sticker={{
+              onAddSticker: addSticker,
+              onRequestNewSticker: stickerCreator.onRequestOpen,
+              onOpenBrowser: () => setStickerBrowserOpen(true),
+              onLongPressUserSticker: stickerCreator.onLongPressUserSticker,
+              refreshKey: stickerCreator.refreshKey + stickerSyncTick,
+            }}
           />
         </View>
 

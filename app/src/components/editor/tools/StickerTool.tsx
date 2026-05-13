@@ -25,7 +25,7 @@ const TAG = '[phosom:stickers]';
 // entry which opens StickerBrowserSheet.
 const INLINE_PAGE_SIZE = 12;
 
-type Props = {
+export type StickerToolHandlers = {
   onAddSticker: (uri: string) => void;
   onRequestNewSticker: () => void;
   onLongPressUserSticker?: (sticker: UserSticker) => void;
@@ -34,6 +34,8 @@ type Props = {
   /** Bumped by the parent when a new sticker is added so the rail refreshes. */
   refreshKey?: number;
 };
+
+type Props = StickerToolHandlers;
 
 export function StickerTool({
   onAddSticker,
