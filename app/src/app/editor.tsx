@@ -23,6 +23,7 @@ import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
+import { useEditorSelection } from '@/components/editor/hooks/useEditorSelection';
 import { useFontPackPrompt } from '@/components/editor/hooks/useFontPackPrompt';
 import { useImageCrop } from '@/components/editor/hooks/useImageCrop';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
@@ -124,55 +125,35 @@ function EditorBody({
   }, []);
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
+  const canvasOp = preset.operations[0] as CreateCanvasOp;
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+
+  const {
+    selectedId,
+    editingId,
+    setSelectedId,
+    enterTextEdit,
+    exitTextEdit,
+    addOpAndSelect,
+    deleteOpAndClear,
+  } = useEditorSelection({
+    operations: preset.operations,
+    beginSession,
+    endSession,
+    addOp,
+    deleteOp,
+  });
+
   const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
-  const canvasOp = preset.operations[0] as CreateCanvasOp;
-
-  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
-
-  // Enter inline text-edit on the given drawText op. Pairs with
-  // exitTextEdit; the open session collapses every keystroke and panel
-  // tweak made during the edit into a single undo entry.
-  const enterTextEdit = useCallback(
-    (id: string) => {
-      beginSession();
-      setEditingId(id);
-    },
-    [beginSession],
-  );
-
-  // Exit the inline text-edit session and drop the op if the user left
-  // it empty. Safe to call when no edit is active.
-  const exitTextEdit = useCallback(() => {
-    if (!editingId) return;
-    const op = preset.operations.find((o) => o.id === editingId);
-    if (op?.op === 'drawText' && !op.text.trim()) {
-      deleteOp(editingId);
-      if (selectedId === editingId) setSelectedId(null);
-    }
-    endSession();
-    setEditingId(null);
-  }, [editingId, preset.operations, deleteOp, selectedId, endSession]);
-
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
   const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
   const draw = useDrawToolState();
-
-  const addOpAndSelect = (op: Operation) => {
-    addOp(op);
-    setSelectedId(op.id);
-  };
-  const deleteOpAndClear = (id: string) => {
-    deleteOp(id);
-    setSelectedId(null);
-  };
 
   const { addPhotoSlot, takePhoto, pickImage, addSticker } = useMediaActions({
     canvasOp,
