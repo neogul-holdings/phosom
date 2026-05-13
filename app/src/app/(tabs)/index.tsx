@@ -12,7 +12,6 @@ import {
 } from '@/online';
 import { BrandMark } from '@/components/BrandMark';
 import { RoundIconButton } from '@/components/RoundIconButton';
-import { AssetMiniCard, AssetMiniCardSkeleton } from '@/components/home/AssetMiniCard';
 import { BannerCarousel } from '@/components/home/BannerCarousel';
 import { HomeGreeting } from '@/components/home/HomeGreeting';
 import { HomeSection } from '@/components/home/HomeSection';
@@ -46,15 +45,21 @@ export default function HomeScreen() {
 
   const feed = useHomeFeed({ enabled: online });
   const likes = useHomeLikedFrames();
+  // Destructure the stable callback so the hydration effects don't have
+  // to depend on the whole `likes` object — that object's identity
+  // changes on every likedSet update (toggle), which would re-fire the
+  // effect with the *previous* fetch result and overwrite the optimistic
+  // toggle ("orange flash then revert" bug). syncFromList is wrapped in
+  // useCallback([]) so its identity is stable.
+  const { syncFromList } = likes;
 
-  // Hydrate likedSet whenever any of the three lists arrive. Re-syncs on
-  // refresh too because the source arrays change identity.
+  // Hydrate likedSet whenever a list arrives (initial fetch / refresh).
   useEffect(() => {
-    likes.syncFromList(feed.trendingFrames);
-  }, [feed.trendingFrames, likes]);
+    syncFromList(feed.trendingFrames);
+  }, [feed.trendingFrames, syncFromList]);
   useEffect(() => {
-    likes.syncFromList(feed.newFrames);
-  }, [feed.newFrames, likes]);
+    syncFromList(feed.newFrames);
+  }, [feed.newFrames, syncFromList]);
 
   // Banners refresh on focus so a freshly-published banner shows up
   // without a cold restart.
@@ -85,14 +90,6 @@ export default function HomeScreen() {
     router.push({ pathname: '/frame-detail', params: buildDetailParams(frame) });
   }, []);
 
-  const openAsset = useCallback((id: string) => {
-    // Asset detail route doesn't exist in the app yet — the explore tab
-    // is the closest discovery surface today, so route there until a
-    // dedicated /asset-detail/[id] screen lands.
-    console.log(`${TAG} open asset id=${id} — routing to explore`);
-    router.push({ pathname: '/(tabs)/explore' });
-  }, []);
-
   const startEditor = useCallback(() => {
     console.log(`${TAG} mascot tap → editor`);
     router.push('/editor');
@@ -104,8 +101,6 @@ export default function HomeScreen() {
     Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`t-skel-${i}`} />);
   const renderNewSkeletons = () =>
     Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`n-skel-${i}`} />);
-  const renderAssetSkeletons = () =>
-    Array.from({ length: 5 }).map((_, i) => <AssetMiniCardSkeleton key={`a-skel-${i}`} />);
 
   return (
     <ScrollView
@@ -180,22 +175,6 @@ export default function HomeScreen() {
                   liked={likes.likedSet.has(f.id)}
                   onPress={() => openFrame({ id: f.id, likedByMe: likes.likedSet.has(f.id) })}
                   onToggleLike={() => likes.toggle({ id: f.id, serverId: f.serverId })}
-                />
-              ))}
-        </HomeSection>
-      </View>
-
-      {/* Popular stickers */}
-      <View style={styles.sectionGap}>
-        <HomeSection title="인기 급상승 스티커 ❤️" onMore={goExplore}>
-          {feed.loading && feed.popularAssets.length === 0
-            ? renderAssetSkeletons()
-            : feed.popularAssets.map((a) => (
-                <AssetMiniCard
-                  key={`asset-${a.id}`}
-                  imageUrl={a.imageUrl}
-                  title={a.title}
-                  onPress={() => openAsset(a.id)}
                 />
               ))}
         </HomeSection>

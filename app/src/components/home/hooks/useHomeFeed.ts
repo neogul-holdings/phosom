@@ -1,28 +1,21 @@
-// 홈 큐레이션 화면의 3개 fetch를 묶어 관리하는 훅.
+// 홈 큐레이션 화면의 두 fetch를 묶어 관리하는 훅.
 //
 //   trendingFrames — listFrames({ size: 10, sort: 'likeCount,desc' })
 //   newFrames      — listFrames({ size: 10, sort: 'createdAt,desc' })
-//   popularAssets  — listAssets({ size: 10, sort: 'likeCount,desc' })
 //
-// 세 fetch는 병렬로 발사하고 각각 독립된 loading state를 노출해, 한
-// 섹션의 응답을 다른 섹션이 기다리지 않게 한다(웹 HomeView가 useQuery
-// 3개를 별도로 두는 것과 동일 의도).
+// 두 fetch는 병렬로 발사하고 통합 loading state를 노출. (인기 스티커
+// 섹션은 1.1.2 디자인 라운드에서 제거됐다 — 후속 작업에서 자체
+// 카탈로그 화면이 생기면 그쪽으로 옮긴다.)
 //
 // `enabled=false`면 (로그아웃/오프라인 등) 모든 state를 비우고 fetch를
-// 스킵한다. `refresh`는 RefreshControl이 호출하며 세 query를 다시
+// 스킵한다. `refresh`는 RefreshControl이 호출하며 두 query를 다시
 // 발사한다. 정렬 키 자체에 backend index 미보장 문제가 있어 popular는
 // 사실상 createdAt fallback으로 동작하지만, 그건 server-side 한계라
 // 이 hook은 요청한 sort를 그대로 보낸다.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import {
-  listAssets,
-  listFrames,
-  withOfflineFallback,
-  type AssetItem,
-  type Frame,
-} from '@/online';
+import { listFrames, withOfflineFallback, type Frame } from '@/online';
 
 const TAG = '[phosom:home]';
 const PAGE_SIZE = 10;
@@ -30,17 +23,15 @@ const PAGE_SIZE = 10;
 export type HomeFeedState = {
   trendingFrames: Frame[];
   newFrames: Frame[];
-  popularAssets: AssetItem[];
   loading: boolean;
   refreshing: boolean;
-  /** 한 번의 RefreshControl pull → 세 query를 다시 발사한다. */
+  /** 한 번의 RefreshControl pull → 두 query를 다시 발사한다. */
   refresh: () => void;
 };
 
 export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
   const [trendingFrames, setTrendingFrames] = useState<Frame[]>([]);
   const [newFrames, setNewFrames] = useState<Frame[]>([]);
-  const [popularAssets, setPopularAssets] = useState<AssetItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -56,17 +47,13 @@ export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
       else setRefreshing(true);
       console.log(`${TAG} fetchAll mode=${mode} batch=${myBatch}`);
       try {
-        const [trending, fresh, assets] = await Promise.all([
+        const [trending, fresh] = await Promise.all([
           withOfflineFallback(
             () => listFrames({ size: PAGE_SIZE, sort: 'likeCount,desc' }),
             null,
           ),
           withOfflineFallback(
             () => listFrames({ size: PAGE_SIZE, sort: 'createdAt,desc' }),
-            null,
-          ),
-          withOfflineFallback(
-            () => listAssets({ size: PAGE_SIZE, sort: 'likeCount,desc' }),
             null,
           ),
         ]);
@@ -76,13 +63,11 @@ export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
         }
         const trendingItems = trending?.items ?? [];
         const freshItems = fresh?.items ?? [];
-        const assetItems = assets?.items ?? [];
         console.log(
-          `${TAG} fetchAll ok trending=${trendingItems.length} new=${freshItems.length} assets=${assetItems.length}`,
+          `${TAG} fetchAll ok trending=${trendingItems.length} new=${freshItems.length}`,
         );
         setTrendingFrames(trendingItems);
         setNewFrames(freshItems);
-        setPopularAssets(assetItems);
       } catch (e) {
         if (myBatch === batchRef.current) {
           console.warn(`${TAG} fetchAll failed batch=${myBatch}`, e);
@@ -105,7 +90,6 @@ export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
       console.log(`${TAG} disabled — clearing state`);
       setTrendingFrames([]);
       setNewFrames([]);
-      setPopularAssets([]);
       setLoading(false);
       setRefreshing(false);
       return;
@@ -121,7 +105,6 @@ export function useHomeFeed({ enabled }: { enabled: boolean }): HomeFeedState {
   return {
     trendingFrames,
     newFrames,
-    popularAssets,
     loading,
     refreshing,
     refresh,
