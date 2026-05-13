@@ -1,80 +1,73 @@
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  isSignedIn,
-  likeFrame,
   listBanners,
-  listFrames,
   OfflineBanner,
-  toFrameSummary,
-  unlikeFrame,
-  useInfiniteFrameQuery,
   useOnlineStatus,
   type Banner,
   type Frame,
 } from '@/online';
 import { BrandMark } from '@/components/BrandMark';
 import { RoundIconButton } from '@/components/RoundIconButton';
-import { useToast } from '@/components/toast/ToastProvider';
 import { BannerCarousel } from '@/components/home/BannerCarousel';
-import { FeedCard } from '@/components/home/FeedCard';
 import { HomeGreeting } from '@/components/home/HomeGreeting';
-import { QuickActions } from '@/components/home/QuickActions';
+import { HomeSection } from '@/components/home/HomeSection';
+import { MascotCard } from '@/components/home/MascotCard';
+import { MiniFrameCard, MiniFrameCardSkeleton } from '@/components/home/MiniFrameCard';
+import { useHomeFeed } from '@/components/home/hooks/useHomeFeed';
+import { useHomeLikedFrames } from '@/components/home/hooks/useHomeLikedFrames';
 import { Spacing, ThemeA } from '@/constants/theme';
-import { alertActionFailed, promptLogin } from '@/lib/dialogs';
 
-// NOTE: Search button + CategoryChips were removed from this screen
-// because neither was wired to anything: the search icon had no
-// onPress, and the category chips' state never reached the trending
-// query (the API has no tag/category/q params yet). Re-enable when the
-// server gains a tag schema and a search endpoint; at that point
-// restore the topBar action button, bring back `<CategoryChips />`
-// with the categories sourced from the server, and thread the active
-// filter into the listFrames fetcher.
+const TAG = '[phosom:home]';
 
-function openFrame(frame: { presetId?: string; likedByMe?: boolean | null }) {
-  if (!frame.presetId) return;
+// Search button + CategoryChips were removed in an earlier pass because
+// neither was wired to anything. Re-enable when the server gains a tag
+// schema and a search endpoint that the home screen wants to drive.
+
+function buildDetailParams(frame: { id: string; likedByMe: boolean | null }): Record<string, string> {
   // Seed the detail page with the listing's likedByMe so the header
   // heart renders in the correct fill on entry — the detail endpoint
-  // doesn't carry the flag. Listing-derived items always have a
-  // boolean here, but `likedByMe` is typed `| null` on the Frame so
-  // we only forward when we actually know.
-  const params: Record<string, string> = { presetId: frame.presetId };
+  // doesn't carry the flag.
+  const params: Record<string, string> = { presetId: frame.id };
   if (frame.likedByMe === true || frame.likedByMe === false) {
     params.liked = frame.likedByMe ? '1' : '0';
   }
-  router.push({ pathname: '/frame-detail', params });
+  return params;
 }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [banners, setBanners] = useState<Banner[]>([]);
   const online = useOnlineStatus();
-  const trending = useInfiniteFrameQuery({
-    queryKey: 'feed:popular',
-    fetcher: ({ page, size }) => listFrames({ page, size, sort: 'popular' }),
-    pageSize: 20,
-    enabled: online,
-  });
-  const toast = useToast();
 
-  // The hero is the highest-priority active banner from
-  // /api/v1/banners — operations team curates the list. Refresh on
-  // focus so a freshly-published banner shows up without a cold restart.
+  const feed = useHomeFeed({ enabled: online });
+  const likes = useHomeLikedFrames();
+  // Destructure the stable callback so the hydration effects don't have
+  // to depend on the whole `likes` object — that object's identity
+  // changes on every likedSet update (toggle), which would re-fire the
+  // effect with the *previous* fetch result and overwrite the optimistic
+  // toggle ("orange flash then revert" bug). syncFromList is wrapped in
+  // useCallback([]) so its identity is stable.
+  const { syncFromList } = likes;
+
+  // Hydrate likedSet whenever a list arrives (initial fetch / refresh).
+  useEffect(() => {
+    syncFromList(feed.trendingFrames);
+  }, [feed.trendingFrames, syncFromList]);
+  useEffect(() => {
+    syncFromList(feed.newFrames);
+  }, [feed.newFrames, syncFromList]);
+
+  // Banners refresh on focus so a freshly-published banner shows up
+  // without a cold restart.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       if (online) {
+        console.log(`${TAG} focus — fetching banners`);
         listBanners()
           .then((res) => {
             if (cancelled) return;
@@ -92,114 +85,106 @@ export default function HomeScreen() {
     }, [online]),
   );
 
-  // Optimistic like toggle keyed by Frame.id (= shareId). Server is the
-  // source of truth — we flip the in-memory Frame.likedByMe immediately
-  // and roll back if the request fails.
-  const handleToggleLike = useCallback(
-    async (frame: Frame) => {
-      if (!online) {
-        toast.show({ kind: 'info', message: '오프라인이라 좋아요는 잠시 쉬어가요.' });
-        return;
-      }
-      if (!(await isSignedIn())) {
-        promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
-        return;
-      }
-      const wasLiked = frame.likedByMe ?? false;
-      const optimisticLiked = !wasLiked;
-      const patchLike = (liked: boolean) =>
-        trending.mutate((prev) =>
-          prev.map((f) => (f.id === frame.id ? { ...f, likedByMe: liked } : f)),
-        );
-      patchLike(optimisticLiked);
-      try {
-        if (optimisticLiked) await likeFrame(frame.serverId);
-        else await unlikeFrame(frame.serverId);
-      } catch (e) {
-        console.warn(`[phosom:frames] home like failed serverId=${frame.serverId}`, e);
-        patchLike(wasLiked);
-        alertActionFailed('좋아요 실패', e);
-      }
-    },
-    [online, toast, trending],
-  );
+  const openFrame = useCallback((frame: { id: string; likedByMe: boolean | null }) => {
+    console.log(`${TAG} open frame id=${frame.id}`);
+    router.push({ pathname: '/frame-detail', params: buildDetailParams(frame) });
+  }, []);
 
-  // Map id → { Frame, FrameSummary }. FeedCard takes a FrameSummary for
-  // its display fields but the like toggle needs the underlying Frame
-  // (serverId for the API call, likedByMe for the optimistic flip).
-  const cards = useMemo(
-    () =>
-      trending.items.map((f) => ({
-        frame: f,
-        summary: toFrameSummary(f),
-      })),
-    [trending.items],
-  );
+  const startEditor = useCallback(() => {
+    console.log(`${TAG} mascot tap → editor`);
+    router.push('/editor');
+  }, []);
+
+  const goExplore = useCallback(() => router.push('/(tabs)/explore'), []);
+
+  const renderTrendingSkeletons = () =>
+    Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`t-skel-${i}`} />);
+  const renderNewSkeletons = () =>
+    Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`n-skel-${i}`} />);
 
   return (
-    <FlatList
-      data={cards}
-      keyExtractor={(c) => c.frame.id}
+    <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{
         paddingTop: insets.top + 4,
         paddingBottom: Spacing.eight + 40,
       }}
       showsVerticalScrollIndicator={false}
-      onEndReachedThreshold={0.5}
-      onEndReached={trending.loadMore}
       refreshControl={
-        <RefreshControl refreshing={trending.refreshing} onRefresh={trending.refresh} />
-      }
-      ListHeaderComponent={
-        <>
-          <View style={styles.topBar}>
-            <BrandMark size={28} />
-            <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <RoundIconButton
-                icon="heart"
-                iconSize={20}
-                accessibilityLabel="좋아요 한 프레임 보기"
-                onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'likes' } })}
-              />
-            </View>
-          </View>
-
-          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            <HomeGreeting />
-            <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
-          </View>
-
-          {!online && <OfflineBanner />}
-
-          <BannerCarousel banners={banners} />
-
-          <QuickActions />
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>지금 인기있는 프레임</Text>
-          </View>
-        </>
-      }
-      ItemSeparatorComponent={() => <View style={{ height: Spacing.four }} />}
-      renderItem={({ item }) => (
-        <View style={{ paddingHorizontal: Spacing.five }}>
-          <FeedCard
-            frame={item.summary}
-            liked={item.frame.likedByMe ?? false}
-            onPress={() => openFrame({ presetId: item.summary.presetId, likedByMe: item.frame.likedByMe })}
-            onToggleLike={() => handleToggleLike(item.frame)}
+        <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} />
+      }>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <BrandMark size={28} />
+        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+          <RoundIconButton
+            icon="heart"
+            iconSize={20}
+            accessibilityLabel="좋아요 한 프레임 보기"
+            onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'likes' } })}
           />
         </View>
-      )}
-      ListFooterComponent={
-        trending.loadingMore ? (
-          <View style={{ paddingVertical: Spacing.five }}>
-            <ActivityIndicator color={ThemeA.accent} />
-          </View>
-        ) : null
-      }
-    />
+      </View>
+
+      {/* Greeting */}
+      <View style={styles.greetingWrap}>
+        <HomeGreeting />
+        <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
+      </View>
+
+      {!online && <OfflineBanner />}
+
+      {/* Banner carousel */}
+      <BannerCarousel banners={banners} />
+
+      {/* Trending frames */}
+      <View style={styles.sectionGap}>
+        <HomeSection title="요즘 뜨는 프레임 🔥" onMore={goExplore}>
+          {feed.loading && feed.trendingFrames.length === 0
+            ? renderTrendingSkeletons()
+            : feed.trendingFrames.map((f: Frame) => (
+                <MiniFrameCard
+                  key={`trending-${f.id}`}
+                  thumbnailUri={f.thumbnailUrl}
+                  title={f.name}
+                  author={f.owner.name || null}
+                  liked={likes.likedSet.has(f.id)}
+                  onPress={() => openFrame({ id: f.id, likedByMe: likes.likedSet.has(f.id) })}
+                  onToggleLike={() => likes.toggle({ id: f.id, serverId: f.serverId })}
+                />
+              ))}
+        </HomeSection>
+      </View>
+
+      {/* Mascot quick-action */}
+      <View style={styles.sectionGap}>
+        <MascotCard onPress={startEditor} />
+      </View>
+
+      {/* New frames */}
+      <View style={styles.sectionGap}>
+        <HomeSection title="방금 올라온 신작 ✨" onMore={goExplore}>
+          {feed.loading && feed.newFrames.length === 0
+            ? renderNewSkeletons()
+            : feed.newFrames.map((f: Frame) => (
+                <MiniFrameCard
+                  key={`new-${f.id}`}
+                  thumbnailUri={f.thumbnailUrl}
+                  title={f.name}
+                  author={f.owner.name || null}
+                  liked={likes.likedSet.has(f.id)}
+                  onPress={() => openFrame({ id: f.id, likedByMe: likes.likedSet.has(f.id) })}
+                  onToggleLike={() => likes.toggle({ id: f.id, serverId: f.serverId })}
+                />
+              ))}
+        </HomeSection>
+      </View>
+
+      {/* Footer */}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>© 2026 PHOSOM. All rights reserved.</Text>
+      </View>
+    </ScrollView>
   );
 }
 
@@ -212,6 +197,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  greetingWrap: {
+    paddingHorizontal: Spacing.five,
+    paddingBottom: Spacing.five,
+  },
   greetingTitle: {
     fontSize: 22,
     color: ThemeA.ink,
@@ -219,12 +208,18 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     lineHeight: 29,
   },
-  sectionHeader: {
-    paddingHorizontal: Spacing.five,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
+  sectionGap: {
+    paddingTop: Spacing.six,
   },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: ThemeA.ink },
+  footer: {
+    paddingTop: Spacing.eight,
+    paddingBottom: Spacing.four,
+    alignItems: 'center',
+    opacity: 0.3,
+  },
+  footerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: ThemeA.ink,
+  },
 });
