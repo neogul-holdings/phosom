@@ -11,7 +11,12 @@ import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal
 import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
-import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
+import {
+  BOTTOM_PANEL_RESERVE,
+  TEXT_FONTS,
+  TOP_BAR_HEIGHT,
+  Tool,
+} from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
@@ -95,13 +100,6 @@ export default function EditorScreen() {
     </>
   );
 }
-
-// Approximate height of the floating top bar used to inset the canvas
-// area so it does not sit beneath it. The bar itself renders at its
-// natural intrinsic size; the canvas just needs enough padding to clear
-// it. The bottom panel reservation lives in useEditorKeyboardShift.
-const TOP_BAR_HEIGHT = 62;
-const BOTTOM_PANEL_RESERVE = 220;
 
 function EditorBody({
   initial,
