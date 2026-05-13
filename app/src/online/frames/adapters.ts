@@ -22,7 +22,8 @@ function toneFor(id: string): Tone {
   return TONES[Math.abs(hash) % TONES.length];
 }
 
-/** Coarse layout label from the canvas aspect ratio — used for the chip on FeedCard. */
+/** Coarse layout label from the canvas aspect ratio — used as a UI hint
+ * on summary-derived cards (e.g. explore grid). */
 function layoutLabel(width: number, height: number): string {
   if (height === 0) return '프레임';
   const ratio = width / height;
