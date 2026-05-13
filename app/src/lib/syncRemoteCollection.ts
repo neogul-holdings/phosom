@@ -7,7 +7,10 @@
 //   2. fetch first page   — withOfflineFallback so missing network → no-op
 //   3. offline gate       — bail if the fetcher resolved to null
 //   4. iterate items      — findLocal: skip if already known, else insertLocal
-//   5. summary log        — fetched / inserted / skipped / hasMore
+//                          per-item try/catch so a single bad row doesn't
+//                          kill the loop; failures are counted into the
+//                          result and the next sync pass retries.
+//   5. summary log        — fetched / inserted / skipped / failed / hasMore
 //
 // Only the per-domain pieces vary:
 //   - tag / pageSize     (logging + paging window)
@@ -26,6 +29,12 @@ export type SyncResult = {
   fetched: number;
   inserted: number;
   skipped: number;
+  /** Items where findLocal or insertLocal threw — counted separately so
+      callers can tell a partial-failure run from a clean one. The
+      successful items in the same run are still applied; the next sync
+      pass will retry the failed ones the same way it would retry any
+      unmirrored row. */
+  failed: number;
 };
 
 export type SyncRemoteCollectionArgs<TItem> = {
@@ -57,7 +66,7 @@ export async function syncRemoteCollection<TItem>(
 
   if (!(await isSignedIn())) {
     console.log(`${tag} sync skipped reason=anonymous`);
-    return { fetched: 0, inserted: 0, skipped: 0 };
+    return { fetched: 0, inserted: 0, skipped: 0, failed: 0 };
   }
   console.log(`${tag} sync start size=${pageSize}`);
   const page = await withOfflineFallback(
@@ -66,20 +75,32 @@ export async function syncRemoteCollection<TItem>(
   );
   if (!page) {
     console.log(`${tag} sync skipped reason=offline`);
-    return { fetched: 0, inserted: 0, skipped: 0 };
+    return { fetched: 0, inserted: 0, skipped: 0, failed: 0 };
   }
   let inserted = 0;
   let skipped = 0;
+  let failed = 0;
   for (const item of page.items) {
-    if (await findLocal(item)) {
-      skipped += 1;
-      continue;
+    // Per-item guard. One row blowing up (e.g. expo-sqlite's
+    // NativeStatement.finalizeAsync occasionally rejecting mid-loop)
+    // shouldn't kill the rest of the page — the surviving rows are
+    // still worth mirroring, and the failed ones will be retried by
+    // the next sync pass (they remain unmirrored locally, so
+    // findLocal returns false again).
+    try {
+      if (await findLocal(item)) {
+        skipped += 1;
+        continue;
+      }
+      await insertLocal(item);
+      inserted += 1;
+    } catch (e) {
+      failed += 1;
+      console.warn(`${tag} sync item failed`, e);
     }
-    await insertLocal(item);
-    inserted += 1;
   }
   console.log(
-    `${tag} sync ok fetched=${page.items.length} inserted=${inserted} skipped=${skipped} hasMore=${page.hasMore}`,
+    `${tag} sync ok fetched=${page.items.length} inserted=${inserted} skipped=${skipped} failed=${failed} hasMore=${page.hasMore}`,
   );
-  return { fetched: page.items.length, inserted, skipped };
+  return { fetched: page.items.length, inserted, skipped, failed };
 }
