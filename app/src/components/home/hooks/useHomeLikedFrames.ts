@@ -9,19 +9,15 @@
 // 같은 프레임이 트렌딩과 신작에 동시에 들어가는 경우(좋아요가 많고
 // 최근에 만들어진 프레임)에도 동일 set을 보고 일관된 fill 상태를
 // 보장한다.
+//
+// 토글 워크플로(오프라인/비로그인 가드, 옵티미스틱, 실패 롤백,
+// 토스트·로그)는 lib/frameLike.toggleFrameLike에 통합돼 있어 이 훅은
+// 콜백 두 개(applyOptimistic / applyRollback)를 주입하기만 한다.
 
 import { useCallback, useState } from 'react';
 
-import {
-  isSignedIn,
-  likeFrame,
-  unlikeFrame,
-  useOnlineStatus,
-} from '@/online';
-import { useToast } from '@/components/toast/ToastProvider';
-import { alertActionFailed, promptLogin } from '@/lib/dialogs';
-
-const TAG = '[phosom:home]';
+import { useOnlineStatus } from '@/online';
+import { toggleFrameLike } from '@/lib/frameLike';
 
 export type HomeLikedFramesState = {
   /** 좋아요 누른 frame.id (shareId UUID) 집합. 카드는 has(id)로 fill. */
@@ -34,15 +30,14 @@ export type HomeLikedFramesState = {
    */
   syncFromList: (items: Array<{ id: string; likedByMe: boolean | null }>) => void;
   /**
-   * 옵티미스틱 토글. set을 즉시 업데이트한 뒤 like/unlike API를 호출.
-   * 실패 시 set을 롤백하고 토스트로 알린다. serverId는 백엔드 PK.
+   * 옵티미스틱 토글. 토글 워크플로는 lib/frameLike에 위임 — 이 훅은
+   * Set 상태만 책임진다.
    */
   toggle: (frame: { id: string; serverId: string }) => Promise<void>;
 };
 
 export function useHomeLikedFrames(): HomeLikedFramesState {
   const [likedSet, setLikedSet] = useState<Set<string>>(() => new Set());
-  const toast = useToast();
   const online = useOnlineStatus();
 
   const syncFromList = useCallback(
@@ -67,46 +62,28 @@ export function useHomeLikedFrames(): HomeLikedFramesState {
     [],
   );
 
+  const applyToSet = useCallback((frameId: string, liked: boolean) => {
+    setLikedSet((prev) => {
+      const next = new Set(prev);
+      if (liked) next.add(frameId);
+      else next.delete(frameId);
+      return next;
+    });
+  }, []);
+
   const toggle = useCallback(
     async (frame: { id: string; serverId: string }) => {
-      if (!online) {
-        toast.show({
-          kind: 'info',
-          message: '오프라인이라 좋아요는 잠시 쉬어가요.',
-        });
-        return;
-      }
-      if (!(await isSignedIn())) {
-        promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
-        return;
-      }
       const wasLiked = likedSet.has(frame.id);
-      const optimistic = !wasLiked;
-      console.log(
-        `${TAG} like toggle id=${frame.id} serverId=${frame.serverId} → ${optimistic ? 'like' : 'unlike'}`,
-      );
-      setLikedSet((prev) => {
-        const next = new Set(prev);
-        if (optimistic) next.add(frame.id);
-        else next.delete(frame.id);
-        return next;
+      await toggleFrameLike({
+        frameId: frame.id,
+        serverId: frame.serverId,
+        wasLiked,
+        online,
+        applyOptimistic: (next) => applyToSet(frame.id, next),
+        applyRollback: (restored) => applyToSet(frame.id, restored),
       });
-      try {
-        if (optimistic) await likeFrame(frame.serverId);
-        else await unlikeFrame(frame.serverId);
-        console.log(`${TAG} like ok id=${frame.id} liked=${optimistic}`);
-      } catch (e) {
-        console.warn(`${TAG} like failed id=${frame.id}`, e);
-        setLikedSet((prev) => {
-          const next = new Set(prev);
-          if (wasLiked) next.add(frame.id);
-          else next.delete(frame.id);
-          return next;
-        });
-        alertActionFailed('좋아요 실패', e);
-      }
     },
-    [likedSet, online, toast],
+    [likedSet, online, applyToSet],
   );
 
   return { likedSet, syncFromList, toggle };

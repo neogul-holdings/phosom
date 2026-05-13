@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { isSignedIn, uploadFrame, type Frame, type FrameVisibility } from '@/online';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 import { getCanvasOp, type Preset } from '@/lib/operations';
 import { SERVER_CACHE_DIR } from '@/lib/paths';
 import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
@@ -113,7 +113,7 @@ export function useFrameDetailUpload({
       console.log(
         `[phosom:upload] publish ok presetId=${loaded.preset.meta.id} → shareId=${frame.id}`,
       );
-      router.replace({ pathname: '/frame-detail', params: { presetId: frame.id } });
+      openFrameDetail({ presetId: frame.id, replace: true });
     } catch (e) {
       console.warn(`[phosom:upload] publish failed presetId=${loaded.preset.meta.id}`, e);
       alertActionFailed('게시 실패', e);

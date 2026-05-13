@@ -20,23 +20,13 @@ import { MiniFrameCard, MiniFrameCardSkeleton } from '@/components/home/MiniFram
 import { useHomeFeed } from '@/components/home/hooks/useHomeFeed';
 import { useHomeLikedFrames } from '@/components/home/hooks/useHomeLikedFrames';
 import { Spacing, ThemeA } from '@/constants/theme';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
 const TAG = '[phosom:home]';
 
 // Search button + CategoryChips were removed in an earlier pass because
 // neither was wired to anything. Re-enable when the server gains a tag
 // schema and a search endpoint that the home screen wants to drive.
-
-function buildDetailParams(frame: { id: string; likedByMe: boolean | null }): Record<string, string> {
-  // Seed the detail page with the listing's likedByMe so the header
-  // heart renders in the correct fill on entry — the detail endpoint
-  // doesn't carry the flag.
-  const params: Record<string, string> = { presetId: frame.id };
-  if (frame.likedByMe === true || frame.likedByMe === false) {
-    params.liked = frame.likedByMe ? '1' : '0';
-  }
-  return params;
-}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -86,8 +76,7 @@ export default function HomeScreen() {
   );
 
   const openFrame = useCallback((frame: { id: string; likedByMe: boolean | null }) => {
-    console.log(`${TAG} open frame id=${frame.id}`);
-    router.push({ pathname: '/frame-detail', params: buildDetailParams(frame) });
+    openFrameDetail({ presetId: frame.id, likedByMe: frame.likedByMe });
   }, []);
 
   const startEditor = useCallback(() => {

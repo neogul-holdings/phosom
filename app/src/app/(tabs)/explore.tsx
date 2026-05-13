@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,6 +33,7 @@ import {
 } from '@/components/explore/ExploreSortDropdown';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
 const TAG = '[phosom:explore]';
 
@@ -88,15 +89,7 @@ function buildFetcher(mode: ExploreMode, sort: ExploreSortMode): FrameQueryFetch
 
 function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
   if (!frame.presetId) return;
-  // Seed the detail page with the listing's likedByMe so the header
-  // heart renders in the correct fill on entry — the detail endpoint
-  // doesn't carry the flag. Caller passes the value it had for this
-  // frame; omit (undefined) when unknown.
-  const params: Record<string, string> = { presetId: frame.presetId };
-  if (likedByMe === true || likedByMe === false) {
-    params.liked = likedByMe ? '1' : '0';
-  }
-  router.push({ pathname: '/frame-detail', params });
+  openFrameDetail({ presetId: frame.presetId, likedByMe });
 }
 
 export default function ExploreScreen() {
