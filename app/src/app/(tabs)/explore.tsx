@@ -28,9 +28,9 @@ import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips'
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import {
-  ExploreSortChips,
+  ExploreSortDropdown,
   type ExploreSortMode,
-} from '@/components/explore/ExploreSortChips';
+} from '@/components/explore/ExploreSortDropdown';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 
@@ -218,16 +218,15 @@ export default function ExploreScreen() {
             <Text style={styles.title}>탐색</Text>
           </View>
 
-          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.three }}>
-            <ExploreSearchBar value={keyword} onChange={setKeyword} />
+          <View style={styles.searchRow}>
+            <View style={{ flex: 1 }}>
+              <ExploreSearchBar value={keyword} onChange={setKeyword} />
+            </View>
+            <ExploreSortDropdown value={sortMode} onChange={handleSortChange} />
           </View>
 
           <View style={{ paddingBottom: Spacing.four }}>
             <ExploreCategoryChips selected={tag} onSelect={setTag} />
-          </View>
-
-          <View style={{ paddingBottom: Spacing.four }}>
-            <ExploreSortChips value={sortMode} onChange={handleSortChange} />
           </View>
 
           {!isFiltered && (
@@ -347,6 +346,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: ThemeA.ink,
     letterSpacing: -0.5,
+  },
+  searchRow: {
+    paddingHorizontal: Spacing.five,
+    paddingBottom: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   sectionCaption: { fontSize: 13, color: ThemeA.ink2 },
   empty: {
