@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { buildKakaoAuthUrl } from '@/lib/auth/kakao';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -14,8 +15,7 @@ export default function LoginModal({ isOpen, onClose, onLoginStart }: LoginModal
 
   const startKakaoLogin = () => {
     if (onLoginStart) onLoginStart();
-    const kakaoUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${process.env.NEXT_PUBLIC_KAKAO_CLIENT_ID}&redirect_uri=${process.env.NEXT_PUBLIC_KAKAO_REDIRECT_URI}&response_type=code`;
-    window.location.href = kakaoUrl;
+    window.location.href = buildKakaoAuthUrl();
   };
 
   return (
