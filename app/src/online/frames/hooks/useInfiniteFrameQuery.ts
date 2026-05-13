@@ -1,16 +1,27 @@
 // Generic infinite-scroll glue for any frame listing endpoint.
 //
-// Where useInfiniteFrames is hardcoded to the public `listFrames`
-// route and keyed on `sort`, this hook accepts a caller-supplied
-// fetcher and a string `queryKey` that identifies the query. Whenever
-// the key changes the list resets and refetches; the fetcher itself
-// is called via a ref so its identity doesn't need to be stabilized
-// at the call site.
+// Callers pass a `fetcher` (any `(page, size) => FramePage`) plus a
+// string `queryKey` that identifies the query. Whenever the key
+// changes the list resets and refetches; the fetcher itself is read
+// via a ref so its identity doesn't need to be stabilized at the call
+// site. Items are dedup'd by id across pages so a server-side race
+// never produces duplicates in the rendered list.
 //
-// Used by the explore tab to swap between default / search /
-// tag-filter modes without remounting the grid. The list of items is
-// dedup'd by id across pages, mirroring the behaviour of
-// useInfiniteFrames so screens can drop in either hook.
+// Callback identity rule
+// ----------------------
+// `loadMore` / `refresh` MUST keep stable identities across renders
+// even while `loadingMore` / `refreshing` / `initialLoading` toggle.
+// The callbacks are used as `useFocusEffect` callback deps in screens;
+// if they re-identify on every transient state change, the focus
+// effect re-runs and re-fires fetch — which itself toggles the state
+// again, producing an infinite loop. So the in-flight gate uses refs,
+// while the matching React state is preserved purely for UI (spinners).
+//
+// Used by the home feed (popular sort), mypage (mine, likes), and the
+// explore tab (default / search / tag-filter modes — re-keys the grid
+// without remounting it). For optimistic edits (like-toggle patch,
+// optimistic delete) callers use `mutate(prev => ...)` to flip an
+// item in place instead of forcing a refetch.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -43,6 +54,11 @@ export type InfiniteFrameQueryState = {
   error: Error | null;
   loadMore: () => void;
   refresh: () => void;
+  /** Apply an in-memory transformation to the current list. Used for
+      optimistic edits (like-toggle patch, optimistic delete) so a
+      surface doesn't need to refetch just to flip a flag. The updater
+      receives the latest items and must return a new array. */
+  mutate: (updater: (prev: Frame[]) => Frame[]) => void;
 };
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -159,6 +175,10 @@ export function useInfiniteFrameQuery({
     fetchPage(0, 'refresh');
   }, [enabled, fetchPage]);
 
+  const mutate = useCallback((updater: (prev: Frame[]) => Frame[]) => {
+    setItems(updater);
+  }, []);
+
   return {
     items,
     hasMore,
@@ -168,5 +188,6 @@ export function useInfiniteFrameQuery({
     error,
     loadMore,
     refresh,
+    mutate,
   };
 }

@@ -14,10 +14,11 @@ import {
   isSignedIn,
   likeFrame,
   listBanners,
+  listFrames,
   OfflineBanner,
   toFrameSummary,
   unlikeFrame,
-  useInfiniteFrames,
+  useInfiniteFrameQuery,
   useOnlineStatus,
   type Banner,
   type Frame,
@@ -34,12 +35,12 @@ import { alertActionFailed, promptLogin } from '@/lib/dialogs';
 
 // NOTE: Search button + CategoryChips were removed from this screen
 // because neither was wired to anything: the search icon had no
-// onPress, and the category chips' state never reached the
-// useInfiniteFrames query (the API has no tag/category/q params yet).
-// Re-enable when the server gains a tag schema and a search endpoint;
-// at that point restore the topBar action button, bring back
-// `<CategoryChips />` with the categories sourced from the server,
-// and thread the active filter into useInfiniteFrames.
+// onPress, and the category chips' state never reached the trending
+// query (the API has no tag/category/q params yet). Re-enable when the
+// server gains a tag schema and a search endpoint; at that point
+// restore the topBar action button, bring back `<CategoryChips />`
+// with the categories sourced from the server, and thread the active
+// filter into the listFrames fetcher.
 
 function openFrame(frame: { presetId?: string; likedByMe?: boolean | null }) {
   if (!frame.presetId) return;
@@ -59,7 +60,12 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [banners, setBanners] = useState<Banner[]>([]);
   const online = useOnlineStatus();
-  const trending = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
+  const trending = useInfiniteFrameQuery({
+    queryKey: 'feed:popular',
+    fetcher: ({ page, size }) => listFrames({ page, size, sort: 'popular' }),
+    pageSize: 20,
+    enabled: online,
+  });
   const toast = useToast();
 
   // The hero is the highest-priority active banner from
@@ -101,13 +107,17 @@ export default function HomeScreen() {
       }
       const wasLiked = frame.likedByMe ?? false;
       const optimisticLiked = !wasLiked;
-      trending.patchItem(frame.id, { likedByMe: optimisticLiked });
+      const patchLike = (liked: boolean) =>
+        trending.mutate((prev) =>
+          prev.map((f) => (f.id === frame.id ? { ...f, likedByMe: liked } : f)),
+        );
+      patchLike(optimisticLiked);
       try {
         if (optimisticLiked) await likeFrame(frame.serverId);
         else await unlikeFrame(frame.serverId);
       } catch (e) {
         console.warn(`[phosom:frames] home like failed serverId=${frame.serverId}`, e);
-        trending.patchItem(frame.id, { likedByMe: wasLiked });
+        patchLike(wasLiked);
         alertActionFailed('좋아요 실패', e);
       }
     },

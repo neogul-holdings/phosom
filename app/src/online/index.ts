@@ -132,25 +132,10 @@ export {
 export { toFrameDetail, toFrameSummary } from './frames/adapters';
 
 export {
-  useInfiniteFrames,
-  type InfiniteFramesState,
-} from './frames/hooks/useInfiniteFrames';
-
-export {
   useInfiniteFrameQuery,
   type FrameQueryFetcher,
   type InfiniteFrameQueryState,
 } from './frames/hooks/useInfiniteFrameQuery';
-
-export {
-  useInfiniteMyFrames,
-  type InfiniteMyFramesState,
-} from './frames/hooks/useInfiniteMyFrames';
-
-export {
-  useInfiniteLikedFrames,
-  type InfiniteLikedFramesState,
-} from './frames/hooks/useInfiniteLikedFrames';
 
 export {
   useFrameDetail,
