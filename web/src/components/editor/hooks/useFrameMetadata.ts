@@ -5,7 +5,17 @@ import { FRAME_CATEGORIES } from "@/lib/constants/categories";
 import { parseFrameType } from "@/utils/frameUtils";
 
 export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
-  const [frameColor, setFrameColor] = useState(editingFrameData?.backgroundColor || "#FFFFFF");
+  const [frameColor, setFrameColor] = useState(() => {
+    if (editingFrameData?.recipeJson) {
+      try {
+        const recipe = JSON.parse(editingFrameData.recipeJson);
+        return recipe.canvasBackground || editingFrameData.backgroundColor || "#FFFFFF";
+      } catch {
+        return editingFrameData.backgroundColor || "#FFFFFF";
+      }
+    }
+    return editingFrameData?.backgroundColor || "#FFFFFF";
+  });
   const [bgImage, setBgImage] = useState<string | null>(editingFrameData?.backgroundImage || null);
   
   // 수정 모드: recipeJson에서 type 메타를 파생. 신규 모드: 기본값.
@@ -33,7 +43,14 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   // [추가] 데이터가 외부에서 바뀔 경우(다른 프레임 클릭 등) 상태를 강제로 동기화
   useEffect(() => {
     if (editingFrameData) {
-      setFrameColor(editingFrameData.backgroundColor || "#FFFFFF");
+      let resolvedColor = editingFrameData.backgroundColor || "#FFFFFF";
+      if (editingFrameData.recipeJson) {
+        try {
+          const recipe = JSON.parse(editingFrameData.recipeJson);
+          if (recipe.canvasBackground) resolvedColor = recipe.canvasBackground;
+        } catch (e) {}
+      }
+      setFrameColor(resolvedColor);
       setBgImage(editingFrameData.backgroundImage || null);
       setFrameName(editingFrameData.title || "");
       setFrameDesc(editingFrameData.description || "");
