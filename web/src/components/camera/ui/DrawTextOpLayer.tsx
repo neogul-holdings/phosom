@@ -30,7 +30,7 @@ export function DrawTextOpLayer({
 
   return (
     <div
-      className="absolute pointer-events-none overflow-hidden flex flex-col justify-center items-stretch"
+      className="absolute pointer-events-none flex flex-col justify-center items-stretch"
       style={{
         zIndex,
         left: `${(op.x / canvasSize.width) * 100}%`,
@@ -41,7 +41,6 @@ export function DrawTextOpLayer({
         transformOrigin: "center",
         opacity: op.opacity ?? 1,
         boxSizing: "border-box",
-        padding: "0.15em",
       }}
     >
       <div
@@ -52,7 +51,8 @@ export function DrawTextOpLayer({
           fontFamily: op.fontFamily || "inherit",
           fontWeight: op.weight || "normal",
           textAlign: (align as CSSProperties["textAlign"]) || "center",
-          whiteSpace: "pre",
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
           lineHeight: 1.16,
         }}
       >
