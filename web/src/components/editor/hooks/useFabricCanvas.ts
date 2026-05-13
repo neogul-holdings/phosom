@@ -4,6 +4,7 @@ import {
   Rect,
   FabricText,
   IText,
+  Path,
   Group,
   Object as FabricObject,
   Control,
@@ -23,6 +24,7 @@ interface UseFabricCanvasProps {
   deviceOrientation: "portrait" | "landscape";
   saveToHistory: (canvas: Canvas | null) => void;
   setHistory: (history: any) => void;
+  setFrameColor?: (color: string) => void;
   initialOperations?: any[] | null;
 }
 
@@ -35,6 +37,7 @@ export function useFabricCanvas({
   deviceOrientation,
   saveToHistory,
   setHistory,
+  setFrameColor,
   initialOperations,
 }: UseFabricCanvasProps) {
   const [fabricCanvas, setFabricCanvas] = useState<Canvas | null>(null);
@@ -195,6 +198,32 @@ export function useFabricCanvas({
                 canvas.add(img);
               } catch (e) { console.warn("Failed to load sticker during restore", e); }
             }
+          } else if (op.op === "createCanvas") {
+            if (op.background && typeof op.background === "string") {
+              canvas.set({ backgroundColor: op.background });
+              if (setFrameColor) setFrameColor(op.background);
+            }
+          } else if (op.op === "drawPath") {
+            const pathScaleX = (op.dslScaleX || 1) * scaleX;
+            const pathScaleY = (op.dslScaleY || 1) * scaleY;
+            
+            const path = new Path(op.path, {
+              left: (op.x + op.width / 2) * scaleX,
+              top: (op.y + op.height / 2) * scaleY,
+              stroke: op.stroke || "#000000",
+              strokeWidth: (op.strokeWidth || 2) * (displayWidth / 1080),
+              fill: "transparent",
+              originX: "center",
+              originY: "center",
+              scaleX: pathScaleX,
+              scaleY: pathScaleY,
+              strokeUniform: true,
+              opacity: op.opacity ?? 1,
+              globalCompositeOperation: op.globalCompositeOperation || "source-over",
+              selectable: true,
+            });
+            path.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+            canvas.add(path);
           } else if (op.op === "drawText") {
             const text = new IText(op.text, {
               left: (op.x + op.width / 2) * scaleX,
