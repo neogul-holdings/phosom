@@ -13,7 +13,6 @@ import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
 import {
   BOTTOM_PANEL_RESERVE,
-  TEXT_FONTS,
   TOP_BAR_HEIGHT,
   Tool,
 } from '@/components/editor/editorConstants';
@@ -34,15 +33,9 @@ import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
-import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
-import {
-  CreateCanvasOp,
-  Operation,
-  Preset,
-  uid,
-} from '@/lib/operations';
+import { CreateCanvasOp, Preset } from '@/lib/operations';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
 /**
@@ -152,7 +145,14 @@ function EditorBody({
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
-  const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
+  const text = useTextToolState({
+    canvasOp,
+    selectedTextOp,
+    updateOp,
+    setTool,
+    addOp: addOpAndSelect,
+    enterTextEdit,
+  });
   const draw = useDrawToolState();
 
   const { addPhotoSlot, takePhoto, pickImage, addSticker } = useMediaActions({
@@ -166,34 +166,6 @@ function EditorBody({
   const stickerSyncTick = useStickerSync();
 
   const { openCropForSelection } = useImageCrop({ selectedOp, extractDir, updateOp });
-
-  // Add a new empty text op and immediately enter inline edit mode so the
-  // user types directly on the canvas. The keyboard shows up via the
-  // autoFocus on the inline TextInput.
-  const addText = () => {
-    const font = TEXT_FONTS.find((f) => f.id === text.textFontId) ?? TEXT_FONTS[0];
-    // Make sure the catalog font for the current chip is on its way to
-    // the cache; rendering will fall back to system glyphs until ready.
-    ensureFont(font.id).catch(() => {});
-    const id = uid('text');
-    addOpAndSelect({
-      op: 'drawText',
-      id,
-      text: '',
-      fontSize: Math.round(canvasOp.width * text.textSizeMultiplier),
-      color: text.textColor,
-      strokeColor: text.textStrokeColor ?? undefined,
-      fontFamily: font.family,
-      weight: font.weight,
-      align: 'center',
-      x: canvasOp.width * 0.1,
-      y: canvasOp.height * 0.45,
-      width: canvasOp.width * 0.8,
-      height: canvasOp.height * 0.1,
-      rotation: 0,
-    });
-    enterTextEdit(id);
-  };
 
   const commitDrawing = useDrawingCommit({
     drawRef,
@@ -281,7 +253,7 @@ function EditorBody({
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={addText}
+            onAddText={text.addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
