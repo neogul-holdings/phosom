@@ -3,6 +3,7 @@ import {
   Canvas,
   Rect,
   FabricText,
+  IText,
   Group,
   Object as FabricObject,
   Control,
@@ -195,7 +196,7 @@ export function useFabricCanvas({
               } catch (e) { console.warn("Failed to load sticker during restore", e); }
             }
           } else if (op.op === "drawText") {
-            const text = new FabricText(op.text, {
+            const text = new IText(op.text, {
               left: (op.x + op.width / 2) * scaleX,
               top: (op.y + op.height / 2) * scaleY,
               fontSize: (op.fontSize || 40) * scaleX,
@@ -208,6 +209,7 @@ export function useFabricCanvas({
               angle: op.rotation || op.angle || 0,
               opacity: op.opacity ?? 1,
             });
+            text.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
             canvas.add(text);
           }
         }
