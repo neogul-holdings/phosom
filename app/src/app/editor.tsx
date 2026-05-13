@@ -1,22 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CanvasFitter } from '@/components/editor/CanvasFitter';
-import { CanvasViewport } from '@/components/editor/CanvasViewport';
-import { DrawingBoard, DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { DrawingBoardHandle } from '@/components/editor/DrawingBoard';
+import { EditorBottomLayer } from '@/components/editor/EditorBottomLayer';
+import { EditorCanvasLayer } from '@/components/editor/EditorCanvasLayer';
+import { EditorOverlays } from '@/components/editor/EditorOverlays';
 import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal';
-import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
-import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
-import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
-import {
-  BOTTOM_PANEL_RESERVE,
-  TOP_BAR_HEIGHT,
-  Tool,
-} from '@/components/editor/editorConstants';
-import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
+import { Tool } from '@/components/editor/editorConstants';
+import { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
@@ -31,8 +24,6 @@ import { useOpMutations } from '@/components/editor/hooks/useOpMutations';
 import { usePresetInitializer } from '@/components/editor/hooks/usePresetInitializer';
 import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
-import { ToolPanel } from '@/components/editor/ToolPanel';
-import { ToolRail } from '@/components/editor/ToolRail';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
 import { CreateCanvasOp, Preset } from '@/lib/operations';
@@ -125,23 +116,16 @@ function EditorBody({
   const canvasOp = preset.operations[0] as CreateCanvasOp;
   const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
 
-  const {
-    selectedId,
-    editingId,
-    setSelectedId,
-    enterTextEdit,
-    exitTextEdit,
-    addOpAndSelect,
-    deleteOpAndClear,
-  } = useEditorSelection({
+  const selection = useEditorSelection({
     operations: preset.operations,
     beginSession,
     endSession,
     addOp,
     deleteOp,
   });
+  const { selectedId, exitTextEdit, setSelectedId, enterTextEdit, addOpAndSelect } = selection;
 
-  const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
+  const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(selection.editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
@@ -186,53 +170,24 @@ function EditorBody({
   // canvas to nothing when the text input is focused.
   return (
     <View style={{ flex: 1, backgroundColor: ThemeA.bg2 }}>
-      <Animated.View style={[{ flex: 1 }, canvasShiftStyle]}>
-        <Pressable
-          style={{ flex: 1, paddingTop: insets.top + 4 + TOP_BAR_HEIGHT, paddingHorizontal: 16, paddingBottom: BOTTOM_PANEL_RESERVE }}
-          onPress={() => {
-            exitTextEdit();
-            setSelectedId(null);
-          }}>
-          <CanvasFitter
-          render={(w, h) => (
-            <CanvasViewport singleFingerPan={selectedId == null && tool !== 'draw'}>
-              <EditorCanvas
-                ref={canvasRef}
-                preset={preset}
-                selectedId={selectedId}
-                onSelect={(id) => {
-                  if (editingId && id !== editingId) exitTextEdit();
-                  setSelectedId(id);
-                }}
-                onChangeOp={updateOp}
-                onChangeOpStart={beginSession}
-                onChangeOpEnd={endSession}
-                editingId={editingId}
-                onEnterEdit={enterTextEdit}
-                maxWidth={w}
-                maxHeight={h}
-                canCropSelected={selectedOp?.op === 'drawImage'}
-                onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
-                onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
-                onCropSelected={openCropForSelection}
-                onDeleteSelected={() => selectedId && deleteOpAndClear(selectedId)}
-                drawingOverlay={
-                  tool === 'draw' ? (
-                    <DrawingBoard
-                      ref={drawRef}
-                      color={draw.drawColor}
-                      strokeWidth={draw.drawSize}
-                      style={{ flex: 1 }}
-                    />
-                  ) : undefined
-                }
-                resolveCtx={{ extractDir }}
-              />
-            </CanvasViewport>
-          )}
-        />
-        </Pressable>
-      </Animated.View>
+      <EditorCanvasLayer
+        preset={preset}
+        canvasRef={canvasRef}
+        drawRef={drawRef}
+        selection={selection}
+        tool={tool}
+        draw={draw}
+        topInset={insets.top + 4}
+        canvasShiftStyle={canvasShiftStyle}
+        canCropSelected={selectedOp?.op === 'drawImage'}
+        onChangeOp={updateOp}
+        onChangeOpStart={beginSession}
+        onChangeOpEnd={endSession}
+        onReorderSelectedUp={() => selectedId && reorderOp(selectedId, 'up')}
+        onReorderSelectedDown={() => selectedId && reorderOp(selectedId, 'down')}
+        onCropSelected={openCropForSelection}
+        extractDir={extractDir}
+      />
 
       <View style={{ position: 'absolute', top: insets.top + 4, left: 0, right: 0 }}>
         <EditorTopBar
@@ -245,64 +200,36 @@ function EditorBody({
         />
       </View>
 
-      <Animated.View
-        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, bottomPanelStyle]}>
-        <View style={{ minHeight: 150, justifyContent: 'flex-end' }}>
-          <ToolPanel
-            tool={tool}
-            onAddPhoto={addPhotoSlot}
-            onGallery={() => pickImage('image')}
-            onCamera={takePhoto}
-            onAddText={text.addText}
-            onAddSticker={addSticker}
-            onRequestNewSticker={stickerCreator.onRequestOpen}
-            onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
-            onLongPressUserSticker={stickerCreator.onLongPressUserSticker}
-            userStickerRefreshKey={stickerCreator.refreshKey + stickerSyncTick}
-            onCommitDraw={commitDrawing}
-            onClearDraw={() => drawRef.current?.clear()}
-            onBg={setBg}
-            drawColor={draw.drawColor}
-            drawSize={draw.drawSize}
-            setDrawColor={draw.setDrawColor}
-            setDrawSize={draw.setDrawSize}
-            textColor={text.textColor}
-            textFontId={text.textFontId}
-            textSizeMultiplier={text.textSizeMultiplier}
-            textStrokeColor={text.textStrokeColor}
-            setTextColor={text.setTextColor}
-            setTextFontId={text.setTextFontId}
-            setTextSizeMultiplier={text.setTextSizeMultiplier}
-            setTextStrokeColor={text.setTextStrokeColor}
-          />
-        </View>
-
-        <ToolRail
-          tool={tool}
-          onSelect={(t) => {
-            exitTextEdit();
-            setTool(t);
-          }}
-          bottomInset={Math.max(insets.bottom, 10)}
-        />
-      </Animated.View>
-
-      <StickerCreatorModal
-        visible={stickerCreator.open}
-        onClose={stickerCreator.onClose}
-        onComplete={stickerCreator.onComplete}
+      <EditorBottomLayer
+        tool={tool}
+        onSelectTool={(t) => {
+          exitTextEdit();
+          setTool(t);
+        }}
+        bottomInset={Math.max(insets.bottom, 10)}
+        bottomPanelStyle={bottomPanelStyle}
+        text={text}
+        draw={draw}
+        sticker={{
+          onAddSticker: addSticker,
+          onRequestNewSticker: stickerCreator.onRequestOpen,
+          onOpenBrowser: () => setStickerBrowserOpen(true),
+          onLongPressUserSticker: stickerCreator.onLongPressUserSticker,
+          refreshKey: stickerCreator.refreshKey + stickerSyncTick,
+        }}
+        onAddPhoto={addPhotoSlot}
+        onGallery={() => pickImage('image')}
+        onCamera={takePhoto}
+        onCommitDraw={commitDrawing}
+        onClearDraw={() => drawRef.current?.clear()}
+        onBg={setBg}
       />
-      <StickerBrowserSheet
-        visible={stickerBrowserOpen}
-        onClose={() => setStickerBrowserOpen(false)}
-        onPicked={addSticker}
-      />
-      <StickerPublishSheet
-        visible={!!stickerCreator.publishCandidate}
-        previewUri={stickerCreator.publishCandidate?.fileUri ?? null}
-        publishing={stickerCreator.publishing}
-        onCancel={stickerCreator.onCancelPublish}
-        onPublish={stickerCreator.onConfirmPublish}
+
+      <EditorOverlays
+        stickerCreator={stickerCreator}
+        stickerBrowserOpen={stickerBrowserOpen}
+        onCloseStickerBrowser={() => setStickerBrowserOpen(false)}
+        onPickStickerFromBrowser={addSticker}
       />
     </View>
   );

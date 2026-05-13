@@ -45,6 +45,18 @@ type Args = {
   enterTextEdit: (id: string) => void;
 };
 
+export type TextToolState = {
+  textColor: string;
+  textFontId: string;
+  textSizeMultiplier: number;
+  textStrokeColor: string | null;
+  setTextColor: (c: string) => void;
+  setTextFontId: (id: string) => void;
+  setTextSizeMultiplier: (v: number) => void;
+  setTextStrokeColor: (c: string | null) => void;
+  addText: () => void;
+};
+
 export function useTextToolState({
   canvasOp,
   selectedTextOp,
@@ -52,7 +64,7 @@ export function useTextToolState({
   setTool,
   addOp,
   enterTextEdit,
-}: Args) {
+}: Args): TextToolState {
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
   const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);

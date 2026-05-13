@@ -2,28 +2,20 @@ import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { DRAW_COLORS, DRAW_SIZES } from '@/components/editor/editorConstants';
+import type { DrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
 
 import { toolStyles } from './toolStyles';
 
 type Props = {
-  drawColor: string;
-  drawSize: number;
-  setDrawColor: (c: string) => void;
-  setDrawSize: (s: number) => void;
+  draw: DrawToolState;
   onCommitDraw: () => void;
   onClearDraw: () => void;
 };
 
-export function DrawTool({
-  drawColor,
-  drawSize,
-  setDrawColor,
-  setDrawSize,
-  onCommitDraw,
-  onClearDraw,
-}: Props) {
+export function DrawTool({ draw, onCommitDraw, onClearDraw }: Props) {
+  const { drawColor, drawSize, setDrawColor, setDrawSize } = draw;
   return (
     <>
       <Text style={toolStyles.label}>그리기</Text>
