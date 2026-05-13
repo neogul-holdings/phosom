@@ -27,8 +27,14 @@ import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
+import {
+  ExploreSortChips,
+  type ExploreSortMode,
+} from '@/components/explore/ExploreSortChips';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+
+const TAG = '[phosom:explore]';
 
 // Debounce window for keyword input → server hit. Long enough that
 // "burger" doesn't fire 6 requests; short enough to feel responsive.
@@ -46,26 +52,37 @@ function deriveMode(keyword: string, tag: string | null): ExploreMode {
   return { kind: 'default' };
 }
 
-function modeKey(mode: ExploreMode): string {
+/**
+ * Cache key — sort goes in too so toggling 인기순 ↔ 최신순 forces a
+ * full reset of the infinite-scroll state (not appended to the prior
+ * page). useInfiniteFrameQuery resets when this key changes.
+ */
+function modeKey(mode: ExploreMode, sort: ExploreSortMode): string {
   switch (mode.kind) {
     case 'search':
-      return mode.tag ? `search:${mode.keyword}:${mode.tag}` : `search:${mode.keyword}`;
+      return mode.tag
+        ? `search:${mode.keyword}:${mode.tag}:${sort}`
+        : `search:${mode.keyword}:${sort}`;
     case 'tag':
-      return `tag:${mode.name}`;
+      return `tag:${mode.name}:${sort}`;
     case 'default':
-      return 'default-popular';
+      return `default:${sort}`;
   }
 }
 
-function buildFetcher(mode: ExploreMode): FrameQueryFetcher {
+function buildFetcher(mode: ExploreMode, sort: ExploreSortMode): FrameQueryFetcher {
+  // The hook's coarse FrameSort enum maps `popular`→likeCount,desc and
+  // `latest`→createdAt,desc, both with id,desc tie-breaker (api.ts).
+  const sortKey = sort === 'popular' ? 'popular' : 'newest';
   switch (mode.kind) {
     case 'search':
       return ({ page, size }) =>
-        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size });
+        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size, sort: sortKey });
     case 'tag':
-      return ({ page, size }) => listFramesByTag({ name: mode.name, page, size });
+      return ({ page, size }) =>
+        listFramesByTag({ name: mode.name, page, size, sort: sortKey });
     case 'default':
-      return ({ page, size }) => listFrames({ page, size, sort: 'popular' });
+      return ({ page, size }) => listFrames({ page, size, sort: sortKey });
   }
 }
 
@@ -92,6 +109,7 @@ export default function ExploreScreen() {
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [tag, setTag] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<ExploreSortMode>('popular');
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedKeyword(keyword), SEARCH_DEBOUNCE_MS);
@@ -99,8 +117,16 @@ export default function ExploreScreen() {
   }, [keyword]);
 
   const mode = useMemo(() => deriveMode(debouncedKeyword, tag), [debouncedKeyword, tag]);
-  const queryKey = useMemo(() => modeKey(mode), [mode]);
-  const fetcher = useMemo(() => buildFetcher(mode), [mode]);
+  const queryKey = useMemo(() => modeKey(mode, sortMode), [mode, sortMode]);
+  const fetcher = useMemo(() => buildFetcher(mode, sortMode), [mode, sortMode]);
+
+  const handleSortChange = useCallback((next: ExploreSortMode) => {
+    setSortMode((prev) => {
+      if (prev === next) return prev;
+      console.log(`${TAG} sort change ${prev} → ${next}`);
+      return next;
+    });
+  }, []);
 
   const grid = useInfiniteFrameQuery({
     queryKey,
@@ -198,6 +224,10 @@ export default function ExploreScreen() {
 
           <View style={{ paddingBottom: Spacing.four }}>
             <ExploreCategoryChips selected={tag} onSelect={setTag} />
+          </View>
+
+          <View style={{ paddingBottom: Spacing.four }}>
+            <ExploreSortChips value={sortMode} onChange={handleSortChange} />
           </View>
 
           {!isFiltered && (
