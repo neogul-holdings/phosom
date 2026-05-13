@@ -2,13 +2,14 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,6 +41,13 @@ const TAG = '[phosom:explore]';
 // Debounce window for keyword input → server hit. Long enough that
 // "burger" doesn't fire 6 requests; short enough to feel responsive.
 const SEARCH_DEBOUNCE_MS = 350;
+
+// "Within how much of a viewport from the bottom" before we ask the
+// hook for the next page. Mirrors the previous FlatList's
+// onEndReachedThreshold={0.6}. loadMore itself is ref-guarded inside
+// useInfiniteFrameQuery, so calling it on every scroll tick is safe —
+// it no-ops unless a fetch is actually warranted.
+const END_REACH_THRESHOLD_VIEWPORTS = 0.6;
 
 type ExploreMode =
   | { kind: 'default' }
@@ -185,102 +193,116 @@ export default function ExploreScreen() {
 
   const isFiltered = mode.kind !== 'default';
 
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+      const remaining =
+        contentSize.height - (contentOffset.y + layoutMeasurement.height);
+      if (remaining < layoutMeasurement.height * END_REACH_THRESHOLD_VIEWPORTS) {
+        grid.loadMore();
+      }
+    },
+    [grid.loadMore],
+  );
+
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
   }
 
   return (
-    <FlatList
+    <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{
         paddingTop: insets.top + 4,
         paddingBottom: Spacing.eight + 40,
       }}
       showsVerticalScrollIndicator={false}
-      data={[null]}
-      keyExtractor={() => 'explore-grid'}
-      onEndReachedThreshold={0.6}
-      onEndReached={grid.loadMore}
+      onScroll={onScroll}
+      scrollEventThrottle={64}
       refreshControl={
         <RefreshControl refreshing={grid.refreshing} onRefresh={grid.refresh} />
       }
-      keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <>
-          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.four }}>
-            <Text style={styles.title}>탐색</Text>
-          </View>
+      keyboardShouldPersistTaps="handled">
+      <View
+        style={{
+          paddingHorizontal: Spacing.five,
+          paddingTop: Spacing.four,
+          paddingBottom: Spacing.four,
+        }}>
+        <Text style={styles.title}>탐색</Text>
+      </View>
 
-          <View style={styles.searchRow}>
-            <View style={{ flex: 1 }}>
-              <ExploreSearchBar value={keyword} onChange={setKeyword} />
-            </View>
-            <ExploreSortDropdown value={sortMode} onChange={handleSortChange} />
-          </View>
+      <View style={styles.searchRow}>
+        <View style={{ flex: 1 }}>
+          <ExploreSearchBar value={keyword} onChange={setKeyword} />
+        </View>
+        <ExploreSortDropdown value={sortMode} onChange={handleSortChange} />
+      </View>
 
-          <View style={{ paddingBottom: Spacing.four }}>
-            <ExploreCategoryChips selected={tag} onSelect={setTag} />
-          </View>
+      <View style={{ paddingBottom: Spacing.four }}>
+        <ExploreCategoryChips selected={tag} onSelect={setTag} />
+      </View>
 
-          {!isFiltered && (
-            <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
-                <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
-                {picks.map((p, i) => (
-                  <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
-                ))}
-              </ScrollView>
-            </View>
-          )}
-        </>
-      }
-      renderItem={() => {
-        if (grid.initialLoading) {
-          return (
-            <View style={{ paddingTop: 40, alignItems: 'center' }}>
-              <ActivityIndicator color={ThemeA.muted} />
-            </View>
-          );
-        }
-        if (grid.items.length === 0) {
-          return (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>
-                {isFiltered ? '검색 결과가 없어요' : '아직 표시할 프레임이 없어요'}
-              </Text>
-            </View>
-          );
-        }
-        return (
-          <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
-            {columns.map((col, ci) => (
-              <View key={ci} style={{ flex: 1, gap: 10 }}>
-                {col.map((f) => (
-                  <ExploreGridCard
-                    key={f.id}
-                    frame={f}
-                    onPress={() => openFrame(f, f.presetId ? likedById.get(f.presetId) ?? null : null)}
-                  />
-                ))}
-              </View>
+      {!isFiltered && (
+        <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginBottom: 8,
+            }}>
+            <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
+            <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
+            {picks.map((p, i) => (
+              <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
             ))}
-          </View>
-        );
-      }}
-      ListFooterComponent={
-        grid.loadingMore ? (
-          <View style={{ paddingVertical: Spacing.five }}>
-            <ActivityIndicator color={ThemeA.accent} />
-          </View>
-        ) : null
-      }
-    />
+          </ScrollView>
+        </View>
+      )}
+
+      {grid.initialLoading ? (
+        <View style={{ paddingTop: 40, alignItems: 'center' }}>
+          <ActivityIndicator color={ThemeA.muted} />
+        </View>
+      ) : grid.items.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>
+            {isFiltered ? '검색 결과가 없어요' : '아직 표시할 프레임이 없어요'}
+          </Text>
+        </View>
+      ) : (
+        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
+          {columns.map((col, ci) => (
+            <View key={ci} style={{ flex: 1, gap: 10 }}>
+              {col.map((f) => (
+                <ExploreGridCard
+                  key={f.id}
+                  frame={f}
+                  onPress={() =>
+                    openFrame(
+                      f,
+                      f.presetId ? likedById.get(f.presetId) ?? null : null,
+                    )
+                  }
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+
+      {grid.loadingMore && (
+        <View style={{ paddingVertical: Spacing.five }}>
+          <ActivityIndicator color={ThemeA.accent} />
+        </View>
+      )}
+    </ScrollView>
   );
 }
 
