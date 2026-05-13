@@ -54,7 +54,21 @@ export type FramePage = {
   hasMore: boolean;
 };
 
-export type FrameSort = 'newest' | 'popular' | 'downloaded';
+/**
+ * Single sort vocabulary used across the frame UI.
+ *   - `popular` → likeCount,desc
+ *   - `latest`  → createdAt,desc
+ *
+ * Both mappings get an `id,desc` tiebreaker tacked on by the API layer
+ * (see resolveFrameSort) so paging is stable when many rows tie.
+ *
+ * Aligned with the web app's ExploreSortMode and with the dropdown
+ * labels ('인기순' / '최신순') so a single name flows from UI through
+ * the hook into the network call. Raw Spring expressions (e.g.
+ * `'createdAt,desc'`) are still accepted by the API layer as an escape
+ * hatch but new code should use this enum.
+ */
+export type FrameSort = 'popular' | 'latest';
 
 export type UpdateFrameInput = {
   name?: string;
