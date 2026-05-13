@@ -21,10 +21,9 @@ import {
 
 import { Icon } from '@/components/Icon';
 import { Radii, ThemeA } from '@/constants/theme';
+import type { FrameSort } from '@/online';
 
-export type ExploreSortMode = 'popular' | 'latest';
-
-const OPTIONS: { id: ExploreSortMode; label: string }[] = [
+const OPTIONS: { id: FrameSort; label: string }[] = [
   { id: 'popular', label: '인기순' },
   { id: 'latest', label: '최신순' },
 ];
@@ -33,8 +32,8 @@ const PANEL_WIDTH = 120;
 const PANEL_GAP = 6;
 
 type Props = {
-  value: ExploreSortMode;
-  onChange: (next: ExploreSortMode) => void;
+  value: FrameSort;
+  onChange: (next: FrameSort) => void;
 };
 
 export function ExploreSortDropdown({ value, onChange }: Props) {
@@ -55,7 +54,7 @@ export function ExploreSortDropdown({ value, onChange }: Props) {
   const closeMenu = useCallback(() => setOpen(false), []);
 
   const handlePick = useCallback(
-    (next: ExploreSortMode) => {
+    (next: FrameSort) => {
       setOpen(false);
       onChange(next);
     },
