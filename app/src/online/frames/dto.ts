@@ -21,6 +21,9 @@ export type ServerFrameSummary = {
   shareId: string;
   price: number | null;
   isLiked: boolean;
+  /** Optional for backward compat — older server builds (pre-likeCount
+     column) may omit it. Adapter defaults to 0 when missing. */
+  likeCount?: number;
 };
 
 // backend/.../FrameDetailResponse.java — detail endpoint
@@ -91,7 +94,7 @@ export function adaptFrameSummary(s: ServerFrameSummary): Frame {
     width: 1,
     height: 1,
     thumbnailUrl: s.imageUrl,
-    likeCount: 0,
+    likeCount: s.likeCount ?? 0,
     downloadCount: 0,
     owner: {
       id: String(s.creatorId),
