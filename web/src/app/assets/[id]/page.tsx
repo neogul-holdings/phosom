@@ -249,14 +249,16 @@ export default function AssetDetailPage() {
         </motion.div>
       </div>
 
-      {/* Bottom Close Button */}
-      <div className="absolute bottom-0 left-0 right-0 px-6 pt-12 pb-[calc(1.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-white via-white to-white z-50">
+      {/* Bottom Close Button — fixed for visual viewport alignment on mobile */}
+      <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center pointer-events-none">
+        <div className="pointer-events-auto w-full max-w-md mx-auto px-6 pt-12 pb-[max(calc(1.5rem+env(safe-area-inset-bottom,0px)),2.75rem)] bg-gradient-to-t from-white via-white to-white">
         <Button
           onClick={handleBack}
           className="w-full py-8 rounded-[24px] font-black text-lg cotton-gradient text-white shadow-2xl shadow-cotton-pink/20 flex items-center justify-center gap-2 transition-all active:scale-95 border-none mb-10"
         >
           목록으로 돌아가기
         </Button>
+        </div>
       </div>
 
       {/* Image Expansion Modal */}
