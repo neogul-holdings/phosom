@@ -52,3 +52,11 @@ export function matchTextFontId(op: Pick<DrawTextOp, 'fontFamily' | 'weight'>): 
 export const BG_COLORS = ['#ffffff', '#FEF0EC', '#FCD5C8', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2C2C2A'];
 export const DRAW_COLORS = ['#2C2C2A', '#E8603C', '#9fb58a', '#d5c7e0'];
 export const DRAW_SIZES = [2, 4, 6, 10];
+
+// Approximate height of the floating top bar; used to inset the canvas
+// area so it does not sit beneath it. The bar itself renders at its
+// natural intrinsic size — the canvas just needs enough padding to
+// clear it. Bottom-panel reservation is paired with the keyboard-shift
+// hook so the canvas slides over the soft keyboard cleanly.
+export const TOP_BAR_HEIGHT = 62;
+export const BOTTOM_PANEL_RESERVE = 220;

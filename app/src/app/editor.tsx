@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,13 +11,19 @@ import { FontPackProgressModal } from '@/components/editor/FontPackProgressModal
 import { StickerBrowserSheet } from '@/components/editor/StickerBrowserSheet';
 import { StickerCreatorModal } from '@/components/editor/StickerCreatorModal';
 import { StickerPublishSheet } from '@/components/editor/StickerPublishSheet';
-import { TEXT_FONTS, Tool } from '@/components/editor/editorConstants';
+import {
+  BOTTOM_PANEL_RESERVE,
+  TOP_BAR_HEIGHT,
+  Tool,
+} from '@/components/editor/editorConstants';
 import { EditorCanvas, EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { EditorTopBar } from '@/components/editor/EditorTopBar';
 import { useDrawingCommit } from '@/components/editor/hooks/useDrawingCommit';
 import { useDrawToolState } from '@/components/editor/hooks/useDrawToolState';
 import { useEditorKeyboardShift } from '@/components/editor/hooks/useEditorKeyboardShift';
 import { useEditorSave } from '@/components/editor/hooks/useEditorSave';
+import { useEditorSelection } from '@/components/editor/hooks/useEditorSelection';
+import { useStickerSync } from '@/components/editor/hooks/useStickerSync';
 import { useFontPackPrompt } from '@/components/editor/hooks/useFontPackPrompt';
 import { useImageCrop } from '@/components/editor/hooks/useImageCrop';
 import { useMediaActions } from '@/components/editor/hooks/useMediaActions';
@@ -27,16 +33,9 @@ import { useStickerCreator } from '@/components/editor/hooks/useStickerCreator';
 import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ToolPanel } from '@/components/editor/ToolPanel';
 import { ToolRail } from '@/components/editor/ToolRail';
-import { ensureFont } from '@/lib/fonts/fontLoader';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
-import { syncRemoteStickers } from '@/lib/stickerSync';
-import {
-  CreateCanvasOp,
-  Operation,
-  Preset,
-  uid,
-} from '@/lib/operations';
+import { CreateCanvasOp, Preset } from '@/lib/operations';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
 /**
@@ -96,13 +95,6 @@ export default function EditorScreen() {
   );
 }
 
-// Approximate height of the floating top bar used to inset the canvas
-// area so it does not sit beneath it. The bar itself renders at its
-// natural intrinsic size; the canvas just needs enough padding to clear
-// it. The bottom panel reservation lives in useEditorKeyboardShift.
-const TOP_BAR_HEIGHT = 62;
-const BOTTOM_PANEL_RESERVE = 220;
-
 function EditorBody({
   initial,
   extractDir,
@@ -126,55 +118,42 @@ function EditorBody({
   }, []);
   const { preset, setPreset, beginSession, endSession, undo, redo, canUndo, canRedo } =
     usePresetHistory(initial, { onCommit: handleCommit });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('photo');
   const canvasRef = useRef<EditorCanvasHandle>(null);
   const drawRef = useRef<DrawingBoardHandle>(null);
 
+  const canvasOp = preset.operations[0] as CreateCanvasOp;
+  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
+
+  const {
+    selectedId,
+    editingId,
+    setSelectedId,
+    enterTextEdit,
+    exitTextEdit,
+    addOpAndSelect,
+    deleteOpAndClear,
+  } = useEditorSelection({
+    operations: preset.operations,
+    beginSession,
+    endSession,
+    addOp,
+    deleteOp,
+  });
+
   const { bottomPanelStyle, canvasShiftStyle } = useEditorKeyboardShift(editingId);
 
   const selectedOp = preset.operations.find((o) => o.id === selectedId) ?? null;
-  const canvasOp = preset.operations[0] as CreateCanvasOp;
-
-  const { updateOp, deleteOp, addOp, reorderOp, setBg } = useOpMutations(setPreset);
-
-  // Enter inline text-edit on the given drawText op. Pairs with
-  // exitTextEdit; the open session collapses every keystroke and panel
-  // tweak made during the edit into a single undo entry.
-  const enterTextEdit = useCallback(
-    (id: string) => {
-      beginSession();
-      setEditingId(id);
-    },
-    [beginSession],
-  );
-
-  // Exit the inline text-edit session and drop the op if the user left
-  // it empty. Safe to call when no edit is active.
-  const exitTextEdit = useCallback(() => {
-    if (!editingId) return;
-    const op = preset.operations.find((o) => o.id === editingId);
-    if (op?.op === 'drawText' && !op.text.trim()) {
-      deleteOp(editingId);
-      if (selectedId === editingId) setSelectedId(null);
-    }
-    endSession();
-    setEditingId(null);
-  }, [editingId, preset.operations, deleteOp, selectedId, endSession]);
-
   const selectedTextOp = selectedOp?.op === 'drawText' ? selectedOp : null;
-  const text = useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool });
+  const text = useTextToolState({
+    canvasOp,
+    selectedTextOp,
+    updateOp,
+    setTool,
+    addOp: addOpAndSelect,
+    enterTextEdit,
+  });
   const draw = useDrawToolState();
-
-  const addOpAndSelect = (op: Operation) => {
-    addOp(op);
-    setSelectedId(op.id);
-  };
-  const deleteOpAndClear = (id: string) => {
-    deleteOp(id);
-    setSelectedId(null);
-  };
 
   const { addPhotoSlot, takePhoto, pickImage, addSticker } = useMediaActions({
     canvasOp,
@@ -184,62 +163,9 @@ function EditorBody({
 
   const stickerCreator = useStickerCreator({ addSticker });
   const [stickerBrowserOpen, setStickerBrowserOpen] = useState(false);
-
-  // One-shot rehydration of server-side stickers on editor entry.
-  // After an app reinstall the local user_stickers table is empty but
-  // the user's previously-published stickers still live on the server;
-  // this pull restores them as remote-only rows so the rail shows
-  // them. The bumper merges into the StickerTool refresh key so the
-  // rail re-reads from SQLite once sync completes.
-  const [stickerSyncTick, setStickerSyncTick] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    console.log('[phosom:stickers] editor mount — running sync');
-    syncRemoteStickers()
-      .then((r) => {
-        if (cancelled) return;
-        if (r.inserted > 0) {
-          console.log(
-            `[phosom:stickers] editor sync inserted=${r.inserted}, bumping rail`,
-          );
-          setStickerSyncTick((t) => t + 1);
-        }
-      })
-      .catch((e) => console.warn('[phosom:stickers] editor sync failed', e));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const stickerSyncTick = useStickerSync();
 
   const { openCropForSelection } = useImageCrop({ selectedOp, extractDir, updateOp });
-
-  // Add a new empty text op and immediately enter inline edit mode so the
-  // user types directly on the canvas. The keyboard shows up via the
-  // autoFocus on the inline TextInput.
-  const addText = () => {
-    const font = TEXT_FONTS.find((f) => f.id === text.textFontId) ?? TEXT_FONTS[0];
-    // Make sure the catalog font for the current chip is on its way to
-    // the cache; rendering will fall back to system glyphs until ready.
-    ensureFont(font.id).catch(() => {});
-    const id = uid('text');
-    addOpAndSelect({
-      op: 'drawText',
-      id,
-      text: '',
-      fontSize: Math.round(canvasOp.width * text.textSizeMultiplier),
-      color: text.textColor,
-      strokeColor: text.textStrokeColor ?? undefined,
-      fontFamily: font.family,
-      weight: font.weight,
-      align: 'center',
-      x: canvasOp.width * 0.1,
-      y: canvasOp.height * 0.45,
-      width: canvasOp.width * 0.8,
-      height: canvasOp.height * 0.1,
-      rotation: 0,
-    });
-    enterTextEdit(id);
-  };
 
   const commitDrawing = useDrawingCommit({
     drawRef,
@@ -327,7 +253,7 @@ function EditorBody({
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={addText}
+            onAddText={text.addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
