@@ -8,6 +8,7 @@ import {
   TEXT_SIZE_MIN_MULTIPLIER,
   TEXT_STROKE_COLORS,
 } from '@/components/editor/editorConstants';
+import type { TextToolState } from '@/components/editor/hooks/useTextToolState';
 import { Slider } from '@/components/editor/Slider';
 import { Icon } from '@/components/Icon';
 import { ThemeA } from '@/constants/theme';
@@ -15,29 +16,18 @@ import { useFontStates } from '@/lib/fonts/fontLoader';
 
 import { toolStyles } from './toolStyles';
 
-type Props = {
-  onAddText: () => void;
-  textColor: string;
-  textFontId: string;
-  textSizeMultiplier: number;
-  textStrokeColor: string | null;
-  setTextColor: (c: string) => void;
-  setTextFontId: (id: string) => void;
-  setTextSizeMultiplier: (v: number) => void;
-  setTextStrokeColor: (c: string | null) => void;
-};
-
-export function TextTool({
-  onAddText,
-  textColor,
-  textFontId,
-  textSizeMultiplier,
-  textStrokeColor,
-  setTextColor,
-  setTextFontId,
-  setTextSizeMultiplier,
-  setTextStrokeColor,
-}: Props) {
+export function TextTool({ text }: { text: TextToolState }) {
+  const {
+    textColor,
+    textFontId,
+    textSizeMultiplier,
+    textStrokeColor,
+    setTextColor,
+    setTextFontId,
+    setTextSizeMultiplier,
+    setTextStrokeColor,
+    addText,
+  } = text;
   const fontStates = useFontStates();
   return (
     <View style={{ gap: 6 }}>
@@ -90,7 +80,7 @@ export function TextTool({
           })}
         </ScrollView>
         <Pressable
-          onPress={onAddText}
+          onPress={addText}
           style={{
             flexDirection: 'row',
             alignItems: 'center',

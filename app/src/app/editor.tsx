@@ -253,7 +253,6 @@ function EditorBody({
             onAddPhoto={addPhotoSlot}
             onGallery={() => pickImage('image')}
             onCamera={takePhoto}
-            onAddText={text.addText}
             onAddSticker={addSticker}
             onRequestNewSticker={stickerCreator.onRequestOpen}
             onOpenStickerBrowser={() => setStickerBrowserOpen(true)}
@@ -266,14 +265,7 @@ function EditorBody({
             drawSize={draw.drawSize}
             setDrawColor={draw.setDrawColor}
             setDrawSize={draw.setDrawSize}
-            textColor={text.textColor}
-            textFontId={text.textFontId}
-            textSizeMultiplier={text.textSizeMultiplier}
-            textStrokeColor={text.textStrokeColor}
-            setTextColor={text.setTextColor}
-            setTextFontId={text.setTextFontId}
-            setTextSizeMultiplier={text.setTextSizeMultiplier}
-            setTextStrokeColor={text.setTextStrokeColor}
+            text={text}
           />
         </View>
 
