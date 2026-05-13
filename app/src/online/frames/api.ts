@@ -55,15 +55,46 @@ function pageQuery(
 
 // ─── Listings ───────────────────────────────────────────────────
 
+/**
+ * Map our coarse `FrameSort` enum to the Spring `?sort=field,direction`
+ * query string the backend actually understands. Returns undefined for
+ * the default ordering (which the server stamps as createdAt DESC + id),
+ * so the param drops out of the URL entirely.
+ *
+ * Web's HomeView passes raw Spring strings (e.g. `likeCount,desc`,
+ * `createdAt,desc`); we accept either shape so the home redesign and
+ * legacy callers can coexist.
+ */
+function resolveFrameSort(sort: FrameSort | string | undefined): string | undefined {
+  if (sort === undefined) return undefined;
+  // Already a Spring expression with a comma → trust the caller.
+  if (typeof sort === 'string' && sort.includes(',')) return sort;
+  switch (sort) {
+    case 'newest':
+      return 'createdAt,desc';
+    case 'popular':
+      return 'likeCount,desc';
+    case 'downloaded':
+      // Backend has no downloaded counter post-migration; fall back to
+      // default ordering rather than crashing the request.
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
 export async function listFrames(
-  params: { page?: number; size?: number; sort?: FrameSort } = {},
+  params: { page?: number; size?: number; sort?: FrameSort | string } = {},
 ): Promise<FramePage> {
-  // The main server uses Spring's `sort=field,direction` syntax. The
-  // existing `popular`/`downloaded` sort keys aren't backed by indexes
-  // on the new server yet, so we fall through to the default
-  // (createdAt DESC, id) for now. BE follow-up will re-introduce them.
-  const path = `/api/v1/frames${pageQuery(params)}`;
-  console.log(`${TAG} listFrames page=${params.page ?? 0} size=${params.size ?? '?'}`);
+  // Spring expects `sort=field,direction`. Pass it through as-is when
+  // caller already supplied that shape; otherwise translate from our
+  // FrameSort enum.
+  const sortParam = resolveFrameSort(params.sort);
+  const path = `/api/v1/frames${pageQuery(params, { sort: sortParam })}`;
+  console.log(
+    `${TAG} listFrames page=${params.page ?? 0} size=${params.size ?? '?'}` +
+      (sortParam ? ` sort=${sortParam}` : ''),
+  );
   const res = await request<ServerSlice<ServerFrameSummary>>(path);
   return adaptListing(res);
 }

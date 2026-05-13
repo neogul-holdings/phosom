@@ -155,14 +155,21 @@ function adaptSlice(res: ServerSlice<ServerAssetSummary>): AssetPage {
 // ─── Listings ───────────────────────────────────────────────────
 
 export async function listAssets(
-  params: { page?: number; size?: number } = {},
+  params: { page?: number; size?: number; sort?: string } = {},
 ): Promise<AssetPage> {
+  // Spring's `sort=field,direction` syntax. The home redesign uses
+  // `likeCount,desc` for the popular-assets carousel; default is the
+  // server's natural ordering (createdAt DESC + id).
   const qs = new URLSearchParams();
   if (params.page !== undefined) qs.set('page', String(params.page));
   if (params.size !== undefined) qs.set('size', String(params.size));
+  if (params.sort) qs.set('sort', params.sort);
   const suffix = qs.toString();
   const path = `/api/v1/assets${suffix ? `?${suffix}` : ''}`;
-  console.log(`${TAG} listAssets page=${params.page ?? 0} size=${params.size ?? '?'}`);
+  console.log(
+    `${TAG} listAssets page=${params.page ?? 0} size=${params.size ?? '?'}` +
+      (params.sort ? ` sort=${params.sort}` : ''),
+  );
   const res = await request<ServerSlice<ServerAssetSummary>>(path);
   return adaptSlice(res);
 }
