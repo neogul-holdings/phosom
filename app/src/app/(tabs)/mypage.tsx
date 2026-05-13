@@ -7,10 +7,11 @@ import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import {
   deleteFrame,
+  listMyFrames,
+  listMyLikedFrames,
   OfflineBanner,
   useCurrentUser,
-  useInfiniteLikedFrames,
-  useInfiniteMyFrames,
+  useInfiniteFrameQuery,
   useOnlineStatus,
   type Frame,
 } from '@/online';
@@ -39,8 +40,22 @@ export default function MyPage() {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
   const online = useOnlineStatus();
-  const myFramesState = useInfiniteMyFrames({ enabled: !!user && online, pageSize: 20 });
-  const likedFramesState = useInfiniteLikedFrames({ enabled: !!user && online, pageSize: 20 });
+  // queryKey embeds user.id so switching accounts re-keys the list and
+  // wipes the previous user's frames instead of briefly showing them
+  // while the next fetch is in flight.
+  const userKey = user?.id ?? 'none';
+  const myFramesState = useInfiniteFrameQuery({
+    queryKey: `mine:${userKey}`,
+    fetcher: ({ page, size }) => listMyFrames({ page, size }),
+    enabled: !!user && online,
+    pageSize: 20,
+  });
+  const likedFramesState = useInfiniteFrameQuery({
+    queryKey: `liked:${userKey}`,
+    fetcher: ({ page, size }) => listMyLikedFrames({ page, size }),
+    enabled: !!user && online,
+    pageSize: 20,
+  });
   const myFrames = myFramesState.items;
   const likedFrames = likedFramesState.items;
   const {
@@ -72,7 +87,7 @@ export default function MyPage() {
         // Optimistic drop — if the server rejects we refresh to restore.
         // The list keeps id (= shareId) as its dedup key; the DELETE
         // endpoint takes the numeric Long PK (frame.serverId).
-        myFramesState.remove(frame.id);
+        myFramesState.mutate((prev) => prev.filter((f) => f.id !== frame.id));
         console.log(
           `[phosom:frames] mypage delete serverId=${frame.serverId} shareId=${frame.id}`,
         );
