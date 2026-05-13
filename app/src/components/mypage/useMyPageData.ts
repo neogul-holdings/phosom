@@ -6,8 +6,8 @@
 //
 // Callback identity rule
 // ----------------------
-// The route's `myFramesRefresh` (returned by useInfiniteMyFrames) is a
-// fresh function on every render — using it directly in the focus
+// The route's `myFramesRefresh` (returned by useInfiniteFrameQuery) is
+// a fresh function on every render — using it directly in the focus
 // effect's dep list would re-fire the effect on every photos/frames
 // state churn and double-trigger /users/me/photos. We mirror it through
 // a ref so the focus-effect dep list only reacts to session/online flips.
@@ -51,12 +51,12 @@ type Args = {
       (i.e. user is signed in AND online). When false the hook still
       reloads local-only data so the screen stays usable offline. */
   enabled: boolean;
-  /** `useInfiniteMyFrames(...).refresh`. Mirrored through a ref so the
-      effect dep list ignores its identity churn. */
+  /** `useInfiniteFrameQuery(mine:*).refresh`. Mirrored through a ref so
+      the effect dep list ignores its identity churn. */
   myFramesRefresh: () => void;
-  /** `useInfiniteLikedFrames(...).refresh`. Mirrored through a ref so
-      the focus effect can refresh the 좋아요 grid without subscribing
-      to its identity churn. */
+  /** `useInfiniteFrameQuery(liked:*).refresh`. Mirrored through a ref
+      so the focus effect can refresh the 좋아요 grid without
+      subscribing to its identity churn. */
   likedFramesRefresh: () => void;
 };
 
