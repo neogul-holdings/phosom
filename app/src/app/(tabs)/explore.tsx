@@ -23,15 +23,13 @@ import {
   useInfiniteFrameQuery,
   useOnlineStatus,
   type FrameQueryFetcher,
+  type FrameSort,
 } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
-import {
-  ExploreSortDropdown,
-  type ExploreSortMode,
-} from '@/components/explore/ExploreSortDropdown';
+import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
@@ -66,7 +64,7 @@ function deriveMode(keyword: string, tag: string | null): ExploreMode {
  * full reset of the infinite-scroll state (not appended to the prior
  * page). useInfiniteFrameQuery resets when this key changes.
  */
-function modeKey(mode: ExploreMode, sort: ExploreSortMode): string {
+function modeKey(mode: ExploreMode, sort: FrameSort): string {
   switch (mode.kind) {
     case 'search':
       return mode.tag
@@ -79,19 +77,16 @@ function modeKey(mode: ExploreMode, sort: ExploreSortMode): string {
   }
 }
 
-function buildFetcher(mode: ExploreMode, sort: ExploreSortMode): FrameQueryFetcher {
-  // The hook's coarse FrameSort enum maps `popular`→likeCount,desc and
-  // `latest`→createdAt,desc, both with id,desc tie-breaker (api.ts).
-  const sortKey = sort === 'popular' ? 'popular' : 'newest';
+function buildFetcher(mode: ExploreMode, sort: FrameSort): FrameQueryFetcher {
   switch (mode.kind) {
     case 'search':
       return ({ page, size }) =>
-        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size, sort: sortKey });
+        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size, sort });
     case 'tag':
       return ({ page, size }) =>
-        listFramesByTag({ name: mode.name, page, size, sort: sortKey });
+        listFramesByTag({ name: mode.name, page, size, sort });
     case 'default':
-      return ({ page, size }) => listFrames({ page, size, sort: sortKey });
+      return ({ page, size }) => listFrames({ page, size, sort });
   }
 }
 
@@ -110,7 +105,7 @@ export default function ExploreScreen() {
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [tag, setTag] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<ExploreSortMode>('popular');
+  const [sortMode, setSortMode] = useState<FrameSort>('popular');
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedKeyword(keyword), SEARCH_DEBOUNCE_MS);
@@ -121,7 +116,7 @@ export default function ExploreScreen() {
   const queryKey = useMemo(() => modeKey(mode, sortMode), [mode, sortMode]);
   const fetcher = useMemo(() => buildFetcher(mode, sortMode), [mode, sortMode]);
 
-  const handleSortChange = useCallback((next: ExploreSortMode) => {
+  const handleSortChange = useCallback((next: FrameSort) => {
     setSortMode((prev) => {
       if (prev === next) return prev;
       console.log(`${TAG} sort change ${prev} → ${next}`);
