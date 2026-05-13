@@ -1,15 +1,31 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Heart, Image as ImageIcon, Sticker, X, Plus, Scissors } from 'lucide-react';
+import { Search, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, Check } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { fetchApi } from '@/lib/api';
 import { FrameCard } from '../home/HomeView';
 import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
-import { exploreStorage } from '@/utils/storage/exploreStorage';
+import { exploreStorage, type ExploreSortMode } from '@/utils/storage/exploreStorage';
 import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
+
+function appendListSortParams(qs: URLSearchParams, sortMode: ExploreSortMode) {
+  if (sortMode === 'popular') {
+    qs.append('sort', 'likeCount,desc');
+    qs.append('sort', 'id,desc');
+  } else {
+    qs.append('sort', 'createdAt,desc');
+    qs.append('sort', 'id,desc');
+  }
+}
 
 export interface ExploreViewProps {
   initialCategory?: string | null;
@@ -47,6 +63,7 @@ export default function ExploreView({
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState(initialCategory || '전체');
+  const [sortMode, setSortMode] = useState<ExploreSortMode>('latest');
 
   // 무한 스크롤 상태 (프레임/스티커 독립 관리)
   const [framePage, setFramePage] = useState(0);
@@ -59,6 +76,8 @@ export default function ExploreView({
   const [frames, setFrames] = useState<any[]>([]);
 
   const fetchingRef = React.useRef(false);
+  /** 정렬만 바꿀 때 하단 무한스크롤 스피너는 숨김 (목록은 로딩 중으로 두어 빈 상태 문구 방지) */
+  const suppressExploreFooterSpinnerRef = React.useRef(false);
   const observerRef = React.useRef<HTMLDivElement>(null);
 
   const resetListState = useCallback(() => {
@@ -85,6 +104,7 @@ export default function ExploreView({
   const lastFetchedAssetPage = React.useRef<number>(-1);
   const lastFetchedFilter = React.useRef<string>('');
   const lastFetchedQuery = React.useRef<string>('');
+  const lastFetchedSortMode = React.useRef<ExploreSortMode | ''>('');
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -96,12 +116,16 @@ export default function ExploreView({
           setSearchQuery(state.query);
           setDebouncedSearchQuery(state.query);
         }
+        if (state.sortMode === 'latest' || state.sortMode === 'popular') {
+          setSortMode(state.sortMode);
+        }
 
         // 목록은 복구하지 않음 — 항상 API로 받도록 페치 추적 초기화
         lastFetchedFramePage.current = -1;
         lastFetchedAssetPage.current = -1;
         lastFetchedFilter.current = '';
         lastFetchedQuery.current = '';
+        lastFetchedSortMode.current = '';
       }
 
       const savedScroll = exploreStorage.loadScroll();
@@ -124,12 +148,13 @@ export default function ExploreView({
           tab: activeMainTab,
           filter: activeFilter,
           query: searchQuery,
+          sortMode,
         });
       }, 800);
 
       return () => clearTimeout(handler);
     }
-  }, [activeMainTab, activeFilter, searchQuery]);
+  }, [activeMainTab, activeFilter, searchQuery, sortMode]);
 
   const handleNavigateToFrame = (frameId: number | string, shareId?: string) => {
     router.push('/frames/' + (shareId || frameId));
@@ -192,7 +217,27 @@ export default function ExploreView({
     scrollRef.current.scrollLeft = scrollLeft - walk;
   };
 
-
+  const applySortMode = useCallback((mode: ExploreSortMode) => {
+    if (mode === sortMode) return;
+    suppressExploreFooterSpinnerRef.current = true;
+    setSortMode(mode);
+    setFramePage(0);
+    setAssetPage(0);
+    setFrameHasMore(true);
+    setAssetHasMore(true);
+    setFrames([]);
+    setAssets([]);
+    if (activeMainTab === 'frames') {
+      setIsFrameLoading(true);
+    } else {
+      setIsAssetLoading(true);
+    }
+    lastFetchedFramePage.current = -1;
+    lastFetchedAssetPage.current = -1;
+    lastFetchedFilter.current = '';
+    lastFetchedQuery.current = '';
+    lastFetchedSortMode.current = '';
+  }, [sortMode, activeMainTab]);
 
 
 
@@ -219,11 +264,14 @@ export default function ExploreView({
     const hasMore = activeMainTab === 'frames' ? frameHasMore : assetHasMore;
     const page = activeMainTab === 'frames' ? framePage : assetPage;
 
-    // 중복 호출 방지 체크
-    const isNewFilterOrQuery = lastFetchedFilter.current !== activeFilter || lastFetchedQuery.current !== debouncedSearchQuery;
+    // 중복 호출 방지 체크 (필터·검색·정렬 중 하나라도 바뀌면 새 목록)
+    const isNewListKey =
+      lastFetchedFilter.current !== activeFilter ||
+      lastFetchedQuery.current !== debouncedSearchQuery ||
+      lastFetchedSortMode.current !== sortMode;
     const isAlreadyFetched = activeMainTab === 'frames'
-      ? (!isNewFilterOrQuery && page === lastFetchedFramePage.current && frames.length > 0)
-      : (!isNewFilterOrQuery && page === lastFetchedAssetPage.current && assets.length > 0);
+      ? (!isNewListKey && page === lastFetchedFramePage.current && frames.length > 0)
+      : (!isNewListKey && page === lastFetchedAssetPage.current && assets.length > 0);
 
     // 더 불러올 게 없거나, 이미 불러오는 중이거나, 이미 불러온 데이터인 경우 종료
     if (!hasMore || fetchingRef.current || isAlreadyFetched) {
@@ -242,6 +290,7 @@ export default function ExploreView({
 
     lastFetchedFilter.current = activeFilter;
     lastFetchedQuery.current = debouncedSearchQuery;
+    lastFetchedSortMode.current = sortMode;
 
     // AbortController 생성
     const abortController = new AbortController();
@@ -253,6 +302,7 @@ export default function ExploreView({
       const qs = new URLSearchParams();
       qs.append('page', page.toString());
       qs.append('size', '20');
+      appendListSortParams(qs, sortMode);
 
       let endpoint = '';
       if (activeMainTab === 'frames') {
@@ -338,6 +388,7 @@ export default function ExploreView({
         }
       } finally {
         fetchingRef.current = false;
+        suppressExploreFooterSpinnerRef.current = false;
         if (activeMainTab === 'frames') setIsFrameLoading(false);
         else setIsAssetLoading(false);
       }
@@ -349,7 +400,7 @@ export default function ExploreView({
       abortController.abort();
       fetchingRef.current = false;
     };
-  }, [activeMainTab, activeFilter, debouncedSearchQuery, framePage, assetPage, frameHasMore, assetHasMore]);
+  }, [activeMainTab, activeFilter, debouncedSearchQuery, sortMode, framePage, assetPage, frameHasMore, assetHasMore]);
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
@@ -399,8 +450,8 @@ export default function ExploreView({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 mb-6">
-              <div className="relative flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input
                   placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "스티커 이름이나 제작자 검색..."}
@@ -458,31 +509,82 @@ export default function ExploreView({
             </div>
           </div>
 
-          <div
-            ref={scrollRef}
-            onMouseDown={handleMouseDown}
-            onMouseLeave={handleMouseLeave}
-            onMouseUp={handleMouseUp}
-            onMouseMove={handleMouseMove}
-            className={cn("flex gap-2 overflow-x-auto pb-4 px-6 scrollbar-hide touch-pan-x", isDragging ? "cursor-grabbing" : "cursor-grab")}
-          >
-            {filters.map(filter => (
-              <button
-                key={filter}
-                onClick={() => {
-                  setActiveFilter(filter);
-                  resetListState();
-                }}
-                className={cn(
-                  "shrink-0 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-sm border border-transparent select-none",
-                  activeFilter === filter
-                    ? "bg-cotton-pink text-white shadow-cotton-pink/20"
-                    : "bg-white text-gray-500 hover:bg-gray-50 hover:border-gray-100"
-                )}
-              >
-                {filter}
-              </button>
-            ))}
+          <div className="flex items-center gap-2 py-2 pb-5 pl-6 pr-2">
+            <div
+              ref={scrollRef}
+              onMouseDown={handleMouseDown}
+              onMouseLeave={handleMouseLeave}
+              onMouseUp={handleMouseUp}
+              onMouseMove={handleMouseMove}
+              className={cn(
+                'flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1.5 scrollbar-hide touch-pan-x',
+                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              )}
+            >
+              {filters.map(filter => (
+                <button
+                  key={filter}
+                  onClick={() => {
+                    setActiveFilter(filter);
+                    resetListState();
+                  }}
+                  className={cn(
+                    'shrink-0 select-none rounded-full border border-transparent px-3 py-1.5 text-[11px] font-bold leading-snug whitespace-nowrap shadow-sm transition-all',
+                    activeFilter === filter
+                      ? 'bg-cotton-pink text-white shadow-cotton-pink/20'
+                      : 'bg-white text-gray-500 hover:border-gray-100 hover:bg-gray-50'
+                  )}
+                >
+                  {filter}
+                </button>
+              ))}
+            </div>
+            <div className="flex shrink-0 items-center self-center py-1.5 pl-1 pr-4">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className={cn(
+                    'flex h-10 min-w-[5.5rem] items-center justify-center gap-1.5 rounded-xl border border-cotton-pink/30 bg-cotton-pink px-3 text-xs font-bold text-white shadow-md shadow-cotton-pink/25 outline-none',
+                    'transition-colors hover:bg-cotton-pink/90 focus-visible:ring-2 focus-visible:ring-cotton-pink focus-visible:ring-offset-2 data-popup-open:bg-cotton-pink'
+                  )}
+                  aria-label="목록 정렬"
+                >
+                  {sortMode === 'latest' ? '최신순' : '인기순'}
+                  <ChevronDown className="size-4 shrink-0 text-white/85" aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={6}
+                  className="min-w-[9.5rem] border border-cotton-pink/25 bg-white p-1.5 shadow-lg shadow-cotton-pink/15 ring-1 ring-cotton-pink/10"
+                >
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 px-2.5 py-2 text-xs font-bold hover:bg-cotton-pink/10 focus:bg-cotton-pink/10 focus:text-raccoon-dark"
+                    onClick={() => applySortMode('latest')}
+                  >
+                    최신순
+                    <Check
+                      className={cn(
+                        'ml-auto size-4 shrink-0 text-cotton-pink',
+                        sortMode !== 'latest' && 'invisible'
+                      )}
+                      aria-hidden
+                    />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2 px-2.5 py-2 text-xs font-bold hover:bg-cotton-pink/10 focus:bg-cotton-pink/10 focus:text-raccoon-dark"
+                    onClick={() => applySortMode('popular')}
+                  >
+                    인기순
+                    <Check
+                      className={cn(
+                        'ml-auto size-4 shrink-0 text-cotton-pink',
+                        sortMode !== 'popular' && 'invisible'
+                      )}
+                      aria-hidden
+                    />
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
 
@@ -564,7 +666,7 @@ export default function ExploreView({
           {/* 무한 스크롤 관찰 타겟 및 로딩 인디케이터 */}
           {((activeMainTab === 'frames' && frameHasMore) || (activeMainTab === 'assets' && assetHasMore)) && (
             <div ref={observerRef} className="h-20 w-full flex items-center justify-center mt-4 mb-8">
-              {(isFrameLoading || isAssetLoading) && (
+              {(isFrameLoading || isAssetLoading) && !suppressExploreFooterSpinnerRef.current && (
                 <div className="flex flex-col items-center gap-3">
                   <div className="w-10 h-10 border-4 border-cotton-pink border-t-transparent rounded-full animate-spin" />
                   <p className="text-xs font-bold text-cotton-pink animate-pulse">불러오는 중...</p>
