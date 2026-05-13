@@ -17,28 +17,29 @@
 // -----
 // First page only this pass — the typical user has a handful of
 // stickers, and stale entries below the first page can be pulled in
-// by a focused refresh once we add pagination. Mirrors the
-// syncRemotePhotos posture (which is also first-page-only today).
+// by a focused refresh once we add pagination.
 //
 // Deletion-aware sync (purging local rows whose server PK no longer
 // appears on the server) is intentionally deferred — the user just
 // reinstalled and the worst that happens is a stale entry; an
 // over-eager purge could nuke a working tile.
+//
+// The 5-step pipeline (anonymous → fetch → offline → iterate → log)
+// lives in lib/syncRemoteCollection — this module just supplies the
+// sticker-shaped fetcher / find / insert callbacks.
 
 import {
   findUserStickerByServerId,
   insertRemoteOnlyUserSticker,
 } from './assets/UserStickerStore';
 
-import { isSignedIn, listMyAssets, withOfflineFallback } from '@/online';
+import { syncRemoteCollection, type SyncResult } from '@/lib/syncRemoteCollection';
+import { listMyAssets, type AssetItem } from '@/online';
 
 const TAG = '[phosom:stickers]';
 const PAGE_SIZE = 50;
 
-export type StickerSyncResult = {
-  fetched: number;
-  inserted: number;
-};
+export type StickerSyncResult = SyncResult;
 
 /** Heuristic extension lift from the asset URL. Mirrors the helper in
  *  online/assets/download.ts but kept local so this module stays free
@@ -56,41 +57,22 @@ function extOfUrl(url: string): string {
  * immediately when the user is anonymous).
  */
 export async function syncRemoteStickers(): Promise<StickerSyncResult> {
-  if (!(await isSignedIn())) {
-    console.log(`${TAG} sync skipped reason=anonymous`);
-    return { fetched: 0, inserted: 0 };
-  }
-  console.log(`${TAG} sync start size=${PAGE_SIZE}`);
-  const page = await withOfflineFallback(
-    () => listMyAssets({ page: 0, size: PAGE_SIZE }),
-    null,
-  );
-  if (!page) {
-    console.log(`${TAG} sync skipped reason=offline`);
-    return { fetched: 0, inserted: 0 };
-  }
-  let inserted = 0;
-  let skipped = 0;
-  for (const asset of page.items) {
-    const existing = await findUserStickerByServerId(asset.id);
-    if (existing) {
-      skipped += 1;
-      continue;
-    }
-    await insertRemoteOnlyUserSticker({
-      serverId: asset.id,
-      imageUrl: asset.imageUrl,
-      ext: extOfUrl(asset.imageUrl),
-      // Server `AssetItem` doesn't currently carry `createdAt` on the
-      // summary; fall back to "now" so newly-pulled entries sort to
-      // the top of the rail (newest-first). Acceptable for a recovery
-      // path — the user expects to see their stuff right away.
-      createdAtMs: Date.now(),
-    });
-    inserted += 1;
-  }
-  console.log(
-    `${TAG} sync ok fetched=${page.items.length} inserted=${inserted} skipped=${skipped} hasMore=${page.hasMore}`,
-  );
-  return { fetched: page.items.length, inserted };
+  return syncRemoteCollection<AssetItem>({
+    tag: TAG,
+    pageSize: PAGE_SIZE,
+    fetchPage: (p) => listMyAssets(p),
+    findLocal: async (asset) => (await findUserStickerByServerId(asset.id)) != null,
+    insertLocal: async (asset) => {
+      await insertRemoteOnlyUserSticker({
+        serverId: asset.id,
+        imageUrl: asset.imageUrl,
+        ext: extOfUrl(asset.imageUrl),
+        // Server `AssetItem` doesn't currently carry `createdAt` on the
+        // summary; fall back to "now" so newly-pulled entries sort to
+        // the top of the rail (newest-first). Acceptable for a recovery
+        // path — the user expects to see their stuff right away.
+        createdAtMs: Date.now(),
+      });
+    },
+  });
 }
