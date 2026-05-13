@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import { useAuth } from '@/hooks/auth/useAuth';
+import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 import { toast } from 'sonner';
 import LoginModal from '@/components/auth/LoginModal';
 
@@ -133,6 +134,20 @@ export default function FrameDetailPage() {
       toggleLikedFrameStore(numericId);
       toast.error("처리 중 오류가 발생했습니다.");
     }
+  };
+
+  const handleLoginStart = () => {
+    // 로그인이 끝난 후 에디터로 바로 가도록 인텐트 저장
+    const intent = {
+      view: 'editor',
+      // 본인이면 수정, 아니면 가져오기(remix) 모드로 설정
+      action: user && user.id === frame?.creator?.id ? null : 'remix',
+      editingFrameData: frame // 필요한 경우 프레임 데이터도 포함
+    };
+    sessionStorage.setItem(
+      STORAGE_KEYS.PENDING_INTENT,
+      JSON.stringify(intent)
+    );
   };
 
   const handleBack = () => {
@@ -342,6 +357,7 @@ export default function FrameDetailPage() {
       <LoginModal 
         isOpen={showLoginModal} 
         onClose={() => setShowLoginModal(false)} 
+        onLoginStart={handleLoginStart}
       />
     </div>
   );

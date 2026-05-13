@@ -6,12 +6,14 @@ import { motion, AnimatePresence } from 'motion/react';
 interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onLoginStart?: () => void;
 }
 
-export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
+export default function LoginModal({ isOpen, onClose, onLoginStart }: LoginModalProps) {
   const [loginModalView, setLoginModalView] = useState<'prompt' | 'methods'>('prompt');
 
   const startKakaoLogin = () => {
+    if (onLoginStart) onLoginStart();
     const kakaoUrl = `https://kauth.kakao.com/oauth/authorize?client_id=${process.env.NEXT_PUBLIC_KAKAO_CLIENT_ID}&redirect_uri=${process.env.NEXT_PUBLIC_KAKAO_REDIRECT_URI}&response_type=code`;
     window.location.href = kakaoUrl;
   };

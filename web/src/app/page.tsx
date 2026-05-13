@@ -256,6 +256,20 @@ export default function App() {
     setCurrentView(view);
   };
 
+  const handleLoginStart = () => {
+    const intent = {
+      view: pendingView || currentView,
+      action: pendingAction,
+      savedFrame: savedFrame,
+      shots: cameraStateRef.current.shots,
+      showResult: cameraStateRef.current.showResult
+    };
+    sessionStorage.setItem(
+      STORAGE_KEYS.PENDING_INTENT,
+      JSON.stringify(intent),
+    );
+  };
+
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
     const currentSet = new Set(likedFrameIds);
     allIds.forEach(id => {
@@ -560,6 +574,7 @@ export default function App() {
       <LoginModal 
         isOpen={showLoginModal} 
         onClose={() => setShowLoginModal(false)} 
+        onLoginStart={handleLoginStart}
       />
 
       <AnimatePresence>
