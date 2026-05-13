@@ -141,7 +141,7 @@ export default function FrameDetailPage() {
 
   return (
     <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl overflow-hidden relative">
-      <div className="flex-1 relative bg-bg-main overflow-y-auto pb-44">
+      <div className="flex-1 relative bg-bg-main overflow-y-auto pb-40">
         {/* App Bar */}
         <header className="sticky top-0 left-0 right-0 z-50 bg-bg-main/80 backdrop-blur-md px-5 h-[60px] flex items-center justify-between">
           <button onClick={handleBack} className="p-2 -ml-2 text-gray-500 hover:text-raccoon-dark transition-colors rounded-full bg-white/50 shadow-sm border border-gray-100 relative z-10">
@@ -278,7 +278,7 @@ export default function FrameDetailPage() {
 
       {/* Floating Action Bar — fixed so it tracks the visual viewport (mobile browser chrome / body fixed) */}
       <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center pointer-events-none">
-        <div className="pointer-events-auto w-full max-w-md mx-auto px-6 pt-12 pb-[max(calc(1.5rem+env(safe-area-inset-bottom,0px)),2.75rem)] bg-gradient-to-t from-white via-white/95 to-transparent">
+        <div className="pointer-events-auto w-full max-w-md mx-auto px-6 pt-8 pb-[max(calc(0.875rem+env(safe-area-inset-bottom,0px)),1.25rem)] bg-gradient-to-t from-white via-white/95 to-transparent">
         <div className="flex gap-3">
           <Button
             onClick={handleUseFrame}
