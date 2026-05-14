@@ -283,9 +283,11 @@ export function useFabricCanvas({
     const initialJson = JSON.stringify(canvas.toObject(["name", "selectable", "evented", "hasControls", "hasBorders", "rx", "ry", "stroke", "strokeWidth", "strokeDashArray"]));
     setHistory([initialJson]);
 
-    canvas.on("object:modified", () => saveToHistory(canvas));
-    canvas.on("object:added", () => saveToHistory(canvas));
-    canvas.on("object:removed", () => saveToHistory(canvas));
+    const isTransient = (e: { target?: { __guide?: boolean; excludeFromExport?: boolean } }) =>
+      !!(e.target?.__guide || e.target?.excludeFromExport);
+    canvas.on("object:modified", (e) => { if (!isTransient(e)) saveToHistory(canvas); });
+    canvas.on("object:added", (e) => { if (!isTransient(e)) saveToHistory(canvas); });
+    canvas.on("object:removed", (e) => { if (!isTransient(e)) saveToHistory(canvas); });
     canvas.on("selection:created", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:updated", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:cleared", () => setSelectedObject(null));

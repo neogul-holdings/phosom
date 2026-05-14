@@ -31,6 +31,7 @@ import { useEditorAssets } from "./hooks/useEditorAssets";
 import { useEditorUI } from "./hooks/useEditorUI";
 import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
 import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
+import { useFabricSnap } from "./hooks/useFabricSnap";
 
 export default function EditorView({
   onBack,
@@ -107,6 +108,8 @@ export default function EditorView({
   } = useEditorAssets();
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  useFabricSnap({ fabricCanvas, canvasSize });
+
   useEditorShortcuts({
     fabricCanvas,
     setActiveTab,
