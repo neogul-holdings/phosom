@@ -7,7 +7,7 @@ interface UseFabricSnapProps {
   enabled?: boolean;
 }
 
-const MOVE_THRESHOLD = 6;
+const MOVE_THRESHOLD = 7;
 const ROTATE_SNAP_STEP = 45;
 const ROTATE_THRESHOLD = 5;
 const GUIDE_COLOR = "#FF3B7A";
@@ -71,16 +71,14 @@ function computeSnap(
     { value: canvasHeight },
   ];
 
+  // 다른 객체끼리는 중심선끼리만 스냅 (좌/우/상/하 가장자리는 노이즈가 심해서 제외)
   for (const o of others) {
     const b = o.getBoundingRect();
-    xTargets.push({ value: b.left });
     xTargets.push({ value: b.left + b.width / 2 });
-    xTargets.push({ value: b.left + b.width });
-    yTargets.push({ value: b.top });
     yTargets.push({ value: b.top + b.height / 2 });
-    yTargets.push({ value: b.top + b.height });
   }
 
+  // 이동 객체의 좌/중/우 + 상/중/하 점이 캔버스 가장자리/중심선과 정렬되도록 비교
   const movingX = [
     r.left,
     r.left + r.width / 2,
