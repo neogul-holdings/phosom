@@ -1,10 +1,13 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  Camera, Type, Sticker, Pencil, Palette, 
-  ArrowUp, ArrowDown, Copy, Trash2, X 
+import {
+  Camera, Type, Sticker, Pencil, Palette,
+  ArrowUp, ArrowDown, Copy, Trash2, X,
+  AlignStartVertical, AlignCenterVertical, AlignEndVertical,
+  AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { AlignMode } from "../hooks/useObjectAlignment";
 
 interface EditorToolbarProps {
   activeTab: string | null;
@@ -15,6 +18,7 @@ interface EditorToolbarProps {
   onClone: () => void;
   onDelete: () => void;
   onDeselect: () => void;
+  onAlign: (mode: AlignMode) => void;
 }
 
 export default function EditorToolbar({
@@ -26,7 +30,16 @@ export default function EditorToolbar({
   onClone,
   onDelete,
   onDeselect,
+  onAlign,
 }: EditorToolbarProps) {
+  const alignButtons: { mode: AlignMode; icon: React.ReactNode; title: string }[] = [
+    { mode: "left", icon: <AlignStartVertical size={16} />, title: "좌측 정렬" },
+    { mode: "centerH", icon: <AlignCenterVertical size={16} />, title: "가로 가운데" },
+    { mode: "right", icon: <AlignEndVertical size={16} />, title: "우측 정렬" },
+    { mode: "top", icon: <AlignStartHorizontal size={16} />, title: "상단 정렬" },
+    { mode: "middle", icon: <AlignCenterHorizontal size={16} />, title: "세로 가운데" },
+    { mode: "bottom", icon: <AlignEndHorizontal size={16} />, title: "하단 정렬" },
+  ];
   const tabs = [
     { id: "camera", label: "슬롯", icon: <Camera size={22} /> },
     { id: "text", label: "텍스트", icon: <Type size={22} /> },
@@ -64,6 +77,19 @@ export default function EditorToolbar({
               >
                 <ArrowDown size={18} />
               </button>
+            </div>
+
+            <div className="flex items-center gap-0.5 pr-3 border-r border-gray-100 flex-shrink-0">
+              {alignButtons.map(({ mode, icon, title }) => (
+                <button
+                  key={mode}
+                  onClick={() => onAlign(mode)}
+                  className="p-1.5 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+                  title={title}
+                >
+                  {icon}
+                </button>
+              ))}
             </div>
 
             <button

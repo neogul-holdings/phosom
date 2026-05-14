@@ -32,6 +32,7 @@ import { useEditorUI } from "./hooks/useEditorUI";
 import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
 import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 import { useFabricSnap } from "./hooks/useFabricSnap";
+import { useObjectAlignment } from "./hooks/useObjectAlignment";
 
 export default function EditorView({
   onBack,
@@ -108,6 +109,9 @@ export default function EditorView({
   } = useEditorAssets();
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  const alignSelected = useObjectAlignment({ fabricCanvas, saveToHistory });
+
   useFabricSnap({ fabricCanvas, canvasSize });
 
   useEditorShortcuts({
@@ -270,6 +274,7 @@ export default function EditorView({
           onTabChange={(id) => handleTabChange(id, setIsDrawing, activeTab)}
           selectedObject={selectedObject} isMinimized={isMinimized}
           onUpdateOrder={updateOrder} onClone={cloneObject} onDelete={deleteSelected}
+          onAlign={alignSelected}
           onDeselect={() => {
             fabricCanvas?.discardActiveObject();
             fabricCanvas?.renderAll();
