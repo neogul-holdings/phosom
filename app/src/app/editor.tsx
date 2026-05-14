@@ -202,8 +202,16 @@ function EditorBody({
 
       <EditorBottomLayer
         tool={tool}
-        onSelectTool={(t) => {
+        onSelectTool={async (t) => {
           exitTextEdit();
+          // Leaving draw mode with strokes still on the overlay: auto-
+          // commit so the user doesn't silently lose what they just
+          // drew when they jump to (say) the sticker tab without
+          // hitting the check button first.
+          if (tool === 'draw' && t !== 'draw' && drawRef.current?.hasStrokes()) {
+            console.log('[phosom:editor] tool switch → auto-commit pending drawing');
+            await commitDrawing();
+          }
           setTool(t);
         }}
         bottomInset={Math.max(insets.bottom, 10)}
