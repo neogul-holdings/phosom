@@ -30,6 +30,7 @@ import { useEditorModals } from "./hooks/useEditorModals";
 import { useEditorAssets } from "./hooks/useEditorAssets";
 import { useEditorUI } from "./hooks/useEditorUI";
 import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
+import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 
 export default function EditorView({
   onBack,
@@ -106,6 +107,17 @@ export default function EditorView({
   } = useEditorAssets();
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  useEditorShortcuts({
+    fabricCanvas,
+    setActiveTab,
+    addText,
+    deleteSelected,
+    cloneObject,
+    undo,
+    redo,
+    saveToHistory,
+    enabled: !showRegistration && !showStickerModal && !showBgRemovalModal && !showPicker && !showExitConfirm && !saveSuccess,
+  });
 
   const exitEditorNavigate = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
