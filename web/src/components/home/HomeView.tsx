@@ -107,8 +107,8 @@ export default function HomeView({
         <div className="flex flex-col gap-8 flex-1 pb-6">
           {/* 인사말 */}
           <section className="px-5 pt-3 flex gap-1 shrink-0">
-            <span className="text-[15px] text-cotton-pink font-semibold">안녕하세요, </span>
-            <span className="text-[15px] text-raccoon-dark font-black">오늘도 찰칵! 📸</span>
+            <span className="text-[20px] text-cotton-pink font-black">안녕하세요, </span>
+            <span className="text-[20px] text-raccoon-dark font-black">오늘도 찰칵! 📸</span>
           </section>
 
           {/* 배너 섹션 */}
