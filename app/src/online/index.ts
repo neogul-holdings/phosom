@@ -74,6 +74,12 @@ export { downloadAndIngestAsset, type IngestedAsset } from './assets/download';
 export { publishSticker, type PublishStickerInput } from './assets/upload';
 
 export {
+  useInfiniteAssetQuery,
+  type AssetQueryFetcher,
+  type InfiniteAssetQueryState,
+} from './assets/hooks/useInfiniteAssetQuery';
+
+export {
   deletePhoto,
   listMyPhotos,
   savePhoto,
