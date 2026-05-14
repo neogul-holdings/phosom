@@ -855,10 +855,21 @@ function EditSelectionModal({
             className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
           />
           <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            variants={{
+              initial: { y: '100%' },
+              animate: { 
+                y: 0, 
+                transition: { type: 'spring', damping: 30, stiffness: 300 } 
+              },
+              exit: { 
+                y: '100%', 
+                opacity: 0, 
+                transition: { duration: 0.2, ease: 'easeIn' } 
+              }
+            }}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="bg-white rounded-t-3xl sm:rounded-2xl p-6 pb-10 sm:pb-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10 space-y-4"
           >
             <div className="text-center space-y-1 mb-2">
