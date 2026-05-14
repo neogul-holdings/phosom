@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { FRAME_COLORS } from "../../constants/frameColors";
 import { Palette } from "lucide-react";
 
 interface DrawPanelProps {
@@ -7,18 +8,15 @@ interface DrawPanelProps {
   setBrushWidth: (width: number) => void;
   brushColor: string;
   setBrushColor: (color: string) => void;
+  onOpenPicker: () => void;
 }
-
-const BRUSH_COLORS = [
-  "#000000", "#FFFFFF", "#FF5A5A", "#FFB13C", "#FFE62D",
-  "#81E768", "#68D2E7", "#6B88FF", "#B67AFF", "#FF7AF5",
-];
 
 export default function DrawPanel({
   brushWidth,
   setBrushWidth,
   brushColor,
   setBrushColor,
+  onOpenPicker,
 }: DrawPanelProps) {
   return (
     <div className="space-y-6">
@@ -47,28 +45,27 @@ export default function DrawPanel({
                 style={{ backgroundColor: brushColor }}
               />
             </div>
-            <label className="cursor-pointer rounded-lg border border-gray-200 bg-white p-1.5 shadow-sm transition-colors hover:bg-gray-50 active:scale-95">
+            <button
+              onClick={onOpenPicker}
+              className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors active:scale-95"
+              title="커스텀 색상 선택"
+            >
               <Palette size={14} className="text-gray-600" />
-              <input
-                type="color"
-                className="sr-only"
-                value={brushColor}
-                onChange={(e) => setBrushColor(e.target.value)}
-              />
-            </label>
+            </button>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {BRUSH_COLORS.map((color) => (
+            {FRAME_COLORS.map((item) => (
               <button
-                key={color}
+                key={item.color}
                 type="button"
-                onClick={() => setBrushColor(color)}
+                onClick={() => setBrushColor(item.color)}
                 className={cn(
                   "h-6 w-6 rounded-full border transition-all active:scale-90",
-                  brushColor === color ? "scale-110 border-gray-900 shadow-md" : "border-transparent shadow-sm"
+                  brushColor === item.color ? "scale-110 border-gray-900 shadow-md" : "border-transparent shadow-sm"
                 )}
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: item.color }}
+                title={item.name}
               />
             ))}
           </div>

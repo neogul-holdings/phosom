@@ -272,6 +272,7 @@ export default function EditorView({
                     setBrushWidth={setBrushWidth}
                     brushColor={brushColor}
                     setBrushColor={setBrushColor}
+                    onOpenPicker={() => setShowPicker(true)}
                   />
                 )}
                 {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} onOpenPicker={() => setShowPicker(true)} />}
@@ -341,7 +342,12 @@ export default function EditorView({
         onCancel={() => setShowExitConfirm(false)}
         onConfirm={confirmExitEditor}
       />
-      <ColorPickerModal isOpen={showPicker} onClose={() => setShowPicker(false)} color={frameColor} onChange={setFrameColor} />
+      <ColorPickerModal 
+        isOpen={showPicker} 
+        onClose={() => setShowPicker(false)} 
+        color={activeTab === "draw" ? brushColor : frameColor} 
+        onChange={activeTab === "draw" ? setBrushColor : setFrameColor} 
+      />
     </div>
   );
 }
