@@ -1,20 +1,21 @@
-// Google sign-in screen.
+// Kakao sign-in screen.
 //
-// Uses @react-native-google-signin/google-signin — the native SDK path.
-// The browser-based expo-auth-session flow doesn't work in standalone
-// Android builds because Google only accepts https redirect URIs on
-// Web OAuth clients, not the custom app scheme. The native SDK uses
-// the Android client ID directly (matched on SHA-1 + package) and
-// hands us an ID token we forward to the server as-is.
+// Uses @react-native-seoul/kakao-login — the native KakaoTalk SDK path.
+// On Android the SDK first tries the installed KakaoTalk app and falls
+// back to a system browser; on iOS it goes through ASWebAuthenticationSession.
+// Either way we get an OAuth access token which we forward to the main
+// server (`/api/v1/auth/login`) as `provider=KAKAO, accessToken=<token>`.
+//
+// Backend currently only supports KAKAO. Google login was the previous
+// implementation; it stays in deps for now but is no longer wired up
+// from this screen.
 
-import {
-  GoogleSignin,
-  statusCodes,
-} from '@react-native-google-signin/google-signin';
+import { login as kakaoLogin } from '@react-native-seoul/kakao-login';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -22,59 +23,64 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BrandMark } from '@/components/BrandMark';
 import { useDialog } from '@/components/dialog/DialogProvider';
-import { Icon } from '@/components/Icon';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { alertActionFailed } from '@/lib/dialogs';
 
-import { loginWithGoogle } from './session';
+import { loginWithProvider } from './session';
 
-// Configure once at module load. The webClientId is what the server
-// verifies tokens against — even on Android/iOS, Google signs the ID
-// token with this audience when we pass it here.
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-  offlineAccess: false,
-});
+const TAG = '[phosom:auth]';
+
+// Kakao 브랜드 가이드 색상
+const KAKAO_YELLOW = '#FEE500';
+const KAKAO_BROWN = '#191919';
+
+const PRIVACY_URL = 'https://phosom.me/privacy';
+// TODO: 이용약관 URL이 게시되면 TERMS_URL을 추가하고 footnote 카피의
+// "이용약관" 부분도 동일한 패턴(Linking.openURL)으로 연결한다.
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const dialog = useDialog();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    // Warn early if a device is missing Google Play Services — the
-    // SDK throws a confusing error mid-sign-in otherwise.
-    GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true }).catch(() => {});
-  }, []);
-
   const handleSignIn = async () => {
     if (busy) return;
     setBusy(true);
+    console.log(`${TAG} kakao SDK login start`);
     try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const res = await GoogleSignin.signIn();
-      // v13+ returns { type, data }; older returns the userInfo directly.
-      const idToken =
-        (res as any)?.data?.idToken ?? (res as any)?.idToken ?? null;
-      if (!idToken) {
-        void dialog.alert({
-          title: '로그인 실패',
-          message: 'Google에서 ID 토큰을 받지 못했어요.',
-        });
+      const token = await kakaoLogin();
+      console.log(`${TAG} kakao SDK login ok, exchanging with server`);
+      const { isNewUser } = await loginWithProvider('KAKAO', {
+        accessToken: token.accessToken,
+      });
+      if (isNewUser) {
+        console.log(`${TAG} new user → nickname-setup`);
+        router.replace('/nickname-setup');
+      } else {
+        router.replace('/(tabs)');
+      }
+    } catch (e: any) {
+      // 카카오 SDK는 사용자 취소 시 code=ClientErrorCancelled 또는
+      // message에 "user cancelled" 류를 반환. 정확한 코드는 플랫폼별로
+      // 다르므로 message로 휴리스틱 분기한다.
+      const message: string = String(e?.message ?? '').toLowerCase();
+      if (
+        message.includes('cancel') ||
+        e?.code === 'E_CANCELLED_OPERATION' ||
+        e?.code === 'ClientErrorCancelled'
+      ) {
+        console.log(`${TAG} kakao login cancelled by user`);
         return;
       }
-      await loginWithGoogle(idToken);
-      router.replace('/(tabs)');
-    } catch (e: any) {
-      if (e?.code === statusCodes.SIGN_IN_CANCELLED) return;
-      if (e?.code === statusCodes.IN_PROGRESS) return;
-      if (e?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      console.warn(`${TAG} kakao login failed`, e);
+      // 키 미설정 등 빌드 환경 문제는 alertActionFailed가 message를 노출.
+      if (message.includes('kakao_app_key')) {
         void dialog.alert({
-          title: 'Google Play 서비스 필요',
-          message: '이 기기에서는 Google 로그인을 사용할 수 없어요.',
+          title: '로그인 설정 오류',
+          message: '카카오 앱 키가 설정되지 않았어요. 환경설정을 확인해주세요.',
         });
         return;
       }
@@ -94,26 +100,35 @@ export default function LoginScreen() {
       />
 
       <View style={styles.hero}>
-        <Text style={styles.brand}>Phosom</Text>
+        <BrandMark size={40} />
         <Text style={styles.tag}>프레임을 공유하고 간직하세요.</Text>
       </View>
 
       <View style={{ gap: Spacing.three }}>
         <Pressable
-          style={[styles.googleBtn, busy && { opacity: 0.6 }]}
+          style={[styles.kakaoBtn, busy && { opacity: 0.6 }]}
           disabled={busy}
           onPress={handleSignIn}>
           {busy ? (
-            <ActivityIndicator color={ThemeA.ink} />
+            <ActivityIndicator color={KAKAO_BROWN} />
           ) : (
             <>
-              <Icon name="user" size={16} color={ThemeA.ink} />
-              <Text style={styles.googleText}>Google 계정으로 계속하기</Text>
+              <Text style={styles.kakaoMark}>K</Text>
+              <Text style={styles.kakaoText}>카카오로 시작하기</Text>
             </>
           )}
         </Pressable>
         <Text style={styles.footnote}>
-          로그인하면 Phosom의 이용약관과 개인정보 처리방침에 동의하게 됩니다.
+          로그인하면 Phosom의 이용약관과{' '}
+          <Text
+            style={styles.footnoteLink}
+            onPress={() => {
+              void Linking.openURL(PRIVACY_URL);
+            }}
+            accessibilityRole="link">
+            개인정보 처리방침
+          </Text>
+          에 동의하게 됩니다.
         </Text>
       </View>
     </View>
@@ -128,19 +143,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   hero: { alignItems: 'center', gap: 8 },
-  brand: { fontSize: 40, color: ThemeA.ink, fontWeight: '500', letterSpacing: -1 },
   tag: { fontSize: 14, color: ThemeA.ink2 },
-  googleBtn: {
+  kakaoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     paddingVertical: 14,
     borderRadius: Radii.pill,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
+    backgroundColor: KAKAO_YELLOW,
   },
-  googleText: { fontSize: 15, fontWeight: '700', color: ThemeA.ink },
+  kakaoMark: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: KAKAO_BROWN,
+    width: 18,
+    textAlign: 'center',
+  },
+  kakaoText: { fontSize: 15, fontWeight: '700', color: KAKAO_BROWN },
   footnote: { fontSize: 11, color: ThemeA.muted, textAlign: 'center', lineHeight: 16 },
+  footnoteLink: {
+    color: ThemeA.ink2,
+    textDecorationLine: 'underline',
+  },
 });

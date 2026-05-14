@@ -5,12 +5,13 @@ export type IconName =
   | 'home' | 'search' | 'plus' | 'camera' | 'user'
   | 'heart' | 'heart-fill' | 'download' | 'upload' | 'share'
   | 'chevron-left' | 'chevron-right' | 'chevron-up' | 'chevron-down'
-  | 'close' | 'check' | 'bookmark' | 'bookmark-fill'
+  | 'close' | 'check'
   | 'grid' | 'feed' | 'text' | 'image' | 'sticker' | 'pen'
   | 'crop' | 'rotate' | 'trash' | 'layers'
   | 'flash' | 'flip' | 'timer' | 'settings' | 'more'
   | 'sparkle' | 'film' | 'square' | 'portrait' | 'landscape'
-  | 'shuffle' | 'arrow-right' | 'store' | 'save';
+  | 'shuffle' | 'arrow-right' | 'store' | 'save' | 'cloud' | 'cloud-up'
+  | 'log-out';
 
 type Props = { name: IconName; size?: number; color?: string; stroke?: number };
 
@@ -126,18 +127,6 @@ export function Icon({ name, size = 22, color = '#000', stroke = 1.8 }: Props) {
       return (
         <Svg {...common}>
           <Path d="m5 12 5 5 9-11" />
-        </Svg>
-      );
-    case 'bookmark':
-      return (
-        <Svg {...common}>
-          <Path d="M6 3h12v18l-6-4-6 4V3z" />
-        </Svg>
-      );
-    case 'bookmark-fill':
-      return (
-        <Svg {...common} fill={color}>
-          <Path d="M6 3h12v18l-6-4-6 4V3z" />
         </Svg>
       );
     case 'grid':
@@ -297,6 +286,26 @@ export function Icon({ name, size = 22, color = '#000', stroke = 1.8 }: Props) {
       return (
         <Svg {...common}>
           <Path d="M4 4h14l2 2v14H4z M7 4v6h9V4 M7 20v-6h10v6" />
+        </Svg>
+      );
+    case 'cloud':
+      return (
+        <Svg {...common}>
+          <Path d="M7 18h11a4 4 0 0 0 .9-7.9 6 6 0 0 0-11.6-1.7A4.5 4.5 0 0 0 7 18z" />
+        </Svg>
+      );
+    case 'cloud-up':
+      return (
+        <Svg {...common}>
+          <Path d="M7 18h11a4 4 0 0 0 .9-7.9 6 6 0 0 0-11.6-1.7A4.5 4.5 0 0 0 7 18z" />
+          <Path d="M12 13v5m0-5 -2.5 2.5M12 13l2.5 2.5" />
+        </Svg>
+      );
+    case 'log-out':
+      return (
+        <Svg {...common}>
+          <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <Path d="M16 17l5-5-5-5M21 12H9" />
         </Svg>
       );
     default:

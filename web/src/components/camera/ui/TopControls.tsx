@@ -100,7 +100,7 @@ export function TopControls({
           </AnimatePresence>
         </div>
 
-        {/* 라이브 누끼 버튼 */}
+        {/* 라이브 배경제거 버튼 */}
         <button
           onClick={() => setIsNukkiMode(!isNukkiMode)}
           className={cn(
@@ -108,12 +108,11 @@ export function TopControls({
             isNukkiMode
               ? "bg-cotton-pink text-white border-cotton-pink shadow-[0_0_15px_rgba(232,96,60,0.5)]"
               : "bg-black/40 backdrop-blur-md text-white border-white/10",
-            isLandscapeUI ? "w-12 px-0 flex-col h-16" : "px-4"
+            isLandscapeUI ? "w-16 px-0 flex-col h-16" : "px-4"
           )}
         >
-          <UserPlus size={20} />
-          {!isLandscapeUI && <span className="text-sm font-bold whitespace-nowrap">라이브 누끼</span>}
-          {isLandscapeUI && <span className="text-[10px] font-bold">누끼</span>}
+          {!isLandscapeUI && <span className="text-sm font-bold whitespace-nowrap">라이브 배경제거</span>}
+          {isLandscapeUI && <span className="text-[10px] font-bold">배경제거</span>}
         </button>
       </div>
 

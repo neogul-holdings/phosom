@@ -1,6 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
 
+import { ThemeA } from '@/constants/theme';
+
 type Props = {
   render:
     | 'portrait'
@@ -22,8 +24,11 @@ export function LayoutThumb({
   customW = 3,
   customH = 4,
 }: Props) {
-  const stroke = selected ? '#faf3e8' : '#2b2418';
-  const fill = selected ? 'rgba(250,243,232,0.12)' : 'rgba(43,36,24,0.05)';
+  // The selected card has dark ink as its surface, so the thumb stroke
+  // flips to the bg tone for contrast. Stays in sync with ThemeA so a
+  // theme refresh ripples here automatically.
+  const stroke = selected ? ThemeA.bg : ThemeA.ink;
+  const fill = selected ? 'rgba(254,240,236,0.12)' : 'rgba(44,44,42,0.05)';
 
   if (render === 'portrait') return <Rect w={42} h={66} stroke={stroke} fill={fill} />;
   if (render === 'landscape') return <Rect w={72} h={44} stroke={stroke} fill={fill} />;

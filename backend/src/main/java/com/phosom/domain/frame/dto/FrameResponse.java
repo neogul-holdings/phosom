@@ -13,7 +13,8 @@ public record FrameResponse(
         String isPublic,
         UUID shareId,
         Integer price,
-        boolean isLiked
+        boolean isLiked,
+        Integer likeCount
 ) {
     public static FrameResponse from(Frame frame, boolean isLiked) {
         return new FrameResponse(
@@ -25,7 +26,8 @@ public record FrameResponse(
                 frame.getIsPublic().name(),
                 frame.getShareId(),
                 frame.getPrice(),
-                isLiked
+                isLiked,
+                frame.getLikeCount()
         );
     }
 }

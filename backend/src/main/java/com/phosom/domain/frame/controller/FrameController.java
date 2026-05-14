@@ -54,13 +54,14 @@ public class FrameController {
     @GetMapping("/search")
     public ApiResponse<Slice<FrameResponse>> searchFrames(
             @RequestParam String keyword,
+            @RequestParam(required = false) String tag,
             @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         if (keyword == null || keyword.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
         }
         Long userId = authUser != null ? authUser.userId() : null;
-        return ApiResponse.success(frameService.searchFrames(keyword.trim(), userId, pageable));
+        return ApiResponse.success(frameService.searchFrames(keyword.trim(), tag, userId, pageable));
     }
 
     @Operation(summary = "공유 링크용 프레임 조회", description = "shareId(UUID)로 프레임을 조회한다. 비로그인 사용자도 접근 가능.")

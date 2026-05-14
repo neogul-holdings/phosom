@@ -11,6 +11,8 @@ interface UseCaptureProps {
   virtualCanvasRef: React.RefObject<HTMLCanvasElement>;
   sourceVideoRef: React.RefObject<HTMLVideoElement>;
   timerDuration: number;
+  initialShots?: string[];
+  initialShowResult?: boolean;
 }
 
 export function useCapture({
@@ -22,13 +24,15 @@ export function useCapture({
   virtualCanvasRef,
   sourceVideoRef,
   timerDuration,
+  initialShots = [],
+  initialShowResult = false,
 }: UseCaptureProps) {
-  const [shots, setShots] = useState<string[]>([]);
+  const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [showFlash, setShowFlash] = useState(false);
-  const [showResult, setShowResult] = useState(false);
+  const [showResult, setShowResult] = useState(initialShowResult);
   const [isSaved, setIsSaved] = useState(false);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -111,8 +115,10 @@ export function useCapture({
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!isNukkiMode) {
+      ctx.fillStyle = frameData?.backgroundColor || "#FFFFFF";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     // Calculate crop area from source to match targetRatio
     const inputRatio = vw / vh;
@@ -138,14 +144,14 @@ export function useCapture({
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     try {
-      const data = canvas.toDataURL("image/jpeg", 0.9);
+      const data = canvas.toDataURL(isNukkiMode ? "image/png" : "image/jpeg", 0.9);
       setPendingShot(data);
     } catch (err) {
       console.error("Failed to capture image:", err);
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length]);
+  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode]);
 
   const capturePhoto = useCallback(() => {
     const hasBg = !!frameData?.backgroundImage;
@@ -205,11 +211,15 @@ export function useCapture({
     if (pendingShot && selectedFrameType) {
       const newShots = [...shots, pendingShot];
       setShots(newShots);
-      setPendingShot(null);
 
       const targetSlots = Math.max(1, selectedFrameType.slots);
       if (newShots.length >= targetSlots) {
-        setTimeout(() => setShowResult(true), 500);
+        // 마지막 사진인 경우: 결과 화면을 즉시 띄우고 리뷰 데이터는 약간 뒤에 지워 깜빡임 방지
+        setShowResult(true);
+        setTimeout(() => setPendingShot(null), 300);
+      } else {
+        // 아직 찍을 사진이 남은 경우: 즉시 리뷰를 닫고 다음 촬영 준비
+        setPendingShot(null);
       }
     }
   }, [pendingShot, selectedFrameType, shots]);

@@ -18,6 +18,9 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
     Optional<Asset> findByIdAndCreatorId(Long id, Long creatorId);
 
     @EntityGraph(attributePaths = "creator")
+    Optional<Asset> findByFileUuid(java.util.UUID fileUuid);
+
+    @EntityGraph(attributePaths = "creator")
     Slice<Asset> findAllByIsPublic(PublicStatus isPublic, Pageable pageable);
 
     @EntityGraph(attributePaths = "creator")
@@ -45,4 +48,27 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
     Slice<Asset> searchByKeyword(@Param("keyword") String keyword,
                                 @Param("status") PublicStatus status,
                                 Pageable pageable);
+
+    @EntityGraph(attributePaths = "creator")
+    @Query(value = """
+        SELECT a FROM Asset a
+        JOIN a.creator u
+        JOIN AssetCategory ac ON ac.asset = a
+        WHERE (LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND ac.category.name = :tag
+          AND a.isPublic = :status
+        """)
+    Slice<Asset> searchByKeywordAndTag(@Param("keyword") String keyword,
+                                      @Param("tag") String tag,
+                                      @Param("status") PublicStatus status,
+                                      Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Asset a SET a.likeCount = a.likeCount + 1 WHERE a.id = :id")
+    void incrementLikeCount(@Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Asset a SET a.likeCount = a.likeCount - 1 WHERE a.id = :id AND a.likeCount > 0")
+    void decrementLikeCount(@Param("id") Long id);
 }

@@ -11,7 +11,7 @@ export type Tool = 'photo' | 'camera' | 'text' | 'sticker' | 'draw' | 'bg';
 // renders these labels and routes selections through the font loader.
 export const TEXT_FONTS = FONT_CATALOG;
 
-export const TEXT_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#e8a07b', '#d5c7e0', '#ffffff'];
+export const TEXT_COLORS = ['#2C2C2A', '#E8603C', '#9fb58a', '#F5A58A', '#d5c7e0', '#ffffff'];
 
 // Magnetic snap targets for the rotation handle. 30° grid plus the 45°
 // diagonals — the standard set design tools use. Values must stay in
@@ -34,8 +34,8 @@ export const TEXT_SIZE_DEFAULT_MULTIPLIER = 0.07;
 export const TEXT_STROKE_COLORS: (string | null)[] = [
   null,
   '#ffffff',
-  '#2b2418',
-  '#e06b4b',
+  '#2C2C2A',
+  '#E8603C',
   '#9fb58a',
 ];
 
@@ -49,6 +49,14 @@ export function matchTextFontId(op: Pick<DrawTextOp, 'fontFamily' | 'weight'>): 
   return matched ?? TEXT_FONTS[0].id;
 }
 
-export const BG_COLORS = ['#ffffff', '#faf3e8', '#f6bfa0', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2b2418'];
-export const DRAW_COLORS = ['#2b2418', '#e06b4b', '#9fb58a', '#d5c7e0'];
+export const BG_COLORS = ['#ffffff', '#FEF0EC', '#FCD5C8', '#c5d3b6', '#d5c7e0', '#edc3c1', '#2C2C2A'];
+export const DRAW_COLORS = ['#2C2C2A', '#E8603C', '#9fb58a', '#d5c7e0'];
 export const DRAW_SIZES = [2, 4, 6, 10];
+
+// Approximate height of the floating top bar; used to inset the canvas
+// area so it does not sit beneath it. The bar itself renders at its
+// natural intrinsic size — the canvas just needs enough padding to
+// clear it. Bottom-panel reservation is paired with the keyboard-shift
+// hook so the canvas slides over the soft keyboard cleanly.
+export const TOP_BAR_HEIGHT = 62;
+export const BOTTOM_PANEL_RESERVE = 220;

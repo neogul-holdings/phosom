@@ -68,6 +68,10 @@ public class Frame {
     private LocalDateTime deletedAt;
 
     @Builder.Default
+    @Column(name = "like_count", nullable = false)
+    private Integer likeCount = 0;
+
+    @Builder.Default
     @OneToMany(mappedBy = "frame", fetch = FetchType.LAZY)
     private List<FrameCategory> frameCategories = new ArrayList<>();
 

@@ -1,7 +1,7 @@
 // Editor save flow.
 //
 // Two paths:
-//   - Edit (presetPath given): pack the updated preset locally and
+//   - Edit (presetId given): pack the updated preset locally and
 //     route to frame-detail with promptUpload=1 so the user can
 //     decide whether to publish the result as a new (forked) frame.
 //   - New: stash the in-progress preset in EditorSession and push to
@@ -15,19 +15,21 @@ import { useCallback } from 'react';
 
 import type { EditorCanvasHandle } from '@/components/editor/EditorCanvas';
 import { alertActionFailed } from '@/lib/dialogs';
+import { deleteDraft } from '@/lib/drafts';
 import { EditorSession } from '@/lib/editorSession';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
 type Args = {
   preset: Preset;
-  presetPath: string | undefined;
+  presetId: string | undefined;
   canvasRef: React.RefObject<EditorCanvasHandle | null>;
   /** Clear selection so SelectionFrame/handles/popover are not in the thumbnail. */
   clearSelection: () => void;
 };
 
-export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }: Args) {
+export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: Args) {
   return useCallback(async () => {
     try {
       // Drop the selection chrome before capturing — otherwise the bbox
@@ -41,14 +43,20 @@ export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }:
         meta: { ...preset.meta, updatedAt: Date.now() },
       };
 
-      if (presetPath) {
-        const path = await packPreset({
+      if (presetId) {
+        await packPreset({
           preset: updatedPreset,
           thumbnailUri: thumb ?? undefined,
         });
-        router.replace({
-          pathname: '/frame-detail',
-          params: { presetPath: path, promptUpload: '1' },
+        // Edit-mode autosave wrote a parallel archive under DRAFTS_DIR
+        // with the same id. Now that the canonical archive is on
+        // disk, drop the draft so it doesn't surface in the create
+        // tab's "이어서 작업하기" list.
+        await deleteDraft(updatedPreset.meta.id).catch(() => {});
+        openFrameDetail({
+          presetId: updatedPreset.meta.id,
+          promptUpload: true,
+          replace: true,
         });
       } else {
         EditorSession.set({ preset: updatedPreset, thumbnailUri: thumb ?? '' });
@@ -58,5 +66,5 @@ export function useEditorSave({ preset, presetPath, canvasRef, clearSelection }:
       console.warn('save failed', e);
       alertActionFailed('저장 실패', e);
     }
-  }, [preset, presetPath, canvasRef, clearSelection]);
+  }, [preset, presetId, canvasRef, clearSelection]);
 }

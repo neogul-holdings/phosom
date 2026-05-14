@@ -334,8 +334,13 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# `lib/` / `lib64/` are anchored to the repo root (leading slash) so
+# they only ignore the Python build artifacts these patterns were
+# meant for — without the anchor they would also swallow any nested
+# `lib/` directory, including app/src/lib/ where new files would need
+# `git add -f` to bypass the rule.
+/lib/
+/lib64/
 parts/
 sdist/
 var/

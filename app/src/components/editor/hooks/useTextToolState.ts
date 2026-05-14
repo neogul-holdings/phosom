@@ -12,7 +12,7 @@
 //    editing without re-entering every setting. This also flips the
 //    tool to 'text' so the panel is visible.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   matchTextFontId,
@@ -28,6 +28,7 @@ import {
   CreateCanvasOp,
   DrawTextOp,
   Operation,
+  uid,
 } from '@/lib/operations';
 
 type Args = {
@@ -35,9 +36,35 @@ type Args = {
   selectedTextOp: DrawTextOp | null;
   updateOp: (id: string, patch: Partial<Operation>) => void;
   setTool: (tool: Tool) => void;
+  /** Op writer used by addText to insert a fresh drawText. The hook
+      pre-selects the new op via this callback. */
+  addOp: (op: Operation) => void;
+  /** Opens inline text-edit on the freshly-created op so the keyboard
+      surfaces immediately — `text.addText()` is the single entry point
+      for "텍스트 추가" in the tool panel. */
+  enterTextEdit: (id: string) => void;
 };
 
-export function useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool }: Args) {
+export type TextToolState = {
+  textColor: string;
+  textFontId: string;
+  textSizeMultiplier: number;
+  textStrokeColor: string | null;
+  setTextColor: (c: string) => void;
+  setTextFontId: (id: string) => void;
+  setTextSizeMultiplier: (v: number) => void;
+  setTextStrokeColor: (c: string | null) => void;
+  addText: () => void;
+};
+
+export function useTextToolState({
+  canvasOp,
+  selectedTextOp,
+  updateOp,
+  setTool,
+  addOp,
+  enterTextEdit,
+}: Args): TextToolState {
   const [textColor, setTextColor] = useState(TEXT_COLORS[0]);
   const [textFontId, setTextFontId] = useState(TEXT_FONTS[0].id);
   const [textSizeMultiplier, setTextSizeMultiplier] = useState(TEXT_SIZE_DEFAULT_MULTIPLIER);
@@ -97,6 +124,45 @@ export function useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool }
     }
   };
 
+  // Insert a fresh empty drawText op anchored near the canvas center
+  // with the current panel settings, then immediately open inline edit
+  // so the keyboard pops up and the user types straight onto the
+  // canvas. The op stays empty until the first keystroke;
+  // exitTextEdit drops it if the user bails without typing.
+  const addText = useCallback(() => {
+    const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
+    // Kick off the lazy download for the chip's font; rendering falls
+    // back to system glyphs until the bytes land.
+    ensureFont(font.id).catch(() => {});
+    const id = uid('text');
+    addOp({
+      op: 'drawText',
+      id,
+      text: '',
+      fontSize: Math.round(canvasOp.width * textSizeMultiplier),
+      color: textColor,
+      strokeColor: textStrokeColor ?? undefined,
+      fontFamily: font.family,
+      weight: font.weight,
+      align: 'center',
+      x: canvasOp.width * 0.1,
+      y: canvasOp.height * 0.45,
+      width: canvasOp.width * 0.8,
+      height: canvasOp.height * 0.1,
+      rotation: 0,
+    });
+    enterTextEdit(id);
+  }, [
+    addOp,
+    canvasOp.width,
+    canvasOp.height,
+    enterTextEdit,
+    textColor,
+    textFontId,
+    textSizeMultiplier,
+    textStrokeColor,
+  ]);
+
   return {
     textColor,
     textFontId,
@@ -106,5 +172,6 @@ export function useTextToolState({ canvasOp, selectedTextOp, updateOp, setTool }
     setTextFontId: onTextFontIdChange,
     setTextSizeMultiplier: onTextSizeMultiplierChange,
     setTextStrokeColor: onTextStrokeColorChange,
+    addText,
   };
 }

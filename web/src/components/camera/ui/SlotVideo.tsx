@@ -10,7 +10,7 @@ export const SlotVideo = ({
   frameType,
   shot,
   isActive,
-  selectedScene,
+  zIndex,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -20,7 +20,7 @@ export const SlotVideo = ({
   frameType: any;
   shot?: string;
   isActive?: boolean;
-  selectedScene?: any;
+  zIndex?: number;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -42,25 +42,20 @@ export const SlotVideo = ({
 
   // 캔버스 크기 기준으로 픽셀 좌표를 퍼센트로 변환
   const canvasW = frameType?.canvasSize?.width || 1080;
-  const canvasH = frameType?.canvasSize?.height || 1920;
+  const canvasH = frameType?.canvasSize?.height || Math.round(1080 * (frameType?.ratio || 1.4));
   const leftPct = ((slot.centerX - slot.width / 2) / canvasW) * 100;
   const topPct = ((slot.centerY - slot.height / 2) / canvasH) * 100;
   const widthPct = (slot.width / canvasW) * 100;
   const heightPct = (slot.height / canvasH) * 100;
 
-  // 누끼 모드이면서 배경을 '내가 만든 프레임'으로 선택한 경우, 
-  // 슬롯 안에서 배경을 직접 그리기 때문에 디자인 오버레이보다 위(z-40)에 있어야 합니다.
-  const isSlotOnTop = 
-    frameType?.category === "none" || 
-    frameType?.id?.includes("none") ||
-    (isNukkiMode && selectedScene?.id === "custom-frame");
+  // 누끼 모드일 때는 슬롯 안에서 직접 렌더링하기 때문에 디자인 오버레이보다 위(z-40)에 있어야 합니다.
+  const isSlotOnTop = isNukkiMode;
 
   return (
     <div
-      className={`absolute overflow-hidden bg-[#2A2A2A] ${
-        isSlotOnTop ? "z-40" : "z-10"
-      }`}
+      className={`absolute overflow-hidden ${isNukkiMode ? "bg-transparent" : "bg-[#2A2A2A]"}`}
       style={{
+        zIndex: zIndex ?? (isSlotOnTop ? 40 : 10),
         left: `${leftPct}%`,
         top: `${topPct}%`,
         width: `${widthPct}%`,

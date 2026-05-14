@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { EditorCanvas } from './components/EditorCanvas';
 import { Inspector } from './components/Inspector';
 import { NewPresetDialog } from './components/NewPresetDialog';
+import { PublishDialog } from './components/PublishDialog';
 import { SaveDialog } from './components/SaveDialog';
 import { Toolbar } from './components/Toolbar';
 import { type WebcamSlotHandle } from './components/WebcamSlot';
+import { useAuth } from './lib/AuthContext';
 import {
   emptyPreset,
   getCanvas,
@@ -20,6 +22,7 @@ import {
 } from './lib/operations';
 import { exportPreviewImage } from './lib/export';
 import { loadPreset, packPreset, triggerDownload } from './lib/preset';
+import { uploadFrame } from './lib/uploadFrame';
 
 import './App.css';
 
@@ -34,6 +37,10 @@ function App() {
   const [thumbnailBlob, setThumbnailBlob] = useState<Blob | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
+
+  const { user, accessToken, loading: authLoading, error: authError, loginKakao, logout, clearError } = useAuth();
+  void authLoading; // 향후 로딩 UI 에 사용 — 현재는 빌드 경고 회피용 참조.
 
   // ── 미리보기 모드 ────────────────────────────────────────────────────
   const [previewMode, setPreviewMode] = useState(false);
@@ -229,6 +236,59 @@ function App() {
     }
   };
 
+  const onLogin = () => {
+    // loginKakao() 는 location.href 를 바꾸는 redirect — Promise 가 아니다.
+    loginKakao();
+  };
+
+  const onLogout = async () => {
+    try {
+      await logout();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // 콜백 처리 중 발생한 에러를 한 번만 표시.
+  useEffect(() => {
+    if (authError) {
+      alert('로그인 실패: ' + authError);
+      clearError();
+    }
+  }, [authError, clearError]);
+
+  const onPublishConfirm = async (
+    meta: {
+      title: string;
+      description: string;
+      isPublic: 'PUBLIC' | 'LINK_ONLY' | 'PRIVATE';
+      categoryIds: number[];
+    },
+    onProgress: Parameters<typeof uploadFrame>[0]['onProgress'],
+  ) => {
+    if (!accessToken) throw new Error('로그인이 필요해요.');
+    // 업로드 시점의 캔버스를 그대로 캡쳐해 썸네일로 사용 — 사용자가
+    // 별도로 미리보기→저장 단계를 거치지 않아도 되도록.
+    // 빈 카메라 슬롯은 placeholder 로 표시해 어디가 촬영 영역인지 보이게 함.
+    const thumbnail = await exportPreviewImage(preset, new Map(), {
+      emptyCameraSlotPlaceholder: true,
+    });
+    const result = await uploadFrame({
+      preset,
+      assetsByBlobUrl: assets,
+      thumbnail,
+      meta: {
+        title: meta.title,
+        description: meta.description || undefined,
+        isPublic: meta.isPublic,
+        categoryIds: meta.categoryIds.length > 0 ? meta.categoryIds : undefined,
+      },
+      accessToken,
+      onProgress,
+    });
+    return { shareId: result.shareId };
+  };
+
   const centerRect = useMemo(() => {
     const w = Math.round(canvas.width * 0.5);
     const h = Math.round(canvas.height * 0.15);
@@ -272,6 +332,12 @@ function App() {
       {showNewDialog && (
         <NewPresetDialog onConfirm={onNewConfirm} onCancel={() => setShowNewDialog(false)} />
       )}
+      {showPublishDialog && (
+        <PublishDialog
+          onConfirm={onPublishConfirm}
+          onCancel={() => setShowPublishDialog(false)}
+        />
+      )}
       <Toolbar
         onOpenFile={onOpenFile}
         onSave={() => setShowSaveDialog(true)}
@@ -292,6 +358,10 @@ function App() {
         canCapture={activeSlotId !== null}
         onExport={onExport}
         exporting={exporting}
+        userNickname={user?.nickname ?? null}
+        onLogin={onLogin}
+        onLogout={onLogout}
+        onPublish={() => setShowPublishDialog(true)}
       />
       <div className={`workspace${previewMode ? ' workspace-preview' : ''}`}>
         <EditorCanvas

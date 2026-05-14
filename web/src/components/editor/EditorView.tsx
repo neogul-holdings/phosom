@@ -1,57 +1,50 @@
-import React, {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
+import React, { useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { fabricCanvasToDsl } from "@/utils/fabricToDsl";
-import { motion, AnimatePresence } from "motion/react";
-import {
-  Type,
-  Image as ImageIcon,
-  Sticker,
-  Square,
-  Pencil,
-  Plus,
-  X,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { FRAME_TYPES } from "./constants";
-import FrameTypeSelector from "./components/FrameTypeSelector";
-import FrameRegistrationModal from "./components/FrameRegistrationModal";
-import StickerBrowserModal from "./components/StickerBrowserModal";
-import AssetCreationModal from "./components/AssetCreationModal";
-import ImagePanel from "./components/panels/ImagePanel";
+import { motion, AnimatePresence } from "motion/react";
+import { X, ChevronUp } from "lucide-react";
+
+// Components
+import EditorHeader from "./components/EditorHeader";
+import EditorToolbar from "./components/EditorToolbar";
+import FrameCanvas from "./components/FrameCanvas";
+import FrameTypeSelector from "./components/modals/FrameTypeSelector";
+import FrameRegistrationModal from "./components/modals/FrameRegistrationModal";
+import StickerBrowserModal from "./components/modals/StickerBrowserModal";
+import AssetCreationModal from "./components/modals/AssetCreationModal";
 import SlotPanel from "./components/panels/SlotPanel";
 import TextPanel from "./components/panels/TextPanel";
 import StickerPanel from "./components/panels/StickerPanel";
 import DrawPanel from "./components/panels/DrawPanel";
 import BackgroundPanel from "./components/panels/BackgroundPanel";
-import EditorHeader from "./components/EditorHeader";
-import FrameCanvas from "./components/FrameCanvas";
-import { framesApi } from "@/lib/api/frames";
-import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
+import ColorPickerModal from "./components/modals/ColorPickerModal";
+import SaveSuccessModal from "./components/modals/SaveSuccessModal";
+import EditorExitConfirmModal from "./components/modals/EditorExitConfirmModal";
+
+// Hooks
 import { useEditorHistory } from "./hooks/useEditorHistory";
 import { useFrameMetadata } from "./hooks/useFrameMetadata";
 import { useFabricCanvas } from "./hooks/useFabricCanvas";
+import { useEditorModals } from "./hooks/useEditorModals";
+import { useEditorAssets } from "./hooks/useEditorAssets";
+import { useEditorUI } from "./hooks/useEditorUI";
+import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
 
 export default function EditorView({
   onBack,
+  onGoToExplore,
   onSaveFrame,
   initialAction,
+  editingFrameData,
+  returnView,
 }: {
   onBack: () => void;
-  onSaveFrame: (data: {
-    id: number;
-    shareId: string;
-    url: string;
-    type: any;
-    backgroundColor: string;
-    backgroundImage?: string;
-  }) => void;
+  onSaveFrame: (data: SavedFrameData) => void;
+  onGoToExplore: () => void;
   initialAction?: "sticker-upload" | null;
+  editingFrameData?: any | null;
+  returnView?: "home" | "explore" | "mypage" | "manage-frames";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -64,304 +57,226 @@ export default function EditorView({
     frameName, setFrameName,
     frameDesc, setFrameDesc,
     visibility, setVisibility,
+    categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
-    showTypeSelector, setShowTypeSelector
-  } = useFrameMetadata(initialAction);
+    showTypeSelector, setShowTypeSelector,
+  } = useFrameMetadata(initialAction, editingFrameData);
 
-  // We pass null first and update it after fabricCanvas is created
-  // History management
   const { saveToHistory, undo, redo, setHistory, canUndo, canRedo } = useEditorHistory();
-
-  // 웹에서도 모바일 앱 같은 UI를 유지하기 위해 화면 방향을 'portrait'(세로)로 고정합니다.
   const deviceOrientation = "portrait";
 
+  const initialOperations = useMemo(() => {
+    if (!editingFrameData?.recipeJson) return undefined;
+    try {
+      return JSON.parse(editingFrameData.recipeJson).operations;
+    } catch {
+      return undefined;
+    }
+  }, [editingFrameData?.recipeJson]);
+
   const {
-    fabricCanvas,
-    canvasSize,
-    selectedObject,
-    initCanvas,
-    addSlot,
-    addText,
-    addSticker,
-    updateOrder,
-    deleteSelected,
-    toggleDrawing,
+    fabricCanvas, canvasSize, selectedObject, initCanvas,
+    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
+    fontSize, setFontSize
   } = useFabricCanvas({
-    canvasRef,
-    containerRef,
-    frameType,
-    frameColor,
-    bgImage,
-    deviceOrientation,
-    saveToHistory,
-    setHistory,
+    canvasRef, containerRef, frameType, frameColor, bgImage, deviceOrientation, saveToHistory, setHistory,
+    setFrameColor,
+    initialOperations
   });
 
-  // Re-sync history hook with actual canvas when it's created
-  useEffect(() => {
-    if (fabricCanvas) {
-      // This is a bit tricky since hooks are already initialized. 
-      // But useEditorHistory uses fabricCanvas from its scope.
-      // We might need to adjust useEditorHistory to take canvas as arg to its methods or use a ref.
+  const {
+    activeTab, setActiveTab, panelHeight, setPanelHeight, isMinimized, setIsMinimized,
+    startResizing, handleTabChange
+  } = useEditorUI();
+
+  const {
+    saveSuccess, isSavingFrame, savedFrameInfo, handleSave
+  } = useEditorSave();
+
+  const {
+    showStickerModal, setShowStickerModal,
+    showBgRemovalModal, setShowBgRemovalModal,
+    showPicker, setShowPicker,
+    stickerUploadMode, setStickerUploadMode
+  } = useEditorModals(initialAction);
+
+  const {
+    myStickers, setMyStickers, serverAssets, publicAssets, likedAssets
+  } = useEditorAssets();
+
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+  const exitEditorNavigate = useCallback(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromDetail = params.get("from") === "detail";
+    if (fromDetail) {
+      router.back();
+    } else {
+      onBack();
     }
-  }, [fabricCanvas]);
+  }, [router, onBack]);
 
-  const [activeTab, setActiveTab] = useState<string | null>(null);
-  const [fontSize, setFontSize] = useState(40);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [brushColor, setBrushColor] = useState("#000000");
-  const [brushWidth, setBrushWidth] = useState(5);
-  const [brushType, setBrushType] = useState<"pen" | "pencil" | "eraser">("pen");
-  const [eraserMode, setEraserMode] = useState<"stroke" | "area">("stroke");
-  const [keywords, setKeywords] = useState<string[]>(["러블리", "시크", "봄", "네컷", "감성", "빈티지"]);
-  const [showStickerModal, setShowStickerModal] = useState(false);
-  const [showBgRemovalModal, setShowBgRemovalModal] = useState(initialAction === "sticker-upload");
-  const [myStickers, setMyStickers] = useState<string[]>([]);
+  const handleHeaderBackPress = useCallback(() => {
+    if (initialAction?.startsWith("sticker-upload") || returnView === "explore") {
+      onGoToExplore();
+      return;
+    }
+    if (!canUndo) {
+      exitEditorNavigate();
+      return;
+    }
+    setShowExitConfirm(true);
+  }, [initialAction, returnView, onGoToExplore, canUndo, exitEditorNavigate]);
 
+  const confirmExitEditor = useCallback(() => {
+    setShowExitConfirm(false);
+    exitEditorNavigate();
+  }, [exitEditorNavigate]);
 
-  // Canvas Initialization
   useEffect(() => {
     return initCanvas();
   }, [initCanvas]);
 
-  const handleToggleDrawing = (newDrawingMode: boolean) => {
-    setIsDrawing(newDrawingMode);
-    toggleDrawing(newDrawingMode, brushColor, brushWidth, brushType, frameColor);
-    if (newDrawingMode) {
-      setActiveTab("draw");
-    } else {
-      setActiveTab(null);
-    }
-  };
-
-  // 드로잉 모드 실시간 동기화 및 탭 변경 시 클린업
   useEffect(() => {
-    if (activeTab === "draw" && isDrawing) {
-      toggleDrawing(true, brushColor, brushWidth, brushType, frameColor);
-    } else if (activeTab !== "draw" && isDrawing) {
+    if (activeTab !== "draw") {
       setIsDrawing(false);
-      toggleDrawing(false, brushColor, brushWidth, brushType, frameColor);
     }
-  }, [activeTab, isDrawing, toggleDrawing, brushColor, brushWidth, brushType, frameColor]);
+  }, [activeTab, setIsDrawing]);
 
-  const handleSave = async () => {
-    if (!fabricCanvas) return;
-
-    try {
-      toast.loading("프레임을 저장하는 중입니다...", { id: "frame-save" });
-      fabricCanvas.discardActiveObject();
-
-      // 0. 유효성 검사
-      const mappedStatus = visibility === "public" ? "PUBLIC" : visibility === "link" ? "LINK_ONLY" : "PRIVATE";
-      if (mappedStatus === "PUBLIC" && !frameName.trim()) {
-        toast.error("전체 공개 시 프레임 제목은 필수입니다.", { id: "frame-save" });
-        return;
-      }
-
-      // 1. DSL 변환 (맨 먼저)
-      const dsl = fabricCanvasToDsl(fabricCanvas, { name: frameName || "이름 없는 프레임" });
-      const recipeJson = JSON.stringify(dsl);
-
-      // 2. 썸네일 캡처
-      fabricCanvas.renderAll();
-      const dataURL = fabricCanvas.toDataURL({ multiplier: 2, format: "png", quality: 1 });
-
-      // 3. S3 업로드
-      const res = await fetch(dataURL);
-      const blob = await res.blob();
-      const file = new File([blob], `frame_${Date.now()}.png`, { type: "image/png" });
-      const { presignedUrl, fileUrl } = await filesApi.getPresignedUrl("FRAMES", file.type);
-      await uploadToPresignedUrl(presignedUrl, file);
-
-      // 4. API 등록
-      const response = await framesApi.create({
-        title: frameName || "이름 없는 프레임",
-        description: frameDesc,
-        imageUrl: fileUrl,
-        recipeJson: recipeJson,
-        isPublic: mappedStatus,
-        categoryIds: [],
-        price: 0
-      });
-
-      toast.success("프레임이 성공적으로 저장되었습니다!", { id: "frame-save" });
-      const shareId = response.shareId;
-      window.history.replaceState({}, "", `/?use_frame_id=${shareId}`);
-
-      // 5. 슬롯 좌표 추출
-      const slots = fabricCanvas.getObjects().filter((o: any) => o.name?.startsWith("slot"));
-      const sortedSlots = [...slots].sort((a: any, b: any) => {
-        const topDiff = (a.top ?? 0) - (b.top ?? 0);
-        return Math.abs(topDiff) > 5 ? topDiff : (a.left ?? 0) - (b.left ?? 0);
-      });
-      const slotsData = sortedSlots.map((o: any) => ({
-        left: o.left,
-        top: o.top,
-        width: o.getScaledWidth(),
-        height: o.getScaledHeight(),
-        rx: o.rx || 0,
-        ry: o.ry || 0,
-        angle: o.angle || 0,
-      }));
-
-      // 6. 부모에 전달
-      onSaveFrame({
-        id: response.id,
-        shareId,
-        url: fileUrl,
-        backgroundColor: frameColor,
-        backgroundImage: bgImage ?? undefined,
-        type: {
-          id: `custom-${shareId}`,
-          name: frameName || "커스텀 프레임",
-          slots: (dsl as any).operations.filter((op: any) => op.op === "takeCamera").length,
-          slotData: (dsl as any).operations
-            .filter((op: any) => op.op === "takeCamera")
-            .sort((a: any, b: any) => a.slot - b.slot)
-            .map((op: any) => ({
-              centerX: op.x + op.width / 2,
-              centerY: op.y + op.height / 2,
-              width: op.width,
-              height: op.height,
-              angle: op.rotation || 0,
-              rx: op.borderRadius || 0,
-            })),
-          canvasSize: {
-            width: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080,
-            height: (dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920,
-          },
-          ratio: ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.height || 1920) /
-            ((dsl as any).operations.find((op: any) => op.op === "createCanvas")?.width || 1080),
-          category: 'custom',
-          operations: (dsl as any).operations,
-        },
-      });
-
-      setShowRegistration(false);
-    } catch (error: any) {
-      console.error("Frame save failed:", error);
-      toast.error(error.message || "프레임 저장 중 오류가 발생했습니다.", { id: "frame-save" });
-    }
+  const onSave = () => {
+    handleSave({
+      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
+      editingFrameId: editingFrameData?.id,
+      editingFrameShareId: editingFrameData?.shareId,
+      onSuccess: () => setShowRegistration(false)
+    });
   };
 
   return (
-    /* 
-       최상위 컨테이너: 
-       웹에서도 모바일 앱 같은 느낌을 주기 위해 항상 flex-col 구조를 유지하며, 
-       배경색을 깔아 전체적인 통일감을 줍니다.
-    */
-    <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans">
-      {/* 
-          중앙 집중형 컨테이너: 
-          화면이 넓어질 때 컴포넌트들이 양옆으로 찢어지지 않게 max-width를 500px로 제한하고 
-          margin: 0 auto를 걸어 중앙에 정렬합니다. 
-          containerRef를 이곳으로 옮겨 캔버스 크기 계산이 이 너비 안에서 이루어지도록 합니다.
-      */}
-      <div 
+    <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans select-none">
+      <div
         ref={containerRef}
         className={cn(
-          "flex-1 flex flex-col relative h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl", 
+          "flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden",
           initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
         )}
       >
         <EditorHeader
-          onBack={onBack}
-          onUndo={() => undo(fabricCanvas)}
-          onRedo={() => redo(fabricCanvas)}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onSave={() => setShowRegistration(true)}
+          onBack={handleHeaderBackPress}
+          onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
+          canUndo={canUndo} canRedo={canRedo} onSave={() => setShowRegistration(true)}
           deviceOrientation={deviceOrientation}
         />
 
         <FrameCanvas
-          canvasRef={canvasRef}
-          canvasSize={canvasSize}
-          deviceOrientation={deviceOrientation}
+          canvasRef={canvasRef} canvasSize={canvasSize} deviceOrientation={deviceOrientation}
           isDrawing={isDrawing}
-          onCanvasClick={(e) => {
-            if (e.target === e.currentTarget) {
-              if (isDrawing) {
-                handleToggleDrawing(false);
-              }
-              setActiveTab(null);
-            }
+          onOuterPaddingClick={() => {
+            if (isDrawing) setIsDrawing(false);
+            setActiveTab(null);
+          }}
+          onCanvasElementClick={() => {
+            if (isDrawing) setIsDrawing(false);
           }}
         />
 
         <AnimatePresence>
-          {activeTab && (
-            /* 
-               도구 패널: 
-               기존에 가로 모드일 때 우측에 붙던 로직을 제거하고, 
-               웹에서도 모바일처럼 하단에서 올라오는 플로팅 레이아웃을 유지합니다.
-            */
-            <motion.div 
-              initial={{ y: 20, opacity: 0 }} 
-              animate={{ y: 0, opacity: 1 }} 
-              exit={{ y: 20, opacity: 0 }} 
-              className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] max-h-[60vh] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]"
+          {activeTab && !isMinimized && (
+            <motion.div
+              initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }}
+              style={{ height: panelHeight, opacity: panelHeight < 150 ? (panelHeight - 80) / 70 : 1 }}
+              className="bg-white/80 backdrop-blur-xl border-t border-white/20 z-30 overflow-hidden absolute bottom-[88px] left-4 right-4 rounded-[32px] shadow-[0_-10px_40px_rgba(0,0,0,0.1)] flex flex-col"
             >
-              <div className="p-6 h-full overflow-y-auto scrollbar-hide">
-                <div className="flex items-center justify-between mb-6">
+              <div
+                onMouseDown={startResizing} onTouchStart={startResizing}
+                className="w-full h-6 flex items-center justify-center cursor-ns-resize hover:bg-gray-50/50 transition-colors group flex-shrink-0"
+              >
+                <div className="w-12 h-1 bg-gray-300 rounded-full group-hover:bg-gray-400 transition-colors" />
+              </div>
+
+              <div className="p-6 pt-2 h-full overflow-y-auto scrollbar-hide">
+                <div className="flex items-center justify-between mb-4">
                   <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">{activeTab}</h3>
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
-                {activeTab === "image" && <ImagePanel fabricCanvas={fabricCanvas} frameType={frameType} canvasSize={canvasSize} />}
-                {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={() => addText(fontSize)} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenBgRemovalModal={() => setShowBgRemovalModal(true)} onAddSticker={addSticker} />}
-                {activeTab === "draw" && <DrawPanel fabricCanvas={fabricCanvas} isDrawing={isDrawing} setIsDrawing={handleToggleDrawing} brushType={brushType} setBrushType={setBrushType} brushWidth={brushWidth} setBrushWidth={setBrushWidth} brushColor={brushColor} setBrushColor={setBrushColor} eraserMode={eraserMode} setEraserMode={setEraserMode} />}
-                {activeTab === "background" && <BackgroundPanel bgImage={bgImage} setBgImage={setBgImage} frameColor={frameColor} setFrameColor={setFrameColor} />}
+                {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
+                {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
+                {activeTab === "draw" && (
+                  <DrawPanel
+                    brushWidth={brushWidth}
+                    setBrushWidth={setBrushWidth}
+                    brushColor={brushColor}
+                    setBrushColor={setBrushColor}
+                  />
+                )}
+                {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} onOpenPicker={() => setShowPicker(true)} />}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* 
-            하단 네비게이션바: 
-            브라우저 너비만큼 늘어지지 않게 중앙 컨테이너 너비 안에서만 꽉 차도록 설정합니다.
-            가로 모드 시 좌측으로 이동하던 로직을 제거했습니다.
-        */}
-        <nav className="bg-white/90 backdrop-blur-md border-t border-gray-100 z-40 px-6 py-4 pb-8 flex items-center justify-between">
-          {[
-            { id: "image", label: "이미지", icon: <ImageIcon size={22} /> },
-            { id: "camera", label: "슬롯", icon: <Square size={22} /> },
-            { id: "text", label: "텍스트", icon: <Type size={22} /> },
-            { id: "sticker", label: "스티커", icon: <Sticker size={22} /> },
-            { id: "draw", label: "그리기", icon: <Pencil size={22} /> },
-            { id: "background", label: "배경", icon: <Plus className="rotate-45" size={22} /> },
-          ].map((tab) => (
-            <button 
-              key={tab.id} 
-              onClick={() => setActiveTab(activeTab === tab.id ? null : tab.id)} 
-              className={cn(
-                "flex flex-col items-center gap-1.5 transition-all relative px-3 py-1", 
-                activeTab === tab.id ? "text-[#E55737]" : "text-gray-400"
-              )}
+        <AnimatePresence>
+          {activeTab === "draw" && isMinimized && (
+            <motion.div
+              initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex w-max flex-nowrap items-center gap-4 rounded-full border border-white/50 bg-white/95 px-5 py-3 shadow-2xl backdrop-blur-md"
             >
-              <div className={cn("transition-transform", activeTab === tab.id ? "scale-110" : "scale-100")}>{tab.icon}</div>
-              <span className="font-black text-[11px]">{tab.label}</span>
-            </button>
-          ))}
-        </nav>
+              <div className="flex flex-shrink-0 items-center gap-2.5 border-r border-gray-100 pr-3">
+                <div className="h-5 w-5 flex-shrink-0 rounded-full border border-gray-100 shadow-inner" style={{ backgroundColor: brushColor }} />
+                <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-tight text-gray-400">{brushWidth}px</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPanelHeight(300);
+                  setIsMinimized(false);
+                }}
+                className="group flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-1 transition-colors hover:bg-gray-50"
+              >
+                <ChevronUp size={16} className="text-gray-400 group-hover:text-gray-600" />
+                <span className="whitespace-nowrap text-xs font-bold text-gray-500">설정</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab(null)}
+                className="group flex flex-shrink-0 items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 transition-colors hover:bg-red-100"
+              >
+                <X size={14} className="text-red-400 group-hover:text-red-500" />
+                <span className="whitespace-nowrap text-xs font-bold text-red-500">종료</span>
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <EditorToolbar
+          activeTab={activeTab}
+          onTabChange={(id) => handleTabChange(id, setIsDrawing, activeTab)}
+          selectedObject={selectedObject} isMinimized={isMinimized}
+          onUpdateOrder={updateOrder} onClone={cloneObject} onDelete={deleteSelected}
+          onDeselect={() => {
+            fabricCanvas?.discardActiveObject();
+            fabricCanvas?.renderAll();
+          }}
+        />
       </div>
 
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={handleSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} keywords={keywords} setKeywords={setKeywords} visibility={visibility} setVisibility={setVisibility} />
-      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} />
-      <AssetCreationModal 
-        isOpen={showBgRemovalModal} 
-        onClose={() => {
-          setShowBgRemovalModal(false);
-          if (initialAction === "sticker-upload") {
-            onBack();
-          }
-        }} 
-        initialAction={initialAction} 
-        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} 
-        onAddStickerToCanvas={addSticker} 
+      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
+      <AssetCreationModal
+        isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction?.startsWith("sticker-upload")) onBack(); }}
+        initialAction={initialAction || undefined} forcedMode={stickerUploadMode}
+        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} onAddStickerToCanvas={addSticker}
       />
       <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
+      <SaveSuccessModal isOpen={saveSuccess} savedFrameInfo={savedFrameInfo} onShoot={onSaveFrame} onGoToExplore={onGoToExplore} />
+      <EditorExitConfirmModal
+        isOpen={showExitConfirm}
+        onCancel={() => setShowExitConfirm(false)}
+        onConfirm={confirmExitEditor}
+      />
+      <ColorPickerModal isOpen={showPicker} onClose={() => setShowPicker(false)} color={frameColor} onChange={setFrameColor} />
     </div>
   );
 }

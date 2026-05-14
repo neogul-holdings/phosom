@@ -64,13 +64,15 @@ public class AssetController {
     public ApiResponse<Slice<AssetResponse>> searchAssets(
             @Parameter(description = "검색어 (제목 또는 제작자 닉네임). 빈 값 불가.", required = true, example = "heart")
             @RequestParam String keyword,
+            @Parameter(description = "필터링할 태그(카테고리) 이름. 생략 가능.")
+            @RequestParam(required = false) String tag,
             @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable,
             @Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser) {
         if (keyword == null || keyword.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
         }
         Long userId = authUser != null ? authUser.userId() : null;
-        return ApiResponse.success(assetService.searchAssets(keyword.trim(), userId, pageable));
+        return ApiResponse.success(assetService.searchAssets(keyword.trim(), tag, userId, pageable));
     }
 
     @Operation(summary = "에셋 등록", description = "누끼 처리된 이미지 URL을 포함해 에셋을 등록한다. 공개 에셋은 title 필수.")
@@ -89,9 +91,10 @@ public class AssetController {
     public ApiResponse<AssetDetailResponse> getAsset(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthUser authUser,
-            @PathVariable Long id
+            @PathVariable String id
     ) {
-        return ApiResponse.success(assetService.getAssetDetail(authUser.userId(), id));
+        Long userId = authUser != null ? authUser.userId() : null;
+        return ApiResponse.success(assetService.getAssetDetail(userId, id));
     }
 
     @Operation(summary = "에셋 삭제")

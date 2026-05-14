@@ -21,11 +21,11 @@ function initialFor(name: string): string {
 type Props = {
   user: SessionUser | null;
   frameCount: number;
-  bookmarkCount: number;
+  likedCount: number;
   photoCount: number;
 };
 
-export function ProfileCard({ user, frameCount, bookmarkCount, photoCount }: Props) {
+export function ProfileCard({ user, frameCount, likedCount, photoCount }: Props) {
   if (!user) {
     return (
       <Pressable style={styles.signInCard} onPress={() => router.push('/login')}>
@@ -40,7 +40,12 @@ export function ProfileCard({ user, frameCount, bookmarkCount, photoCount }: Pro
   }
 
   return (
-    <View style={styles.profileCard}>
+    <Pressable
+      style={styles.profileCard}
+      onPress={() => {
+        console.log('[phosom:user] mypage → profile-edit');
+        router.push('/profile-edit');
+      }}>
       <View
         style={{
           width: 64,
@@ -60,11 +65,12 @@ export function ProfileCard({ user, frameCount, bookmarkCount, photoCount }: Pro
         <Text style={styles.handle}>{user.email}</Text>
         <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
           <Stat n={frameCount} label="프레임" />
-          <Stat n={bookmarkCount} label="책갈피" />
+          <Stat n={likedCount} label="좋아요" />
           <Stat n={photoCount} label="촬영" />
         </View>
       </View>
-    </View>
+      <Icon name="chevron-right" size={16} color={ThemeA.ink2} />
+    </Pressable>
   );
 }
 

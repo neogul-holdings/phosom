@@ -7,6 +7,13 @@
 // Android emulator talking to a local server. The trailing slash is
 // stripped so callers can build paths with a leading "/api/...".
 //
+// Response format: detection-based. The main server (/api/v1) wraps every
+// response in `{ success, message, data, code? }`; the legacy test server
+// returns flat DTOs. We sniff for the `success` boolean and unwrap `data`
+// when present — callers always see the inner payload regardless of which
+// server replied. Once the migration finishes the legacy branch can be
+// removed.
+//
 // Every successful round-trip and every transport-level failure feeds
 // the OnlineStatus controller — that's how the rest of the app learns
 // the device just lost (or regained) the server. HTTP-level errors are
@@ -23,6 +30,10 @@ export class ApiError extends Error {
     public status: number,
     public body: unknown,
     message: string,
+    // Business error code from the main server's response envelope
+    // (e.g. "L001", "O001"). Undefined for transport-level errors and
+    // legacy server responses without a `code` field.
+    public code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -65,6 +76,10 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       signal: opts.signal,
+      // No-op on React Native (cookies are jar-managed by the platform)
+      // but documents intent and matches web behavior — the main server
+      // sends its refresh token as an HttpOnly cookie scoped to /auth.
+      credentials: 'include',
     });
   };
 
@@ -87,6 +102,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   // retrying without a token would mask the fact that we've silently
   // been signed out — refresh is the right recovery for both cases.
   if (res.status === 401 && attachAuth && token) {
+    console.log(`[phosom:auth] 401 on ${path} → reissue retry`);
     const refreshed = await refreshAccessToken();
     if (refreshed) {
       try {
@@ -125,9 +141,34 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
   if (!res.ok) {
     const msg = extractErrorMessage(payload) ?? `${res.status} ${res.statusText}`;
-    throw new ApiError(res.status, payload, msg);
+    throw new ApiError(res.status, payload, msg, extractErrorCode(payload));
   }
+
+  // Main-server envelope: `{ success, message, data, code? }`. A 2xx with
+  // `success: false` is still an application-level error — surface it as
+  // ApiError so callers don't silently see falsy data.
+  if (isWrappedResponse(payload)) {
+    if (!payload.success) {
+      const msg = extractErrorMessage(payload) ?? `Request failed with success=false`;
+      throw new ApiError(res.status, payload, msg, extractErrorCode(payload));
+    }
+    return payload.data as T;
+  }
+
   return payload as T;
+}
+
+type WrappedResponse = {
+  success: boolean;
+  message?: string;
+  data?: unknown;
+  code?: string;
+};
+
+function isWrappedResponse(value: unknown): value is WrappedResponse {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.success === 'boolean';
 }
 
 function extractErrorMessage(body: unknown): string | null {
@@ -136,6 +177,12 @@ function extractErrorMessage(body: unknown): string | null {
   if (typeof anyBody.message === 'string') return anyBody.message;
   if (typeof anyBody.error === 'string') return anyBody.error;
   return null;
+}
+
+function extractErrorCode(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const code = (body as Record<string, unknown>).code;
+  return typeof code === 'string' ? code : undefined;
 }
 
 /**

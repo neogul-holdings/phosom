@@ -9,7 +9,7 @@
 import type { FrameDetail, FrameSummary } from '@/api/mockApi';
 import type { Tone } from '@/constants/theme';
 
-import type { Frame } from './api';
+import type { Frame } from './types';
 
 const TONES: Tone[] = ['peach', 'sage', 'blush', 'cream', 'lilac', 'sky', 'mono', 'rose'];
 
@@ -22,7 +22,8 @@ function toneFor(id: string): Tone {
   return TONES[Math.abs(hash) % TONES.length];
 }
 
-/** Coarse layout label from the canvas aspect ratio — used for the chip on FeedCard. */
+/** Coarse layout label from the canvas aspect ratio — used as a UI hint
+ * on summary-derived cards (e.g. explore grid). */
 function layoutLabel(width: number, height: number): string {
   if (height === 0) return '프레임';
   const ratio = width / height;
@@ -36,7 +37,7 @@ export function toFrameSummary(f: Frame): FrameSummary {
     id: f.id,
     // presetId is what frame-detail.tsx uses to resolve a bundled preset,
     // but now we route by server id — keep the field populated so existing
-    // bookmark/navigation code keeps working.
+    // navigation code keeps working.
     presetId: f.id,
     title: f.name,
     author: f.owner.name,

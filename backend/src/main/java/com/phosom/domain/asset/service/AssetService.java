@@ -33,6 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -148,8 +149,13 @@ public class AssetService {
         return assets.map(asset -> AssetResponse.from(asset, likedIds.contains(asset.getId())));
     }
 
-    public Slice<AssetResponse> searchAssets(String keyword, Long userId, Pageable pageable) {
-        Slice<Asset> assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<AssetResponse> searchAssets(String keyword, String tag, Long userId, Pageable pageable) {
+        Slice<Asset> assets;
+        if (tag != null && !tag.equals("전체")) {
+            assets = assetRepository.searchByKeywordAndTag(keyword, tag, PublicStatus.PUBLIC, pageable);
+        } else {
+            assets = assetRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+        }
 
         if (userId == null) {
             return assets.map(asset -> AssetResponse.from(asset, false));
@@ -173,6 +179,7 @@ public class AssetService {
                     .asset(assetRepository.getReferenceById(assetId))
                     .build();
             likedAssetRepository.save(liked);
+            assetRepository.incrementLikeCount(assetId);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
@@ -185,6 +192,7 @@ public class AssetService {
             throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
         }
         likedAssetRepository.deleteById(id);
+        assetRepository.decrementLikeCount(assetId);
     }
 
     public Page<AssetResponse> getMyAssets(Long userId, Pageable pageable) {
@@ -193,12 +201,33 @@ public class AssetService {
                 .map(asset -> AssetResponse.from(asset, false));
     }
 
-    public AssetDetailResponse getAssetDetail(Long userId, Long assetId) {
-        Asset asset = assetRepository.findByIdAndCreatorId(assetId, userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND,
-                        "에셋을 찾을 수 없거나 권한이 없습니다."));
+    public AssetDetailResponse getAssetDetail(Long userId, String idOrUuid) {
+        Asset asset;
+        try {
+            if (idOrUuid.contains("-")) {
+                asset = assetRepository.findByFileUuid(UUID.fromString(idOrUuid))
+                        .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
+            } else {
+                asset = assetRepository.findById(Long.parseLong(idOrUuid))
+                        .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
+            }
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.ASSET_NOT_FOUND);
+        }
 
-        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(assetId));
+        if (asset.getIsPublic() == PublicStatus.PRIVATE) {
+            if (userId == null || !asset.getCreator().getId().equals(userId)) {
+                throw new BusinessException(ErrorCode.ASSET_NOT_FOUND,
+                        "에셋을 찾을 수 없거나 권한이 없습니다.");
+            }
+        }
+
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedAssetRepository.existsById(new LikedAssetId(userId, asset.getId()));
+        }
+
+        return AssetDetailResponse.from(asset, assetCategoryRepository.findByAssetId(asset.getId()), isLiked);
     }
 
     public Page<AssetResponse> getLikedAssets(Long userId, Pageable pageable) {

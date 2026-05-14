@@ -6,6 +6,14 @@
 //
 // Ordering: list index = z-order (earlier = behind). The first operation
 // must be `createCanvas`, which establishes the document dimensions.
+//
+// SOURCE INVARIANT: drawImage / takeCamera `source` is always an
+// AssetSource ("assets/<filename>") in every place we hold a preset —
+// memory, JSON, zip, DB. URI schemes are not allowed. Resolution to a
+// renderable file URI happens at render time only via
+// resolveAssetSource(); see lib/assetSource.ts and lib/assetResolve.ts.
+
+import type { AssetSource } from './assetSource';
 
 export type OperationId = string;
 
@@ -42,8 +50,8 @@ export type CreateCanvasOp = BaseOperation & {
 
 export type DrawImageOp = BaseOperation & Transform & {
   op: 'drawImage';
-  /** Archive-relative ("assets/sticker.png") or absolute/remote URI. */
-  source: string;
+  /** "assets/<filename>" — see SOURCE INVARIANT at the top of this file. */
+  source: AssetSource;
   /** Used for stickers/backgrounds/drawings to tag categories. */
   kind?: 'image' | 'sticker' | 'drawing' | 'background';
   opacity?: number;
@@ -67,12 +75,15 @@ export type DrawTextOp = BaseOperation & Transform & {
 /**
  * Photo area. At capture time, the app shoots a photo into this slot.
  * The `slot` index orders multi-shot presets (0 first, 1 second, ...).
- * `source` becomes the captured image after shooting.
+ * `source` is an optional fallback static image — when present it must
+ * be an AssetSource. Captured photos taken during a camera session do
+ * NOT live on op.source; they flow through composeFrame's `captured`
+ * map at compose time and are discarded after.
  */
 export type TakeCameraOp = BaseOperation & Transform & {
   op: 'takeCamera';
   slot: number;
-  source?: string;
+  source?: AssetSource;
   facing?: 'front' | 'back';
 };
 
@@ -175,6 +186,19 @@ export function getCameraSlots(preset: Preset): TakeCameraOp[] {
 
 export function uid(prefix = 'op') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/**
+ * Fresh preset.meta.id for a new editor session. The combination of
+ * timestamp and random suffix prevents two presets created in the
+ * same millisecond (e.g. rapid taps on a starter template) from
+ * colliding. Bundled starter templates ship with a hardcoded id in
+ * their frame.json — every "new frame from this layout" call must
+ * overwrite it with a fresh value or two saves collide on the same
+ * archive path / preset_index row.
+ */
+export function freshPresetId(): string {
+  return `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export type TransformableOp = DrawImageOp | DrawTextOp | TakeCameraOp;

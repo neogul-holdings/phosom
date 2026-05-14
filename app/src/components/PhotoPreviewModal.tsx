@@ -1,21 +1,27 @@
 import { Image as ExpoImage } from 'expo-image';
-import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { Icon } from '@/components/Icon';
-import { CapturedPhotoRecord } from '@/lib/capturedPhotos';
+import { resolvePhotoUri, type CapturedPhotoRecord } from '@/lib/capturedPhotos';
 
 type Props = {
   photo: CapturedPhotoRecord | null;
   onClose: () => void;
   onDelete?: (photo: CapturedPhotoRecord) => void;
+  /** When provided, the modal renders a "지금 백업" button for rows
+     that haven't been backed up yet AND have a serverFrameId on file
+     (i.e. they were shot with a server frame). The caller drives the
+     upload and updates the photo record. */
+  onBackup?: (photo: CapturedPhotoRecord) => Promise<void>;
 };
 
-export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
+export function PhotoPreviewModal({ photo, onClose, onDelete, onBackup }: Props) {
   const insets = useSafeAreaInsets();
   const dialog = useDialog();
+  const [busy, setBusy] = useState(false);
   const visible = photo !== null;
 
   const confirmDelete = () => {
@@ -23,7 +29,9 @@ export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
     void dialog
       .confirm({
         title: '사진 삭제',
-        message: '이 사진을 삭제할까요?',
+        message: photo.serverId
+          ? '이 사진을 삭제하면 클라우드 백업도 함께 사라져요. 계속할까요?'
+          : '이 사진을 삭제할까요?',
         confirmText: '삭제',
         destructive: true,
       })
@@ -31,6 +39,26 @@ export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
         if (ok) onDelete(photo);
       });
   };
+
+  const runBackup = async () => {
+    if (!photo || !onBackup || busy) return;
+    setBusy(true);
+    try {
+      await onBackup(photo);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Manual-backup affordance only makes sense when:
+  //   - the row isn't already backed up, AND
+  //   - we know which server frame it belongs to (serverFrameId), AND
+  //   - the caller wired up onBackup.
+  // Otherwise (bundled/local frame, no callback) we hide the button so
+  // the user doesn't see a permanently-failing action.
+  const canBackup = !!photo && !photo.serverId && !!photo.serverFrameId && !!onBackup;
+  const showBackedUpStatus = !!photo?.serverId;
+  const uri = photo ? resolvePhotoUri(photo) : null;
 
   return (
     <Modal
@@ -42,9 +70,9 @@ export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        {photo && (
+        {photo && uri && (
           <ExpoImage
-            source={{ uri: photo.uri }}
+            source={{ uri }}
             style={styles.image}
             contentFit="contain"
           />
@@ -61,6 +89,30 @@ export function PhotoPreviewModal({ photo, onClose, onDelete }: Props) {
           )}
           <View style={{ width: 40 }} />
         </View>
+
+        {(showBackedUpStatus || canBackup) && (
+          <View style={[styles.statusRow, { top: insets.top + 64 }]}>
+            {showBackedUpStatus ? (
+              <View style={styles.statusChip}>
+                <Icon name="cloud" size={14} color="#fff" />
+                <Text style={styles.statusText}>클라우드에 백업됨</Text>
+              </View>
+            ) : null}
+            {canBackup ? (
+              <Pressable
+                onPress={runBackup}
+                disabled={busy}
+                style={[styles.backupBtn, busy && { opacity: 0.6 }]}>
+                {busy ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Icon name="cloud-up" size={14} color="#fff" />
+                )}
+                <Text style={styles.backupBtnText}>{busy ? '백업 중…' : '지금 백업'}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
 
         {onDelete && (
           <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 20 }]}>
@@ -111,6 +163,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  statusRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  statusChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  statusText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  backupBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(80,170,255,0.85)',
+  },
+  backupBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   bottomBar: {
     position: 'absolute',
     bottom: 0,

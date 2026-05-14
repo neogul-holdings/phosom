@@ -64,8 +64,13 @@ public class FrameService {
         return frames.map(frame -> FrameResponse.from(frame, likedIds.contains(frame.getId())));
     }
 
-    public Slice<FrameResponse> searchFrames(String keyword, Long userId, Pageable pageable) {
-        Slice<Frame> frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+    public Slice<FrameResponse> searchFrames(String keyword, String tag, Long userId, Pageable pageable) {
+        Slice<Frame> frames;
+        if (tag != null && !tag.equals("전체")) {
+            frames = frameRepository.searchByKeywordAndTag(keyword, tag, PublicStatus.PUBLIC, pageable);
+        } else {
+            frames = frameRepository.searchByKeyword(keyword, PublicStatus.PUBLIC, pageable);
+        }
 
         if (userId == null) {
             return frames.map(frame -> FrameResponse.from(frame, false));
@@ -97,6 +102,7 @@ public class FrameService {
                     .frame(frameRepository.getReferenceById(frameId))
                     .build();
             likedFrameRepository.save(liked);
+            frameRepository.incrementLikeCount(frameId);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.ALREADY_LIKED);
         }
@@ -109,6 +115,7 @@ public class FrameService {
             throw new BusinessException(ErrorCode.LIKE_NOT_FOUND);
         }
         likedFrameRepository.deleteById(id);
+        frameRepository.decrementLikeCount(frameId);
     }
 
     public Page<FrameResponse> getMyFrames(Long userId, Pageable pageable) {
@@ -155,7 +162,12 @@ public class FrameService {
             }
         }
 
-        return FrameDetailResponse.from(frame);
+        boolean isLiked = false;
+        if (userId != null) {
+            isLiked = likedFrameRepository.existsById(new LikedFrameId(userId, frame.getId()));
+        }
+
+        return FrameDetailResponse.from(frame, isLiked);
     }
 
     @Transactional

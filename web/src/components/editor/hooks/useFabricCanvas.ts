@@ -2,15 +2,18 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import {
   Canvas,
   Rect,
-  IText,
   FabricText,
+  IText,
+  Path,
   Group,
   Object as FabricObject,
   Control,
   controlsUtils,
-  PencilBrush,
   FabricImage
 } from "fabric";
+import { useCanvasDraw } from "./useCanvasDraw";
+import { useCanvasObjects } from "./useCanvasObjects";
+import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 
 interface UseFabricCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
@@ -21,6 +24,8 @@ interface UseFabricCanvasProps {
   deviceOrientation: "portrait" | "landscape";
   saveToHistory: (canvas: Canvas | null) => void;
   setHistory: (history: any) => void;
+  setFrameColor?: (color: string) => void;
+  initialOperations?: any[] | null;
 }
 
 export function useFabricCanvas({
@@ -32,11 +37,12 @@ export function useFabricCanvas({
   deviceOrientation,
   saveToHistory,
   setHistory,
+  setFrameColor,
+  initialOperations,
 }: UseFabricCanvasProps) {
   const [fabricCanvas, setFabricCanvas] = useState<Canvas | null>(null);
   const fabricCanvasRef = useRef<Canvas | null>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-  const [selectedObject, setSelectedObject] = useState<FabricObject | null>(null);
 
   // Initialize custom controls once
   useEffect(() => {
@@ -49,7 +55,6 @@ export function useFabricCanvas({
       const canvas = target.canvas;
       canvas.remove(target);
       canvas.requestRenderAll();
-      saveToHistory(canvas);
       return true;
     };
 
@@ -64,148 +69,217 @@ export function useFabricCanvas({
 
     const controls = controlsUtils.createObjectDefaultControls() as any;
     controls.deleteControl = new Control({
-      x: 0.5,
-      y: -0.5,
-      offsetY: -16,
-      offsetX: 16,
-      cursorStyle: "pointer",
-      mouseUpHandler: deleteObject,
-      render: renderDeleteIcon,
+      x: 0.5, y: -0.5, offsetY: -16, offsetX: 16,
+      cursorStyle: "pointer", mouseUpHandler: deleteObject, render: renderDeleteIcon,
     });
 
-    if (FabricObject.ownDefaults) {
-      FabricObject.ownDefaults.controls = controls;
-    }
+    if (FabricObject.ownDefaults) FabricObject.ownDefaults.controls = controls;
     FabricObject.prototype.controls = controls;
-  }, [saveToHistory]);
+  }, []);
 
-  const createSlotGroup = (
+  const createSlotGroup = useCallback((
     left: number, top: number,
     width: number, height: number,
     name: string
   ): Group => {
     const rect = new Rect({
-      width, height,
-      fill: "rgba(0, 0, 0, 0.05)",
-      rx: 4, ry: 4,
+      width, height, fill: "rgba(0, 0, 0, 0.12)", rx: 8, ry: 8,
       originX: "center", originY: "center",
-      stroke: "rgba(0, 0, 0, 0.1)", strokeWidth: 2, strokeDashArray: [5, 5],
+      stroke: "rgba(0, 0, 0, 0.25)", strokeWidth: 2, strokeDashArray: [8, 4],
+      shadow: { color: "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any,
     });
 
     const icon = new FabricText("📷", {
-      fontSize: Math.min(width, height) * 0.25,
-      originX: "center", originY: "center",
-      top: -Math.min(width, height) * 0.07,
-      selectable: false, evented: false,
+      fontSize: Math.min(width, height) * 0.25, originX: "center", originY: "center",
+      top: -Math.min(width, height) * 0.07, selectable: false, evented: false,
     });
 
     const label = new FabricText("사진 슬롯", {
-      fontSize: Math.min(width, height) * 0.1,
-      fill: "rgba(0,0,0,0.35)",
-      originX: "center", originY: "center",
-      top: Math.min(width, height) * 0.17,
-      selectable: false, evented: false,
-      fontFamily: "Pretendard",
+      fontSize: Math.min(width, height) * 0.1, fill: "rgba(0,0,0,0.35)",
+      originX: "center", originY: "center", top: Math.min(width, height) * 0.17,
+      selectable: false, evented: false, fontFamily: "Pretendard",
     });
 
-    const group = new Group([rect, icon, label], {
-      left, top,
-      originX: "center", originY: "center",
-      selectable: true,
+    const group = new Group([rect, icon, label], { left, top, originX: "center", originY: "center", selectable: true });
+
+    group.on('scaling', () => {
+      const sx = group.scaleX || 1; const sy = group.scaleY || 1;
+      const minScale = Math.min(sx, sy); const maxScale = Math.max(sx, sy);
+      icon.set({ scaleX: minScale / sx, scaleY: minScale / sy, top: (-Math.min(group.width, group.height) * 0.07) * (sy !== 0 ? minScale / sy : 1) });
+      label.set({ scaleX: minScale / sx, scaleY: minScale / sy, top: (Math.min(group.width, group.height) * 0.17) * (sy !== 0 ? minScale / sy : 1) });
+      rect.set({ strokeWidth: 2 / maxScale });
     });
 
-    (group as any).name = name;  // ← 생성 후 별도 할당
+    group.on('modified', () => {
+      const sx = group.scaleX || 1; const sy = group.scaleY || 1;
+      if (sx === 1 && sy === 1) return;
+      const newWidth = group.width * sx; const newHeight = group.height * sy;
+      group.set({ width: newWidth, height: newHeight, scaleX: 1, scaleY: 1 });
+      rect.set({ width: newWidth, height: newHeight, strokeWidth: 2 });
+      const minDim = Math.min(newWidth, newHeight);
+      icon.set({ fontSize: minDim * 0.25, top: -minDim * 0.07, scaleX: 1, scaleY: 1 });
+      label.set({ fontSize: minDim * 0.1, top: minDim * 0.17, scaleX: 1, scaleY: 1 });
+      group.setCoords();
+    });
+
+    (group as any).name = name;
     return group;
-  };
+  }, []);
+
+  // Initialize Sub-hooks
+  const {
+    isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
+    toggleDrawing
+  } = useCanvasDraw(fabricCanvas);
+
+  const {
+    selectedObject, setSelectedObject, fontSize, setFontSize,
+    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty
+  } = useCanvasObjects({ fabricCanvas, canvasSize, saveToHistory, createSlotGroup, frameColor });
 
   const initCanvas = useCallback(() => {
     if (!canvasRef.current || !containerRef.current) return;
 
-    // 데스크톱 웹에서도 모바일 앱과 같은 UI를 유지하기 위해 레이아웃 변수들을 고정합니다.
-    // 기존에 가로 모드(landscape)일 때 0으로 설정되던 값들을 모바일 기준 값으로 고정하여 
-    // 웹에서도 하단 메뉴가 캔버스를 가리지 않도록 합니다.
-    const padding = 20; 
-    const headerHeight = 64; // 상단 헤더 높이
-    const footerHeight = 120; // 하단 네비게이션 높이 (웹에서도 항상 반영)
-    const activeMenuWidth = 0; // 사이드 메뉴 미사용
-
-    const availableWidth = containerRef.current.clientWidth - activeMenuWidth - padding * 2;
+    const padding = 20; const headerHeight = 64; const footerHeight = 120;
+    const availableWidth = containerRef.current.clientWidth - padding * 2;
     const availableHeight = window.innerHeight - headerHeight - footerHeight - padding * 2;
-
     const ratio = frameType.ratio;
 
-    // 화면 너비의 90%를 목표로 하되 가용 너비를 넘지 않음
     let displayWidth = availableWidth * 0.95;
     let displayHeight = displayWidth * ratio;
 
-    // 만약 계산된 높이가 가용 높이를 초과하면 높이에 맞춤
     if (displayHeight > availableHeight) {
       displayHeight = availableHeight * 0.95;
       displayWidth = displayHeight / ratio;
     }
 
     setCanvasSize({ width: displayWidth, height: displayHeight });
-
+    
+    // 캔버스 초기화
     const canvas = new Canvas(canvasRef.current, {
-      width: displayWidth,
-      height: displayHeight,
-      selection: true,
-      preserveObjectStacking: true,
-      backgroundColor: "#FFFFFF", // Initial default
-      perPixelTargeting: true,
-      targetFindTolerance: 4,
+      width: displayWidth, height: displayHeight, selection: true, preserveObjectStacking: true,
+      backgroundColor: "#FFFFFF", perPixelTargeting: true, targetFindTolerance: 4,
     });
 
-    // Layout slots
-    const px = frameType.paddingX ?? 0.06;
-    const py = frameType.paddingY ?? 0.06;
-    const gap = frameType.gap ?? 0.06;
-    const footer = frameType.footer ?? 0.15;
-    const slotsCount = frameType.slots || 1;
-    const layout = (frameType as any).layout || "vertical";
+    // --- 복원 로직 시작 ---
+    if (initialOperations && initialOperations.length > 0) {
+      const storedW = frameType.canvasSize?.width || 1080;
+      const storedH = frameType.canvasSize?.height || (1080 * frameType.ratio);
+      const scaleX = displayWidth / storedW;
+      const scaleY = displayHeight / storedH;
 
-    if (layout === "grid") {
-      const cols = 2;
-      const rows = Math.ceil(slotsCount / cols);
-      const gridSlotWidth = (displayWidth * (1 - 2 * px) - (cols - 1) * displayWidth * gap) / cols;
-      const gridSlotHeight = (displayHeight * (1 - footer - 2 * py) - (rows - 1) * displayHeight * gap) / rows;
-
-      for (let i = 0; i < slotsCount; i++) {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const group = createSlotGroup(
-          displayWidth * px + col * (gridSlotWidth + displayWidth * gap) + gridSlotWidth / 2,
-          displayHeight * py + row * (gridSlotHeight + displayHeight * gap) + gridSlotHeight / 2,
-          gridSlotWidth, gridSlotHeight, `slot-${i}`
-        );
-        canvas.add(group);
-
-      }
-    } else if (layout === "horizontal") {
-      const slotWidth = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
-      const slotHeight = displayHeight * (1 - footer - 2 * py);
-      for (let i = 0; i < slotsCount; i++) {
-        const group = createSlotGroup(
-          displayWidth * px + i * (slotWidth + displayWidth * gap) + slotWidth / 2,
-          displayHeight * py + slotHeight / 2,
-          slotWidth, slotHeight, `slot-${i}`
-        );
-        canvas.add(group);
-      }
+      const loadOps = async () => {
+        for (const op of initialOperations) {
+          if (op.op === "takeCamera") {
+            const group = createSlotGroup(
+              (op.x + op.width / 2) * scaleX,
+              (op.y + op.height / 2) * scaleY,
+              op.width * scaleX,
+              op.height * scaleY,
+              `slot-${op.slot ?? 0}`
+            );
+            if (op.angle) group.set({ angle: op.angle });
+            canvas.add(group);
+          } else if (op.op === "drawImage") {
+            const src = op.source || op.image_url;
+            if (src) {
+              try {
+                const img = await FabricImage.fromURL(src, { crossOrigin: "anonymous" });
+                img.set({
+                  left: (op.x + op.width / 2) * scaleX,
+                  top: (op.y + op.height / 2) * scaleY,
+                  originX: "center",
+                  originY: "center",
+                  scaleX: (op.width * scaleX) / img.width!,
+                  scaleY: (op.height * scaleY) / img.height!,
+                  angle: op.angle || op.rotation || 0,
+                  opacity: op.opacity ?? 1,
+                });
+                canvas.add(img);
+              } catch (e) { console.warn("Failed to load sticker during restore", e); }
+            }
+          } else if (op.op === "createCanvas") {
+            if (op.background && typeof op.background === "string") {
+              canvas.set({ backgroundColor: op.background });
+              if (setFrameColor) setFrameColor(op.background);
+            }
+          } else if (op.op === "drawPath") {
+            const pathScaleX = (op.dslScaleX || 1) * scaleX;
+            const pathScaleY = (op.dslScaleY || 1) * scaleY;
+            
+            const path = new Path(op.path, {
+              left: (op.x + op.width / 2) * scaleX,
+              top: (op.y + op.height / 2) * scaleY,
+              stroke: op.stroke || "#000000",
+              strokeWidth: (op.strokeWidth || 2) * (displayWidth / 1080),
+              fill: "transparent",
+              originX: "center",
+              originY: "center",
+              scaleX: pathScaleX,
+              scaleY: pathScaleY,
+              strokeUniform: true,
+              opacity: op.opacity ?? 1,
+              globalCompositeOperation: op.globalCompositeOperation || "source-over",
+              selectable: true,
+            });
+            path.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+            canvas.add(path);
+          } else if (op.op === "drawText") {
+            const text = new IText(op.text, {
+              left: (op.x + op.width / 2) * scaleX,
+              top: (op.y + op.height / 2) * scaleY,
+              fontSize: (op.fontSize || 40) * scaleX,
+              fill: op.color || "#000000",
+              fontFamily: op.fontFamily || "Pretendard",
+              fontWeight: op.weight || "normal",
+              textAlign: op.align || "center",
+              originX: "center",
+              originY: "center",
+              angle: op.rotation || op.angle || 0,
+              opacity: op.opacity ?? 1,
+            });
+            text.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+            canvas.add(text);
+          }
+        }
+        refreshSlotCaptureLabels(canvas);
+        canvas.renderAll();
+        saveToHistory(canvas);
+      };
+      loadOps();
     } else {
-      const slotWidth = displayWidth * (1 - 2 * px);
-      const slotHeight = (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) / slotsCount;
-      for (let i = 0; i < slotsCount; i++) {
-        const group = createSlotGroup(
-          displayWidth / 2,
-          displayHeight * py + i * (slotHeight + displayHeight * gap) + slotHeight / 2,
-          slotWidth, slotHeight, `slot-${i}`
-        );
-        canvas.add(group);
+      // 기존 기본 레이아웃 생성 로직
+      const px = frameType.paddingX ?? 0.06; const py = frameType.paddingY ?? 0.06;
+      const gap = frameType.gap ?? 0.06; const footer = frameType.footer ?? 0.15;
+      const slotsCount = frameType.slots || 1; const layout = (frameType as any).layout || "vertical";
+
+      if (layout === "grid") {
+        const cols = 2; const rows = Math.ceil(slotsCount / cols);
+        const gw = (displayWidth * (1 - 2 * px) - (cols - 1) * displayWidth * gap) / cols;
+        const gh = (displayHeight * (1 - footer - 2 * py) - (rows - 1) * displayHeight * gap) / rows;
+        for (let i = 0; i < slotsCount; i++) {
+          const col = i % cols; const row = Math.floor(i / cols);
+          canvas.add(createSlotGroup(displayWidth * px + col * (gw + displayWidth * gap) + gw / 2, displayHeight * py + row * (gh + displayHeight * gap) + gh / 2, gw, gh, `slot-${i}`));
+        }
+      } else if (layout === "horizontal") {
+        const sw = (displayWidth * (1 - 2 * px) - (slotsCount - 1) * displayWidth * gap) / slotsCount;
+        const sh = displayHeight * (1 - footer - 2 * py);
+        for (let i = 0; i < slotsCount; i++) {
+          canvas.add(createSlotGroup(displayWidth * px + i * (sw + displayWidth * gap) + sw / 2, displayHeight * py + sh / 2, sw, sh, `slot-${i}`));
+        }
+      } else {
+        const sw = displayWidth * (1 - 2 * px);
+        // 세로 스택 간격은 높이 기준(그리드 행 간격과 동일). displayWidth*gap이면 세로형에서 슬롯 높이가 과대 → 하단이 캔버스 밖으로 나감.
+        const sh =
+          (displayHeight * (1 - footer - 2 * py) - (slotsCount - 1) * displayHeight * gap) /
+          slotsCount;
+        for (let i = 0; i < slotsCount; i++) {
+          canvas.add(createSlotGroup(displayWidth / 2, displayHeight * py + i * (sh + displayHeight * gap) + sh / 2, sw, sh, `slot-${i}`));
+        }
       }
+      refreshSlotCaptureLabels(canvas);
     }
 
-    // Set initial history
     const initialJson = JSON.stringify(canvas.toObject(["name", "selectable", "evented", "hasControls", "hasBorders", "rx", "ry", "stroke", "strokeWidth", "strokeDashArray"]));
     setHistory([initialJson]);
 
@@ -215,165 +289,83 @@ export function useFabricCanvas({
     canvas.on("selection:created", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:updated", (e) => setSelectedObject(e.selected ? e.selected[0] : null));
     canvas.on("selection:cleared", () => setSelectedObject(null));
+    canvas.on("path:created", (e: any) => e.path.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false }));
 
     setFabricCanvas(canvas);
     fabricCanvasRef.current = canvas;
+    return () => { canvas.dispose(); };
+  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory, createSlotGroup, setSelectedObject, initialOperations]);
 
-    return () => {
-      canvas.dispose();
-    };
-  }, [canvasRef, containerRef, frameType, deviceOrientation, saveToHistory, setHistory]);
-
-  // 배경(색상/이미지) 업데이트 전용 useEffect (데이터 보존)
+  // [추가] 배경색 밝기 감지 및 대비 색상 적용 로직
   useEffect(() => {
     if (!fabricCanvas) return;
 
-    if (bgImage) {
-      const finalBgUrl = bgImage.startsWith("http")
-        ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}`
-        : bgImage;
+    // 밝기 계산 함수 (Luminance)
+    const isDarkColor = (hex: string) => {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      return luminance < 0.5;
+    };
 
-      FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" }).then((img) => {
-        img.set({
-          scaleX: fabricCanvas.width! / img.width!,
-          scaleY: fabricCanvas.height! / img.height!,
-          originX: "left",
-          originY: "top",
-        });
-        fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
-        fabricCanvas.renderAll();
-      });
-    } else {
-      fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
-      fabricCanvas.renderAll();
-    }
-  }, [fabricCanvas, frameColor, bgImage]);
+    const isDark = isDarkColor(frameColor);
+    const contrastColor = isDark ? "rgba(255, 255, 255, 0.8)" : "rgba(0, 0, 0, 0.6)";
+    const subContrastColor = isDark ? "rgba(255, 255, 255, 0.4)" : "rgba(0, 0, 0, 0.25)";
+    const slotFill = isDark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.05)";
 
-  const addSlot = useCallback(() => {
-    if (!fabricCanvas) return;
-    const group = createSlotGroup(
-      canvasSize.width / 2,
-      canvasSize.height / 2,
-      150, 150,
-      `slot-manual-${Date.now()}`
-    );
-    fabricCanvas.add(group);
-    fabricCanvas.setActiveObject(group);
-    fabricCanvas.renderAll();
-  }, [fabricCanvas, canvasSize]);
+    // 캔버스의 모든 객체를 순회하며 슬롯과 텍스트 색상 업데이트
+    fabricCanvas.getObjects().forEach((obj: any) => {
+      // 사진 슬롯인 경우
+      if (obj.name && obj.name.startsWith("slot")) {
+        const objects = obj.getObjects ? obj.getObjects() : [];
+        if (objects.length >= 3) {
+          const rect = objects[0];
+          const icon = objects[1];
+          const label = objects[2];
 
-  const addText = useCallback((fontSize: number) => {
-    if (!fabricCanvas) return;
-    const text = new IText("텍스트 입력", {
-      left: canvasSize.width / 2,
-      top: canvasSize.height / 2,
-      fontSize: fontSize,
-      fontFamily: "Pretendard",
-      fontWeight: "900",
-      fill: "#000000",
-      originX: "center",
-      originY: "center",
-      textAlign: "center",
+          rect.set({ 
+            stroke: contrastColor, 
+            fill: slotFill,
+            shadow: { color: isDark ? "rgba(0, 0, 0, 0.3)" : "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any
+          });
+          label.set({ fill: subContrastColor });
+          // 아이콘(이모지)은 기본적으로 색상이 있으나, 텍스트 스타일인 경우 대비를 위해 투명도 조절 가능
+          icon.set({ opacity: isDark ? 0.9 : 0.7 });
+        }
+      }
+      
+      // 사용자 텍스트인 경우 (기본 색상이 검은색/회색 계열일 때만 자동 전환)
+      if (obj.type === "text" || obj.type === "i-text") {
+        // 사용자가 명시적으로 색상을 바꾼 경우는 제외하고 기본값인 경우만 대응 가능
+        // 여기서는 간단하게 모든 텍스트에 대해 배경색이 극단적일 때 가독성 확보를 위한 처리 제안 가능
+      }
     });
-    fabricCanvas.add(text);
-    fabricCanvas.setActiveObject(text);
+
     fabricCanvas.renderAll();
-  }, [fabricCanvas, canvasSize]);
+  }, [fabricCanvas, frameColor]);
 
-  const addSticker = useCallback((input: string) => {
+  useEffect(() => {
     if (!fabricCanvas) return;
-
-    const isUrl = input.startsWith("data:") || input.startsWith("blob:") || input.startsWith("http");
-
-    if (isUrl) {
-      const finalUrl = input.startsWith("http")
-        ? `${input}${input.includes("?") ? "&" : "?"}t=${Date.now()}`
-        : input;
-
-      FabricImage.fromURL(finalUrl, { crossOrigin: "anonymous" }).then((img) => {
-        img.scaleToWidth(canvasSize.width * 0.4);
-        img.set({
-          left: canvasSize.width / 2,
-          top: canvasSize.height / 2,
-          originX: "center",
-          originY: "center",
-          name: "sticker",
-        });
-        fabricCanvas.add(img);
-        fabricCanvas.setActiveObject(img);
-        fabricCanvas.renderAll();
-        saveToHistory(fabricCanvas);
-      }).catch((err) => {
-        console.error("Failed to load sticker image:", err);
-      });
-    } else {
-      const text = new IText(input, {
-        left: canvasSize.width / 2,
-        top: canvasSize.height / 2,
-        fontSize: 100,
-        originX: "center",
-        originY: "center",
-        name: "sticker",
-      });
-      fabricCanvas.add(text);
-      fabricCanvas.setActiveObject(text);
+    const updateBackground = async () => {
+      if (bgImage) {
+        const finalBgUrl = bgImage.startsWith("http") ? `${bgImage}${bgImage.includes("?") ? "&" : "?"}t=${Date.now()}` : bgImage;
+        const img = await FabricImage.fromURL(finalBgUrl, { crossOrigin: "anonymous" });
+        img.set({ scaleX: fabricCanvas.width! / img.width!, scaleY: fabricCanvas.height! / img.height!, originX: "left", originY: "top" });
+        fabricCanvas.set({ backgroundImage: img, backgroundColor: "" });
+      } else {
+        fabricCanvas.set({ backgroundImage: undefined, backgroundColor: frameColor });
+      }
       fabricCanvas.renderAll();
       saveToHistory(fabricCanvas);
-    }
-  }, [fabricCanvas, canvasSize, saveToHistory]);
-
-  const updateOrder = useCallback((direction: "up" | "down") => {
-    if (!fabricCanvas) return;
-    const activeObject = fabricCanvas.getActiveObject();
-    if (!activeObject) return;
-    if (direction === "up") {
-      fabricCanvas.bringObjectForward(activeObject);
-    } else {
-      fabricCanvas.sendObjectBackwards(activeObject);
-    }
-    fabricCanvas.renderAll();
-    saveToHistory(fabricCanvas);
-  }, [fabricCanvas, saveToHistory]);
-
-  const deleteSelected = useCallback(() => {
-    if (!fabricCanvas) return;
-    const activeObjects = fabricCanvas.getActiveObjects();
-    fabricCanvas.remove(...activeObjects);
-    fabricCanvas.discardActiveObject();
-    fabricCanvas.renderAll();
-    saveToHistory(fabricCanvas);
-  }, [fabricCanvas, saveToHistory]);
-
-  const toggleDrawing = useCallback((isDrawing: boolean, color: string, width: number, type: "pen" | "pencil" | "eraser" = "pencil", currentFrameColor: string = "#FFFFFF") => {
-    if (!fabricCanvas) return;
-    fabricCanvas.isDrawingMode = isDrawing;
-    if (isDrawing) {
-      const brush = new PencilBrush(fabricCanvas);
-      brush.width = width;
-
-      if (type === "eraser") {
-        brush.color = currentFrameColor;
-        (brush as any).globalCompositeOperation = 'destination-out';
-      } else {
-        brush.color = color;
-        (brush as any).globalCompositeOperation = 'source-over';
-      }
-
-      fabricCanvas.freeDrawingBrush = brush;
-    }
-    fabricCanvas.renderAll();
-  }, [fabricCanvas]);
+    };
+    updateBackground();
+  }, [fabricCanvas, frameColor, bgImage, saveToHistory]);
 
   return {
-    fabricCanvas,
-    canvasSize,
-    selectedObject,
-    initCanvas,
-    addSlot,
-    addText,
-    addSticker,
-    updateOrder,
-    deleteSelected,
-    toggleDrawing,
+    fabricCanvas, canvasSize, selectedObject, initCanvas,
+    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
+    isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
+    fontSize, setFontSize
   };
 }

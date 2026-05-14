@@ -1,43 +1,98 @@
-import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FrameSummary } from '@/api/mockApi';
 import {
   listFrames,
+  listFramesByTag,
   probeOnline,
+  searchFrames,
   toFrameSummary,
-  useInfiniteFrames,
+  useInfiniteFrameQuery,
   useOnlineStatus,
+  type FrameQueryFetcher,
+  type FrameSort,
 } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
+import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
+import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
+import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
-// NOTE: A fake search bar and an 8-chip category strip used to live in
-// the header here. The search row was a static View with no handler,
-// and 6 of the 8 chips were imposters — only '인기' actually changed
-// the query (popular vs newest sort), the rest fell through to the
-// same default feed because the server has no category/tag filtering
-// yet. Both were removed to stop misleading users. Restore once the
-// search endpoint and tag schema land server-side; at that point
-// re-introduce a real <TextInput> linked to a /search route and a
-// chip strip whose categories are server-driven.
+const TAG = '[phosom:explore]';
 
-function openFrame(frame: { presetId?: string }) {
+// Debounce window for keyword input → server hit. Long enough that
+// "burger" doesn't fire 6 requests; short enough to feel responsive.
+const SEARCH_DEBOUNCE_MS = 350;
+
+// "Within how much of a viewport from the bottom" before we ask the
+// hook for the next page. Mirrors the previous FlatList's
+// onEndReachedThreshold={0.6}. loadMore itself is ref-guarded inside
+// useInfiniteFrameQuery, so calling it on every scroll tick is safe —
+// it no-ops unless a fetch is actually warranted.
+const END_REACH_THRESHOLD_VIEWPORTS = 0.6;
+
+type ExploreMode =
+  | { kind: 'default' }
+  | { kind: 'tag'; name: string }
+  | { kind: 'search'; keyword: string; tag: string | null };
+
+function deriveMode(keyword: string, tag: string | null): ExploreMode {
+  const k = keyword.trim();
+  if (k) return { kind: 'search', keyword: k, tag };
+  if (tag) return { kind: 'tag', name: tag };
+  return { kind: 'default' };
+}
+
+/**
+ * Cache key — sort goes in too so toggling 인기순 ↔ 최신순 forces a
+ * full reset of the infinite-scroll state (not appended to the prior
+ * page). useInfiniteFrameQuery resets when this key changes.
+ */
+function modeKey(mode: ExploreMode, sort: FrameSort): string {
+  switch (mode.kind) {
+    case 'search':
+      return mode.tag
+        ? `search:${mode.keyword}:${mode.tag}:${sort}`
+        : `search:${mode.keyword}:${sort}`;
+    case 'tag':
+      return `tag:${mode.name}:${sort}`;
+    case 'default':
+      return `default:${sort}`;
+  }
+}
+
+function buildFetcher(mode: ExploreMode, sort: FrameSort): FrameQueryFetcher {
+  switch (mode.kind) {
+    case 'search':
+      return ({ page, size }) =>
+        searchFrames({ keyword: mode.keyword, tag: mode.tag ?? undefined, page, size, sort });
+    case 'tag':
+      return ({ page, size }) =>
+        listFramesByTag({ name: mode.name, page, size, sort });
+    case 'default':
+      return ({ page, size }) => listFrames({ page, size, sort });
+  }
+}
+
+function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
   if (!frame.presetId) return;
-  router.push({ pathname: '/frame-detail', params: { presetId: frame.presetId } });
+  openFrameDetail({ presetId: frame.presetId, likedByMe });
 }
 
 export default function ExploreScreen() {
@@ -45,9 +100,40 @@ export default function ExploreScreen() {
   const [picks, setPicks] = useState<FrameSummary[]>([]);
   const online = useOnlineStatus();
 
-  const grid = useInfiniteFrames({ sort: 'popular', pageSize: 20, enabled: online });
+  // Raw keyword from the input vs the debounced value that drives the
+  // network — keeps the text field responsive while throttling fetches.
+  const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [tag, setTag] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<FrameSort>('popular');
 
-  // Editor picks are a small curated set — fetched once per focus, not paginated.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedKeyword(keyword), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [keyword]);
+
+  const mode = useMemo(() => deriveMode(debouncedKeyword, tag), [debouncedKeyword, tag]);
+  const queryKey = useMemo(() => modeKey(mode, sortMode), [mode, sortMode]);
+  const fetcher = useMemo(() => buildFetcher(mode, sortMode), [mode, sortMode]);
+
+  const handleSortChange = useCallback((next: FrameSort) => {
+    setSortMode((prev) => {
+      if (prev === next) return prev;
+      console.log(`${TAG} sort change ${prev} → ${next}`);
+      return next;
+    });
+  }, []);
+
+  const grid = useInfiniteFrameQuery({
+    queryKey,
+    fetcher,
+    pageSize: 20,
+    enabled: online,
+  });
+
+  // Editor picks are a small curated set for the default mode only.
+  // In search/tag modes we hide them since they'd compete with the
+  // (possibly differently-sorted) result grid for attention.
   useFocusEffect(
     useCallback(() => {
       if (!online) {
@@ -88,74 +174,130 @@ export default function ExploreScreen() {
     return [left, right];
   }, [grid.items]);
 
-  // Explore is fundamentally about discovering other people's frames —
-  // there's nothing meaningful to surface offline. Replace the screen
-  // body with a clear placeholder so users aren't stuck staring at an
-  // empty grid wondering why nothing loads.
+  // id → likedByMe lookup so the grid's `summary` items (which drop the
+  // raw Frame fields) can still pass the listing's like state into
+  // openFrame. Picks come from a separate listFrames() call without
+  // user context so we don't seed those — they always start outlined
+  // and reconcile on first toggle, which is fine for the small curated
+  // strip.
+  const likedById = useMemo(() => {
+    const m = new Map<string, boolean | null>();
+    for (const f of grid.items) m.set(f.id, f.likedByMe);
+    return m;
+  }, [grid.items]);
+
+  const isFiltered = mode.kind !== 'default';
+
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+      const remaining =
+        contentSize.height - (contentOffset.y + layoutMeasurement.height);
+      if (remaining < layoutMeasurement.height * END_REACH_THRESHOLD_VIEWPORTS) {
+        grid.loadMore();
+      }
+    },
+    [grid.loadMore],
+  );
+
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
   }
 
-  // FlatList drives onEndReached / RefreshControl with a single-item
-  // dataset — the actual content lives in renderItem. Using a list is
-  // overkill for one synthetic row but it gives us free pull-to-refresh
-  // wiring and matches the home screen pattern.
   return (
-    <FlatList
+    <ScrollView
       style={{ flex: 1, backgroundColor: ThemeA.bg }}
       contentContainerStyle={{
         paddingTop: insets.top + 4,
         paddingBottom: Spacing.eight + 40,
       }}
       showsVerticalScrollIndicator={false}
-      data={[null]}
-      keyExtractor={() => 'explore-grid'}
-      onEndReachedThreshold={0.6}
-      onEndReached={grid.loadMore}
+      onScroll={onScroll}
+      scrollEventThrottle={64}
       refreshControl={
         <RefreshControl refreshing={grid.refreshing} onRefresh={grid.refresh} />
       }
-      ListHeaderComponent={
-        <>
-          <View style={{ paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.four }}>
-            <Text style={styles.title}>탐색</Text>
-          </View>
+      keyboardShouldPersistTaps="handled">
+      <View
+        style={{
+          paddingHorizontal: Spacing.five,
+          paddingTop: Spacing.four,
+          paddingBottom: Spacing.four,
+        }}>
+        <Text style={styles.title}>탐색</Text>
+      </View>
 
-          <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-              <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
-              <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
-              {picks.map((p, i) => (
-                <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
-              ))}
-            </ScrollView>
+      <View style={styles.searchRow}>
+        <View style={{ flex: 1 }}>
+          <ExploreSearchBar value={keyword} onChange={setKeyword} />
+        </View>
+        <ExploreSortDropdown value={sortMode} onChange={handleSortChange} />
+      </View>
+
+      <View style={{ paddingBottom: Spacing.four }}>
+        <ExploreCategoryChips selected={tag} onSelect={setTag} />
+      </View>
+
+      {!isFiltered && (
+        <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginBottom: 8,
+            }}>
+            <Icon name="sparkle" size={14} color={ThemeA.peachDeep} />
+            <Text style={styles.sectionCaption}>이번 주 에디터 픽</Text>
           </View>
-        </>
-      }
-      renderItem={() => (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
+            {picks.map((p, i) => (
+              <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {grid.initialLoading ? (
+        <View style={{ paddingTop: 40, alignItems: 'center' }}>
+          <ActivityIndicator color={ThemeA.muted} />
+        </View>
+      ) : grid.items.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>
+            {isFiltered ? '검색 결과가 없어요' : '아직 표시할 프레임이 없어요'}
+          </Text>
+        </View>
+      ) : (
         <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
           {columns.map((col, ci) => (
             <View key={ci} style={{ flex: 1, gap: 10 }}>
               {col.map((f) => (
-                <ExploreGridCard key={f.id} frame={f} onPress={() => openFrame(f)} />
+                <ExploreGridCard
+                  key={f.id}
+                  frame={f}
+                  onPress={() =>
+                    openFrame(
+                      f,
+                      f.presetId ? likedById.get(f.presetId) ?? null : null,
+                    )
+                  }
+                />
               ))}
             </View>
           ))}
         </View>
       )}
-      ListFooterComponent={
-        grid.loadingMore ? (
-          <View style={{ paddingVertical: Spacing.five }}>
-            <ActivityIndicator color={ThemeA.accent} />
-          </View>
-        ) : null
-      }
-    />
+
+      {grid.loadingMore && (
+        <View style={{ paddingVertical: Spacing.five }}>
+          <ActivityIndicator color={ThemeA.accent} />
+        </View>
+      )}
+    </ScrollView>
   );
 }
 
@@ -215,5 +357,18 @@ const styles = StyleSheet.create({
     color: ThemeA.ink,
     letterSpacing: -0.5,
   },
+  searchRow: {
+    paddingHorizontal: Spacing.five,
+    paddingBottom: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   sectionCaption: { fontSize: 13, color: ThemeA.ink2 },
+  empty: {
+    paddingTop: 40,
+    paddingHorizontal: Spacing.five,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 13, color: ThemeA.muted },
 });

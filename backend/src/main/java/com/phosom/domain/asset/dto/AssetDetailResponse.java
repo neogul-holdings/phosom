@@ -10,13 +10,16 @@ import java.util.List;
 
 public record AssetDetailResponse(
         Long id,
+        java.util.UUID fileUuid,
         String title,
         String description,
         String imageUrl,
         PublicStatus isPublic,
         LocalDateTime createdAt,
         CreatorInfo creator,
-        List<CategoryInfo> categories
+        List<CategoryInfo> categories,
+        boolean isLiked,
+        Integer likeCount
 ) {
     public record CreatorInfo(
             Long id,
@@ -38,9 +41,10 @@ public record AssetDetailResponse(
     ) {
     }
 
-    public static AssetDetailResponse from(Asset asset, List<AssetCategory> assetCategories) {
+    public static AssetDetailResponse from(Asset asset, List<AssetCategory> assetCategories, boolean isLiked) {
         return new AssetDetailResponse(
                 asset.getId(),
+                asset.getFileUuid(),
                 asset.getTitle(),
                 asset.getDescription(),
                 asset.getImageUrl(),
@@ -49,7 +53,9 @@ public record AssetDetailResponse(
                 CreatorInfo.from(asset.getCreator()),
                 assetCategories.stream()
                         .map(ac -> new CategoryInfo(ac.getCategory().getId(), ac.getCategory().getName()))
-                        .toList()
+                        .toList(),
+                isLiked,
+                asset.getLikeCount()
         );
     }
 }

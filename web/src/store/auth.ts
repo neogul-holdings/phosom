@@ -9,6 +9,8 @@ type AuthState = {
   isInitialized: boolean;
   welcomeBannerPending: boolean;
   showLoginModal: boolean;
+  likedFrameIds: number[];
+  likedAssetIds: number[];
 };
 
 type AuthActions = {
@@ -18,6 +20,10 @@ type AuthActions = {
   setInitialized: (isInitialized: boolean) => void;
   setWelcomeBannerPending: (welcomeBannerPending: boolean) => void;
   setShowLoginModal: (show: boolean) => void;
+  setLikedFrameIds: (ids: number[]) => void;
+  setLikedAssetIds: (ids: number[]) => void;
+  toggleLikedFrame: (id: number) => void;
+  toggleLikedAsset: (id: number) => void;
   clearAuth: () => void;
 };
 
@@ -30,6 +36,8 @@ const INITIAL_STATE: AuthState = {
   isInitialized: false,
   welcomeBannerPending: false,
   showLoginModal: false,
+  likedFrameIds: [],
+  likedAssetIds: [],
 };
 
 export const useAuthStore = create<AuthStore>()((set) => ({
@@ -43,13 +51,22 @@ export const useAuthStore = create<AuthStore>()((set) => ({
   setWelcomeBannerPending: (welcomeBannerPending) =>
     set({ welcomeBannerPending }),
   setShowLoginModal: (showLoginModal) => set({ showLoginModal }),
+  setLikedFrameIds: (likedFrameIds) => set({ likedFrameIds }),
+  setLikedAssetIds: (likedAssetIds) => set({ likedAssetIds }),
+  toggleLikedFrame: (id) => set((state) => ({
+    likedFrameIds: state.likedFrameIds.includes(id)
+      ? state.likedFrameIds.filter(fId => fId !== id)
+      : [...state.likedFrameIds, id]
+  })),
+  toggleLikedAsset: (id) => set((state) => ({
+    likedAssetIds: state.likedAssetIds.includes(id)
+      ? state.likedAssetIds.filter(aId => aId !== id)
+      : [...state.likedAssetIds, id]
+  })),
   clearAuth: () => {
     set({
-      accessToken: null,
-      user: null,
-      isAuthenticated: false,
-      welcomeBannerPending: false,
-      showLoginModal: false,
+      ...INITIAL_STATE,
+      isInitialized: true,
     });
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);

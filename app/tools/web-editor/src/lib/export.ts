@@ -14,6 +14,47 @@ function loadImg(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/**
+ * 빈 카메라 슬롯에 회색 fill + 점선 테두리 + 📷 + 번호 를 그린다.
+ * Canvas API 만 사용 — 외부 폰트/이미지 의존 없음.
+ */
+function drawCameraSlotPlaceholder(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  slotIndex: number,
+) {
+  // 배경
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+  ctx.fillRect(0, 0, w, h);
+
+  // 점선 테두리 — 짧은 변의 2% 정도로 굵기·간격 비례
+  const minSide = Math.min(w, h);
+  const lineWidth = Math.max(2, Math.round(minSide * 0.012));
+  const dash = Math.max(8, Math.round(minSide * 0.04));
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = lineWidth;
+  ctx.setLineDash([dash, dash]);
+  const off = lineWidth / 2;
+  ctx.strokeRect(off, off, w - lineWidth, h - lineWidth);
+  ctx.restore();
+
+  // 중앙 아이콘 + 슬롯 번호
+  const iconSize = Math.round(minSide * 0.35);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `${iconSize}px -apple-system, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+  ctx.fillText('📷', w / 2, h / 2 - iconSize * 0.1);
+
+  const labelSize = Math.round(minSide * 0.1);
+  ctx.font = `600 ${labelSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+  ctx.fillText(`Slot ${slotIndex + 1}`, w / 2, h / 2 + iconSize * 0.7);
+  ctx.restore();
+}
+
 /** objectFit: cover 방식으로 이미지를 그린다 */
 function drawCover(
   ctx: CanvasRenderingContext2D,
@@ -29,6 +70,14 @@ function drawCover(
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
 }
 
+export type ExportOptions = {
+  /**
+   * 비어 있는 카메라 슬롯에 자리 표시(점선 테두리 + 📷 아이콘) 를 그릴지.
+   * 썸네일 용도일 때 true 권장 — 어느 영역이 카메라인지 즉시 식별됨.
+   */
+  emptyCameraSlotPlaceholder?: boolean;
+};
+
 /**
  * 프레임 + 미리보기 채우기를 합성해 PNG Blob을 반환한다.
  * @param preset       현재 편집 중인 프리셋
@@ -37,6 +86,7 @@ function drawCover(
 export async function exportPreviewImage(
   preset: Preset,
   previewFills: Map<string, string>,
+  options: ExportOptions = {},
 ): Promise<Blob> {
   const cv = getCanvas(preset);
   const canvas = document.createElement('canvas');
@@ -111,8 +161,10 @@ export async function exportPreviewImage(
         } catch {
           // 실패 시 무시
         }
+      } else if (options.emptyCameraSlotPlaceholder) {
+        drawCameraSlotPlaceholder(ctx, width, height, camOp.slot);
       }
-      // 비어있는 슬롯은 투명으로 남김
+      // (placeholder 옵션 꺼져 있고 fill 도 없으면 투명 유지)
     } else if (op.op === 'drawText') {
       const textOp = op as DrawTextOp;
       const fontSize = textOp.fontSize;
