@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&display=swap');
+/* Google Fonts(한국 무료 폰트 20여종)는 app/layout.tsx의 <link>로 로드됨 */
 
 @theme {
   --font-sans: "Gowun Dodum", sans-serif;
