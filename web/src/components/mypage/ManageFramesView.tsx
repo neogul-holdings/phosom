@@ -600,13 +600,12 @@ function EditModalShell({
             onClick={onClose}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
           />
-          <div className="absolute inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-6 pointer-events-none">
+          <div className="absolute inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none">
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-md pointer-events-auto flex flex-col overflow-hidden max-h-[90vh]"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white rounded-3xl shadow-2xl w-[calc(100%-2rem)] max-w-md pointer-events-auto flex flex-col overflow-hidden max-h-[90vh]"
             >
               <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 shrink-0">
                 <h2 className="text-lg font-bold text-raccoon-dark">{title}</h2>
@@ -846,7 +845,7 @@ function EditSelectionModal({
   return (
     <AnimatePresence>
       {target && (
-        <div className="absolute inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-none">
+        <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -856,21 +855,22 @@ function EditSelectionModal({
           />
           <motion.div
             variants={{
-              initial: { y: '100%' },
+              initial: { opacity: 0, scale: 0.9 },
               animate: { 
-                y: 0, 
-                transition: { type: 'spring', damping: 30, stiffness: 300 } 
+                opacity: 1,
+                scale: 1, 
+                transition: { type: 'spring', damping: 25, stiffness: 300 } 
               },
               exit: { 
-                y: '100%', 
-                opacity: 0, 
-                transition: { duration: 0.2, ease: 'easeIn' } 
+                opacity: 0,
+                scale: 0.9, 
+                transition: { duration: 0.15, ease: 'easeIn' } 
               }
             }}
             initial="initial"
             animate="animate"
             exit="exit"
-            className="bg-white rounded-t-3xl sm:rounded-2xl p-6 pb-10 sm:pb-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10 space-y-4"
+            className="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-[320px] pointer-events-auto relative z-10 space-y-4"
           >
             <div className="text-center space-y-1 mb-2">
               <h3 className="text-lg font-bold text-[#1A1A1A]">편집 모드 선택</h3>
