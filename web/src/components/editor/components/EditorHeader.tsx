@@ -1,5 +1,5 @@
 import React from "react";
-import { X, Undo, Redo } from "lucide-react";
+import { X, Undo, Redo, HelpCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EditorHeaderProps {
@@ -9,6 +9,8 @@ interface EditorHeaderProps {
   canUndo: boolean;
   canRedo: boolean;
   onSave: () => void;
+  onHelp?: () => void;
+  showHelpButton?: boolean;
   deviceOrientation: "portrait" | "landscape";
 }
 
@@ -19,6 +21,8 @@ export default function EditorHeader({
   canUndo,
   canRedo,
   onSave,
+  onHelp,
+  showHelpButton = false,
   deviceOrientation,
 }: EditorHeaderProps) {
   return (
@@ -72,6 +76,22 @@ export default function EditorHeader({
             strokeWidth={2.5}
           />
         </button>
+        {showHelpButton && onHelp && (
+          <button
+            onClick={onHelp}
+            aria-label="사용법 보기"
+            className={cn(
+              "rounded-full bg-white flex items-center justify-center shadow-lg active:scale-95 transition-transform",
+              deviceOrientation === "landscape" ? "w-12 h-12" : "w-10 h-10"
+            )}
+          >
+            <HelpCircle
+              size={deviceOrientation === "landscape" ? 22 : 18}
+              className="text-gray-900"
+              strokeWidth={2.5}
+            />
+          </button>
+        )}
       </div>
       <button
         onClick={onSave}

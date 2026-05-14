@@ -94,6 +94,39 @@ export function useEditorShortcuts({
     [blocked, setActiveTab, addText],
   );
 
+  // P: 그리기 도구
+  useHotkeys(
+    "p",
+    () => {
+      if (blocked()) return;
+      setActiveTab("draw");
+    },
+    { preventDefault: true },
+    [blocked, setActiveTab],
+  );
+
+  // S: 스티커
+  useHotkeys(
+    "s",
+    () => {
+      if (blocked()) return;
+      setActiveTab("sticker");
+    },
+    { preventDefault: true },
+    [blocked, setActiveTab],
+  );
+
+  // B: 배경
+  useHotkeys(
+    "b",
+    () => {
+      if (blocked()) return;
+      setActiveTab("background");
+    },
+    { preventDefault: true },
+    [blocked, setActiveTab],
+  );
+
   // Delete / Backspace: 선택 객체 삭제
   useHotkeys(
     "delete, backspace",
