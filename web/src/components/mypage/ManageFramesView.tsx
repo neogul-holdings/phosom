@@ -600,12 +600,12 @@ function EditModalShell({
             onClick={onClose}
             className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
           />
-          <div className="absolute inset-0 z-[70] flex items-center justify-center p-4 pointer-events-none">
+          <div className="absolute inset-0 z-[70] flex items-center justify-center p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pointer-events-none">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl shadow-2xl w-[calc(100%-2rem)] max-w-md pointer-events-auto flex flex-col overflow-hidden max-h-[90vh]"
+              className="bg-white rounded-3xl shadow-2xl w-[calc(100%-2rem)] max-w-md pointer-events-auto flex flex-col overflow-hidden max-h-[80dvh]"
             >
               <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 shrink-0">
                 <h2 className="text-lg font-bold text-raccoon-dark">{title}</h2>
@@ -845,7 +845,7 @@ function EditSelectionModal({
   return (
     <AnimatePresence>
       {target && (
-        <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pointer-events-none">
+        <div className="absolute inset-0 z-[100] flex items-center justify-center p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pointer-events-none">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
