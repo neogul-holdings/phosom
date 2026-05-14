@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { ChevronLeft, Camera, Heart, Share2, User } from 'lucide-react';
+import { ChevronLeft, Camera, Heart, Share2, User, X, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { QRCodeSVG } from 'qrcode.react';
 import { fetchApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +20,8 @@ export default function FrameDetailPage() {
   const [error, setError] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isImageExpanded, setIsImageExpanded] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -70,9 +73,10 @@ export default function FrameDetailPage() {
         console.error('Error sharing:', err);
       }
     } else {
+      setShareUrl(url);
+      setIsShareModalOpen(true);
       try {
         await navigator.clipboard.writeText(url);
-        alert('클립보드에 링크가 복사되었습니다!');
       } catch (err) {
         console.error('Failed to copy: ', err);
       }
@@ -213,6 +217,61 @@ export default function FrameDetailPage() {
           {loading ? '정보를 불러오는 중...' : '이 프레임으로 사진 촬영하기'}
         </Button>
       </div>
+      {/* Share Modal (QR + clipboard notice) */}
+      <AnimatePresence>
+        {isShareModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsShareModalOpen(false)}
+            className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm flex items-center justify-center p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              transition={{ type: 'spring', damping: 24, stiffness: 280 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-[320px] bg-white rounded-3xl p-6 shadow-2xl"
+            >
+              <button
+                onClick={() => setIsShareModalOpen(false)}
+                className="absolute top-4 right-4 p-2 text-gray-400 hover:text-raccoon-dark transition-colors rounded-full hover:bg-gray-50 active:scale-95"
+                aria-label="닫기"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="text-center mb-5">
+                <h2 className="text-[17px] font-black text-raccoon-dark">프레임 공유하기</h2>
+                <p className="text-[12px] text-gray-400 font-medium mt-1">QR 코드를 스캔해 친구에게 공유해보세요</p>
+              </div>
+
+              <div className="flex justify-center mb-5">
+                <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+                  <QRCodeSVG
+                    value={shareUrl}
+                    size={200}
+                    level="H"
+                    marginSize={2}
+                    bgColor="#ffffff"
+                    fgColor="#2d2a26"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 py-3 px-4 bg-cotton-pink/10 rounded-2xl">
+                <Check size={14} className="text-cotton-pink shrink-0" />
+                <p className="text-[12px] font-bold text-cotton-pink">
+                  클립보드에 링크가 복사되었습니다
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Image Expansion Modal */}
       <AnimatePresence>
         {isImageExpanded && frame && (
