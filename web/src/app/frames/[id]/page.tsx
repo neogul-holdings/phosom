@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { ChevronLeft, Camera, Heart, Share2, User, X, Check, Pencil } from 'lucide-react';
+import { ChevronLeft, Camera, Heart, Share2, User, X, Check, Pencil, AlertCircle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { fetchApi } from '@/lib/api';
@@ -30,6 +30,8 @@ export default function FrameDetailPage() {
   const [isImageExpanded, setIsImageExpanded] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
+  const [copyStatus, setCopyStatus] = useState<'pending' | 'success' | 'error'>('pending');
+  const closeShareModalButtonRef = React.useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -59,6 +61,23 @@ export default function FrameDetailPage() {
       });
   }, [id]);
 
+  // 공유 모달이 열렸을 때 Escape 키로 닫기 + 닫기 버튼에 초기 포커스
+  useEffect(() => {
+    if (!isShareModalOpen) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsShareModalOpen(false);
+    };
+    window.addEventListener('keydown', handler);
+    // motion 애니메이션이 끝나기 직전쯤 포커스 이동
+    const focusTimer = window.setTimeout(() => {
+      closeShareModalButtonRef.current?.focus();
+    }, 50);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.clearTimeout(focusTimer);
+    };
+  }, [isShareModalOpen]);
+
   if (error) {
     return (
       <div className="flex flex-col h-screen h-dvh max-w-md mx-auto bg-white shadow-2xl relative">
@@ -85,9 +104,17 @@ export default function FrameDetailPage() {
     // 모달과 클립보드 복사는 환경 구분 없이 항상 수행
     setShareUrl(url);
     setIsShareModalOpen(true);
-    navigator.clipboard?.writeText(url).catch(err => {
-      console.error('Failed to copy: ', err);
-    });
+    setCopyStatus('pending');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url)
+        .then(() => setCopyStatus('success'))
+        .catch(err => {
+          console.error('Failed to copy: ', err);
+          setCopyStatus('error');
+        });
+    } else {
+      setCopyStatus('error');
+    }
 
     // 모바일에서는 네이티브 공유 시트도 함께 띄움
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -346,6 +373,9 @@ export default function FrameDetailPage() {
             className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm flex items-center justify-center p-6"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="share-modal-title"
               initial={{ scale: 0.9, opacity: 0, y: 20 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -354,6 +384,7 @@ export default function FrameDetailPage() {
               className="relative w-full max-w-[320px] bg-white rounded-3xl p-6 shadow-2xl"
             >
               <button
+                ref={closeShareModalButtonRef}
                 onClick={() => setIsShareModalOpen(false)}
                 className="absolute top-4 right-4 p-2 text-gray-400 hover:text-raccoon-dark transition-colors rounded-full hover:bg-gray-50 active:scale-95"
                 aria-label="닫기"
@@ -362,7 +393,7 @@ export default function FrameDetailPage() {
               </button>
 
               <div className="text-center mb-5">
-                <h2 className="text-[17px] font-black text-raccoon-dark">프레임 공유하기</h2>
+                <h2 id="share-modal-title" className="text-[17px] font-black text-raccoon-dark">프레임 공유하기</h2>
                 <p className="text-[12px] text-gray-400 font-medium mt-1">QR 코드를 스캔해 친구에게 공유해보세요</p>
               </div>
 
@@ -379,12 +410,30 @@ export default function FrameDetailPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-2 py-3 px-4 bg-cotton-pink/10 rounded-2xl">
-                <Check size={14} className="text-cotton-pink shrink-0" />
-                <p className="text-[12px] font-bold text-cotton-pink">
-                  클립보드에 링크가 복사되었습니다
-                </p>
-              </div>
+              {copyStatus === 'success' && (
+                <div className="flex items-center justify-center gap-2 py-3 px-4 bg-cotton-pink/10 rounded-2xl" role="status" aria-live="polite">
+                  <Check size={14} className="text-cotton-pink shrink-0" />
+                  <p className="text-[12px] font-bold text-cotton-pink">
+                    클립보드에 링크가 복사되었습니다
+                  </p>
+                </div>
+              )}
+              {copyStatus === 'pending' && (
+                <div className="flex items-center justify-center gap-2 py-3 px-4 bg-gray-50 rounded-2xl" role="status" aria-live="polite">
+                  <Loader2 size={14} className="text-gray-400 shrink-0 animate-spin" />
+                  <p className="text-[12px] font-bold text-gray-500">
+                    링크를 클립보드에 복사하는 중…
+                  </p>
+                </div>
+              )}
+              {copyStatus === 'error' && (
+                <div className="flex items-center justify-center gap-2 py-3 px-4 bg-red-50 rounded-2xl" role="status" aria-live="polite">
+                  <AlertCircle size={14} className="text-red-500 shrink-0" />
+                  <p className="text-[12px] font-bold text-red-500">
+                    클립보드 복사에 실패했어요. 위 QR을 사용해주세요.
+                  </p>
+                </div>
+              )}
             </motion.div>
           </motion.div>
         )}
