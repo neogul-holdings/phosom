@@ -171,6 +171,22 @@ function EditorBody({
     clearSelection: () => setSelectedId(null),
   });
 
+  // Wrap save so a 저장 tap while still in draw mode with uncommitted
+  // strokes flushes them onto the canvas first. Double rAF gives
+  // React a chance to commit the addOp + re-render so presetRef.current
+  // (and therefore useEditorSave's getPreset) sees the new draw op
+  // before save reads it.
+  const handleSave = useCallback(async () => {
+    if (tool === 'draw' && drawRef.current?.hasStrokes()) {
+      console.log('[phosom:editor] save → auto-commit pending drawing');
+      await commitDrawing();
+      await new Promise<void>((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => r())),
+      );
+    }
+    await save();
+  }, [tool, commitDrawing, save]);
+
   // The canvas fills the entire screen as a static background layer; the
   // top bar and bottom panel float above it. This keeps the canvas size
   // independent of the soft keyboard, which would otherwise squeeze the
@@ -203,7 +219,7 @@ function EditorBody({
           onClose={() => router.back()}
           onUndo={undo}
           onRedo={redo}
-          onSave={save}
+          onSave={handleSave}
         />
       </View>
 
