@@ -1,6 +1,18 @@
 import { useState, useCallback } from "react";
-import { Canvas, IText, FabricImage, Object as FabricObject, Group } from "fabric";
+import {
+  Canvas,
+  IText,
+  FabricImage,
+  Object as FabricObject,
+  Group,
+  Rect,
+  Circle,
+  Triangle,
+} from "fabric";
 import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
+
+export type ShapeType = "rect" | "circle" | "triangle";
+export type ShapeMode = "fill" | "outline";
 
 interface UseCanvasObjectsProps {
   fabricCanvas: Canvas | null;
@@ -102,6 +114,65 @@ export function useCanvasObjects({
     }
   }, [fabricCanvas, canvasSize, saveToHistory]);
 
+  const addShape = useCallback((type: ShapeType, color: string = "#000000", mode: ShapeMode = "fill") => {
+    if (!fabricCanvas) return;
+    const cx = canvasSize.width / 2;
+    const cy = canvasSize.height / 2;
+    const defaultSize = Math.min(canvasSize.width, canvasSize.height) * 0.3;
+    // 채움 / 테두리만 모드. Line은 본질적으로 stroke이므로 mode와 무관하게 stroke만 사용.
+    const isOutline = mode === "outline";
+    const fillValue = isOutline ? "transparent" : color;
+    const strokeValue = isOutline ? color : undefined;
+    const strokeWidthValue = isOutline ? 4 : 0;
+
+    let shape: FabricObject;
+
+    if (type === "rect") {
+      shape = new Rect({
+        left: cx,
+        top: cy,
+        originX: "center",
+        originY: "center",
+        width: defaultSize,
+        height: defaultSize,
+        fill: fillValue,
+        stroke: strokeValue,
+        strokeWidth: strokeWidthValue,
+      });
+    } else if (type === "circle") {
+      shape = new Circle({
+        left: cx,
+        top: cy,
+        originX: "center",
+        originY: "center",
+        radius: defaultSize / 2,
+        fill: fillValue,
+        stroke: strokeValue,
+        strokeWidth: strokeWidthValue,
+      });
+    } else if (type === "triangle") {
+      shape = new Triangle({
+        left: cx,
+        top: cy,
+        originX: "center",
+        originY: "center",
+        width: defaultSize,
+        height: defaultSize,
+        fill: fillValue,
+        stroke: strokeValue,
+        strokeWidth: strokeWidthValue,
+      });
+    } else {
+      return;
+    }
+
+    (shape as unknown as { name?: string }).name = "shape";
+    fabricCanvas.add(shape);
+    fabricCanvas.setActiveObject(shape);
+    fabricCanvas.renderAll();
+    saveToHistory(fabricCanvas);
+  }, [fabricCanvas, canvasSize, saveToHistory]);
+
   const updateOrder = useCallback((direction: "up" | "down") => {
     if (!fabricCanvas) return;
     const activeObject = fabricCanvas.getActiveObject();
@@ -162,6 +233,7 @@ export function useCanvasObjects({
     addSlot,
     addText,
     addSticker,
+    addShape,
     updateOrder,
     deleteSelected,
     cloneObject,

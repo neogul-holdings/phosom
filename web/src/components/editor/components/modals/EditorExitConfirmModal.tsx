@@ -16,7 +16,7 @@ export default function EditorExitConfirmModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6">
+        <div className="absolute inset-0 z-[1000] flex items-center justify-center p-6">
           <motion.button
             type="button"
             aria-label="닫기"

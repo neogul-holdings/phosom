@@ -34,6 +34,7 @@ import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
 import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 import { useFabricSnap } from "./hooks/useFabricSnap";
 import { useObjectAlignment } from "./hooks/useObjectAlignment";
+import { usePenStraighten } from "./hooks/usePenStraighten";
 
 export default function EditorView({
   onBack,
@@ -80,7 +81,7 @@ export default function EditorView({
 
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
-    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   } = useFabricCanvas({
@@ -114,6 +115,24 @@ export default function EditorView({
   const [showHelp, setShowHelp] = useState(false);
   const helpAutoShownRef = useRef(false);
 
+  // 컬러 픽커 콜백 통합 — 호출 측이 전달한 onChange를 ref에 보관.
+  const [pickerColor, setPickerColor] = useState<string>("#000000");
+  const pickerOnChangeRef = useRef<(c: string) => void>(() => {});
+
+  const openColorPicker = useCallback(
+    (initialColor: string, onChange: (c: string) => void) => {
+      setPickerColor(initialColor);
+      pickerOnChangeRef.current = onChange;
+      setShowPicker(true);
+    },
+    [setShowPicker]
+  );
+
+  const handlePickerChange = useCallback((c: string) => {
+    setPickerColor(c);
+    pickerOnChangeRef.current(c);
+  }, []);
+
   // PC(마우스 + hover 지원) 감지
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -145,6 +164,7 @@ export default function EditorView({
   const alignSelected = useObjectAlignment({ fabricCanvas, saveToHistory });
 
   useFabricSnap({ fabricCanvas, canvasSize });
+  usePenStraighten({ fabricCanvas });
 
   // 모달이 하나라도 떠 있으면 단축키 일시정지. 모달 종류가 늘어나면 이 한 줄만 수정.
   const isAnyModalOpen =
@@ -205,6 +225,51 @@ export default function EditorView({
     }
   }, [activeTab, setIsDrawing]);
 
+  // 도형 추가 시 그리기 모드 해제하여 도형이 즉시 선택/조작 가능하게.
+  const handleAddShape = useCallback(
+    (type: Parameters<typeof addShape>[0], color: string, mode: Parameters<typeof addShape>[2]) => {
+      if (fabricCanvas) fabricCanvas.isDrawingMode = false;
+      setIsDrawing(false);
+      addShape(type, color, mode);
+    },
+    [fabricCanvas, setIsDrawing, addShape],
+  );
+
+  // 캔버스에 객체를 누르거나(드래그 시작) 그리기 모드에서 펜을 누르면 패널 자동 접힘.
+  useEffect(() => {
+    if (!fabricCanvas) return;
+    const collapse = (e: { target?: unknown }) => {
+      if (e.target || fabricCanvas.isDrawingMode) setIsMinimized(true);
+    };
+    fabricCanvas.on("mouse:down", collapse);
+    return () => {
+      fabricCanvas.off("mouse:down", collapse);
+    };
+  }, [fabricCanvas, setIsMinimized]);
+
+  // 객체 더블클릭 → 해당 도구 패널 자동 열기.
+  useEffect(() => {
+    if (!fabricCanvas) return;
+    const onDblClick = (e: { target?: { type?: string; name?: string } }) => {
+      const t = e.target;
+      if (!t) return;
+      if (t.type === "i-text" || t.type === "text") {
+        setActiveTab("text");
+        setIsMinimized(false);
+      } else if (t.name?.startsWith("slot")) {
+        setActiveTab("camera");
+        setIsMinimized(false);
+      } else if (t.name === "sticker") {
+        setActiveTab("sticker");
+        setIsMinimized(false);
+      }
+    };
+    fabricCanvas.on("mouse:dblclick", onDblClick);
+    return () => {
+      fabricCanvas.off("mouse:dblclick", onDblClick);
+    };
+  }, [fabricCanvas, setActiveTab, setIsMinimized]);
+
   const onSave = () => {
     handleSave({
       fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
@@ -239,9 +304,6 @@ export default function EditorView({
             if (isDrawing) setIsDrawing(false);
             setActiveTab(null);
           }}
-          onCanvasElementClick={() => {
-            if (isDrawing) setIsDrawing(false);
-          }}
         />
 
         <AnimatePresence>
@@ -264,7 +326,7 @@ export default function EditorView({
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && (
                   <DrawPanel
@@ -272,10 +334,19 @@ export default function EditorView({
                     setBrushWidth={setBrushWidth}
                     brushColor={brushColor}
                     setBrushColor={setBrushColor}
-                    onOpenPicker={() => setShowPicker(true)}
+                    onOpenPicker={() => openColorPicker(brushColor, setBrushColor)}
+                    onAddShape={handleAddShape}
+                    isDrawing={isDrawing}
+                    onTogglePen={() => setIsDrawing(!isDrawing)}
                   />
                 )}
-                {activeTab === "background" && <BackgroundPanel frameColor={frameColor} setFrameColor={setFrameColor} onOpenPicker={() => setShowPicker(true)} />}
+                {activeTab === "background" && (
+                  <BackgroundPanel
+                    frameColor={frameColor}
+                    setFrameColor={setFrameColor}
+                    onOpenPicker={() => openColorPicker(frameColor, setFrameColor)}
+                  />
+                )}
               </div>
             </motion.div>
           )}
@@ -314,6 +385,24 @@ export default function EditorView({
           )}
         </AnimatePresence>
 
+        {/* draw 외 탭이 자동 접힘 상태일 때 다시 펼칠 수 있는 작은 floating 버튼 */}
+        <AnimatePresence>
+          {activeTab && activeTab !== "draw" && isMinimized && (
+            <motion.button
+              type="button"
+              initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+              onClick={() => {
+                setPanelHeight(300);
+                setIsMinimized(false);
+              }}
+              className="absolute bottom-[104px] left-1/2 -translate-x-1/2 z-[50] flex items-center gap-1.5 rounded-full border border-white/50 bg-white/95 px-4 py-2 shadow-2xl backdrop-blur-md transition-colors hover:bg-white"
+            >
+              <ChevronUp size={16} className="text-gray-500" />
+              <span className="whitespace-nowrap text-xs font-bold text-gray-700">패널 펼치기</span>
+            </motion.button>
+          )}
+        </AnimatePresence>
+
         <EditorToolbar
           activeTab={activeTab}
           onTabChange={(id) => handleTabChange(id, setIsDrawing, activeTab)}
@@ -326,28 +415,27 @@ export default function EditorView({
           }}
         />
         <EditorHelpModal isOpen={showHelp} onClose={dismissHelp} />
+        <EditorExitConfirmModal
+          isOpen={showExitConfirm}
+          onCancel={() => setShowExitConfirm(false)}
+          onConfirm={confirmExitEditor}
+        />
+        <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+        <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
+        <AssetCreationModal
+          isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction?.startsWith("sticker-upload")) onBack(); }}
+          initialAction={initialAction || undefined} forcedMode={stickerUploadMode}
+          onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} onAddStickerToCanvas={addSticker}
+        />
+        <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
+        <SaveSuccessModal isOpen={saveSuccess} savedFrameInfo={savedFrameInfo} onShoot={onSaveFrame} onGoToExplore={onGoToExplore} />
+        <ColorPickerModal
+          isOpen={showPicker}
+          onClose={() => setShowPicker(false)}
+          color={pickerColor}
+          onChange={handlePickerChange}
+        />
       </div>
-
-      <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
-      <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
-      <AssetCreationModal
-        isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction?.startsWith("sticker-upload")) onBack(); }}
-        initialAction={initialAction || undefined} forcedMode={stickerUploadMode}
-        onStickerCreated={(url) => setMyStickers((prev) => [url, ...prev])} onAddStickerToCanvas={addSticker}
-      />
-      <FrameTypeSelector isOpen={showTypeSelector} onSelect={(type) => { setFrameType(type); setShowTypeSelector(false); }} onBack={onBack} />
-      <SaveSuccessModal isOpen={saveSuccess} savedFrameInfo={savedFrameInfo} onShoot={onSaveFrame} onGoToExplore={onGoToExplore} />
-      <EditorExitConfirmModal
-        isOpen={showExitConfirm}
-        onCancel={() => setShowExitConfirm(false)}
-        onConfirm={confirmExitEditor}
-      />
-      <ColorPickerModal 
-        isOpen={showPicker} 
-        onClose={() => setShowPicker(false)} 
-        color={activeTab === "draw" ? brushColor : frameColor} 
-        onChange={activeTab === "draw" ? setBrushColor : setFrameColor} 
-      />
     </div>
   );
 }

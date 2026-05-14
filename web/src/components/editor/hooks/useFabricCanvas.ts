@@ -134,7 +134,7 @@ export function useFabricCanvas({
 
   const {
     selectedObject, setSelectedObject, fontSize, setFontSize,
-    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty
+    addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty
   } = useCanvasObjects({ fabricCanvas, canvasSize, saveToHistory, createSlotGroup, frameColor });
 
   const initCanvas = useCallback(() => {
@@ -366,7 +366,7 @@ export function useFabricCanvas({
 
   return {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
-    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
+    addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   };
