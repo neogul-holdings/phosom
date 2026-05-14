@@ -21,6 +21,7 @@ import BackgroundPanel from "./components/panels/BackgroundPanel";
 import ColorPickerModal from "./components/modals/ColorPickerModal";
 import SaveSuccessModal from "./components/modals/SaveSuccessModal";
 import EditorExitConfirmModal from "./components/modals/EditorExitConfirmModal";
+import EditorHelpModal from "./components/modals/EditorHelpModal";
 
 // Hooks
 import { useEditorHistory } from "./hooks/useEditorHistory";
@@ -30,6 +31,9 @@ import { useEditorModals } from "./hooks/useEditorModals";
 import { useEditorAssets } from "./hooks/useEditorAssets";
 import { useEditorUI } from "./hooks/useEditorUI";
 import { useEditorSave, type SavedFrameData } from "./hooks/useEditorSave";
+import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
+import { useFabricSnap } from "./hooks/useFabricSnap";
+import { useObjectAlignment } from "./hooks/useObjectAlignment";
 
 export default function EditorView({
   onBack,
@@ -106,6 +110,63 @@ export default function EditorView({
   } = useEditorAssets();
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [isPcDevice, setIsPcDevice] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const helpAutoShownRef = useRef(false);
+
+  // PC(마우스 + hover 지원) 감지
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    setIsPcDevice(mq.matches);
+  }, []);
+
+  // 프레임 타입 선택 모달이 닫혀 실제 편집 화면이 보일 때 단 한 번 도움말 자동 표시
+  useEffect(() => {
+    if (!isPcDevice || showTypeSelector || helpAutoShownRef.current) return;
+    helpAutoShownRef.current = true;
+    try {
+      const dismissed = window.localStorage.getItem("phosom:editor:help-dismissed");
+      if (!dismissed) setShowHelp(true);
+    } catch {
+      setShowHelp(true);
+    }
+  }, [isPcDevice, showTypeSelector]);
+
+  const dismissHelp = useCallback(() => {
+    setShowHelp(false);
+    try {
+      window.localStorage.setItem("phosom:editor:help-dismissed", "1");
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const alignSelected = useObjectAlignment({ fabricCanvas, saveToHistory });
+
+  useFabricSnap({ fabricCanvas, canvasSize });
+
+  // 모달이 하나라도 떠 있으면 단축키 일시정지. 모달 종류가 늘어나면 이 한 줄만 수정.
+  const isAnyModalOpen =
+    showRegistration ||
+    showStickerModal ||
+    showBgRemovalModal ||
+    showPicker ||
+    showExitConfirm ||
+    saveSuccess ||
+    showHelp;
+
+  useEditorShortcuts({
+    fabricCanvas,
+    setActiveTab,
+    addText,
+    deleteSelected,
+    cloneObject,
+    undo,
+    redo,
+    saveToHistory,
+    enabled: !isAnyModalOpen,
+  });
 
   const exitEditorNavigate = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
@@ -166,6 +227,8 @@ export default function EditorView({
           onBack={handleHeaderBackPress}
           onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
           canUndo={canUndo} canRedo={canRedo} onSave={() => setShowRegistration(true)}
+          onHelp={() => setShowHelp(true)}
+          showHelpButton={isPcDevice}
           deviceOrientation={deviceOrientation}
         />
 
@@ -255,11 +318,13 @@ export default function EditorView({
           onTabChange={(id) => handleTabChange(id, setIsDrawing, activeTab)}
           selectedObject={selectedObject} isMinimized={isMinimized}
           onUpdateOrder={updateOrder} onClone={cloneObject} onDelete={deleteSelected}
+          onAlign={alignSelected}
           onDeselect={() => {
             fabricCanvas?.discardActiveObject();
             fabricCanvas?.renderAll();
           }}
         />
+        <EditorHelpModal isOpen={showHelp} onClose={dismissHelp} />
       </div>
 
       <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
