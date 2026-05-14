@@ -82,21 +82,20 @@ export default function FrameDetailPage() {
       url: url,
     };
 
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    // 모달과 클립보드 복사는 환경 구분 없이 항상 수행
+    setShareUrl(url);
+    setIsShareModalOpen(true);
+    navigator.clipboard?.writeText(url).catch(err => {
+      console.error('Failed to copy: ', err);
+    });
 
+    // 모바일에서는 네이티브 공유 시트도 함께 띄움
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     if (isMobile && navigator.share) {
       try {
         await navigator.share(shareData);
       } catch (err) {
         console.error('Error sharing:', err);
-      }
-    } else {
-      setShareUrl(url);
-      setIsShareModalOpen(true);
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch (err) {
-        console.error('Failed to copy: ', err);
       }
     }
   };
