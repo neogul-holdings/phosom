@@ -90,9 +90,9 @@ export default function App() {
       );
     }
   }, [isAuthenticated]);
-  const [editorInitialAction, setEditorInitialAction] = useState<string | null>(null);
+  const [editorInitialAction, setEditorInitialAction] = useState<"sticker-upload" | null>(null);
   const [editingFrameData, setEditingFrameData] = useState<any | null>(null);
-  const [editorReturnView, setEditorReturnView] = useState<View>('home');
+  const [editorReturnView, setEditorReturnView] = useState<"home" | "explore" | "mypage" | "manage-frames">('home');
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
   const [initialCameraShowResult, setInitialCameraShowResult] = useState(false);
   const cameraStateRef = useRef<{ shots: string[]; showResult: boolean }>({ shots: [], showResult: false });
@@ -248,7 +248,7 @@ export default function App() {
 
 
 
-  const handleViewChange = (view: View, initialAction: string | null = null) => {
+  const handleViewChange = (view: View, initialAction: "sticker-upload" | null = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
       setPendingView(view);
       setPendingAction(initialAction);
@@ -510,7 +510,19 @@ export default function App() {
         />
       );
       case 'manage-frames': return (
-        <ManageFramesView onBack={() => setCurrentView('mypage')} />
+        <ManageFramesView 
+          onBack={() => setCurrentView('mypage')} 
+          onEditDesign={(frame) => {
+            framesApi.getByShareId(frame.shareId)
+              .then((detail) => {
+                setEditingFrameData(detail);
+                setCurrentView('editor');
+              })
+              .catch(() => {
+                toast.error("프레임 정보를 불러오는 데 실패했습니다.");
+              });
+          }}
+        />
       );
       default: return (
         <HomeView

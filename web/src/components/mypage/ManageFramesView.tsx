@@ -44,8 +44,15 @@ const ASSET_PAGE_SIZE = 20;
 
 type Tab = 'frames' | 'stickers';
 
-export default function ManageFramesView({ onBack }: { onBack: () => void }) {
+export default function ManageFramesView({
+  onBack,
+  onEditDesign,
+}: {
+  onBack: () => void;
+  onEditDesign?: (frame: FrameResponse) => void;
+}) {
   const [activeTab, setActiveTab] = useState<Tab>('frames');
+  const [selectionTarget, setSelectionTarget] = useState<FrameResponse | null>(null);
   const [editingFrame, setEditingFrame] = useState<FrameResponse | null>(null);
   const [editingAsset, setEditingAsset] = useState<AssetResponse | null>(null);
   const [deletingFrame, setDeletingFrame] = useState<FrameResponse | null>(null);
@@ -161,7 +168,7 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
                 <FrameCard
                   key={frame.id}
                   frame={frame}
-                  onEdit={() => setEditingFrame(frame)}
+                  onEdit={() => setSelectionTarget(frame)}
                   onDelete={() => setDeletingFrame(frame)}
                 />
               )}
@@ -200,6 +207,19 @@ export default function ManageFramesView({ onBack }: { onBack: () => void }) {
           </>
         )}
       </div>
+
+      <EditSelectionModal
+        target={selectionTarget}
+        onClose={() => setSelectionTarget(null)}
+        onEditInfo={(frame) => {
+          setSelectionTarget(null);
+          setEditingFrame(frame);
+        }}
+        onEditDesign={(frame) => {
+          setSelectionTarget(null);
+          onEditDesign?.(frame);
+        }}
+      />
 
       <FrameEditModal
         frame={editingFrame}
@@ -805,6 +825,72 @@ function DeleteConfirmDialog({
                 {isPending ? <Loader2 size={18} className="animate-spin" /> : '삭제하기'}
               </Button>
             </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function EditSelectionModal({
+  target,
+  onClose,
+  onEditInfo,
+  onEditDesign,
+}: {
+  target: FrameResponse | null;
+  onClose: () => void;
+  onEditInfo: (frame: FrameResponse) => void;
+  onEditDesign: (frame: FrameResponse) => void;
+}) {
+  return (
+    <AnimatePresence>
+      {target && (
+        <div className="absolute inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-none">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
+          />
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+            className="bg-white rounded-t-3xl sm:rounded-2xl p-6 pb-10 sm:pb-6 shadow-2xl w-full max-w-sm pointer-events-auto relative z-10 space-y-4"
+          >
+            <div className="text-center space-y-1 mb-2">
+              <h3 className="text-lg font-bold text-[#1A1A1A]">편집 모드 선택</h3>
+              <p className="text-sm text-gray-500">어떤 내용을 수정하시겠습니까?</p>
+            </div>
+            
+            <div className="grid gap-3">
+              <button
+                onClick={() => onEditDesign(target)}
+                className="w-full flex flex-col items-start p-4 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors border border-gray-100 text-left"
+              >
+                <span className="font-bold text-[#1A1A1A]">제작 수정</span>
+                <span className="text-xs text-gray-400 mt-1">프레임의 디자인과 구성을 변경합니다.</span>
+              </button>
+              
+              <button
+                onClick={() => onEditInfo(target)}
+                className="w-full flex flex-col items-start p-4 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors border border-gray-100 text-left"
+              >
+                <span className="font-bold text-[#1A1A1A]">정보 수정</span>
+                <span className="text-xs text-gray-400 mt-1">이름, 설명, 카테고리 등 정보를 변경합니다.</span>
+              </button>
+            </div>
+
+            <Button
+              onClick={onClose}
+              variant="ghost"
+              className="w-full text-gray-400 font-bold h-12"
+            >
+              취소
+            </Button>
           </motion.div>
         </div>
       )}
