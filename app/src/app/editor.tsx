@@ -157,8 +157,15 @@ function EditorBody({
     addOp: addOpAndSelect,
   });
 
+  // Keep a ref pointing to the latest preset so useEditorSave reads
+  // fresh state at call time. The auto-commit-on-save path mutates
+  // preset state right before invoking save(); a closure-captured
+  // preset would still hold the pre-commit version.
+  const presetRef = useRef(preset);
+  presetRef.current = preset;
+
   const save = useEditorSave({
-    preset,
+    getPreset: useCallback(() => presetRef.current, []),
     presetId,
     canvasRef,
     clearSelection: () => setSelectedId(null),
