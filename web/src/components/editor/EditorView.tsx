@@ -146,6 +146,16 @@ export default function EditorView({
 
   useFabricSnap({ fabricCanvas, canvasSize });
 
+  // 모달이 하나라도 떠 있으면 단축키 일시정지. 모달 종류가 늘어나면 이 한 줄만 수정.
+  const isAnyModalOpen =
+    showRegistration ||
+    showStickerModal ||
+    showBgRemovalModal ||
+    showPicker ||
+    showExitConfirm ||
+    saveSuccess ||
+    showHelp;
+
   useEditorShortcuts({
     fabricCanvas,
     setActiveTab,
@@ -155,7 +165,7 @@ export default function EditorView({
     undo,
     redo,
     saveToHistory,
-    enabled: !showRegistration && !showStickerModal && !showBgRemovalModal && !showPicker && !showExitConfirm && !saveSuccess && !showHelp,
+    enabled: !isAnyModalOpen,
   });
 
   const exitEditorNavigate = useCallback(() => {

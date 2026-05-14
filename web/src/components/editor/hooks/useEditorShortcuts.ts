@@ -1,6 +1,7 @@
 import { useRef, useCallback } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Canvas, Object as FabricObject, IText } from "fabric";
+import { TOOL_SHORTCUTS } from "../constants/editorShortcuts";
 
 interface UseEditorShortcutsProps {
   fabricCanvas: Canvas | null;
@@ -66,65 +67,35 @@ export function useEditorShortcuts({
     [fabricCanvas],
   );
 
+  // 방향키를 길게 누를 때 매 픽셀마다 히스토리에 쌓이지 않도록 디바운스 적용.
+  // 마지막 nudge 이후 250ms 동안 추가 입력이 없을 때 한 번만 saveToHistory 호출.
+  const nudgeSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commitNudge = useCallback(() => {
     if (!fabricCanvas) return;
-    saveToHistory(fabricCanvas);
+    if (nudgeSaveTimerRef.current) {
+      clearTimeout(nudgeSaveTimerRef.current);
+    }
+    nudgeSaveTimerRef.current = setTimeout(() => {
+      saveToHistory(fabricCanvas);
+      nudgeSaveTimerRef.current = null;
+    }, 250);
   }, [fabricCanvas, saveToHistory]);
 
-  // V: 선택 도구로 전환 (패널 닫기 + 드로잉 모드 해제는 EditorView useEffect가 처리)
+  // 도구 단축키(V/T/P/S/B): TOOL_SHORTCUTS 상수가 단일 소스.
+  // 키 → 동작 매핑이 단순(setActiveTab + 선택적 addText)해 하나의 useHotkeys로 처리.
+  const toolHotkeys = TOOL_SHORTCUTS.map((s) => s.hotkey).join(", ");
   useHotkeys(
-    "v",
-    () => {
+    toolHotkeys,
+    (event, handler) => {
       if (blocked()) return;
-      setActiveTab(null);
-    },
-    { preventDefault: true },
-    [blocked, setActiveTab],
-  );
-
-  // T: 텍스트 추가
-  useHotkeys(
-    "t",
-    () => {
-      if (blocked()) return;
-      setActiveTab("text");
-      addText();
+      const pressed = handler.keys?.[0] ?? event.key.toLowerCase();
+      const def = TOOL_SHORTCUTS.find((s) => s.hotkey === pressed);
+      if (!def) return;
+      setActiveTab(def.tab);
+      if (def.triggersAddText) addText();
     },
     { preventDefault: true },
     [blocked, setActiveTab, addText],
-  );
-
-  // P: 그리기 도구
-  useHotkeys(
-    "p",
-    () => {
-      if (blocked()) return;
-      setActiveTab("draw");
-    },
-    { preventDefault: true },
-    [blocked, setActiveTab],
-  );
-
-  // S: 스티커
-  useHotkeys(
-    "s",
-    () => {
-      if (blocked()) return;
-      setActiveTab("sticker");
-    },
-    { preventDefault: true },
-    [blocked, setActiveTab],
-  );
-
-  // B: 배경
-  useHotkeys(
-    "b",
-    () => {
-      if (blocked()) return;
-      setActiveTab("background");
-    },
-    { preventDefault: true },
-    [blocked, setActiveTab],
   );
 
   // Delete / Backspace: 선택 객체 삭제

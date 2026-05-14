@@ -1,24 +1,12 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Keyboard } from "lucide-react";
+import { TOOL_SHORTCUTS } from "../../constants/editorShortcuts";
 
 interface EditorHelpModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-interface ShortcutRow {
-  keys: string[];
-  description: string;
-}
-
-const SHORTCUTS: ShortcutRow[] = [
-  { keys: ["V"], description: "선택 도구" },
-  { keys: ["T"], description: "텍스트 도구" },
-  { keys: ["P"], description: "그리기 도구" },
-  { keys: ["S"], description: "스티커" },
-  { keys: ["B"], description: "배경" },
-];
 
 function KeyCap({ children }: { children: React.ReactNode }) {
   return (
@@ -82,7 +70,7 @@ export default function EditorHelpModal({
                   </h3>
                 </div>
                 <ul className="space-y-2">
-                  {SHORTCUTS.map(({ keys, description }) => (
+                  {TOOL_SHORTCUTS.map(({ display, description }) => (
                     <li
                       key={description}
                       className="flex items-center justify-between gap-3 py-1"
@@ -91,7 +79,7 @@ export default function EditorHelpModal({
                         {description}
                       </span>
                       <span className="flex items-center gap-1 flex-shrink-0">
-                        {keys.map((k, i) => (
+                        {display.map((k, i) => (
                           <React.Fragment key={`${k}-${i}`}>
                             {i > 0 && (
                               <span className="text-[10px] text-gray-300 font-bold">
