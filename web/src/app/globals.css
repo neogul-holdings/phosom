@@ -2,8 +2,8 @@
 /* Google Fonts(한국 무료 폰트 20여종)는 app/layout.tsx의 <link>로 로드됨 */
 
 @theme {
-  --font-sans: "Gowun Dodum", sans-serif;
-  --font-serif: "Gowun Batang", serif;
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-serif: "Pretendard Variable", "Pretendard", serif;
   --font-display: "Jua", sans-serif;
 
   --color-cotton-pink: #E8603C;
@@ -29,10 +29,6 @@
 
   body {
     @apply bg-bg-main text-raccoon-dark font-sans antialiased;
-  }
-  
-  h1, h2, h3 {
-    @apply font-display tracking-tight;
   }
 }
 

@@ -507,7 +507,7 @@ export default function CameraView({
   }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
 
   return (
-    <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden font-jua">
+    <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden">
       <canvas ref={virtualCanvasRef} className="hidden" />
       <video ref={sourceVideoRef} autoPlay playsInline muted className="hidden" />
 
@@ -653,7 +653,7 @@ export default function CameraView({
                 exit={{ scale: 2, opacity: 0 }}
                 className="absolute inset-0 flex items-center justify-center z-[70] pointer-events-none"
               >
-                <span className="text-white text-8xl font-black drop-shadow-[0_0_20px_rgba(0,0,0,0.5)] font-jua">
+                <span className="text-white text-8xl font-black drop-shadow-[0_0_20px_rgba(0,0,0,0.5)]">
                   {countdown}
                 </span>
               </motion.div>

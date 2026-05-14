@@ -105,7 +105,7 @@ export default function StickerBrowserModal({
         <motion.div
           initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
           transition={{ type: "spring", damping: 25, stiffness: 200 }}
-          className="absolute inset-0 z-[110] flex flex-col bg-white font-jua"
+          className="absolute inset-0 z-[110] flex flex-col bg-white"
         >
           <header className="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white">
             <h2 className="text-lg font-bold text-raccoon-dark">스티커 탐색</h2>

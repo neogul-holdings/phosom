@@ -203,7 +203,7 @@ export default function FrameDetailPage() {
             onClick={() => router.push('/')}
           >
             <div className="relative flex items-center">
-              <h1 className="text-[20px] font-black tracking-tight mt-[3px]">
+              <h1 className="text-[20px] font-display font-black tracking-tight mt-[3px]">
                 <span className="text-raccoon-dark">포</span>
                 <span className="text-cotton-pink">솜</span>
               </h1>
