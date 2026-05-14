@@ -61,6 +61,14 @@ export function EditorCanvasLayer({
 }: Props) {
   const { selectedId, editingId, setSelectedId, enterTextEdit, exitTextEdit, deleteOpAndClear } =
     selection;
+  // In draw mode, suppress selection chrome on the canvas. Otherwise
+  // ResizeCorner / RotationHandle / SelectionPopover paint on top of
+  // DrawingBoard and steal touches that start inside their hit areas,
+  // which makes the gesture responder hand DrawingBoard a touch with
+  // locationX/Y computed against the wrong target view (= drawing
+  // jumps to ~0,0). Selection state itself is preserved so switching
+  // back to another tool restores the chrome on the same op.
+  const canvasSelectedId = tool === 'draw' ? null : selectedId;
   return (
     <Animated.View style={[{ flex: 1 }, canvasShiftStyle]}>
       <Pressable
@@ -80,7 +88,7 @@ export function EditorCanvasLayer({
               <EditorCanvas
                 ref={canvasRef}
                 preset={preset}
-                selectedId={selectedId}
+                selectedId={canvasSelectedId}
                 onSelect={(id) => {
                   if (editingId && id !== editingId) exitTextEdit();
                   setSelectedId(id);
