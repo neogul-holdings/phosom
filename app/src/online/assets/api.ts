@@ -12,11 +12,17 @@ import { request } from '../http/client';
 import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
 import { pageQuery } from '../http/pageQuery';
 
+import {
+  adaptAssetDetail,
+  adaptAssetSummary,
+  adaptSlice,
+  type ServerAssetDetail,
+  type ServerAssetSummary,
+} from './dto';
 import type {
   AssetDetail,
   AssetItem,
   AssetPage,
-  AssetVisibility,
   CreateAssetInput,
   UpdateAssetInput,
 } from './types';
@@ -24,79 +30,6 @@ import type {
 export * from './types';
 
 const TAG = '[phosom:assets]';
-
-// ─── Server DTOs (mirror backend) ───────────────────────────────
-
-// AssetResponse.java — listing endpoints
-type ServerAssetSummary = {
-  id: number;
-  creatorId: number;
-  creatorNickname: string;
-  title: string;
-  imageUrl: string;
-  isPublic: string;
-  isLiked: boolean;
-};
-
-// AssetDetailResponse.java — detail endpoint
-type ServerAssetDetail = {
-  id: number;
-  title: string;
-  description: string | null;
-  imageUrl: string;
-  isPublic: string;
-  createdAt: string;
-  creator: {
-    id: number;
-    nickname: string;
-    profileImageUrl: string | null;
-  };
-  categories: { id: number; name: string }[];
-};
-
-function asVisibility(value: string | undefined | null): AssetVisibility {
-  return value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
-}
-
-function adaptAssetSummary(s: ServerAssetSummary): AssetItem {
-  return {
-    id: String(s.id),
-    title: s.title,
-    imageUrl: s.imageUrl,
-    isPublic: asVisibility(s.isPublic),
-    creator: {
-      id: String(s.creatorId),
-      nickname: s.creatorNickname,
-    },
-    likedByMe: s.isLiked,
-  };
-}
-
-function adaptAssetDetail(d: ServerAssetDetail): AssetDetail {
-  return {
-    id: String(d.id),
-    title: d.title,
-    description: d.description,
-    imageUrl: d.imageUrl,
-    isPublic: asVisibility(typeof d.isPublic === 'string' ? d.isPublic : null),
-    createdAt: d.createdAt,
-    creator: {
-      id: String(d.creator.id),
-      nickname: d.creator.nickname,
-      avatarUrl: d.creator.profileImageUrl,
-    },
-    categories: d.categories.map((c) => ({ id: String(c.id), name: c.name })),
-    // Detail endpoint doesn't echo the like flag — the rail only ever
-    // arrives here from a list tile, so the call site (when it cares)
-    // should preserve the listing's value rather than re-deriving from
-    // the detail. Default to false so the field is well-typed.
-    likedByMe: false,
-  };
-}
-
-function adaptSlice(res: ServerSlice<ServerAssetSummary>): AssetPage {
-  return adaptServerPage(res, adaptAssetSummary);
-}
 
 // ─── Listings ───────────────────────────────────────────────────
 
