@@ -25,6 +25,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { subscribeDelete } from '@/lib/deleteBus';
 import { subscribeLike } from '@/lib/likeBus';
 
 import type { Frame, FramePage } from '../types';
@@ -196,6 +197,17 @@ export function useInfiniteFrameQuery({
           return f;
         });
         return changed ? next : prev;
+      });
+    });
+  }, []);
+
+  // 다른 화면에서 삭제한 frame을 인메모리에서 제거. id가 없으면 no-op.
+  useEffect(() => {
+    return subscribeDelete((e) => {
+      if (e.kind !== 'frame') return;
+      setItems((prev) => {
+        const next = prev.filter((f) => f.id !== e.id);
+        return next.length === prev.length ? prev : next;
       });
     });
   }, []);
