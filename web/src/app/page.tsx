@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -93,19 +93,35 @@ export default function App() {
   const cameraReturnExternalHrefRef = useRef<string | null>(null);
   const isHydrated = React.useRef(false);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedView = sessionStorage.getItem('phosom_current_view');
-      // Always skip landing if we have a saved view other than landing
-      // because landing is the splash page.
-      // 휘발성 뷰(camera, editor)는 복구 대상에서 제외하여 뒤로가기 시 오동작 방지
-      const stableViews = ['home', 'explore', 'mypage'];
-      if (savedView && stableViews.includes(savedView)) {
-        setCurrentView(savedView as View);
-      }
+  /** 마지막 탭 복구: useEffect가 아니라 layout 단계에서 적용해 새로고침 시 랜딩이 한 프레임 보이는 현상 제거 */
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('use_frame_id')) {
       isHydrated.current = true;
+      return;
     }
+    if (sessionStorage.getItem('phosom.pending_use_frame')) {
+      isHydrated.current = true;
+      return;
+    }
+    const savedView = sessionStorage.getItem('phosom_current_view');
+    const stableViews = ['home', 'explore', 'mypage'];
+    if (savedView && stableViews.includes(savedView)) {
+      setCurrentView(savedView as View);
+    }
+    isHydrated.current = true;
   }, []);
+
+  /** 상세→촬영 등 URL/세션으로 곧바로 촬영 들어갈 때, 탭 복구 전에 카메라 UI를 잡아 중간 탭이 한 프레임도 안 보이게 함 */
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const fromUrl = searchParams.get('use_frame_id');
+    const pending = sessionStorage.getItem('phosom.pending_use_frame');
+    if (fromUrl || pending) {
+      setCurrentView('camera');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (isHydrated.current) {
@@ -343,7 +359,6 @@ export default function App() {
       } else if (useFrameId) {
         // [2순위] 촬영 모드 진입 (기존 세션 데이터 소거)
         if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
-        const cameraReturnSnapshot = currentViewRef.current;
         const returnPathFromQuery = parseSafeCameraReturnPath(
           searchParams.get('return_path'),
         );
@@ -371,7 +386,13 @@ export default function App() {
               cameraReturnExternalHrefRef.current = returnPathFromQuery;
             } else {
               cameraReturnExternalHrefRef.current = null;
-              viewBeforeCameraRef.current = cameraReturnSnapshot;
+              // useLayoutEffect로 이미 currentView가 camera일 수 있어, 복귀 탭은 세션에 저장된 값 사용
+              const tab = sessionStorage.getItem('phosom_current_view') as View | null;
+              viewBeforeCameraRef.current = pickSafeCameraReturnView(
+                tab === 'home' || tab === 'explore' || tab === 'mypage'
+                  ? tab
+                  : 'home',
+              );
             }
             setCurrentView('camera');
             router.replace('/', { scroll: false });

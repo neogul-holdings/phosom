@@ -53,6 +53,10 @@ export default function CameraView({
 }: CameraViewProps) {
   // 상태 관리
   const [frameData, setFrameData] = useState(initialFrameData ?? null);
+  // 부모가 나중에 프레임을 채우는 경우(딥링크 등) — 초기 마운트 시점 null에서 동기화 필요
+  useEffect(() => {
+    setFrameData(initialFrameData ?? null);
+  }, [initialFrameData]);
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
   const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
