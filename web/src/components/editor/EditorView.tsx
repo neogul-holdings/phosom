@@ -62,6 +62,7 @@ export default function EditorView({
     frameType, setFrameType,
     frameName, setFrameName,
     frameDesc, setFrameDesc,
+    remixAttributionLine,
     visibility, setVisibility,
     categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
@@ -83,6 +84,7 @@ export default function EditorView({
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    syncTextCreationDefaults,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   } = useFabricCanvas({
@@ -272,11 +274,24 @@ export default function EditorView({
   }, [fabricCanvas, setActiveTab, setIsMinimized]);
 
   const onSave = () => {
+    const line = remixAttributionLine?.trim();
+    const composedFrameDesc =
+      line
+        ? frameDesc.trim()
+          ? `${frameDesc.trim()}\n\n${line}`
+          : line
+        : frameDesc;
     handleSave({
-      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
+      fabricCanvas,
+      frameName,
+      frameDesc: composedFrameDesc,
+      frameColor,
+      bgImage,
+      visibility,
+      categoryIds,
       editingFrameId: editingFrameData?.id,
       editingFrameShareId: editingFrameData?.shareId,
-      onSuccess: () => setShowRegistration(false)
+      onSuccess: () => setShowRegistration(false),
     });
   };
 
@@ -331,7 +346,7 @@ export default function EditorView({
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} syncTextCreationDefaults={syncTextCreationDefaults} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && (
                   <DrawPanel
@@ -439,7 +454,8 @@ export default function EditorView({
           visibility={visibility as any}
           setVisibility={setVisibility}
           isRegistering={isSavingFrame}
-          mode={editingFrameData ? "edit" : "register"}
+          mode={editingFrameData?.id != null ? "edit" : "register"}
+          fixedAttributionLine={remixAttributionLine}
         />
         <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
         <AssetCreationModal

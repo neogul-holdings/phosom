@@ -531,7 +531,9 @@ export default function CameraView({
               ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
               : (selectedFrameType?.ratio ? 1 / selectedFrameType.ratio : 1 / 1.4);
             const maxW = isLandscapeUI ? "70vh" : "90vw";
-            const maxH = isLandscapeUI ? "85vh" : "75vh";
+            const maxH = isLandscapeUI
+              ? "85vh"
+              : "calc(75vh - 7.5rem - env(safe-area-inset-bottom, 0px))";
             return {
               containerType: "inline-size",
               width: `min(${maxW}, calc(${maxH} * ${ratioVal}))`,
