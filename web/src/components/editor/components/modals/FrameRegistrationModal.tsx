@@ -21,6 +21,8 @@ interface FrameRegistrationModalProps {
   visibility: string;
   setVisibility: (val: string) => void;
   isRegistering?: boolean;
+  /** 신규 등록 vs 기존 프레임 편집 — UI 문구만 구분 */
+  mode?: "register" | "edit";
 }
 
 export default function FrameRegistrationModal({
@@ -36,7 +38,12 @@ export default function FrameRegistrationModal({
   visibility,
   setVisibility,
   isRegistering = false,
+  mode = "register",
 }: FrameRegistrationModalProps) {
+  const title = mode === "edit" ? "프레임 수정" : "프레임 등록";
+  const submitLabel = mode === "edit" ? "수정 완료하기" : "최종 등록하기";
+  const pendingLabel = mode === "edit" ? "수정 중..." : "등록 중...";
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -56,7 +63,7 @@ export default function FrameRegistrationModal({
               <ChevronLeft size={24} />
             </button>
             <h2 className="text-xl font-black text-raccoon-dark">
-              프레임 등록
+              {title}
             </h2>
           </header>
 
@@ -166,10 +173,10 @@ export default function FrameRegistrationModal({
               {isRegistering ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  등록 중...
+                  {pendingLabel}
                 </>
               ) : (
-                "최종 등록하기"
+                submitLabel
               )}
             </button>
           </div>

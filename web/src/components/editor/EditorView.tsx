@@ -420,7 +420,21 @@ export default function EditorView({
           onCancel={() => setShowExitConfirm(false)}
           onConfirm={confirmExitEditor}
         />
-        <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+        <FrameRegistrationModal
+          isOpen={showRegistration}
+          onClose={() => setShowRegistration(false)}
+          onRegister={onSave}
+          frameName={frameName}
+          setFrameName={setFrameName}
+          frameDesc={frameDesc}
+          setFrameDesc={setFrameDesc}
+          categoryIds={categoryIds}
+          setCategoryIds={setCategoryIds}
+          visibility={visibility as any}
+          setVisibility={setVisibility}
+          isRegistering={isSavingFrame}
+          mode={editingFrameData ? "edit" : "register"}
+        />
         <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
         <AssetCreationModal
           isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction?.startsWith("sticker-upload")) onBack(); }}
