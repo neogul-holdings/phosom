@@ -15,7 +15,7 @@
 
 import { isSignedIn, likeFrame, unlikeFrame } from '@/online';
 import { alertActionFailed, promptLogin } from '@/lib/dialogs';
-import { emitLikeChange } from '@/lib/likeBus';
+import { entityBus } from '@/lib/entityBus';
 import { getToastController } from '@/lib/toastController';
 
 const TAG = '[phosom:frames]';
@@ -69,7 +69,7 @@ export async function toggleFrameLike(
     console.log(`${TAG} like ok id=${args.frameId} liked=${next}`);
     // 다른 화면(explore/홈/마이페이지)이 같은 frame을 들고 있을 때
     // listing의 stale likedByMe도 같이 갱신되도록 broadcast.
-    emitLikeChange({ kind: 'frame', id: args.frameId, liked: next });
+    entityBus.emit({ type: 'like', entity: 'frame', id: args.frameId, liked: next });
     return 'ok';
   } catch (e) {
     console.warn(`${TAG} like failed id=${args.frameId}`, e);

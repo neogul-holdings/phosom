@@ -17,8 +17,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useOnlineStatus } from '@/online';
+import { entityBus } from '@/lib/entityBus';
 import { toggleFrameLike } from '@/lib/frameLike';
-import { subscribeLike } from '@/lib/likeBus';
 
 export type HomeLikedFramesState = {
   /** 좋아요 누른 frame.id (shareId UUID) 집합. 카드는 has(id)로 fill. */
@@ -88,10 +88,10 @@ export function useHomeLikedFrames(): HomeLikedFramesState {
   );
 
   // 상세 화면 등 다른 진입점에서 frame 좋아요가 토글된 경우에도 set을
-  // 동기화. asset 도메인 이벤트는 무시.
+  // 동기화. asset 도메인이나 like 이외 이벤트는 무시.
   useEffect(() => {
-    return subscribeLike((e) => {
-      if (e.kind !== 'frame') return;
+    return entityBus.subscribe((e) => {
+      if (e.entity !== 'frame' || e.type !== 'like') return;
       applyToSet(e.id, e.liked);
     });
   }, [applyToSet]);
