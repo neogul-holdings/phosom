@@ -35,6 +35,7 @@ import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 import { useFabricSnap } from "./hooks/useFabricSnap";
 import { useObjectAlignment } from "./hooks/useObjectAlignment";
 import { usePenStraighten } from "./hooks/usePenStraighten";
+import type { EditorInitialAction } from "@/lib/editor/editorInitialAction";
 
 export default function EditorView({
   onBack,
@@ -47,7 +48,7 @@ export default function EditorView({
   onBack: () => void;
   onSaveFrame: (data: SavedFrameData) => void;
   onGoToExplore: () => void;
-  initialAction?: "sticker-upload" | null;
+  initialAction?: EditorInitialAction;
   editingFrameData?: any | null;
   returnView?: "home" | "explore" | "mypage" | "manage-frames";
 }) {
@@ -283,11 +284,15 @@ export default function EditorView({
     <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans select-none">
       <div
         ref={containerRef}
-        className={cn(
-          "flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden",
-          initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
-        )}
+        className="flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden"
       >
+        {/* 탐색 스티커 업로드: 본문만 숨김. 모달은 형제로 두어 보이게·클릭 가능하게 */}
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            initialAction?.startsWith("sticker-upload") && "pointer-events-none invisible opacity-0",
+          )}
+        >
         <EditorHeader
           onBack={handleHeaderBackPress}
           onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
@@ -414,6 +419,7 @@ export default function EditorView({
             fabricCanvas?.renderAll();
           }}
         />
+        </div>
         <EditorHelpModal isOpen={showHelp} onClose={dismissHelp} />
         <EditorExitConfirmModal
           isOpen={showExitConfirm}

@@ -29,6 +29,7 @@ import { filesApi, uploadToPresignedUrl } from '@/lib/api/files';
 import { toast } from 'sonner';
 import { parseFrameType, extractBackgroundFromFrame } from '@/utils/frameUtils';
 import LoginModal from '@/components/auth/LoginModal';
+import type { EditorInitialAction } from '@/lib/editor/editorInitialAction';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
@@ -73,7 +74,7 @@ export default function App() {
   }, [currentView]);
   const [savedFrame, setSavedFrame] = useState<{ id: number | null, url: string, type: any, backgroundColor?: string, backgroundImage?: string } | null>(null);
   const [pendingView, setPendingView] = useState<View | null>(null);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<EditorInitialAction>(null);
   const [exploreCategory, setExploreCategory] = useState<string | null>(null);
   const likedFrameIds = useAuthStore(s => s.likedFrameIds);
   const likedAssetIds = useAuthStore(s => s.likedAssetIds);
@@ -90,7 +91,7 @@ export default function App() {
       );
     }
   }, [isAuthenticated]);
-  const [editorInitialAction, setEditorInitialAction] = useState<"sticker-upload" | null>(null);
+  const [editorInitialAction, setEditorInitialAction] = useState<EditorInitialAction>(null);
   const [editingFrameData, setEditingFrameData] = useState<any | null>(null);
   const [editorReturnView, setEditorReturnView] = useState<"home" | "explore" | "mypage" | "manage-frames">('home');
   const [initialCameraShots, setInitialCameraShots] = useState<string[]>([]);
@@ -134,7 +135,7 @@ export default function App() {
     try {
       const intent = JSON.parse(raw) as {
         view?: View;
-        action?: 'sticker-upload' | null;
+        action?: EditorInitialAction;
         savedFrame?: any;
         shots?: string[];
         showResult?: boolean;
@@ -248,7 +249,7 @@ export default function App() {
 
 
 
-  const handleViewChange = (view: View, initialAction: "sticker-upload" | null = null) => {
+  const handleViewChange = (view: View, initialAction: EditorInitialAction = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
       setPendingView(view);
       setPendingAction(initialAction);

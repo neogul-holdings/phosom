@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { exploreStorage, type ExploreSortMode } from '@/utils/storage/exploreStorage';
 import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
+import type { EditorInitialAction } from '@/lib/editor/editorInitialAction';
 
 function appendListSortParams(qs: URLSearchParams, sortMode: ExploreSortMode) {
   if (sortMode === 'popular') {
@@ -34,7 +35,7 @@ export interface ExploreViewProps {
   onUseFrame: (frame: any) => void;
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
-  onStartEditor?: (initialAction?: 'sticker-upload' | null) => void;
+  onStartEditor?: (initialAction?: EditorInitialAction) => void;
   onLogoClick?: () => void;
   syncLikedFrames?: (likedIds: number[], allIds: number[]) => void;
   syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
