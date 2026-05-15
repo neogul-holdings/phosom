@@ -58,12 +58,18 @@ type Args = {
       so the focus effect can refresh the 좋아요 grid without
       subscribing to its identity churn. */
   likedFramesRefresh: () => void;
+  /** `useInfiniteAssetQuery(mine-assets:*).refresh`. Without this the
+      sticker tab stayed stale after a new publish — the tab navigator
+      never unmounts mypage so the asset query's initial fetch never
+      re-fired until the app was relaunched. */
+  myAssetsRefresh: () => void;
 };
 
 export function useMyPageData({
   enabled,
   myFramesRefresh,
   likedFramesRefresh,
+  myAssetsRefresh,
 }: Args): MyPageDataState {
   const [localFrames, setLocalFrames] = useState<LocalFrame[]>([]);
   const [photos, setPhotos] = useState<CapturedPhotoRecord[]>([]);
@@ -81,9 +87,11 @@ export function useMyPageData({
 
   const refreshFramesRef = useRef(myFramesRefresh);
   const refreshLikesRef = useRef(likedFramesRefresh);
+  const refreshAssetsRef = useRef(myAssetsRefresh);
   useEffect(() => {
     refreshFramesRef.current = myFramesRefresh;
     refreshLikesRef.current = likedFramesRefresh;
+    refreshAssetsRef.current = myAssetsRefresh;
   });
 
   const syncingRef = useRef(false);
@@ -109,12 +117,14 @@ export function useMyPageData({
         // so the UI catches any rows that landed during this focus.
         listCapturedPhotos().then(setPhotos);
       }
-      // The server-frame and liked-frame lists are owned by their
-      // respective hooks; refresh them here so deletions / new likes
-      // from elsewhere surface on focus.
+      // The server-frame / liked-frame / mine-assets lists are owned by
+      // their respective hooks; refresh them here so deletions, new
+      // likes, or freshly-published stickers from elsewhere surface on
+      // focus instead of waiting for an app relaunch.
       if (enabled) {
         refreshFramesRef.current();
         refreshLikesRef.current();
+        refreshAssetsRef.current();
       }
     }, [reloadLocalFrames, enabled]),
   );

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
+import { entityBus } from '@/lib/entityBus';
 import { deletePreset } from '@/lib/preset';
 import {
   deleteAsset,
@@ -76,6 +77,19 @@ export default function MyPage() {
   const myFrames = myFramesState.items;
   const likedFrames = likedFramesState.items;
   const myAssets = myAssetsState.items;
+
+  // frame-detail 같은 다른 화면에서 좋아요 토글이 일어났을 때, usePagedInfiniteQuery의
+  // generic listener는 likedByMe 플래그만 flip한다. 좋아요 탭은 "내가 좋아요한
+  // frame만" 보여주는 listing이라 unlike된 카드는 list에서 즉시 제거되어야
+  // UI가 일관된다 — focus refresh를 기다리지 않고 entityBus를 직접 구독해
+  // 좋아요 해제 이벤트면 likedFrames에서 빼고, 새로 좋아요한 frame은 다음 focus
+  // 시 refresh로 채워진다.
+  useEffect(() => {
+    return entityBus.subscribe((e) => {
+      if (e.entity !== 'frame' || e.type !== 'like' || e.liked) return;
+      likedFramesState.mutate((prev) => prev.filter((f) => f.id !== e.id));
+    });
+  }, [likedFramesState]);
   const {
     localFrames,
     photos,
@@ -86,6 +100,7 @@ export default function MyPage() {
     enabled: !!user && online,
     myFramesRefresh: myFramesState.refresh,
     likedFramesRefresh: likedFramesState.refresh,
+    myAssetsRefresh: myAssetsState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
