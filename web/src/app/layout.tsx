@@ -24,13 +24,13 @@ export const metadata: Metadata = {
   openGraph: {
     title: "포솜",
     description: "나만의 프레임을 만들어보세요!",
-    images: [{ url: "/icon.png", alt: "포솜" }],
+    images: [{ url: "/logo_share.png", alt: "포솜" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "포솜",
     description: "나만의 프레임을 만들어보세요!",
-    images: ["/icon.png"],
+    images: ["/logo_share.png"],
   },
 };
 
