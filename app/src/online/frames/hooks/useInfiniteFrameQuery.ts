@@ -25,6 +25,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { subscribeLike } from '@/lib/likeBus';
+
 import type { Frame, FramePage } from '../types';
 
 const TAG = '[phosom:frames]';
@@ -177,6 +179,25 @@ export function useInfiniteFrameQuery({
 
   const mutate = useCallback((updater: (prev: Frame[]) => Frame[]) => {
     setItems(updater);
+  }, []);
+
+  // 다른 화면(상세 등)에서 발생한 좋아요 토글을 인메모리로 반영. listing이
+  // 이 id를 들고 있지 않으면 no-op. listing 정체가 frame일 때만 반응.
+  useEffect(() => {
+    return subscribeLike((e) => {
+      if (e.kind !== 'frame') return;
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((f) => {
+          if (f.id === e.id && f.likedByMe !== e.liked) {
+            changed = true;
+            return { ...f, likedByMe: e.liked };
+          }
+          return f;
+        });
+        return changed ? next : prev;
+      });
+    });
   }, []);
 
   return {

@@ -20,6 +20,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { subscribeLike } from '@/lib/likeBus';
+
 import type { AssetItem, AssetPage } from '../api';
 
 const TAG = '[phosom:assets]';
@@ -166,6 +168,25 @@ export function useInfiniteAssetQuery({
 
   const mutate = useCallback((updater: (prev: AssetItem[]) => AssetItem[]) => {
     setItems(updater);
+  }, []);
+
+  // 다른 화면(상세 등)에서 발생한 좋아요 토글을 인메모리로 반영. listing이
+  // 이 id를 들고 있지 않으면 no-op. listing 정체가 asset일 때만 반응.
+  useEffect(() => {
+    return subscribeLike((e) => {
+      if (e.kind !== 'asset') return;
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((a) => {
+          if (a.id === e.id && a.likedByMe !== e.liked) {
+            changed = true;
+            return { ...a, likedByMe: e.liked };
+          }
+          return a;
+        });
+        return changed ? next : prev;
+      });
+    });
   }, []);
 
   return {
