@@ -616,24 +616,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: { fontSize: 13, color: ThemeA.muted },
-  stickerGrid: {
-    paddingHorizontal: Spacing.five,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  stickerTile: {
-    width: '31%',
-    gap: 4,
-  },
-  stickerImageBox: {
-    aspectRatio: 1,
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    padding: 8,
-  },
-  stickerTitle: { fontSize: 11, fontWeight: '700', color: ThemeA.ink },
-  stickerAuthor: { fontSize: 10, color: ThemeA.muted, fontWeight: '600' },
 });
