@@ -143,6 +143,45 @@ export function fabricCanvasToDsl(
             continue;
         }
 
+        // 도형(Rect/Circle/Triangle) → drawPath로 변환. fill/stroke 모두 직렬화.
+        if (
+            obj.type === "rect" || obj.type === "Rect" ||
+            obj.type === "circle" || obj.type === "Circle" ||
+            obj.type === "triangle" || obj.type === "Triangle"
+        ) {
+            const W = (obj as any).width || 0;
+            const H = (obj as any).height || 0;
+            let pathData: string;
+            if (obj.type === "circle" || obj.type === "Circle") {
+                const R = (obj as any).radius || W / 2;
+                pathData = `M 0 ${R} A ${R} ${R} 0 1 0 ${2 * R} ${R} A ${R} ${R} 0 1 0 0 ${R} Z`;
+            } else if (obj.type === "triangle" || obj.type === "Triangle") {
+                pathData = `M ${W / 2} 0 L ${W} ${H} L 0 ${H} Z`;
+            } else {
+                pathData = `M 0 0 L ${W} 0 L ${W} ${H} L 0 ${H} Z`;
+            }
+            const fillVal = (obj as any).fill;
+            const hasFill = typeof fillVal === "string" && fillVal !== "" && fillVal !== "transparent";
+            operations.push({
+                op: "drawPath",
+                id: name || `shape-${i}-${Date.now()}`,
+                path: pathData,
+                stroke: (obj as any).stroke || "transparent",
+                strokeWidth: Math.round(((obj as any).strokeWidth || 0) * (obj.scaleX || 1) * scaleX),
+                fill: hasFill ? fillVal : null,
+                opacity: obj.opacity ?? 1,
+                unscaledWidth: W || 1,
+                unscaledHeight: H || 1,
+                dslScaleX: (obj.scaleX || 1) * scaleX,
+                dslScaleY: (obj.scaleY || 1) * scaleY,
+                pathOffsetX: W / 2,
+                pathOffsetY: H / 2,
+                globalCompositeOperation: "source-over",
+                ...base,
+            });
+            continue;
+        }
+
         if (obj.type === "path" || obj.type === "Path") {
             const pathData = Array.isArray((obj as any).path) 
                 ? (obj as any).path.map((p: any) => p.join(" ")).join(" ") 

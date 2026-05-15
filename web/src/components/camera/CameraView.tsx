@@ -486,13 +486,19 @@ export default function CameraView({
                 ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
                 
                 const p = new Path2D(op.path);
-                ctx.strokeStyle = op.stroke || "#000000";
-                // 선 굵기 보정: 컨텍스트 배율을 고려하여 원래의 굵기 유지
-                ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
-                ctx.lineCap = "round";
-                ctx.lineJoin = "round";
-                
-                ctx.stroke(p);
+                // 채움(도형) 지원: fill이 있으면 먼저 채움 그리기
+                if (op.fill && op.fill !== "transparent") {
+                  ctx.fillStyle = op.fill;
+                  ctx.fill(p);
+                }
+                // 선/테두리: stroke가 있고 두께가 0보다 클 때만
+                if (op.stroke && op.stroke !== "transparent" && (op.strokeWidth ?? 0) > 0) {
+                  ctx.strokeStyle = op.stroke;
+                  ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
+                  ctx.lineCap = "round";
+                  ctx.lineJoin = "round";
+                  ctx.stroke(p);
+                }
                 ctx.restore();
               }
               continue;
