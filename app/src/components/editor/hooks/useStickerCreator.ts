@@ -25,7 +25,7 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { alertActionFailed, confirmDelete, promptLogin } from '@/lib/dialogs';
 import { hashOfAssetSource, filenameOf } from '@/lib/assetSource';
 import { storePathFor } from '@/lib/assets/AssetStore';
-import { deleteAsset, isSignedIn, publishSticker, type AssetVisibility } from '@/online';
+import { ApiError, deleteAsset, isSignedIn, publishSticker, type AssetVisibility } from '@/online';
 
 const TAG = '[phosom:assets]';
 
@@ -138,9 +138,9 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
           // server failure (offline / 401) leaves the rail intact —
           // otherwise the next syncRemoteStickers() pass would re-pull
           // the same asset and the user would see the sticker pop back
-          // in, which looks like a bug. 404 from a server-side cleanup
-          // race still aborts here; the user can retry and the second
-          // attempt will only hit the local delete.
+          // in, which looks like a bug. 404 + 'AS001' (already gone /
+          // not owned) is the exception: 서버에 이미 없는 자산을 매번
+          // 다시 시도하지 않도록 로컬도 함께 정리한다.
           if (sticker.serverId) {
             if (!(await isSignedIn())) {
               promptLogin('스티커를 삭제하려면 로그인해 주세요.');
@@ -149,7 +149,17 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
             console.log(
               `${TAG} delete server asset serverId=${sticker.serverId}`,
             );
-            await deleteAsset(sticker.serverId);
+            try {
+              await deleteAsset(sticker.serverId);
+            } catch (err) {
+              if (err instanceof ApiError && err.status === 404 && err.code === 'AS001') {
+                console.log(
+                  `${TAG} server asset already gone serverId=${sticker.serverId}, cleaning local only`,
+                );
+              } else {
+                throw err;
+              }
+            }
           }
           await deleteUserSticker(sticker.id);
           setRefreshKey((n) => n + 1);
