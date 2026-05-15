@@ -29,6 +29,7 @@ import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard
 import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { emitDeleteChange } from '@/lib/deleteBus';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { emitLikeChange } from '@/lib/likeBus';
 import { getToastController } from '@/lib/toastController';
@@ -162,6 +163,9 @@ export default function AssetDetailScreen() {
         try {
           await deleteAsset(asset.id);
           console.log(`${TAG} delete ok id=${asset.id}`);
+          // 다른 화면(마이페이지·탐색)의 grid가 이 asset을 들고 있으면
+          // 인메모리에서 제거되도록 broadcast.
+          emitDeleteChange({ kind: 'asset', id: asset.id });
           getToastController().show({
             kind: 'success',
             message: '스티커를 삭제했어요.',
