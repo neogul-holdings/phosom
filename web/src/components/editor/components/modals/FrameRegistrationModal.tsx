@@ -55,7 +55,7 @@ export default function FrameRegistrationModal({
             >
               <ChevronLeft size={24} />
             </button>
-            <h2 className="text-xl font-display text-raccoon-dark">
+            <h2 className="text-xl font-black text-raccoon-dark">
               프레임 등록
             </h2>
           </header>

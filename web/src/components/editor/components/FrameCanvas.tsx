@@ -8,8 +8,6 @@ interface FrameCanvasProps {
   isDrawing: boolean;
   /** Fires when the user taps the grey padding around the frame (not the canvas). */
   onOuterPaddingClick: () => void;
-  /** Fires when the user taps the HTML canvas while in drawing mode (bubbles from canvas). */
-  onCanvasElementClick: () => void;
 }
 
 export default function FrameCanvas({
@@ -18,7 +16,6 @@ export default function FrameCanvas({
   deviceOrientation,
   isDrawing,
   onOuterPaddingClick,
-  onCanvasElementClick,
 }: FrameCanvasProps) {
   return (
     <div
@@ -38,11 +35,6 @@ export default function FrameCanvas({
         style={{
           width: canvasSize.width,
           height: canvasSize.height,
-        }}
-        onClick={(e) => {
-          if (isDrawing && (e.target as HTMLElement).tagName === "CANVAS") {
-            onCanvasElementClick();
-          }
         }}
       >
         <canvas ref={canvasRef} />

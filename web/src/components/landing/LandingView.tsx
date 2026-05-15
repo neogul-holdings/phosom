@@ -59,8 +59,8 @@ export default function LandingView({
             alt="포솜 로고" 
             className="w-20 h-20 object-contain mb-6" 
           />
-          <h1 className="text-4xl font-black text-[#1A1A1A] mb-1 tracking-tight">
-            포솜
+          <h1 className="text-5xl font-display text-[#1A1A1A] mb-1 tracking-tight">
+            포 솜
           </h1>
           <p className="text-sm font-medium tracking-[0.2em] text-[#B3B3B3] uppercase mb-4">
             phosom

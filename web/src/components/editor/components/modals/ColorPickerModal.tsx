@@ -19,7 +19,7 @@ export default function ColorPickerModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-[1000] flex items-center justify-center p-4">
           {/* 배경 오버레이 */}
           <motion.div
             initial={{ opacity: 0 }}
