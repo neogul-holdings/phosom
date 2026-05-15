@@ -17,6 +17,7 @@ import { saveCompositeAndAlbum } from '@/lib/cameraSave';
 import { listCapturedPhotos, markBackedUp } from '@/lib/capturedPhotos';
 import { getCameraSlots } from '@/lib/operations';
 import { capturedPhotoUri } from '@/lib/paths';
+import { coercePresetType } from '@/lib/presetFactory';
 import { backupPhoto, isSignedIn } from '@/online';
 
 export default function CameraSession() {
@@ -37,7 +38,7 @@ export default function CameraSession() {
   const [permission, requestPermission] = useCameraPermissions();
   const { preset, extractDir } = useCameraPreset({
     presetId: p.presetId,
-    type: p.type,
+    type: coercePresetType(p.type, 'multi'),
     layout: p.layout,
   });
   const [facing, setFacing] = useState<'front' | 'back'>('back');
