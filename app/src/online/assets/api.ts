@@ -9,6 +9,8 @@
 // downloads and ingests into the local AssetStore.
 
 import { request } from '../http/client';
+import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
+import { pageQuery } from '../http/pageQuery';
 
 const TAG = '[phosom:assets]';
 
@@ -86,31 +88,6 @@ type ServerAssetDetail = {
   categories: { id: number; name: string }[];
 };
 
-/**
- * Spring Data `Slice<T>` 직렬화. Jackson 기본 설정에서 `isLast()`는
- * 표준 boolean getter라 `"last"` 필드로 노출되지만 `hasNext()`는
- * has-prefix라 노출되지 않는 환경이 있다 — `frames/dto.ts`의 adaptListing
- * 가 같은 이유로 'hasNext' in res ? res.hasNext : !res.last 패턴을 이미
- * 쓰고 있다. 둘 다 optional로 받아 어느 쪽이 와도 처리.
- */
-type ServerSlice<T> = {
-  content: T[];
-  hasNext?: boolean;
-  last?: boolean;
-  number: number;
-  size: number;
-};
-
-// Spring Page<T> — used by /api/v1/users/me/assets
-type ServerPage<T> = {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-  last: boolean;
-};
-
 function asVisibility(value: string | undefined | null): AssetVisibility {
   return value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
 }
@@ -152,22 +129,7 @@ function adaptAssetDetail(d: ServerAssetDetail): AssetDetail {
 }
 
 function adaptSlice(res: ServerSlice<ServerAssetSummary>): AssetPage {
-  // hasNext가 응답에 실리지 않는 경우(Spring Slice의 기본 Jackson
-  // 직렬화) `last`로 폴백한다. frames/dto.ts:adaptListing와 같은 패턴.
-  // 둘 다 없으면 더 이상 페이지가 없다고 보수적으로 가정해 무한루프를
-  // 막는다(hasMore=false).
-  const hasMore =
-    typeof res.hasNext === 'boolean'
-      ? res.hasNext
-      : typeof res.last === 'boolean'
-      ? !res.last
-      : false;
-  return {
-    items: res.content.map(adaptAssetSummary),
-    page: res.number,
-    size: res.size,
-    hasMore,
-  };
+  return adaptServerPage(res, adaptAssetSummary);
 }
 
 // ─── Listings ───────────────────────────────────────────────────
@@ -178,12 +140,7 @@ export async function listAssets(
   // Spring's `sort=field,direction` syntax. The home redesign uses
   // `likeCount,desc` for the popular-assets carousel; default is the
   // server's natural ordering (createdAt DESC + id).
-  const qs = new URLSearchParams();
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
-  if (params.sort) qs.set('sort', params.sort);
-  const suffix = qs.toString();
-  const path = `/api/v1/assets${suffix ? `?${suffix}` : ''}`;
+  const path = `/api/v1/assets${pageQuery(params, { sort: params.sort })}`;
   console.log(
     `${TAG} listAssets page=${params.page ?? 0} size=${params.size ?? '?'}` +
       (params.sort ? ` sort=${params.sort}` : ''),
@@ -198,17 +155,14 @@ export async function listAssets(
 export async function searchAssets(
   params: { keyword: string; tag?: string; page?: number; size?: number },
 ): Promise<AssetPage> {
-  const qs = new URLSearchParams();
-  qs.set('keyword', params.keyword);
-  if (params.tag) qs.set('tag', params.tag);
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
+  const path = `/api/v1/assets/search${pageQuery(params, {
+    keyword: params.keyword,
+    tag: params.tag,
+  })}`;
   console.log(
     `${TAG} searchAssets keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}`,
   );
-  const res = await request<ServerSlice<ServerAssetSummary>>(
-    `/api/v1/assets/search?${qs.toString()}`,
-  );
+  const res = await request<ServerSlice<ServerAssetSummary>>(path);
   return adaptSlice(res);
 }
 
@@ -219,33 +173,19 @@ export async function searchAssets(
 export async function listMyAssets(
   params: { page?: number; size?: number } = {},
 ): Promise<AssetPage> {
-  const qs = new URLSearchParams();
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
-  const suffix = qs.toString();
-  const path = `/api/v1/users/me/assets${suffix ? `?${suffix}` : ''}`;
+  const path = `/api/v1/users/me/assets${pageQuery(params)}`;
   console.log(`${TAG} listMyAssets page=${params.page ?? 0} size=${params.size ?? '?'}`);
   const res = await request<ServerPage<ServerAssetSummary>>(path, { requireAuth: true });
-  return {
-    items: res.content.map(adaptAssetSummary),
-    page: res.number,
-    size: res.size,
-    hasMore: !res.last,
-  };
+  return adaptServerPage(res, adaptAssetSummary);
 }
 
 /** Tag-name based listing. The server expects an exact category name. */
 export async function listAssetsByTag(
   params: { name: string; page?: number; size?: number },
 ): Promise<AssetPage> {
-  const qs = new URLSearchParams();
-  qs.set('name', params.name);
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
+  const path = `/api/v1/assets/tags${pageQuery(params, { name: params.name })}`;
   console.log(`${TAG} listAssetsByTag name="${params.name}" page=${params.page ?? 0}`);
-  const res = await request<ServerSlice<ServerAssetSummary>>(
-    `/api/v1/assets/tags?${qs.toString()}`,
-  );
+  const res = await request<ServerSlice<ServerAssetSummary>>(path);
   return adaptSlice(res);
 }
 

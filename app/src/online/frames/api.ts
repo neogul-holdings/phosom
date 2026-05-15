@@ -9,6 +9,8 @@
 // ./legacy.ts so removing them later is a single-file delete.
 
 import { request } from '../http/client';
+import { pageQuery } from '../http/pageQuery';
+import type { ServerPage, ServerSlice } from '../http/page';
 import {
   adaptFrameDetail,
   adaptListing,
@@ -16,8 +18,6 @@ import {
   type ServerFrameCreateResponse,
   type ServerFrameDetail,
   type ServerFrameSummary,
-  type ServerPage,
-  type ServerSlice,
 } from './dto';
 import type {
   CreateFrameInput,
@@ -30,37 +30,6 @@ import type {
 export * from './types';
 
 const TAG = '[phosom:frames]';
-
-/**
- * Build a `?page=&size=&...` query suffix shared by every paged
- * listing endpoint. `extra` lets endpoint-specific params (keyword,
- * tag name, …) ride along; entries with an empty string value are
- * skipped so callers don't have to special-case "tag is undefined".
- * Array values become repeated params (`?sort=A&sort=B`), which is how
- * Spring expects multi-key sort to be transmitted. Returns "" when no
- * parameters are present so callers always get a suffix safe to
- * concatenate to the path.
- */
-function pageQuery(
-  p: { page?: number; size?: number },
-  extra: Record<string, string | string[] | undefined> = {},
-): string {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(extra)) {
-    if (v === undefined) continue;
-    if (Array.isArray(v)) {
-      for (const item of v) {
-        if (item !== undefined && item !== '') qs.append(k, item);
-      }
-    } else if (v !== '') {
-      qs.set(k, v);
-    }
-  }
-  if (p.page !== undefined) qs.set('page', String(p.page));
-  if (p.size !== undefined) qs.set('size', String(p.size));
-  const s = qs.toString();
-  return s ? `?${s}` : '';
-}
 
 // ─── Listings ───────────────────────────────────────────────────
 

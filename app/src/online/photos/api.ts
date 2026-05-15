@@ -9,6 +9,8 @@
 // can label tiles without an extra getFrame() round-trip per photo.
 
 import { request } from '../http/client';
+import { adaptServerPage, type ServerPage } from '../http/page';
+import { pageQuery } from '../http/pageQuery';
 
 const TAG = '[phosom:photos]';
 
@@ -51,15 +53,6 @@ type ServerPhotoSaveResponse = {
   createdAt: string;
 };
 
-type ServerPage<T> = {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-  last: boolean;
-};
-
 function adaptPhoto(s: ServerPhoto): Photo {
   return {
     id: String(s.id),
@@ -88,19 +81,10 @@ function adaptSavedPhoto(s: ServerPhotoSaveResponse, frameTitle: string): Photo 
 export async function listMyPhotos(
   params: { page?: number; size?: number } = {},
 ): Promise<PhotoPage> {
-  const qs = new URLSearchParams();
-  if (params.page !== undefined) qs.set('page', String(params.page));
-  if (params.size !== undefined) qs.set('size', String(params.size));
-  const suffix = qs.toString();
-  const path = `/api/v1/users/me/photos${suffix ? `?${suffix}` : ''}`;
+  const path = `/api/v1/users/me/photos${pageQuery(params)}`;
   console.log(`${TAG} listMyPhotos page=${params.page ?? 0} size=${params.size ?? '?'}`);
   const res = await request<ServerPage<ServerPhoto>>(path, { requireAuth: true });
-  return {
-    items: res.content.map(adaptPhoto),
-    page: res.number,
-    size: res.size,
-    hasMore: !res.last,
-  };
+  return adaptServerPage(res, adaptPhoto);
 }
 
 // ─── Mutations ──────────────────────────────────────────────────
