@@ -22,12 +22,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameDetailHeader } from '@/components/frame-detail/FrameDetailHeader';
 import { FrameDetailMeta } from '@/components/frame-detail/FrameDetailMeta';
 import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard';
 import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { emitDeleteChange } from '@/lib/deleteBus';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { emitLikeChange } from '@/lib/likeBus';
 import { getToastController } from '@/lib/toastController';
@@ -161,6 +163,9 @@ export default function AssetDetailScreen() {
         try {
           await deleteAsset(asset.id);
           console.log(`${TAG} delete ok id=${asset.id}`);
+          // 다른 화면(마이페이지·탐색)의 grid가 이 asset을 들고 있으면
+          // 인메모리에서 제거되도록 broadcast.
+          emitDeleteChange({ kind: 'asset', id: asset.id });
           getToastController().show({
             kind: 'success',
             message: '스티커를 삭제했어요.',
@@ -271,8 +276,6 @@ export default function AssetDetailScreen() {
         liked={likedByMe}
         onToggleLike={handleToggleLike}
         onShare={canShare ? handleShare : undefined}
-        onDelete={isOwner ? handleDelete : undefined}
-        deleting={deleting}
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -319,6 +322,15 @@ export default function AssetDetailScreen() {
               excludeLinkOnly
             />
           </View>
+        )}
+
+        {isOwner && (
+          <FrameDetailActions
+            onDelete={handleDelete}
+            canDelete
+            deleting={deleting}
+            deleteLabel="이 스티커 삭제"
+          />
         )}
       </ScrollView>
     </View>

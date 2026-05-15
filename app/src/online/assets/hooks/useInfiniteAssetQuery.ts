@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { subscribeDelete } from '@/lib/deleteBus';
 import { subscribeLike } from '@/lib/likeBus';
 
 import type { AssetItem, AssetPage } from '../api';
@@ -185,6 +186,17 @@ export function useInfiniteAssetQuery({
           return a;
         });
         return changed ? next : prev;
+      });
+    });
+  }, []);
+
+  // 다른 화면에서 삭제한 asset을 인메모리에서 제거. id가 없으면 no-op.
+  useEffect(() => {
+    return subscribeDelete((e) => {
+      if (e.kind !== 'asset') return;
+      setItems((prev) => {
+        const next = prev.filter((a) => a.id !== e.id);
+        return next.length === prev.length ? prev : next;
       });
     });
   }, []);
