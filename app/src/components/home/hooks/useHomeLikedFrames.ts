@@ -14,10 +14,11 @@
 // 토스트·로그)는 lib/frameLike.toggleFrameLike에 통합돼 있어 이 훅은
 // 콜백 두 개(applyOptimistic / applyRollback)를 주입하기만 한다.
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { useOnlineStatus } from '@/online';
 import { toggleFrameLike } from '@/lib/frameLike';
+import { subscribeLike } from '@/lib/likeBus';
 
 export type HomeLikedFramesState = {
   /** 좋아요 누른 frame.id (shareId UUID) 집합. 카드는 has(id)로 fill. */
@@ -85,6 +86,15 @@ export function useHomeLikedFrames(): HomeLikedFramesState {
     },
     [likedSet, online, applyToSet],
   );
+
+  // 상세 화면 등 다른 진입점에서 frame 좋아요가 토글된 경우에도 set을
+  // 동기화. asset 도메인 이벤트는 무시.
+  useEffect(() => {
+    return subscribeLike((e) => {
+      if (e.kind !== 'frame') return;
+      applyToSet(e.id, e.liked);
+    });
+  }, [applyToSet]);
 
   return { likedSet, syncFromList, toggle };
 }

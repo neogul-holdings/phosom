@@ -29,6 +29,7 @@ import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { emitLikeChange } from '@/lib/likeBus';
 import { getToastController } from '@/lib/toastController';
 import { goBackOrHome } from '@/lib/navigation';
 import {
@@ -140,6 +141,8 @@ export default function AssetDetailScreen() {
       if (next) await likeAsset(asset.id);
       else await unlikeAsset(asset.id);
       console.log(`${TAG} like ok id=${asset.id} liked=${next}`);
+      // 탐색/마이페이지의 asset listing 캐시도 같이 갱신되도록 broadcast.
+      emitLikeChange({ kind: 'asset', id: asset.id, liked: next });
     } catch (e) {
       console.warn(`${TAG} like failed id=${asset.id}`, e);
       setLikedByMe(wasLiked);
