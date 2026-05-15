@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, Check } from 'lucide-react';
+import { Search, X, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, Check } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -332,6 +332,13 @@ export default function ExploreView({
     return () => clearTimeout(handler);
   }, [searchQuery, debouncedSearchQuery, resetListState]);
 
+  const handleClearSearch = useCallback(() => {
+    if (searchQuery === '' && debouncedSearchQuery === '') return;
+    setSearchQuery('');
+    setDebouncedSearchQuery('');
+    resetListState();
+  }, [searchQuery, debouncedSearchQuery, resetListState]);
+
   const filters = useMemo(() => activeMainTab === 'frames'
     ? ['전체', ...FRAME_CATEGORIES.map(c => c.name)]
     : ['전체', ...ASSET_CATEGORIES.map(c => c.name)]
@@ -608,8 +615,21 @@ export default function ExploreView({
                   placeholder={activeMainTab === 'frames' ? "프레임 이름이나 제작자 검색..." : "스티커 이름이나 제작자 검색..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm"
+                  className={cn(
+                    'pl-11 bg-gray-50 border-transparent rounded-2xl h-12 focus-visible:ring-cotton-pink focus-visible:bg-white transition-all shadow-sm',
+                    (searchQuery || debouncedSearchQuery) && 'pr-11'
+                  )}
                 />
+                {(searchQuery || debouncedSearchQuery) && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-200/60 transition-colors"
+                    aria-label="검색어 지우기"
+                  >
+                    <X size={18} strokeWidth={2.5} />
+                  </button>
+                )}
               </div>
               {activeMainTab === 'assets' && (
                 <div className="relative shrink-0">
