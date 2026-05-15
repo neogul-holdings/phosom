@@ -25,7 +25,13 @@ import { removeIndexEntry } from './presetIndex';
 export async function deletePreset(presetId: string): Promise<void> {
   const file = new File(presetPathOf(presetId));
   if (file.exists) file.delete();
-  await removeIndexEntry(presetId).catch(() => {});
-  await unpinOwner(ownerForPreset(presetId)).catch(() => {});
-  await gcAssets().catch(() => {});
+  await removeIndexEntry(presetId).catch((err) => {
+    console.warn('[phosom:preset] deletePreset: removeIndexEntry failed', presetId, err);
+  });
+  await unpinOwner(ownerForPreset(presetId)).catch((err) => {
+    console.warn('[phosom:preset] deletePreset: unpinOwner failed', presetId, err);
+  });
+  await gcAssets().catch((err) => {
+    console.warn('[phosom:preset] deletePreset: gcAssets failed', presetId, err);
+  });
 }

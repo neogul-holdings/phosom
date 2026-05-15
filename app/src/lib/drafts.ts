@@ -138,8 +138,12 @@ export async function deleteDraft(id: string): Promise<void> {
   if (file.exists) file.delete();
   const db = await getDb();
   await db.runAsync('DELETE FROM drafts WHERE id = ?', id);
-  await unpinOwner(ownerForDraft(id)).catch(() => {});
-  await gcAssets().catch(() => {});
+  await unpinOwner(ownerForDraft(id)).catch((err) => {
+    console.warn('[phosom:drafts] deleteDraft: unpinOwner failed', id, err);
+  });
+  await gcAssets().catch((err) => {
+    console.warn('[phosom:drafts] deleteDraft: gcAssets failed', id, err);
+  });
 }
 
 /**
@@ -160,7 +164,11 @@ async function pruneIfNeeded(): Promise<void> {
     const file = new File(draftPathOf(row.id));
     if (file.exists) file.delete();
     await db.runAsync('DELETE FROM drafts WHERE id = ?', row.id);
-    await unpinOwner(ownerForDraft(row.id)).catch(() => {});
+    await unpinOwner(ownerForDraft(row.id)).catch((err) => {
+      console.warn('[phosom:drafts] pruneIfNeeded: unpinOwner failed', row.id, err);
+    });
   }
-  await gcAssets().catch(() => {});
+  await gcAssets().catch((err) => {
+    console.warn('[phosom:drafts] pruneIfNeeded: gcAssets failed', err);
+  });
 }
