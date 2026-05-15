@@ -329,7 +329,7 @@ export default function FrameDetailPage() {
               </div>
             </div>
 
-            <div className="text-[13px] text-gray-500 leading-relaxed font-medium">
+            <div className="text-[13px] text-gray-500 leading-relaxed font-medium whitespace-pre-wrap break-words">
               {frame?.description || (loading ? '정보를 불러오는 중...' : '이 프레임을 사용하여 멋진 네컷 사진을 만들어보세요!')}
             </div>
           </div>

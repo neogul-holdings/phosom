@@ -23,6 +23,8 @@ interface FrameRegistrationModalProps {
   isRegistering?: boolean;
   /** 신규 등록 vs 기존 프레임 편집 — UI 문구만 구분 */
   mode?: "register" | "edit";
+  /** 가져오기(remix) 시 편집 불가, 저장 시 설명 끝에 자동 포함 */
+  fixedAttributionLine?: string | null;
 }
 
 export default function FrameRegistrationModal({
@@ -39,6 +41,7 @@ export default function FrameRegistrationModal({
   setVisibility,
   isRegistering = false,
   mode = "register",
+  fixedAttributionLine,
 }: FrameRegistrationModalProps) {
   const title = mode === "edit" ? "프레임 수정" : "프레임 등록";
   const submitLabel = mode === "edit" ? "수정 완료하기" : "최종 등록하기";
@@ -81,15 +84,45 @@ export default function FrameRegistrationModal({
             </div>
 
             <div className="space-y-3">
-              <label className="text-sm font-bold text-gray-400 ml-1">
-                상세 설명
-              </label>
-              <textarea
-                placeholder="프레임에 대한 설명을 적어주세요."
-                value={frameDesc}
-                onChange={(e) => setFrameDesc(e.target.value)}
-                className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-40 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
-              />
+              {fixedAttributionLine ? (
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <p className="text-sm font-bold text-gray-400 ml-1">가져오기 출처</p>
+                    <p className="text-[11px] font-medium text-gray-400/90 ml-1 leading-snug -mt-1">
+                      저장 시 아래 문구가 항상 설명 맨 끝에 포함돼요. (삭제·수정 불가)
+                    </p>
+                    <div
+                      className="w-full rounded-2xl border border-cotton-pink/20 bg-cotton-pink/5 px-4 py-3 text-[13px] font-medium leading-relaxed text-raccoon-dark/90 whitespace-pre-wrap break-words"
+                      aria-readonly="true"
+                    >
+                      {fixedAttributionLine}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-gray-400 ml-1">
+                      추가 설명 <span className="font-medium text-gray-300">(선택)</span>
+                    </label>
+                    <textarea
+                      placeholder="이 프레임에 대해 더 적고 싶은 내용이 있으면 적어주세요."
+                      value={frameDesc}
+                      onChange={(e) => setFrameDesc(e.target.value)}
+                      className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-32 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <label className="text-sm font-bold text-gray-400 ml-1">
+                    상세 설명
+                  </label>
+                  <textarea
+                    placeholder="프레임에 대한 설명을 적어주세요."
+                    value={frameDesc}
+                    onChange={(e) => setFrameDesc(e.target.value)}
+                    className="w-full bg-white border border-gray-100 rounded-2xl p-4 h-40 text-raccoon-dark placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-cotton-pink resize-none shadow-sm"
+                  />
+                </>
+              )}
             </div>
 
             <div className="space-y-4">

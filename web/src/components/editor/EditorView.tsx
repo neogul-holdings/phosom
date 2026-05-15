@@ -62,6 +62,7 @@ export default function EditorView({
     frameType, setFrameType,
     frameName, setFrameName,
     frameDesc, setFrameDesc,
+    remixAttributionLine,
     visibility, setVisibility,
     categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
@@ -272,11 +273,24 @@ export default function EditorView({
   }, [fabricCanvas, setActiveTab, setIsMinimized]);
 
   const onSave = () => {
+    const line = remixAttributionLine?.trim();
+    const composedFrameDesc =
+      line
+        ? frameDesc.trim()
+          ? `${frameDesc.trim()}\n\n${line}`
+          : line
+        : frameDesc;
     handleSave({
-      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
+      fabricCanvas,
+      frameName,
+      frameDesc: composedFrameDesc,
+      frameColor,
+      bgImage,
+      visibility,
+      categoryIds,
       editingFrameId: editingFrameData?.id,
       editingFrameShareId: editingFrameData?.shareId,
-      onSuccess: () => setShowRegistration(false)
+      onSuccess: () => setShowRegistration(false),
     });
   };
 
@@ -439,7 +453,8 @@ export default function EditorView({
           visibility={visibility as any}
           setVisibility={setVisibility}
           isRegistering={isSavingFrame}
-          mode={editingFrameData ? "edit" : "register"}
+          mode={editingFrameData?.id != null ? "edit" : "register"}
+          fixedAttributionLine={remixAttributionLine}
         />
         <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
         <AssetCreationModal

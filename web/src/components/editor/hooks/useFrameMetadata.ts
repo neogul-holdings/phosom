@@ -35,6 +35,25 @@ function deriveFrameCategoryIds(data: any | undefined): number[] {
     .filter((id: number | undefined): id is number => id != null);
 }
 
+/** 가져오기(remix) 시 설명란에 넣는 기본 출처 문구 */
+export function buildRemixSourceAttribution(data: any | null | undefined): string {
+  if (!data) return "";
+  const titleRaw = (data.title ?? data.name ?? "프레임") as string;
+  const title = String(titleRaw).trim() || "프레임";
+  const nickRaw =
+    data.creator?.nickname ??
+    (typeof data.creatorNickname === "string" ? data.creatorNickname : "") ??
+    "";
+  let nick = String(nickRaw).trim();
+  if (nick.startsWith("@")) nick = nick.slice(1);
+  if (!nick) nick = "크리에이터";
+  return `@${nick}님의 「${title}」에서 가져온 프레임입니다.`;
+}
+
+function isRemixFrameData(data: any | null | undefined): boolean {
+  return data != null && data.id == null;
+}
+
 export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   const [frameColor, setFrameColor] = useState(() => {
     if (editingFrameData?.recipeJson) {
@@ -58,9 +77,15 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
   const [frameName, setFrameName] = useState(
     () => editingFrameData?.title ?? editingFrameData?.name ?? "",
   );
-  const [frameDesc, setFrameDesc] = useState(
-    () => editingFrameData?.description ?? "",
-  );
+  const [frameDesc, setFrameDesc] = useState(() => {
+    if (!editingFrameData) return "";
+    return editingFrameData?.description ?? "";
+  });
+  const [remixAttributionLine, setRemixAttributionLine] = useState<string | null>(() => {
+    if (!isRemixFrameData(editingFrameData)) return null;
+    const line = buildRemixSourceAttribution(editingFrameData);
+    return line.trim() ? line : null;
+  });
   const [visibility, setVisibility] = useState<string | null>(() =>
     serverPublicToModalVisibility(editingFrameData?.isPublic),
   );
@@ -83,7 +108,14 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
       setFrameColor(resolvedColor);
       setBgImage(editingFrameData.backgroundImage || null);
       setFrameName(editingFrameData.title ?? editingFrameData.name ?? "");
-      setFrameDesc(editingFrameData.description ?? "");
+      if (isRemixFrameData(editingFrameData)) {
+        setFrameDesc(editingFrameData.description ?? "");
+        const line = buildRemixSourceAttribution(editingFrameData);
+        setRemixAttributionLine(line.trim() ? line : null);
+      } else {
+        setRemixAttributionLine(null);
+        setFrameDesc(editingFrameData.description ?? "");
+      }
       setVisibility(serverPublicToModalVisibility(editingFrameData.isPublic));
 
       if (editingFrameData.type) {
@@ -112,6 +144,7 @@ export function useFrameMetadata(initialAction: any, editingFrameData?: any) {
     setFrameName,
     frameDesc,
     setFrameDesc,
+    remixAttributionLine,
     visibility,
     setVisibility,
     categoryIds,
