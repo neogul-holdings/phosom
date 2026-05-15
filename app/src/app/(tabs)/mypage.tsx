@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -77,6 +77,25 @@ export default function MyPage() {
   const myFrames = myFramesState.items;
   const likedFrames = likedFramesState.items;
   const myAssets = myAssetsState.items;
+
+  // mine 탭 카드의 likedByMe 시드 보강. /users/me/frames 응답의
+  // isLiked가 본인이 만든 frame에 대해 항상 정확히 채워지지 않는
+  // 백엔드 응답 케이스가 있어, 같은 화면이 들고 있는 likedFrames
+  // listing을 교차 참조해 seed를 보정한다 (likedFrames는 정확).
+  // entityBus가 like 토글마다 두 listing의 likedByMe를 동기화하므로
+  // 화면 안에서 만든 좋아요·취소도 즉시 반영된다.
+  const likedFrameIdSet = useMemo(
+    () => new Set(likedFrames.map((f) => f.id)),
+    [likedFrames],
+  );
+  const resolveMineLikedSeed = useCallback(
+    (f: Frame): boolean | null | undefined => {
+      if (f.likedByMe === true) return true;
+      if (likedFrameIdSet.has(f.id)) return true;
+      return f.likedByMe;
+    },
+    [likedFrameIdSet],
+  );
 
   // frame-detail 같은 다른 화면에서 좋아요 토글이 일어났을 때, usePagedInfiniteQuery의
   // generic listener는 likedByMe 플래그만 flip한다. 좋아요 탭은 "내가 좋아요한
@@ -196,7 +215,9 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
+              onOpenServer={(f) =>
+                openFrameDetail({ presetId: f.id, likedByMe: resolveMineLikedSeed(f) })
+              }
               onOpenLocal={(f) => openFrameDetail({ presetId: f.presetId })}
               onLongPressServer={confirmDeleteMyFrame}
               onLongPressLocal={confirmDeleteLocalFrame}
