@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,112 +8,28 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FrameSummary } from '@/api/mockApi';
 import {
-  listAssets,
-  listAssetsByTag,
   listFrames,
-  listFramesByTag,
   probeOnline,
-  searchAssets,
-  searchFrames,
   toFrameSummary,
-  useInfiniteAssetQuery,
-  useInfiniteFrameQuery,
   useOnlineStatus,
   type AssetItem,
-  type AssetQueryFetcher,
-  type FrameQueryFetcher,
-  type FrameSort,
 } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
-import {
-  useExploreFilters,
-  type ExploreMode,
-  type MainTab,
-} from '@/components/explore/hooks/useExploreFilters';
+import { useExploreFilters } from '@/components/explore/hooks/useExploreFilters';
+import { useExploreGrid } from '@/components/explore/hooks/useExploreGrid';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
-
-const TAG = '[phosom:explore]';
-
-// "Within how much of a viewport from the bottom" before we ask the
-// hook for the next page. Mirrors the previous FlatList's
-// onEndReachedThreshold={0.6}. loadMore itself is ref-guarded inside
-// the two infinite-query hooks, so calling it on every scroll tick is
-// safe — it no-ops unless a fetch is actually warranted.
-const END_REACH_THRESHOLD_VIEWPORTS = 0.6;
-
-/**
- * Cache key — main tab + sort go in too so toggling 프레임 ↔ 스티커 or
- * 인기순 ↔ 최신순 forces a full reset of the active infinite-scroll
- * state. useInfiniteFrameQuery / useInfiniteAssetQuery reset when their
- * queryKey changes.
- */
-function modeKey(main: MainTab, mode: ExploreMode, sort: FrameSort): string {
-  const prefix = `${main}:`;
-  switch (mode.kind) {
-    case 'search':
-      return mode.tag
-        ? `${prefix}search:${mode.keyword}:${mode.tag}:${sort}`
-        : `${prefix}search:${mode.keyword}:${sort}`;
-    case 'tag':
-      return `${prefix}tag:${mode.name}:${sort}`;
-    case 'default':
-      return `${prefix}default:${sort}`;
-  }
-}
-
-function buildFrameFetcher(mode: ExploreMode, sort: FrameSort): FrameQueryFetcher {
-  switch (mode.kind) {
-    case 'search':
-      return ({ page, size }) =>
-        searchFrames({
-          keyword: mode.keyword,
-          tag: mode.tag ?? undefined,
-          page,
-          size,
-          sort,
-        });
-    case 'tag':
-      return ({ page, size }) => listFramesByTag({ name: mode.name, page, size, sort });
-    case 'default':
-      return ({ page, size }) => listFrames({ page, size, sort });
-  }
-}
-
-function buildAssetFetcher(mode: ExploreMode, sort: FrameSort): AssetQueryFetcher {
-  // The asset endpoints' sort syntax mirrors frames' but the asset API
-  // wrappers don't take a typed `sort` arg yet — pass the corresponding
-  // Spring string directly. id,desc tiebreaker is appended to keep
-  // pagination stable when many rows tie on the primary key.
-  const sortParam = sort === 'popular' ? 'likeCount,desc' : 'createdAt,desc';
-  switch (mode.kind) {
-    case 'search':
-      return ({ page, size }) =>
-        searchAssets({
-          keyword: mode.keyword,
-          tag: mode.tag ?? undefined,
-          page,
-          size,
-        });
-    case 'tag':
-      return ({ page, size }) => listAssetsByTag({ name: mode.name, page, size });
-    case 'default':
-      return ({ page, size }) => listAssets({ page, size, sort: sortParam });
-  }
-}
 
 function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
   if (!frame.presetId) return;
@@ -122,25 +38,6 @@ function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
 
 function openAsset(asset: AssetItem) {
   openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
-}
-
-// Bridge AssetItem → FrameSummary so the sticker grid can reuse
-// ExploreGridCard verbatim. The sticker grid renders in `square` mode
-// (uniform 1:1 slots), so `tall` is intentionally omitted — every tile
-// is the same height. `tone` is only consumed by the placeholder
-// fallback (we always pass a thumbnail) so a fixed value is fine.
-function toAssetSummary(a: AssetItem): FrameSummary {
-  return {
-    id: a.id,
-    presetId: a.id,
-    title: a.title || '스티커',
-    author: a.creator.nickname,
-    layout: '스티커',
-    tone: 'peach',
-    likes: 0,
-    tags: [],
-    thumbnail: { uri: a.imageUrl },
-  };
 }
 
 export default function ExploreScreen() {
@@ -159,37 +56,16 @@ export default function ExploreScreen() {
     isFiltered,
   } = useExploreFilters();
 
+  const {
+    frameColumns,
+    assetColumns,
+    frameLikedById,
+    assetById,
+    activeGrid,
+    onScroll,
+  } = useExploreGrid({ mainTab, mode, sortMode, online });
+
   const [picks, setPicks] = useState<FrameSummary[]>([]);
-
-  const queryKey = useMemo(
-    () => modeKey(mainTab, mode, sortMode),
-    [mainTab, mode, sortMode],
-  );
-  const frameFetcher = useMemo(
-    () => buildFrameFetcher(mode, sortMode),
-    [mode, sortMode],
-  );
-  const assetFetcher = useMemo(
-    () => buildAssetFetcher(mode, sortMode),
-    [mode, sortMode],
-  );
-
-  // Two independent infinite-query hooks. Only the active one fetches
-  // — the inactive one is gated by `enabled: false` and holds its
-  // previous list (cheap memory) so flipping back is instant.
-  const frameGrid = useInfiniteFrameQuery({
-    queryKey,
-    fetcher: frameFetcher,
-    pageSize: 20,
-    enabled: online && mainTab === 'frames',
-  });
-  const assetGrid = useInfiniteAssetQuery({
-    queryKey,
-    fetcher: assetFetcher,
-    pageSize: 20,
-    enabled: online && mainTab === 'assets',
-  });
-  const activeGrid = mainTab === 'frames' ? frameGrid : assetGrid;
 
   // Editor picks (small curated horizontal strip) is frames-only and
   // hidden in any filtered view. Same fetch as before.
@@ -209,66 +85,6 @@ export default function ExploreScreen() {
         cancelled = true;
       };
     }, [online, mainTab]),
-  );
-
-  // Both modes pack into 2 columns. Frames use balanced masonry over
-  // variable-height cards; stickers reuse the same card in `square`
-  // mode (uniform 1:1 slots) so a simple round-robin is enough.
-  const frameColumns = useMemo(() => {
-    const summaries = frameGrid.items.map(toFrameSummary);
-    const left: FrameSummary[] = [];
-    const right: FrameSummary[] = [];
-    let leftHeight = 0;
-    let rightHeight = 0;
-    for (const f of summaries) {
-      const h = f.tall ? 280 : 170;
-      if (leftHeight <= rightHeight) {
-        left.push(f);
-        leftHeight += h;
-      } else {
-        right.push(f);
-        rightHeight += h;
-      }
-    }
-    return [left, right];
-  }, [frameGrid.items]);
-
-  const frameLikedById = useMemo(() => {
-    const m = new Map<string, boolean | null>();
-    for (const f of frameGrid.items) m.set(f.id, f.likedByMe);
-    return m;
-  }, [frameGrid.items]);
-
-  const assetSummaries = useMemo(
-    () => assetGrid.items.map(toAssetSummary),
-    [assetGrid.items],
-  );
-
-  const assetById = useMemo(() => {
-    const m = new Map<string, AssetItem>();
-    for (const a of assetGrid.items) m.set(a.id, a);
-    return m;
-  }, [assetGrid.items]);
-
-  const assetColumns = useMemo(() => {
-    const left: FrameSummary[] = [];
-    const right: FrameSummary[] = [];
-    assetSummaries.forEach((s, i) => {
-      (i % 2 === 0 ? left : right).push(s);
-    });
-    return [left, right];
-  }, [assetSummaries]);
-
-  const onScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-      const remaining =
-        contentSize.height - (contentOffset.y + layoutMeasurement.height);
-      if (remaining < layoutMeasurement.height * END_REACH_THRESHOLD_VIEWPORTS) {
-        activeGrid.loadMore();
-      }
-    },
-    [activeGrid.loadMore],
   );
 
   if (!online) {
