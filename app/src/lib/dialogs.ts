@@ -16,10 +16,10 @@ type ConfirmDeleteArgs = {
   onDelete: () => void | Promise<void>;
 };
 
-export function confirmDeleteFrame({ name, onDelete }: ConfirmDeleteArgs): void {
+export function confirmDelete({ name, onDelete }: ConfirmDeleteArgs): void {
   void getDialogController()
     .confirm({
-      title: '프레임 삭제',
+      title: '삭제',
       message: `"${name}"을(를) 삭제할까요? 되돌릴 수 없어요.`,
       confirmText: '삭제',
       destructive: true,
