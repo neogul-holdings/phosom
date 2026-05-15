@@ -1,5 +1,4 @@
-import { useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,19 +10,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FrameSummary } from '@/api/mockApi';
-import {
-  listFrames,
-  probeOnline,
-  toFrameSummary,
-  useOnlineStatus,
-  type AssetItem,
-} from '@/online';
+import { probeOnline, useOnlineStatus, type AssetItem } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
+import { useExploreEditorPicks } from '@/components/explore/hooks/useExploreEditorPicks';
 import { useExploreFilters } from '@/components/explore/hooks/useExploreFilters';
 import { useExploreGrid } from '@/components/explore/hooks/useExploreGrid';
 import { Icon } from '@/components/Icon';
@@ -65,27 +58,7 @@ export default function ExploreScreen() {
     onScroll,
   } = useExploreGrid({ mainTab, mode, sortMode, online });
 
-  const [picks, setPicks] = useState<FrameSummary[]>([]);
-
-  // Editor picks (small curated horizontal strip) is frames-only and
-  // hidden in any filtered view. Same fetch as before.
-  useFocusEffect(
-    useCallback(() => {
-      if (!online || mainTab !== 'frames') {
-        setPicks([]);
-        return;
-      }
-      let cancelled = false;
-      listFrames({ size: 10, sort: 'popular' })
-        .then((p) => {
-          if (!cancelled) setPicks(p.items.map(toFrameSummary));
-        })
-        .catch((err) => console.warn('explore: picks failed', err));
-      return () => {
-        cancelled = true;
-      };
-    }, [online, mainTab]),
-  );
+  const picks = useExploreEditorPicks({ mainTab, online });
 
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
