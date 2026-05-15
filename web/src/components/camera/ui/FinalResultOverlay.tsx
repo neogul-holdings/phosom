@@ -12,6 +12,13 @@ import { photosApi } from "@/lib/api/photos";
 import { toast } from "sonner";
 import { Download, CloudUpload, ChevronLeft, RefreshCw } from "lucide-react";
 
+/** 기기 저장용: OS 금지 문자 없음, 연속 저장 시 파일명 충돌 완화 */
+function phosomResultDownloadBasename(category: string | undefined) {
+  if (category === "classic") return "4cut";
+  if (category === "polaroid") return "polaroid";
+  return "photo";
+}
+
 interface FinalResultOverlayProps {
   showResult: boolean;
   isFrameLandscape: boolean;
@@ -47,24 +54,33 @@ export function FinalResultOverlay({
 
   if (!showResult || !selectedFrameType) return null;
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     const canvas = resultCanvasRef.current;
     if (!canvas) return;
 
-    const link = document.createElement("a");
     const category = selectedFrameType?.category;
-    const filename =
-      category === "classic"
-        ? "phosom-4cut.png"
-        : category === "polaroid"
-          ? "phosom-polaroid.png"
-          : "phosom-default.png";
+    const filename = `phosom-${phosomResultDownloadBasename(category)}-${Date.now()}.png`;
 
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-    toast.success("이미지가 기기에 저장되었습니다.");
-    setIsSaved(true);
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      if (!blob) throw new Error("이미지 생성에 실패했습니다.");
+
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objectUrl);
+
+      toast.success("이미지가 기기에 저장되었습니다.");
+      setIsSaved(true);
+    } catch {
+      toast.error("기기에 저장하지 못했어요");
+    }
   };
 
   const handleSaveToServer = async () => {
@@ -151,7 +167,7 @@ export function FinalResultOverlay({
           <motion.h2
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="text-white text-2xl font-black mb-8 font-jua tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
+            className="text-white text-2xl font-black mb-8 tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-white via-white/80 to-white/50 shrink-0"
           >
             반짝이는 기록, 완성 ✨
           </motion.h2>

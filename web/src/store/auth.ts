@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { User } from '@/lib/api/types';
+import { clearAllPendingAuthIntents } from '@/lib/auth/pendingIntentStorage';
 import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
 
 type AuthState = {
@@ -70,6 +71,7 @@ export const useAuthStore = create<AuthStore>()((set) => ({
     });
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.HAS_LOGGED_IN);
+      clearAllPendingAuthIntents();
     }
   },
 }));

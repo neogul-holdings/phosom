@@ -10,7 +10,7 @@ export interface AppHeaderProps {
 export function AppHeader({ onLogoClick, className, children }: AppHeaderProps) {
   return (
     <header className={cn("flex items-center px-5 py-3 bg-bg-main", className)}>
-      <h1 className="text-[22px] font-black tracking-tight cursor-pointer shrink-0" onClick={onLogoClick}>
+      <h1 className="text-[22px] font-display font-black tracking-tight cursor-pointer shrink-0" onClick={onLogoClick}>
         <span className="text-raccoon-dark">포</span>
         <span className="text-cotton-pink">솜</span>
       </h1>

@@ -1,17 +1,24 @@
-import React from "react";
+import React, { useState } from "react";
 import { cn } from "@/lib/utils";
-import { Palette } from "lucide-react";
+import { FRAME_COLORS } from "../../constants/frameColors";
+import { Palette, Square, Circle, Triangle, Pencil } from "lucide-react";
+import type { ShapeType, ShapeMode } from "../../hooks/useCanvasObjects";
 
 interface DrawPanelProps {
   brushWidth: number;
   setBrushWidth: (width: number) => void;
   brushColor: string;
   setBrushColor: (color: string) => void;
+  onOpenPicker: () => void;
+  onAddShape: (type: ShapeType, color: string, mode: ShapeMode) => void;
+  isDrawing: boolean;
+  onTogglePen: () => void;
 }
 
-const BRUSH_COLORS = [
-  "#000000", "#FFFFFF", "#FF5A5A", "#FFB13C", "#FFE62D",
-  "#81E768", "#68D2E7", "#6B88FF", "#B67AFF", "#FF7AF5",
+const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
+  { type: "rect", label: "사각형", icon: <Square size={18} /> },
+  { type: "circle", label: "원", icon: <Circle size={18} /> },
+  { type: "triangle", label: "삼각형", icon: <Triangle size={18} /> },
 ];
 
 export default function DrawPanel({
@@ -19,24 +26,104 @@ export default function DrawPanel({
   setBrushWidth,
   brushColor,
   setBrushColor,
+  onOpenPicker,
+  onAddShape,
+  isDrawing,
+  onTogglePen,
 }: DrawPanelProps) {
+  const [shapeMode, setShapeMode] = useState<ShapeMode>("fill");
+
   return (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-2xl border border-gray-100 bg-gray-50 p-4">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[10px] font-black text-gray-500">브러쉬 두께</span>
-            <span className="text-[10px] font-black tabular-nums text-gray-800">{brushWidth}px</span>
+      {/* 도구: 펜 + 도형 4종 */}
+      <div className="space-y-3 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-black text-gray-500">도구</span>
+          {/* 채움/테두리 — 도형 전용 */}
+          <div className="flex items-center rounded-full bg-white border border-gray-200 p-0.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setShapeMode("fill")}
+              className={cn(
+                "px-3 py-1 text-[10px] font-black rounded-full transition-all",
+                shapeMode === "fill" ? "bg-[#2B2621] text-white" : "text-gray-400 hover:text-gray-600"
+              )}
+            >
+              채움
+            </button>
+            <button
+              type="button"
+              onClick={() => setShapeMode("outline")}
+              className={cn(
+                "px-3 py-1 text-[10px] font-black rounded-full transition-all",
+                shapeMode === "outline" ? "bg-[#2B2621] text-white" : "text-gray-400 hover:text-gray-600"
+              )}
+            >
+              테두리
+            </button>
           </div>
-          <input
-            type="range"
-            min="1"
-            max="100"
-            value={brushWidth}
-            onChange={(e) => setBrushWidth(parseInt(e.target.value, 10))}
-            className="h-1.5 w-full cursor-pointer rounded-lg bg-gray-200 accent-gray-900 appearance-none"
-          />
         </div>
+        <div className="grid grid-cols-4 gap-2">
+          {/* 펜 도구 — 그리기 모드 토글. 드래그 후 잠시 멈췄다 떼면 직선으로 변환됨. */}
+          <button
+            type="button"
+            onClick={onTogglePen}
+            className={cn(
+              "flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 shadow-sm transition-all active:scale-95",
+              isDrawing
+                ? "bg-[#2B2621] border-[#2B2621] text-white"
+                : "bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50"
+            )}
+            title={isDrawing ? "펜툴 끄기" : "펜툴로 그리기 (드래그 후 멈췄다 떼면 직선)"}
+          >
+            <Pencil size={18} style={{ color: isDrawing ? "#fff" : brushColor }} />
+            <span className={cn("text-[10px] font-bold", isDrawing ? "text-white" : "text-gray-500")}>펜</span>
+          </button>
+
+          {/* 도형 3종 */}
+          {SHAPES.map(({ type, label, icon }) => {
+            const useOutlineStyle = shapeMode === "outline";
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => onAddShape(type, brushColor, shapeMode)}
+                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white py-2.5 text-gray-600 shadow-sm transition-all hover:border-gray-300 hover:bg-gray-50 active:scale-95"
+                title={`${label} ${shapeMode === "fill" ? "(채움)" : "(테두리만)"} 추가`}
+              >
+                <span
+                  style={{
+                    color: brushColor,
+                    fill: useOutlineStyle ? "transparent" : brushColor,
+                  }}
+                >
+                  {icon}
+                </span>
+                <span className="text-[10px] font-bold text-gray-500">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 브러쉬 두께 + 색상. 두께는 펜툴 사용 중일 때만 노출 (도형은 무관). */}
+      <div className="space-y-4 rounded-2xl border border-gray-100 bg-gray-50 p-4">
+        {isDrawing && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-black text-gray-500">브러쉬 두께</span>
+              <span className="text-[10px] font-black tabular-nums text-gray-800">{brushWidth}px</span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="100"
+              value={brushWidth}
+              onChange={(e) => setBrushWidth(parseInt(e.target.value, 10))}
+              className="h-1.5 w-full cursor-pointer rounded-lg bg-gray-200 accent-gray-900 appearance-none"
+            />
+          </div>
+        )}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -47,28 +134,27 @@ export default function DrawPanel({
                 style={{ backgroundColor: brushColor }}
               />
             </div>
-            <label className="cursor-pointer rounded-lg border border-gray-200 bg-white p-1.5 shadow-sm transition-colors hover:bg-gray-50 active:scale-95">
+            <button
+              onClick={onOpenPicker}
+              className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors active:scale-95"
+              title="커스텀 색상 선택"
+            >
               <Palette size={14} className="text-gray-600" />
-              <input
-                type="color"
-                className="sr-only"
-                value={brushColor}
-                onChange={(e) => setBrushColor(e.target.value)}
-              />
-            </label>
+            </button>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {BRUSH_COLORS.map((color) => (
+            {FRAME_COLORS.map((item) => (
               <button
-                key={color}
+                key={item.color}
                 type="button"
-                onClick={() => setBrushColor(color)}
+                onClick={() => setBrushColor(item.color)}
                 className={cn(
                   "h-6 w-6 rounded-full border transition-all active:scale-90",
-                  brushColor === color ? "scale-110 border-gray-900 shadow-md" : "border-transparent shadow-sm"
+                  brushColor === item.color ? "scale-110 border-gray-900 shadow-md" : "border-transparent shadow-sm"
                 )}
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: item.color }}
+                title={item.name}
               />
             ))}
           </div>

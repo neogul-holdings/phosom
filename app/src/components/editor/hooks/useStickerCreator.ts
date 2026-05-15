@@ -4,7 +4,7 @@
 // callbacks the editor passes down: opening the wizard, completing
 // it (ingest + drop on canvas), and long-pressing an existing user
 // sticker for deletion. Pulled out so editor.tsx doesn't have to
-// bundle the imports for confirmDeleteFrame, addUserSticker, etc.
+// bundle the imports for confirmDelete, addUserSticker, etc.
 //
 // Optional second leg: after the local sticker is saved, surface a
 // publish sheet so the user can register it as a server asset. The
@@ -22,7 +22,7 @@ import {
 } from '@/lib/assets/UserStickerStore';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
-import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete, promptLogin } from '@/lib/dialogs';
 import { hashOfAssetSource, filenameOf } from '@/lib/assetSource';
 import { storePathFor } from '@/lib/assets/AssetStore';
 import { deleteAsset, isSignedIn, publishSticker, type AssetVisibility } from '@/online';
@@ -54,7 +54,11 @@ export type StickerCreatorController = {
   publishCandidate: PublishCandidate | null;
   publishing: boolean;
   onCancelPublish: () => void;
-  onConfirmPublish: (input: { title: string; isPublic: AssetVisibility }) => Promise<void>;
+  onConfirmPublish: (input: {
+    title: string;
+    isPublic: AssetVisibility;
+    categoryIds: number[];
+  }) => Promise<void>;
 };
 
 function extOfFilename(name: string): string {
@@ -122,7 +126,7 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
   );
 
   const onLongPressUserSticker = useCallback((sticker: UserSticker) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: '스티커',
       onDelete: async () => {
         console.log(
@@ -167,7 +171,11 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
   }, [publishing]);
 
   const onConfirmPublish = useCallback(
-    async (input: { title: string; isPublic: AssetVisibility }) => {
+    async (input: {
+      title: string;
+      isPublic: AssetVisibility;
+      categoryIds: number[];
+    }) => {
       if (!publishCandidate || publishing) return;
       if (!(await isSignedIn())) {
         promptLogin('게시하려면 먼저 로그인해 주세요.');
@@ -175,7 +183,7 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
       }
       setPublishing(true);
       console.log(
-        `${TAG} sticker publish requested title="${input.title}" isPublic=${input.isPublic}`,
+        `${TAG} sticker publish requested title="${input.title}" isPublic=${input.isPublic} categories=[${input.categoryIds.join(',')}]`,
       );
       try {
         const asset = await publishSticker({
@@ -183,6 +191,7 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
           ext: publishCandidate.ext,
           title: input.title,
           isPublic: input.isPublic,
+          categoryIds: input.categoryIds,
         });
         console.log(`${TAG} sticker publish ok id=${asset.id}`);
         // Back-link the server identifiers onto the local row so a

@@ -3,16 +3,20 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import {
+  deleteAsset,
   deleteFrame,
+  listMyAssets,
   listMyFrames,
   listMyLikedFrames,
   OfflineBanner,
   useCurrentUser,
+  useInfiniteAssetQuery,
   useInfiniteFrameQuery,
   useOnlineStatus,
+  type AssetItem,
   type Frame,
 } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
@@ -23,11 +27,15 @@ import { MypageTabs, isMypageTabId, type MypageTabId } from '@/components/mypage
 import { PhotosTab } from '@/components/mypage/PhotosTab';
 import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
+import { StickersTab } from '@/components/mypage/StickersTab';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
+import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
+
+const TAG = '[phosom:mypage]';
 
 export default function MyPage() {
   const insets = useSafeAreaInsets();
@@ -57,8 +65,17 @@ export default function MyPage() {
     enabled: !!user && online,
     pageSize: 20,
   });
+  // Mine-assets infinite query. Enabled only while signed in + online
+  // so anonymous/offline mypage doesn't fire /users/me/assets.
+  const myAssetsState = useInfiniteAssetQuery({
+    queryKey: `mine-assets:${userKey}`,
+    fetcher: ({ page, size }) => listMyAssets({ page, size }),
+    enabled: !!user && online,
+    pageSize: 20,
+  });
   const myFrames = myFramesState.items;
   const likedFrames = likedFramesState.items;
+  const myAssets = myAssetsState.items;
   const {
     localFrames,
     photos,
@@ -74,7 +91,7 @@ export default function MyPage() {
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: frame.name,
       onDelete: async () => {
         // Optimistic drop — if the server rejects we refresh to restore.
@@ -96,7 +113,7 @@ export default function MyPage() {
   };
 
   const confirmDeleteLocalFrame = (frame: { presetId: string; name: string }) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: frame.name,
       onDelete: async () => {
         setLocalFrames((prev) => prev.filter((f) => f.presetId !== frame.presetId));
@@ -105,6 +122,26 @@ export default function MyPage() {
         } catch (e) {
           alertActionFailed('삭제 실패', e);
           reloadLocalFrames();
+        }
+      },
+    });
+  };
+
+  const confirmDeleteMyAsset = (asset: AssetItem) => {
+    confirmDelete({
+      name: asset.title || '스티커',
+      onDelete: async () => {
+        // Optimistic drop, mirror of the frame delete path. /assets/{id}
+        // returns 204 on success; refresh on failure to restore.
+        myAssetsState.mutate((prev) => prev.filter((a) => a.id !== asset.id));
+        console.log(`${TAG} delete sticker id=${asset.id} title="${asset.title}"`);
+        try {
+          await deleteAsset(asset.id);
+          console.log(`${TAG} delete sticker ok id=${asset.id}`);
+        } catch (e) {
+          console.warn(`${TAG} delete sticker failed id=${asset.id}`, e);
+          alertActionFailed('삭제 실패', e);
+          myAssetsState.refresh();
         }
       },
     });
@@ -148,6 +185,15 @@ export default function MyPage() {
               onOpenLocal={(f) => openFrameDetail({ presetId: f.presetId })}
               onLongPressServer={confirmDeleteMyFrame}
               onLongPressLocal={confirmDeleteLocalFrame}
+            />
+          )}
+          {tab === 'stickers' && (
+            <StickersTab
+              assets={myAssets}
+              onPress={(a) =>
+                openAssetDetail({ assetId: a.id, likedByMe: a.likedByMe })
+              }
+              onLongPress={confirmDeleteMyAsset}
             />
           )}
           {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}

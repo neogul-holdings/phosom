@@ -14,6 +14,7 @@ import {
 import { useCanvasDraw } from "./useCanvasDraw";
 import { useCanvasObjects } from "./useCanvasObjects";
 import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
+import { ensureFontsLoadedForText } from "../utils/ensureCanvasTextFonts";
 
 interface UseFabricCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
@@ -134,7 +135,8 @@ export function useFabricCanvas({
 
   const {
     selectedObject, setSelectedObject, fontSize, setFontSize,
-    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, updateTextProperty
+    addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    syncTextCreationDefaults,
   } = useCanvasObjects({ fabricCanvas, canvasSize, saveToHistory, createSlotGroup, frameColor });
 
   const initCanvas = useCallback(() => {
@@ -225,10 +227,17 @@ export function useFabricCanvas({
             path.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
             canvas.add(path);
           } else if (op.op === "drawText") {
+            const fs = (op.fontSize || 40) * scaleX;
+            await ensureFontsLoadedForText({
+              fontFamily: op.fontFamily || "Pretendard",
+              fontSize: fs,
+              fontWeight: op.weight || "normal",
+              fontStyle: "normal",
+            });
             const text = new IText(op.text, {
               left: (op.x + op.width / 2) * scaleX,
               top: (op.y + op.height / 2) * scaleY,
-              fontSize: (op.fontSize || 40) * scaleX,
+              fontSize: fs,
               fill: op.color || "#000000",
               fontFamily: op.fontFamily || "Pretendard",
               fontWeight: op.weight || "normal",
@@ -237,8 +246,17 @@ export function useFabricCanvas({
               originY: "center",
               angle: op.rotation || op.angle || 0,
               opacity: op.opacity ?? 1,
+              objectCaching: false,
+              padding: Math.max(8, Math.round(fs * 0.2)),
             });
+            text.removeStyle("fontFamily");
+            text.removeStyle("fontWeight");
+            text.removeStyle("fontStyle");
+            text.removeStyle("fill");
+            text.removeStyle("stroke");
+            text.removeStyle("strokeWidth");
             text.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
+            text.initDimensions();
             canvas.add(text);
           }
         }
@@ -366,7 +384,8 @@ export function useFabricCanvas({
 
   return {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
-    addSlot, addText, addSticker, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
+    addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, toggleDrawing, updateTextProperty,
+    syncTextCreationDefaults,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   };

@@ -53,6 +53,10 @@ export default function CameraView({
 }: CameraViewProps) {
   // 상태 관리
   const [frameData, setFrameData] = useState(initialFrameData ?? null);
+  // 부모가 나중에 프레임을 채우는 경우(딥링크 등) — 초기 마운트 시점 null에서 동기화 필요
+  useEffect(() => {
+    setFrameData(initialFrameData ?? null);
+  }, [initialFrameData]);
   const [selectedFrameType, setSelectedFrameType] = useState<any>(null);
   const [frameOverlay, setFrameOverlay] = useState<string | null>(null);
   const [isNukkiMode, setIsNukkiMode] = useState(false);
@@ -513,7 +517,7 @@ export default function CameraView({
   }, [showResult, shots, frameOverlay, selectedFrameType, frameData?.backgroundColor]);
 
   return (
-    <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden font-jua">
+    <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden">
       <canvas ref={virtualCanvasRef} className="hidden" />
       <video ref={sourceVideoRef} autoPlay playsInline muted className="hidden" />
 
@@ -537,7 +541,9 @@ export default function CameraView({
               ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
               : (selectedFrameType?.ratio ? 1 / selectedFrameType.ratio : 1 / 1.4);
             const maxW = isLandscapeUI ? "70vh" : "90vw";
-            const maxH = isLandscapeUI ? "85vh" : "75vh";
+            const maxH = isLandscapeUI
+              ? "85vh"
+              : "calc(75vh - 7.5rem - env(safe-area-inset-bottom, 0px))";
             return {
               containerType: "inline-size",
               width: `min(${maxW}, calc(${maxH} * ${ratioVal}))`,
@@ -659,7 +665,7 @@ export default function CameraView({
                 exit={{ scale: 2, opacity: 0 }}
                 className="absolute inset-0 flex items-center justify-center z-[70] pointer-events-none"
               >
-                <span className="text-white text-8xl font-black drop-shadow-[0_0_20px_rgba(0,0,0,0.5)] font-jua">
+                <span className="text-white text-8xl font-black drop-shadow-[0_0_20px_rgba(0,0,0,0.5)]">
                   {countdown}
                 </span>
               </motion.div>

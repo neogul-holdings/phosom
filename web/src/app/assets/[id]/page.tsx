@@ -124,7 +124,7 @@ export default function AssetDetailPage() {
             onClick={() => router.push('/')}
           >
             <div className="relative flex items-center">
-              <h1 className="text-[20px] font-black tracking-tight mt-[3px]">
+              <h1 className="text-[20px] font-display font-black tracking-tight mt-[3px]">
                 <span className="text-raccoon-dark">포</span>
                 <span className="text-cotton-pink">솜</span>
               </h1>
@@ -241,7 +241,7 @@ export default function AssetDetailPage() {
 
             <div className="space-y-3">
               <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">에셋 설명</p>
-              <div className="text-[13px] text-gray-500 leading-relaxed font-medium">
+              <div className="text-[13px] text-gray-500 leading-relaxed font-medium whitespace-pre-wrap break-words">
                 {asset?.description || (loading ? '정보를 불러오는 중...' : '이 스티커에 대한 설명이 없습니다.')}
               </div>
             </div>

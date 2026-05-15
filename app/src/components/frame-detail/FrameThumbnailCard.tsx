@@ -18,6 +18,11 @@ type Props = {
   canEditThumbnail: boolean;
   updatingThumbnail: boolean;
   onEditThumbnail: () => void;
+  /** Image fit inside the card. Frames default to 'cover' (the
+      thumbnail is rendered at the frame's aspect ratio so cover does
+      not crop). Stickers pass 'contain' — their transparent-PNG body
+      should sit inside the card rather than crop-fill it. */
+  contentFit?: 'cover' | 'contain';
 };
 
 export function FrameThumbnailCard({
@@ -27,6 +32,7 @@ export function FrameThumbnailCard({
   canEditThumbnail,
   updatingThumbnail,
   onEditThumbnail,
+  contentFit = 'cover',
 }: Props) {
   return (
     <View style={styles.wrapper}>
@@ -38,7 +44,7 @@ export function FrameThumbnailCard({
           <ExpoImage
             source={{ uri: thumbnailUri }}
             style={styles.image}
-            contentFit="cover"
+            contentFit={contentFit}
           />
         ) : (
           <View style={styles.placeholder}>

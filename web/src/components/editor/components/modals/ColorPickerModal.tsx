@@ -19,7 +19,7 @@ export default function ColorPickerModal({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+        <div className="absolute inset-0 z-[1000] flex items-center justify-center p-4">
           {/* 배경 오버레이 */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -36,18 +36,18 @@ export default function ColorPickerModal({
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
             className="relative w-[300px] bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-white/20 p-8 flex flex-col items-center"
           >
-            <div className="w-full flex items-center justify-between mb-6 px-2">
+            <div className="relative w-full flex items-center justify-center mb-6 px-2">
               <span className="text-sm font-black text-gray-800 uppercase tracking-widest">Custom Color</span>
               <button 
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                className="absolute right-0 p-2 hover:bg-gray-100 rounded-full transition-colors"
               >
                 <X size={24} className="text-gray-400" />
               </button>
             </div>
 
-            <div className="custom-picker-wrapper w-full mb-8 
-              [&_.react-colorful]:w-full [&_.react-colorful]:h-[220px] [&_.react-colorful]:rounded-[2rem]
+            <div className="custom-picker-wrapper w-full flex justify-center mb-8 
+              [&_.react-colorful]:!w-full [&_.react-colorful]:!h-[220px] [&_.react-colorful]:!rounded-[2rem]
               [&_.react-colorful__saturation]:border-b-[12px] [&_.react-colorful__saturation]:border-white [&_.react-colorful__saturation]:rounded-t-[2rem]
               [&_.react-colorful__hue]:h-4 [&_.react-colorful__hue]:rounded-b-[2rem]
               [&_.react-colorful__pointer]:w-7 [&_.react-colorful__pointer]:h-7 [&_.react-colorful__pointer]:border-4 [&_.react-colorful__pointer]:border-white [&_.react-colorful__pointer]:shadow-lg

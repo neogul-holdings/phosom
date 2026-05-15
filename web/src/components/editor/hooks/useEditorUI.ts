@@ -31,6 +31,11 @@ export function useEditorUI() {
         queueMicrotask(() => setIsDrawing?.(true));
         return;
       }
+      // 같은 탭 재클릭 + 접힌 상태면 닫지 말고 펼치기
+      if (currentTab === tabId && isMinimized) {
+        setIsMinimized(false);
+        return;
+      }
       let nextTab: string | null = null;
       setActiveTab((prev) => {
         const isCurrentTab = prev === tabId;
@@ -41,7 +46,7 @@ export function useEditorUI() {
         setIsDrawing(true);
       }
     },
-    []
+    [isMinimized]
   );
 
   const handleResizing = useCallback((e: MouseEvent | TouchEvent) => {

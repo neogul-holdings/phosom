@@ -53,7 +53,30 @@ export default function EditorToolbar({
 
   return (
     <div className="flex flex-col">
-      {/* 객체 제어 툴바 */}
+      {/* 정렬 전용 좌측 세로 플로팅 바 — 화면 수직 중앙, 좌측 가장자리 */}
+      <AnimatePresence>
+        {showObjectToolbar && (
+          <motion.div
+            initial={{ x: -40, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -40, opacity: 0 }}
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-[50] flex flex-col gap-1 p-1.5 bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-white/50"
+          >
+            {alignButtons.map(({ mode, icon, title }) => (
+              <button
+                key={mode}
+                onClick={() => onAlign(mode)}
+                className="p-1.5 hover:bg-gray-50 rounded-lg transition-colors text-gray-400 hover:text-gray-600"
+                title={title}
+              >
+                {icon}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 객체 제어 툴바 (메인 — 중앙) */}
       <AnimatePresence>
         {showObjectToolbar && (
           <motion.div
@@ -77,19 +100,6 @@ export default function EditorToolbar({
               >
                 <ArrowDown size={18} />
               </button>
-            </div>
-
-            <div className="flex items-center gap-0.5 pr-3 border-r border-gray-100 flex-shrink-0">
-              {alignButtons.map(({ mode, icon, title }) => (
-                <button
-                  key={mode}
-                  onClick={() => onAlign(mode)}
-                  className="p-1.5 hover:bg-gray-50 rounded-full transition-colors text-gray-400 hover:text-gray-600"
-                  title={title}
-                >
-                  {icon}
-                </button>
-              ))}
             </div>
 
             <button
