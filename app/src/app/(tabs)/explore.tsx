@@ -141,18 +141,10 @@ function openAsset(asset: AssetItem) {
   openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
 }
 
-// Stickers carry no width/height metadata, so the masonry can't infer a
-// portrait-vs-square slot from the image itself. Derive a stable bit
-// from the id instead — the same sticker always lands in the same
-// shape, which keeps the grid layout deterministic across re-renders.
-function hashIsTall(id: string): boolean {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return Math.abs(h) % 2 === 0;
-}
-
 // Bridge AssetItem → FrameSummary so the sticker grid can reuse
-// ExploreGridCard verbatim. `tone` is only consumed by the placeholder
+// ExploreGridCard verbatim. The sticker grid renders in `square` mode
+// (uniform 1:1 slots), so `tall` is intentionally omitted — every tile
+// is the same height. `tone` is only consumed by the placeholder
 // fallback (we always pass a thumbnail) so a fixed value is fine.
 function toAssetSummary(a: AssetItem): FrameSummary {
   return {
@@ -164,7 +156,6 @@ function toAssetSummary(a: AssetItem): FrameSummary {
     tone: 'peach',
     likes: 0,
     tags: [],
-    tall: hashIsTall(a.id),
     thumbnail: { uri: a.imageUrl },
   };
 }
@@ -286,9 +277,9 @@ export default function ExploreScreen() {
     }, [online, mainTab]),
   );
 
-  // Masonry distribution. Frames use 2 columns; stickers reuse the
-  // exact same card style but pack into 3 columns — that's the only
-  // structural difference between the two modes' grids.
+  // Both modes pack into 2 columns. Frames use balanced masonry over
+  // variable-height cards; stickers reuse the same card in `square`
+  // mode (uniform 1:1 slots) so a simple round-robin is enough.
   const frameColumns = useMemo(() => {
     const summaries = frameGrid.items.map(toFrameSummary);
     const left: FrameSummary[] = [];
@@ -326,16 +317,12 @@ export default function ExploreScreen() {
   }, [assetGrid.items]);
 
   const assetColumns = useMemo(() => {
-    const cols: FrameSummary[][] = [[], [], []];
-    const heights = [0, 0, 0];
-    for (const s of assetSummaries) {
-      const h = s.tall ? 280 : 170;
-      let idx = 0;
-      for (let i = 1; i < 3; i++) if (heights[i] < heights[idx]) idx = i;
-      cols[idx].push(s);
-      heights[idx] += h;
-    }
-    return cols;
+    const left: FrameSummary[] = [];
+    const right: FrameSummary[] = [];
+    assetSummaries.forEach((s, i) => {
+      (i % 2 === 0 ? left : right).push(s);
+    });
+    return [left, right];
   }, [assetSummaries]);
 
   const isFiltered = mode.kind !== 'default';
@@ -480,7 +467,12 @@ export default function ExploreScreen() {
                 const raw = assetById.get(s.id);
                 if (!raw) return null;
                 return (
-                  <ExploreGridCard key={s.id} frame={s} onPress={() => openAsset(raw)} />
+                  <ExploreGridCard
+                    key={s.id}
+                    frame={s}
+                    onPress={() => openAsset(raw)}
+                    square
+                  />
                 );
               })}
             </View>
