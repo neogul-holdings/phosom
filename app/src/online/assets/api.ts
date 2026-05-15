@@ -1,9 +1,11 @@
-// Typed wrappers over the main-server asset endpoints. Mirrors the
-// pattern in frames/api.ts: server DTOs come in, client `AssetItem`
-// goes out. The asset domain on the backend currently powers the
-// editor's sticker rail — anything browseable from the canvas comes
-// through these calls.
+// Typed wrappers over the main-server asset endpoints. This module owns
+// the endpoint call shape — the network boundary (DTO types + DTO→Asset
+// adapters) lives in ./dto.ts, and the public client-facing types live
+// in ./types.ts (re-exported below so `import { AssetItem, ... } from '@/online'`
+// call sites keep compiling unchanged).
 //
+// The asset domain on the backend currently powers the editor's sticker
+// rail — anything browseable from the canvas comes through these calls.
 // Identifier story: assets use a single Long PK (`id`) — there is no
 // shareId equivalent. The CDN URL on `imageUrl` is what the client
 // downloads and ingests into the local AssetStore.
@@ -12,125 +14,24 @@ import { request } from '../http/client';
 import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
 import { pageQuery } from '../http/pageQuery';
 
+import {
+  adaptAssetDetail,
+  adaptAssetSummary,
+  adaptSlice,
+  type ServerAssetDetail,
+  type ServerAssetSummary,
+} from './dto';
+import type {
+  AssetDetail,
+  AssetItem,
+  AssetPage,
+  CreateAssetInput,
+  UpdateAssetInput,
+} from './types';
+
+export * from './types';
+
 const TAG = '[phosom:assets]';
-
-/** Mirrors backend PublicStatus. The asset domain only uses two of the
-   three values today (PUBLIC / PRIVATE); LINK_ONLY is reserved for
-   frames. */
-export type AssetVisibility = 'PUBLIC' | 'PRIVATE';
-
-export type AssetCreator = {
-  id: string;
-  nickname: string;
-  avatarUrl: string | null;
-};
-
-export type AssetCategory = {
-  id: string;
-  name: string;
-};
-
-/** Listing-shape asset. Carries just enough to render a grid tile and
-   trigger a download. Detail fetches return AssetDetail. */
-export type AssetItem = {
-  /** Server PK as a string. Used for /assets/{id} detail/like/delete. */
-  id: string;
-  title: string;
-  imageUrl: string;
-  isPublic: AssetVisibility;
-  creator: {
-    id: string;
-    nickname: string;
-  };
-  likedByMe: boolean;
-};
-
-export type AssetDetail = AssetItem & {
-  description: string | null;
-  createdAt: string;
-  creator: AssetCreator;
-  categories: AssetCategory[];
-};
-
-export type AssetPage = {
-  items: AssetItem[];
-  page: number;
-  size: number;
-  hasMore: boolean;
-};
-
-// ─── Server DTOs (mirror backend) ───────────────────────────────
-
-// AssetResponse.java — listing endpoints
-type ServerAssetSummary = {
-  id: number;
-  creatorId: number;
-  creatorNickname: string;
-  title: string;
-  imageUrl: string;
-  isPublic: string;
-  isLiked: boolean;
-};
-
-// AssetDetailResponse.java — detail endpoint
-type ServerAssetDetail = {
-  id: number;
-  title: string;
-  description: string | null;
-  imageUrl: string;
-  isPublic: string;
-  createdAt: string;
-  creator: {
-    id: number;
-    nickname: string;
-    profileImageUrl: string | null;
-  };
-  categories: { id: number; name: string }[];
-};
-
-function asVisibility(value: string | undefined | null): AssetVisibility {
-  return value === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
-}
-
-function adaptAssetSummary(s: ServerAssetSummary): AssetItem {
-  return {
-    id: String(s.id),
-    title: s.title,
-    imageUrl: s.imageUrl,
-    isPublic: asVisibility(s.isPublic),
-    creator: {
-      id: String(s.creatorId),
-      nickname: s.creatorNickname,
-    },
-    likedByMe: s.isLiked,
-  };
-}
-
-function adaptAssetDetail(d: ServerAssetDetail): AssetDetail {
-  return {
-    id: String(d.id),
-    title: d.title,
-    description: d.description,
-    imageUrl: d.imageUrl,
-    isPublic: asVisibility(typeof d.isPublic === 'string' ? d.isPublic : null),
-    createdAt: d.createdAt,
-    creator: {
-      id: String(d.creator.id),
-      nickname: d.creator.nickname,
-      avatarUrl: d.creator.profileImageUrl,
-    },
-    categories: d.categories.map((c) => ({ id: String(c.id), name: c.name })),
-    // Detail endpoint doesn't echo the like flag — the rail only ever
-    // arrives here from a list tile, so the call site (when it cares)
-    // should preserve the listing's value rather than re-deriving from
-    // the detail. Default to false so the field is well-typed.
-    likedByMe: false,
-  };
-}
-
-function adaptSlice(res: ServerSlice<ServerAssetSummary>): AssetPage {
-  return adaptServerPage(res, adaptAssetSummary);
-}
 
 // ─── Listings ───────────────────────────────────────────────────
 
@@ -201,18 +102,6 @@ export async function getAsset(id: string): Promise<AssetDetail> {
 
 // ─── Mutations ──────────────────────────────────────────────────
 
-export type CreateAssetInput = {
-  title: string;
-  description?: string;
-  /** CloudFront URL of the uploaded sticker, returned by the
-      `getPresignedUrl(ASSETS, image/...)` flow after a PUT. */
-  imageUrl: string;
-  isPublic: AssetVisibility;
-  /** Optional. Backend has no public category-list endpoint yet, so
-      most callers pass [] or omit. */
-  categoryIds?: number[];
-};
-
 export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
   console.log(
     `${TAG} createAsset title="${input.title}" isPublic=${input.isPublic}`,
@@ -231,13 +120,6 @@ export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
   });
   return adaptAssetSummary(res);
 }
-
-export type UpdateAssetInput = {
-  title?: string;
-  description?: string;
-  isPublic?: AssetVisibility;
-  categoryIds?: number[];
-};
 
 export async function updateAsset(id: string, patch: UpdateAssetInput): Promise<AssetItem> {
   console.log(
