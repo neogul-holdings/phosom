@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -142,6 +141,25 @@ function openAsset(asset: AssetItem) {
   openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
 }
 
+// Bridge AssetItem → FrameSummary so the sticker grid can reuse
+// ExploreGridCard verbatim. The sticker grid renders in `square` mode
+// (uniform 1:1 slots), so `tall` is intentionally omitted — every tile
+// is the same height. `tone` is only consumed by the placeholder
+// fallback (we always pass a thumbnail) so a fixed value is fine.
+function toAssetSummary(a: AssetItem): FrameSummary {
+  return {
+    id: a.id,
+    presetId: a.id,
+    title: a.title || '스티커',
+    author: a.creator.nickname,
+    layout: '스티커',
+    tone: 'peach',
+    likes: 0,
+    tags: [],
+    thumbnail: { uri: a.imageUrl },
+  };
+}
+
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
@@ -259,8 +277,9 @@ export default function ExploreScreen() {
     }, [online, mainTab]),
   );
 
-  // Masonry distribution (frames only). Sticker grid is uniform 3-col
-  // so it doesn't need a column-balancing pass.
+  // Both modes pack into 2 columns. Frames use balanced masonry over
+  // variable-height cards; stickers reuse the same card in `square`
+  // mode (uniform 1:1 slots) so a simple round-robin is enough.
   const frameColumns = useMemo(() => {
     const summaries = frameGrid.items.map(toFrameSummary);
     const left: FrameSummary[] = [];
@@ -285,6 +304,26 @@ export default function ExploreScreen() {
     for (const f of frameGrid.items) m.set(f.id, f.likedByMe);
     return m;
   }, [frameGrid.items]);
+
+  const assetSummaries = useMemo(
+    () => assetGrid.items.map(toAssetSummary),
+    [assetGrid.items],
+  );
+
+  const assetById = useMemo(() => {
+    const m = new Map<string, AssetItem>();
+    for (const a of assetGrid.items) m.set(a.id, a);
+    return m;
+  }, [assetGrid.items]);
+
+  const assetColumns = useMemo(() => {
+    const left: FrameSummary[] = [];
+    const right: FrameSummary[] = [];
+    assetSummaries.forEach((s, i) => {
+      (i % 2 === 0 ? left : right).push(s);
+    });
+    return [left, right];
+  }, [assetSummaries]);
 
   const isFiltered = mode.kind !== 'default';
 
@@ -421,7 +460,24 @@ export default function ExploreScreen() {
           ))}
         </View>
       ) : (
-        <StickerGrid items={assetGrid.items} onPress={openAsset} />
+        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
+          {assetColumns.map((col, ci) => (
+            <View key={ci} style={{ flex: 1, gap: 10 }}>
+              {col.map((s) => {
+                const raw = assetById.get(s.id);
+                if (!raw) return null;
+                return (
+                  <ExploreGridCard
+                    key={s.id}
+                    frame={s}
+                    onPress={() => openAsset(raw)}
+                    square
+                  />
+                );
+              })}
+            </View>
+          ))}
+        </View>
       )}
 
       {activeGrid.loadingMore && (
@@ -455,42 +511,6 @@ function MainTabButton({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function StickerGrid({
-  items,
-  onPress,
-}: {
-  items: AssetItem[];
-  onPress: (asset: AssetItem) => void;
-}) {
-  // 3-column uniform grid. Each tile is square and renders the sticker
-  // bytes from imageUrl (CDN). Title + author live below the tile.
-  return (
-    <View style={styles.stickerGrid}>
-      {items.map((a) => (
-        <Pressable
-          key={a.id}
-          onPress={() => onPress(a)}
-          style={styles.stickerTile}
-          accessibilityRole="button">
-          <View style={styles.stickerImageBox}>
-            <ExpoImage
-              source={{ uri: a.imageUrl }}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="contain"
-            />
-          </View>
-          <Text style={styles.stickerTitle} numberOfLines={1}>
-            {a.title || '스티커'}
-          </Text>
-          <Text style={styles.stickerAuthor} numberOfLines={1}>
-            @{a.creator.nickname}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
   );
 }
 
@@ -588,24 +608,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: { fontSize: 13, color: ThemeA.muted },
-  stickerGrid: {
-    paddingHorizontal: Spacing.five,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  stickerTile: {
-    width: '31%',
-    gap: 4,
-  },
-  stickerImageBox: {
-    aspectRatio: 1,
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-    padding: 8,
-  },
-  stickerTitle: { fontSize: 11, fontWeight: '700', color: ThemeA.ink },
-  stickerAuthor: { fontSize: 10, color: ThemeA.muted, fontWeight: '600' },
 });
