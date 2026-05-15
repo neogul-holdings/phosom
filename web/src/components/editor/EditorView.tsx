@@ -84,6 +84,7 @@ export default function EditorView({
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    syncTextCreationDefaults,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   } = useFabricCanvas({
@@ -345,7 +346,7 @@ export default function EditorView({
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} syncTextCreationDefaults={syncTextCreationDefaults} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && (
                   <DrawPanel
