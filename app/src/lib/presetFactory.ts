@@ -3,8 +3,22 @@
 
 import { Operation, Preset, SCHEMA_VERSION, freshPresetId, uid } from './operations';
 
+/** Canonical preset family. Routes pass it as a raw string via expo-router
+ *  params; the editor / camera-session chains narrow at the boundary
+ *  through `coercePresetType` so downstream code stays typed. */
+export type PresetType = 'empty' | 'polaroid' | 'multi';
+
+const PRESET_TYPES: readonly PresetType[] = ['empty', 'polaroid', 'multi'];
+
+/** Narrow an untrusted router param to a PresetType. Falls back to
+ *  `fallback` (default `'empty'`) for missing / unknown values so a
+ *  malformed deep link never propagates `as any` downstream. */
+export function coercePresetType(v: string | undefined, fallback: PresetType = 'empty'): PresetType {
+  return PRESET_TYPES.includes(v as PresetType) ? (v as PresetType) : fallback;
+}
+
 export type CreateParams = {
-  type: 'empty' | 'polaroid' | 'multi';
+  type: PresetType;
   layout: string;
   width?: number;
   height?: number;

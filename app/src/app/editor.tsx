@@ -27,6 +27,7 @@ import { useTextToolState } from '@/components/editor/hooks/useTextToolState';
 import { ThemeA } from '@/constants/theme';
 import { saveDraft } from '@/lib/drafts';
 import { CreateCanvasOp, Preset } from '@/lib/operations';
+import { coercePresetType } from '@/lib/presetFactory';
 import { usePresetHistory } from '@/lib/usePresetHistory';
 
 /**
@@ -46,7 +47,7 @@ export default function EditorScreen() {
     /** Resume an autosaved draft by its preset.meta.id. */
     draftId?: string;
   }>();
-  const type = (params.type as any) ?? 'empty';
+  const type = coercePresetType(params.type);
   const layout = params.layout ?? 'v';
 
   const { initial, extractDir, error } = usePresetInitializer({

@@ -13,12 +13,12 @@
 import { useEffect, useState } from 'react';
 
 import { Preset } from '@/lib/operations';
-import { buildStarterPreset } from '@/lib/presetFactory';
+import { PresetType, buildStarterPreset } from '@/lib/presetFactory';
 import { loadPresetById } from '@/lib/presetSource';
 
 type Args = {
   presetId?: string;
-  type?: string;
+  type?: PresetType;
   layout?: string;
 };
 
@@ -50,7 +50,7 @@ export function useCameraPreset({ presetId, type, layout }: Args): CameraPresetS
         }
       }
       const starter = buildStarterPreset({
-        type: (type as any) ?? 'multi',
+        type: type ?? 'multi',
         layout: layout ?? 'mv',
       });
       if (!cancelled) {
