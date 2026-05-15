@@ -59,7 +59,9 @@ export function usePermissionConsent() {
   }, []);
 
   const acknowledge = () => {
-    SecureStore.setItemAsync(CONSENT_KEY, 'yes').catch(() => {});
+    SecureStore.setItemAsync(CONSENT_KEY, 'yes').catch((err) => {
+      console.warn('[phosom:consent] acknowledge: SecureStore.setItemAsync failed', err);
+    });
     setStatus('done');
   };
 
