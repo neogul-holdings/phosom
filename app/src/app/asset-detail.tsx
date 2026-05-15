@@ -30,16 +30,13 @@ import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { toggleAssetLike } from '@/lib/assetLike';
-import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
 import { entityBus } from '@/lib/entityBus';
 import { getToastController } from '@/lib/toastController';
 import { goBackOrHome } from '@/lib/navigation';
 import {
   deleteAsset,
   getAsset,
-  isSignedIn,
-  likeAsset,
-  unlikeAsset,
   updateAsset,
   useCurrentUser,
   useOnlineStatus,
