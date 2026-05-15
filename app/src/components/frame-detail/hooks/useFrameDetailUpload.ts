@@ -109,7 +109,9 @@ export function useFrameDetailUpload({
       // The server now hosts the frame — drop the local copy so 내 프레임
       // doesn't show duplicate tiles. Drop by presetId so the helper
       // can also clear the index entry, not just the file.
-      await deletePreset(loaded.preset.meta.id).catch(() => {});
+      await deletePreset(loaded.preset.meta.id).catch((err) => {
+        console.warn('[phosom:upload] publish: deletePreset failed', loaded.preset.meta.id, err);
+      });
       console.log(
         `[phosom:upload] publish ok presetId=${loaded.preset.meta.id} → shareId=${frame.id}`,
       );

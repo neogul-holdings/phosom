@@ -59,7 +59,9 @@ export function useEditorSave({ getPreset, presetId, canvasRef, clearSelection }
         // with the same id. Now that the canonical archive is on
         // disk, drop the draft so it doesn't surface in the create
         // tab's "이어서 작업하기" list.
-        await deleteDraft(updatedPreset.meta.id).catch(() => {});
+        await deleteDraft(updatedPreset.meta.id).catch((err) => {
+          console.warn('[phosom:editor] save: deleteDraft failed', updatedPreset.meta.id, err);
+        });
         openFrameDetail({
           presetId: updatedPreset.meta.id,
           promptUpload: true,

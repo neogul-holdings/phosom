@@ -98,7 +98,9 @@ export default function FrameRegister() {
       // The draft was an autosaved mirror of this preset.meta.id; now
       // that the canonical archive is on disk, drop the draft so it
       // does not show up in the create-tab resume list.
-      await deleteDraft(preset.meta.id).catch(() => {});
+      await deleteDraft(preset.meta.id).catch((err) => {
+        console.warn('[phosom:frames] register: deleteDraft failed', preset.meta.id, err);
+      });
       EditorSession.clear();
       // Rebuild the back stack so 뒤로가기 from frame-detail lands on
       // 마이페이지 → 내 프레임 instead of the editor we just left.
