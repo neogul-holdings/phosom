@@ -142,6 +142,34 @@ function openAsset(asset: AssetItem) {
   openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
 }
 
+// Stickers carry no width/height metadata, so the masonry can't infer a
+// portrait-vs-square slot from the image itself. Derive a stable bit
+// from the id instead — the same sticker always lands in the same
+// shape, which keeps the grid layout deterministic across re-renders.
+function hashIsTall(id: string): boolean {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return Math.abs(h) % 2 === 0;
+}
+
+// Bridge AssetItem → FrameSummary so the sticker grid can reuse
+// ExploreGridCard verbatim. `tone` is only consumed by the placeholder
+// fallback (we always pass a thumbnail) so a fixed value is fine.
+function toAssetSummary(a: AssetItem): FrameSummary {
+  return {
+    id: a.id,
+    presetId: a.id,
+    title: a.title || '스티커',
+    author: a.creator.nickname,
+    layout: '스티커',
+    tone: 'peach',
+    likes: 0,
+    tags: [],
+    tall: hashIsTall(a.id),
+    thumbnail: { uri: a.imageUrl },
+  };
+}
+
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
