@@ -12,8 +12,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchApi } from '@/lib/api';
 import { useAuth } from '@/hooks/auth/useAuth';
 import { useAuthStore } from '@/store/auth';
-import { buildKakaoAuthUrl } from '@/lib/auth/kakao';
 import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
+import {
+  clearPendingEditFrameRaw,
+  consumePendingEditFrameRaw,
+  consumePendingIntentRaw,
+  setPendingEditFrameRaw,
+  setPendingIntentRaw,
+} from '@/lib/auth/pendingIntentStorage';
 import HomeView from '@/components/home/HomeView';
 import EditorView from '@/components/editor/EditorView';
 import CameraView from '@/components/camera/CameraView';
@@ -126,12 +132,13 @@ export default function App() {
   }, [welcomeBannerPending, setWelcomeBannerPending]);
 
   // 로그인 후 메인 복귀 시 원래 가려던 뷰 복원 (1회만)
+  // user 대기: AuthInitializer가 setAccessToken 직후 한 틱 동안 user가 비는 경우가 있어
+  // remix/수정 분기 전에 프로필이 준비되도록 함
   useEffect(() => {
-    if (!isAuthenticated || intentRestoredRef.current) return;
-    intentRestoredRef.current = true;
-    const raw = sessionStorage.getItem(STORAGE_KEYS.PENDING_INTENT);
+    if (!isAuthenticated || !user || intentRestoredRef.current) return;
+    const raw = consumePendingIntentRaw();
     if (!raw) return;
-    sessionStorage.removeItem(STORAGE_KEYS.PENDING_INTENT);
+    intentRestoredRef.current = true;
     try {
       const intent = JSON.parse(raw) as {
         view?: View;
@@ -139,7 +146,52 @@ export default function App() {
         savedFrame?: any;
         shots?: string[];
         showResult?: boolean;
+        editFrameId?: string;
+        remix?: boolean;
+        editorReturnFrom?: 'detail' | 'explore' | 'manage-frames' | 'home';
       };
+
+      const applyEditorReturnFrom = (
+        from?: typeof intent.editorReturnFrom,
+      ) => {
+        if (from === 'detail' || from === 'explore') {
+          setEditorReturnView('explore');
+        } else if (from === 'manage-frames') {
+          setEditorReturnView('manage-frames');
+        } else {
+          setEditorReturnView('home');
+        }
+      };
+
+      if (intent.editFrameId) {
+        void (async () => {
+          try {
+            const res = await fetchApi<any>(`/frames/${intent.editFrameId}`);
+            const detail = res?.data || res;
+            const uid = useAuthStore.getState().user?.id;
+            const smartFromDetail =
+              intent.editorReturnFrom === 'detail' &&
+              typeof intent.remix !== 'boolean';
+            const useRemix = smartFromDetail
+              ? uid != null && uid !== detail?.creator?.id
+              : intent.remix === true;
+
+            if (useRemix) {
+              setEditingFrameData({ ...detail, id: undefined });
+            } else {
+              setEditingFrameData(detail);
+            }
+            applyEditorReturnFrom(intent.editorReturnFrom);
+            setEditorInitialAction(null);
+            setCurrentView('editor');
+          } catch (err) {
+            console.error('Failed to restore editor frame after login:', err);
+            toast.error('프레임 정보를 불러오는 데 실패했습니다.');
+          }
+        })();
+        return;
+      }
+
       if (intent.view === 'editor' || intent.view === 'mypage' || intent.view === 'camera') {
         if (intent.savedFrame) {
           setSavedFrame(intent.savedFrame);
@@ -156,7 +208,7 @@ export default function App() {
     } catch {
       // 무시
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user]);
   
   // 휘발성 초기 상태(로그인 복원용) 사용 후 정리
   // 직전 뷰가 해당 뷰였을 때만 정리하여, 인텐트 복원으로 첫 마운트되는 경우
@@ -184,6 +236,20 @@ export default function App() {
         
         // 로그인 체크: 비로그인 시 모달 표시 후 중단
         if (!isAuthenticated) {
+          let editorReturnFrom: 'detail' | 'explore' | 'manage-frames' | 'home' =
+            'home';
+          if (fromParam === 'detail' || fromParam === 'explore') {
+            editorReturnFrom = 'explore';
+          } else if (fromParam === 'manage-frames') {
+            editorReturnFrom = 'manage-frames';
+          }
+          setPendingEditFrameRaw(
+            JSON.stringify({
+              editFrameId,
+              remix: isRemix,
+              editorReturnFrom,
+            }),
+          );
           setPendingView('editor');
           setShowLoginModal(true);
           return;
@@ -261,17 +327,22 @@ export default function App() {
   };
 
   const handleLoginStart = () => {
-    const intent = {
+    const pendingEdit = consumePendingEditFrameRaw();
+    const intent: Record<string, unknown> = {
       view: pendingView || currentView,
       action: pendingAction,
       savedFrame: savedFrame,
       shots: cameraStateRef.current.shots,
-      showResult: cameraStateRef.current.showResult
+      showResult: cameraStateRef.current.showResult,
     };
-    sessionStorage.setItem(
-      STORAGE_KEYS.PENDING_INTENT,
-      JSON.stringify(intent),
-    );
+    if (pendingEdit) {
+      try {
+        Object.assign(intent, JSON.parse(pendingEdit));
+      } catch {
+        // 무시
+      }
+    }
+    setPendingIntentRaw(JSON.stringify(intent));
   };
 
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
@@ -589,7 +660,10 @@ export default function App() {
       )}
       <LoginModal 
         isOpen={showLoginModal} 
-        onClose={() => setShowLoginModal(false)} 
+        onClose={() => {
+          setShowLoginModal(false);
+          clearPendingEditFrameRaw();
+        }} 
         onLoginStart={handleLoginStart}
       />
 
