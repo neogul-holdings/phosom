@@ -285,6 +285,7 @@ export default function AssetDetailScreen() {
           updatedDate={updatedDate}
           online={online}
           showOfflineBanner
+          offlineBannerMessage="오프라인이라 좋아요는 잠시 쉬어가요."
         />
 
         {isOwner && (
