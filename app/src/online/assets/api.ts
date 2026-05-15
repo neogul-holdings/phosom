@@ -12,52 +12,18 @@ import { request } from '../http/client';
 import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
 import { pageQuery } from '../http/pageQuery';
 
+import type {
+  AssetDetail,
+  AssetItem,
+  AssetPage,
+  AssetVisibility,
+  CreateAssetInput,
+  UpdateAssetInput,
+} from './types';
+
+export * from './types';
+
 const TAG = '[phosom:assets]';
-
-/** Mirrors backend PublicStatus. The asset domain only uses two of the
-   three values today (PUBLIC / PRIVATE); LINK_ONLY is reserved for
-   frames. */
-export type AssetVisibility = 'PUBLIC' | 'PRIVATE';
-
-export type AssetCreator = {
-  id: string;
-  nickname: string;
-  avatarUrl: string | null;
-};
-
-export type AssetCategory = {
-  id: string;
-  name: string;
-};
-
-/** Listing-shape asset. Carries just enough to render a grid tile and
-   trigger a download. Detail fetches return AssetDetail. */
-export type AssetItem = {
-  /** Server PK as a string. Used for /assets/{id} detail/like/delete. */
-  id: string;
-  title: string;
-  imageUrl: string;
-  isPublic: AssetVisibility;
-  creator: {
-    id: string;
-    nickname: string;
-  };
-  likedByMe: boolean;
-};
-
-export type AssetDetail = AssetItem & {
-  description: string | null;
-  createdAt: string;
-  creator: AssetCreator;
-  categories: AssetCategory[];
-};
-
-export type AssetPage = {
-  items: AssetItem[];
-  page: number;
-  size: number;
-  hasMore: boolean;
-};
 
 // ─── Server DTOs (mirror backend) ───────────────────────────────
 
@@ -201,18 +167,6 @@ export async function getAsset(id: string): Promise<AssetDetail> {
 
 // ─── Mutations ──────────────────────────────────────────────────
 
-export type CreateAssetInput = {
-  title: string;
-  description?: string;
-  /** CloudFront URL of the uploaded sticker, returned by the
-      `getPresignedUrl(ASSETS, image/...)` flow after a PUT. */
-  imageUrl: string;
-  isPublic: AssetVisibility;
-  /** Optional. Backend has no public category-list endpoint yet, so
-      most callers pass [] or omit. */
-  categoryIds?: number[];
-};
-
 export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
   console.log(
     `${TAG} createAsset title="${input.title}" isPublic=${input.isPublic}`,
@@ -231,13 +185,6 @@ export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
   });
   return adaptAssetSummary(res);
 }
-
-export type UpdateAssetInput = {
-  title?: string;
-  description?: string;
-  isPublic?: AssetVisibility;
-  categoryIds?: number[];
-};
 
 export async function updateAsset(id: string, patch: UpdateAssetInput): Promise<AssetItem> {
   console.log(
