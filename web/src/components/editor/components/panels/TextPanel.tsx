@@ -142,8 +142,8 @@ export default function TextPanel({
     if (typeof document === "undefined" || !document.fonts) return;
     FONT_FAMILIES.forEach(({ value }) => {
       const primary = value.match(/^"([^"]+)"/)?.[1] ?? value.split(",")[0].trim();
-      document.fonts.load(`16px "${primary}"`).catch(() => {});
-      document.fonts.load(`bold 16px "${primary}"`).catch(() => {});
+      document.fonts.load(`16px "${primary}"`).catch(() => { });
+      document.fonts.load(`bold 16px "${primary}"`).catch(() => { });
     });
   }, []);
 
