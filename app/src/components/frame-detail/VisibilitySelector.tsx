@@ -30,6 +30,12 @@ const SERVER_OPTIONS: Option<FrameVisibility>[] = [
   { value: 'PRIVATE', label: '비공개', hint: '나만 볼 수 있어요' },
 ];
 
+// LINK_ONLY를 뺀 2-way 옵션. asset 도메인은 PUBLIC/PRIVATE만 지원해서
+// 스티커 상세에서 이 셋을 사용한다.
+const ASSET_OPTIONS: Option<FrameVisibility>[] = SERVER_OPTIONS.filter(
+  (o) => o.value !== 'LINK_ONLY',
+);
+
 const LOCAL_ONLY_OPTION: Option<'LOCAL_ONLY'> = {
   value: 'LOCAL_ONLY',
   label: '미등록',
@@ -46,6 +52,9 @@ type ServerProps = {
   onChange: (next: FrameVisibility) => void;
   disabled?: boolean;
   includeLocalOnly?: false;
+  /** Drop the LINK_ONLY segment. asset-detail의 owner 컨트롤이
+      PUBLIC/PRIVATE 2-way만 필요해서 true로 호출한다. */
+  excludeLinkOnly?: boolean;
 };
 
 type RegisterProps = {
@@ -58,8 +67,12 @@ type RegisterProps = {
 type Props = ServerProps | RegisterProps;
 
 export function VisibilitySelector(props: Props) {
-  const { value, disabled = false, includeLocalOnly } = props;
-  const options = includeLocalOnly ? REGISTER_OPTIONS : SERVER_OPTIONS;
+  const { value, disabled = false } = props;
+  const options = props.includeLocalOnly
+    ? REGISTER_OPTIONS
+    : props.excludeLinkOnly
+    ? ASSET_OPTIONS
+    : SERVER_OPTIONS;
   const hint = options.find((o) => o.value === value)?.hint ?? '';
   return (
     <View>
