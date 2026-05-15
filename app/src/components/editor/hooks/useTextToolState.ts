@@ -101,7 +101,9 @@ export function useTextToolState({
     // Kick off the lazy download for this font; RN and Skia will fall
     // back to system glyphs until the bytes land. Fire-and-forget — the
     // panel subscribes to font state separately for the spinner.
-    ensureFont(id).catch(() => {});
+    ensureFont(id).catch((err) => {
+      console.warn('[phosom:fonts] textTool: ensureFont (font change) failed', id, err);
+    });
     if (selectedTextId) {
       updateOp(selectedTextId, {
         fontFamily: font.family,
@@ -133,7 +135,9 @@ export function useTextToolState({
     const font = TEXT_FONTS.find((f) => f.id === textFontId) ?? TEXT_FONTS[0];
     // Kick off the lazy download for the chip's font; rendering falls
     // back to system glyphs until the bytes land.
-    ensureFont(font.id).catch(() => {});
+    ensureFont(font.id).catch((err) => {
+      console.warn('[phosom:fonts] textTool: ensureFont (addText) failed', font.id, err);
+    });
     const id = uid('text');
     addOp({
       op: 'drawText',

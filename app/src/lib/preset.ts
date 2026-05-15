@@ -185,7 +185,9 @@ export async function packPreset(input: PackInput): Promise<string> {
   const outPath = asFileUri(`${outDir}${preset.meta.id}.frame.preset`);
   writeFileBytes(outPath, zipBytes);
   if (!input.skipIndex) {
-    await indexPresetMeta(preset, thumbnailBytes).catch(() => {});
+    await indexPresetMeta(preset, thumbnailBytes).catch((err) => {
+      console.warn('[phosom:preset] packPreset: indexPresetMeta failed', preset.meta.id, err);
+    });
   }
   const owner = ownerForOutDir(outDir, preset.meta.id);
   await pinAssets(owner, referencedSources).catch((err) => {
