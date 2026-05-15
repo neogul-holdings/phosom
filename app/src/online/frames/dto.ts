@@ -5,8 +5,16 @@
 // `Frame` / `FramePage`. Kept module-internal — facade `index.ts` does
 // NOT re-export from here, so a future server-shape change stays
 // contained within api.ts + dto.ts.
+//
+// Paged-envelope types (`ServerSlice` / `ServerPage`) and the generic
+// adapter live in `../http/page` — the same definitions are used by
+// the assets / photos domains.
+
+import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
 
 import type { Frame, FramePage, FrameVisibility } from './types';
+
+export type { ServerPage, ServerSlice };
 
 // ─── Server DTOs (mirrors backend) ──────────────────────────────
 
@@ -54,24 +62,6 @@ export type ServerFrameCreateResponse = {
   title: string;
   isPublic: string;
   createdAt: string;
-};
-
-// Spring Slice<T> — used by /api/v1/frames listing
-export type ServerSlice<T> = {
-  content: T[];
-  hasNext: boolean;
-  number: number;
-  size: number;
-};
-
-// Spring Page<T> — used by /api/v1/users/me/frames
-export type ServerPage<T> = {
-  content: T[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
-  last: boolean;
 };
 
 // ─── DTO → Frame ────────────────────────────────────────────────
@@ -139,10 +129,5 @@ export function adaptFrameDetail(d: ServerFrameDetail): Frame {
 export function adaptListing(
   res: ServerSlice<ServerFrameSummary> | ServerPage<ServerFrameSummary>,
 ): FramePage {
-  return {
-    items: res.content.map(adaptFrameSummary),
-    page: res.number,
-    size: res.size,
-    hasMore: 'hasNext' in res ? res.hasNext : !res.last,
-  };
+  return adaptServerPage(res, adaptFrameSummary);
 }
