@@ -21,11 +21,11 @@ import { useEffect, useState } from 'react';
 import { hasBundledPreset, loadBundledPreset } from '@/lib/bundledPresets';
 import { loadDraft } from '@/lib/drafts';
 import { Preset } from '@/lib/operations';
-import { buildStarterPreset } from '@/lib/presetFactory';
+import { PresetType, buildStarterPreset } from '@/lib/presetFactory';
 import { loadPresetById } from '@/lib/presetSource';
 
 type Args = {
-  type: string;
+  type: PresetType;
   layout: string;
   presetId?: string;
   draftId?: string;
@@ -90,10 +90,7 @@ export function usePresetInitializer({
           return;
         }
         const built = buildStarterPreset({
-          // EditorScreen forwards the URL param string directly; the
-          // factory narrows it to its own enum at the boundary, so we
-          // keep the same `as any` cast the route used.
-          type: type as any,
+          type,
           layout,
           width: width ? Number(width) : undefined,
           height: height ? Number(height) : undefined,
