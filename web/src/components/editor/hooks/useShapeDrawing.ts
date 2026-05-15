@@ -4,12 +4,10 @@ import type { ShapeType, ShapeMode } from "./useCanvasObjects";
 
 interface UseShapeDrawingProps {
   fabricCanvas: Canvas | null;
-  /** 도형 도구 활성 상태. null이면 비활성 — 펜툴/선택 모드로 빠짐. */
   activeShapeTool: ShapeType | null;
   brushColor: string;
   shapeMode: ShapeMode;
   saveToHistory: (canvas: Canvas | null) => void;
-  /** 도형 그리기 완료 후 호출. 보통 도구를 유지하지만 필요하면 외부에서 토글 가능. */
   onShapeDrawn?: () => void;
 }
 
@@ -27,38 +25,60 @@ export function useShapeDrawing({
 }: UseShapeDrawingProps) {
   useEffect(() => {
     if (!fabricCanvas || !activeShapeTool) return;
+    // fabric이 입력을 잡는 상단 캔버스 엘리먼트
+    const upper = (fabricCanvas as unknown as { upperCanvasEl?: HTMLCanvasElement }).upperCanvasEl;
+    if (!upper) return;
 
-    // 도형 모드에선 기존 객체 선택을 막아 드래그가 도형 생성으로 해석되게 함
-    const prevSelection = fabricCanvas.selection;
-    fabricCanvas.selection = false;
+    // 도형 모드 동안 fabric의 선택/타겟 찾기 끄기
+    const fc = fabricCanvas as unknown as {
+      selection: boolean;
+      skipTargetFind: boolean;
+      defaultCursor: string;
+      hoverCursor: string;
+    };
+    const prev = {
+      selection: fc.selection,
+      skipTargetFind: fc.skipTargetFind,
+      defaultCursor: fc.defaultCursor,
+      hoverCursor: fc.hoverCursor,
+    };
+    fc.selection = false;
+    fc.skipTargetFind = true;
+    fc.defaultCursor = "crosshair";
+    fc.hoverCursor = "crosshair";
     fabricCanvas.discardActiveObject();
     fabricCanvas.requestRenderAll();
 
     let startPoint: Pt | null = null;
     let preview: FabricObject | null = null;
+    let isDown = false;
 
-    const getPointer = (e: { e: Event }): Pt => {
-      const p = (fabricCanvas as unknown as { getPointer: (e: Event) => Pt }).getPointer(e.e);
-      return { x: p.x, y: p.y };
+    // 화면 좌표 → fabric scene 좌표. fabric.canvas.width/height는 logical 단위.
+    const getPoint = (e: PointerEvent): Pt => {
+      const rect = upper.getBoundingClientRect();
+      const logicalW = (fabricCanvas.width ?? rect.width) || 1;
+      const logicalH = (fabricCanvas.height ?? rect.height) || 1;
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * logicalW,
+        y: ((e.clientY - rect.top) / rect.height) * logicalH,
+      };
     };
 
     const buildPreview = (left: number, top: number, w: number, h: number): FabricObject => {
       const isOutline = shapeMode === "outline";
-      const fillVal = isOutline ? "transparent" : brushColor;
-      const strokeVal = isOutline ? brushColor : undefined;
-      const strokeWidthVal = isOutline ? DEFAULT_STROKE_WIDTH : 0;
+      const fill = isOutline ? "transparent" : (brushColor || "#000000");
+      const stroke = isOutline ? (brushColor || "#000000") : (brushColor || "#000000");
+      const strokeWidth = isOutline ? DEFAULT_STROKE_WIDTH : 1;
 
       const common = {
         left,
         top,
         originX: "left" as const,
         originY: "top" as const,
-        fill: fillVal,
-        stroke: strokeVal,
-        strokeWidth: strokeWidthVal,
-        selectable: false,
-        evented: false,
-        excludeFromExport: true,
+        fill,
+        stroke,
+        strokeWidth,
+        objectCaching: false,
       };
 
       let shape: FabricObject;
@@ -70,8 +90,6 @@ export function useShapeDrawing({
       } else {
         shape = new Rect({ ...common, width: w, height: h });
       }
-      (shape as unknown as { __guide?: boolean }).__guide = true;
-      (shape as unknown as { name?: string }).name = "shape-preview";
       return shape;
     };
 
@@ -86,14 +104,15 @@ export function useShapeDrawing({
       preview.setCoords();
     };
 
-    const onMouseDown = (e: { e: Event }) => {
-      startPoint = getPointer(e);
+    const onPointerDown = (e: PointerEvent) => {
+      isDown = true;
+      startPoint = getPoint(e);
       preview = null;
     };
 
-    const onMouseMove = (e: { e: Event }) => {
-      if (!startPoint) return;
-      const p = getPointer(e);
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDown || !startPoint) return;
+      const p = getPoint(e);
       const w = Math.abs(p.x - startPoint.x);
       const h = Math.abs(p.y - startPoint.y);
       const left = Math.min(startPoint.x, p.x);
@@ -103,26 +122,26 @@ export function useShapeDrawing({
       if (!preview) {
         preview = buildPreview(left, top, w, h);
         fabricCanvas.add(preview);
+        fabricCanvas.bringObjectToFront(preview);
       } else {
         updatePreview(left, top, w, h);
       }
       fabricCanvas.requestRenderAll();
     };
 
-    const onMouseUp = () => {
+    const onPointerUp = () => {
+      isDown = false;
       if (!preview) {
         startPoint = null;
         return;
       }
-      // 임시 → 영구 객체로 승격
-      (preview as unknown as { __guide?: boolean }).__guide = false;
       preview.set({
-        selectable: true,
-        evented: true,
-        excludeFromExport: false,
+        objectCaching: true,
       });
       (preview as unknown as { name?: string }).name = "shape";
-      fabricCanvas.setActiveObject(preview);
+      // 도구가 활성인 동안에는 새로 그린 도형을 active로 만들지 않음.
+      // active 상태면 selection controls(크기/회전/X 버튼)가 떠서 연속 그리기를 방해함.
+      fabricCanvas.discardActiveObject();
       preview = null;
       startPoint = null;
       fabricCanvas.requestRenderAll();
@@ -130,19 +149,23 @@ export function useShapeDrawing({
       onShapeDrawn?.();
     };
 
-    fabricCanvas.on("mouse:down", onMouseDown);
-    fabricCanvas.on("mouse:move", onMouseMove);
-    fabricCanvas.on("mouse:up", onMouseUp);
+    upper.addEventListener("pointerdown", onPointerDown);
+    upper.addEventListener("pointermove", onPointerMove);
+    upper.addEventListener("pointerup", onPointerUp);
+    upper.addEventListener("pointercancel", onPointerUp);
 
     return () => {
-      fabricCanvas.off("mouse:down", onMouseDown);
-      fabricCanvas.off("mouse:move", onMouseMove);
-      fabricCanvas.off("mouse:up", onMouseUp);
-      // 진행 중 미리보기 정리
+      upper.removeEventListener("pointerdown", onPointerDown);
+      upper.removeEventListener("pointermove", onPointerMove);
+      upper.removeEventListener("pointerup", onPointerUp);
+      upper.removeEventListener("pointercancel", onPointerUp);
       if (preview) {
         fabricCanvas.remove(preview as unknown as Parameters<Canvas["remove"]>[0]);
       }
-      fabricCanvas.selection = prevSelection;
+      fc.selection = prev.selection;
+      fc.skipTargetFind = prev.skipTargetFind;
+      fc.defaultCursor = prev.defaultCursor;
+      fc.hoverCursor = prev.hoverCursor;
       fabricCanvas.requestRenderAll();
     };
   }, [fabricCanvas, activeShapeTool, brushColor, shapeMode, saveToHistory, onShapeDrawn]);

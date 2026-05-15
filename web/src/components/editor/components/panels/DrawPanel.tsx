@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { cn } from "@/lib/utils";
 import { FRAME_COLORS } from "../../constants/frameColors";
 import { Palette, Square, Circle, Triangle, Pencil } from "lucide-react";
@@ -10,9 +10,13 @@ interface DrawPanelProps {
   brushColor: string;
   setBrushColor: (color: string) => void;
   onOpenPicker: () => void;
-  onAddShape: (type: ShapeType, color: string, mode: ShapeMode) => void;
   isDrawing: boolean;
   onTogglePen: () => void;
+  /** 활성화된 도형 도구. null이면 도형 그리기 모드 아님. */
+  activeShapeTool: ShapeType | null;
+  onSelectShapeTool: (type: ShapeType | null) => void;
+  shapeMode: ShapeMode;
+  setShapeMode: (mode: ShapeMode) => void;
 }
 
 const SHAPES: { type: ShapeType; label: string; icon: React.ReactNode }[] = [
@@ -27,12 +31,13 @@ export default function DrawPanel({
   brushColor,
   setBrushColor,
   onOpenPicker,
-  onAddShape,
   isDrawing,
   onTogglePen,
+  activeShapeTool,
+  onSelectShapeTool,
+  shapeMode,
+  setShapeMode,
 }: DrawPanelProps) {
-  const [shapeMode, setShapeMode] = useState<ShapeMode>("fill");
-
   return (
     <div className="space-y-6">
       {/* 도구: 펜 + 도형 4종 */}
@@ -80,26 +85,32 @@ export default function DrawPanel({
             <span className={cn("text-[10px] font-bold", isDrawing ? "text-white" : "text-gray-500")}>펜</span>
           </button>
 
-          {/* 도형 3종 */}
+          {/* 도형 3종 — 활성화 모드로 토글. 활성 상태에서 캔버스를 드래그하면 그 크기로 도형 생성. */}
           {SHAPES.map(({ type, label, icon }) => {
+            const active = activeShapeTool === type;
             const useOutlineStyle = shapeMode === "outline";
             return (
               <button
                 key={type}
                 type="button"
-                onClick={() => onAddShape(type, brushColor, shapeMode)}
-                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white py-2.5 text-gray-600 shadow-sm transition-all hover:border-gray-300 hover:bg-gray-50 active:scale-95"
-                title={`${label} ${shapeMode === "fill" ? "(채움)" : "(테두리만)"} 추가`}
+                onClick={() => onSelectShapeTool(active ? null : type)}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 shadow-sm transition-all active:scale-95",
+                  active
+                    ? "bg-[#2B2621] border-[#2B2621] text-white"
+                    : "bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50"
+                )}
+                title={active ? `${label} 도구 끄기` : `${label} 그리기 (드래그로 크기 조절)`}
               >
                 <span
                   style={{
-                    color: brushColor,
-                    fill: useOutlineStyle ? "transparent" : brushColor,
+                    color: active ? "#fff" : brushColor,
+                    fill: useOutlineStyle ? "transparent" : (active ? "#fff" : brushColor),
                   }}
                 >
                   {icon}
                 </span>
-                <span className="text-[10px] font-bold text-gray-500">{label}</span>
+                <span className={cn("text-[10px] font-bold", active ? "text-white" : "text-gray-500")}>{label}</span>
               </button>
             );
           })}
