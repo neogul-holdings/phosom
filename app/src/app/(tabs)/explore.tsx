@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,17 +9,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { probeOnline, useOnlineStatus, type AssetItem } from '@/online';
+import { useOnlineStatus, type AssetItem } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
+import { ExploreOfflinePlaceholder } from '@/components/explore/ExploreOfflinePlaceholder';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
+import { MainTabButton } from '@/components/explore/MainTabButton';
 import { useExploreEditorPicks } from '@/components/explore/hooks/useExploreEditorPicks';
 import { useExploreFilters } from '@/components/explore/hooks/useExploreFilters';
 import { useExploreGrid } from '@/components/explore/hooks/useExploreGrid';
 import { Icon } from '@/components/Icon';
-import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
@@ -210,80 +211,6 @@ export default function ExploreScreen() {
   );
 }
 
-function MainTabButton({
-  label,
-  icon,
-  active,
-  onPress,
-}: {
-  label: string;
-  icon: 'layers' | 'sticker';
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.mainTabButton, active && styles.mainTabButtonActive]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}>
-      <Icon name={icon} size={16} color={active ? ThemeA.ink : ThemeA.muted} />
-      <Text style={[styles.mainTabLabel, active && styles.mainTabLabelActive]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function ExploreOfflinePlaceholder({ insetsTop }: { insetsTop: number }) {
-  const [busy, setBusy] = useState(false);
-  const onRetry = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await probeOnline();
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <View style={[placeholderStyles.root, { paddingTop: insetsTop + 4 }]}>
-      <View style={placeholderStyles.content}>
-        <Icon name="search" size={28} color={ThemeA.muted} />
-        <Text style={placeholderStyles.title}>오프라인이에요</Text>
-        <Text style={placeholderStyles.body}>
-          탐색은 다른 사람의 프레임과 스티커를 모아 보여주는 곳이라{'\n'}
-          연결되어야 콘텐츠를 가져올 수 있어요.
-        </Text>
-        <Pressable style={placeholderStyles.retry} onPress={onRetry} disabled={busy}>
-          {busy ? (
-            <ActivityIndicator color={ThemeA.ink} />
-          ) : (
-            <Text style={placeholderStyles.retryText}>다시 시도</Text>
-          )}
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-const placeholderStyles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ThemeA.bg, alignItems: 'center', justifyContent: 'center' },
-  content: { alignItems: 'center', gap: 10, paddingHorizontal: Spacing.six },
-  title: { fontSize: 18, fontWeight: '700', color: ThemeA.ink, marginTop: 8 },
-  body: { fontSize: 13, color: ThemeA.ink2, textAlign: 'center', lineHeight: 19 },
-  retry: {
-    marginTop: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    backgroundColor: ThemeA.card,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
-  },
-  retryText: { fontSize: 13, color: ThemeA.ink, fontWeight: '700' },
-});
-
 const styles = StyleSheet.create({
   title: {
     fontSize: 24,
@@ -297,24 +224,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
     paddingBottom: Spacing.three,
   },
-  mainTabButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: Radii.lg,
-    backgroundColor: ThemeA.bg2,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  mainTabButtonActive: {
-    backgroundColor: ThemeA.card,
-    borderColor: ThemeA.accent,
-  },
-  mainTabLabel: { fontSize: 13, fontWeight: '700', color: ThemeA.muted },
-  mainTabLabelActive: { color: ThemeA.ink },
   searchRow: {
     paddingHorizontal: Spacing.five,
     paddingBottom: Spacing.three,
