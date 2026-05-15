@@ -30,7 +30,7 @@ import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { toggleAssetLike } from '@/lib/assetLike';
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
 import { entityBus } from '@/lib/entityBus';
 import { getToastController } from '@/lib/toastController';
 import { goBackOrHome } from '@/lib/navigation';
@@ -76,7 +76,11 @@ export default function AssetDetailScreen() {
   const [asset, setAsset] = useState<AssetDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [likedByMe, setLikedByMe] = useState<boolean>(likedSeed === true);
+  // likedSeed가 unknown(null) 상태도 그대로 carry — frame-detail의
+  // serverFrame.likedByMe와 동일한 boolean | null 모델. 컴포넌트에 카릴
+  // 때 `?? false`로 fallback해 ❤는 항상 표시되고, anonymous 진입에서
+  // 토글 시도하면 toggleAssetLike의 promptLogin 가드가 잡는다.
+  const [likedByMe, setLikedByMe] = useState<boolean | null>(likedSeed);
   const [deleting, setDeleting] = useState(false);
   const [visibilityPending, setVisibilityPending] = useState(false);
 
@@ -121,7 +125,7 @@ export default function AssetDetailScreen() {
     if (!asset) return;
     await toggleAssetLike({
       assetId: asset.id,
-      wasLiked: likedByMe,
+      wasLiked: likedByMe ?? false,
       online,
       applyOptimistic: setLikedByMe,
       applyRollback: setLikedByMe,
@@ -130,7 +134,7 @@ export default function AssetDetailScreen() {
 
   const handleDelete = useCallback(() => {
     if (!asset) return;
-    confirmDeleteFrame({
+    confirmDelete({
       name: '스티커',
       onDelete: async () => {
         if (deleting) return;
@@ -249,7 +253,7 @@ export default function AssetDetailScreen() {
     <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
       <FrameDetailHeader
         title={title}
-        liked={likedByMe}
+        liked={likedByMe ?? false}
         onToggleLike={handleToggleLike}
         onShare={canShare ? handleShare : undefined}
       />
@@ -284,8 +288,8 @@ export default function AssetDetailScreen() {
           description={asset.description ?? ''}
           updatedDate={updatedDate}
           online={online}
-          serverFrame={null}
           showOfflineBanner
+          offlineBannerMessage="오프라인이라 좋아요는 잠시 쉬어가요."
         />
 
         {isOwner && (

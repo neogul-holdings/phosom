@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
 import { entityBus } from '@/lib/entityBus';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
@@ -62,7 +62,7 @@ export function useFrameDetailMutations({
     if (deleting) return;
     if (!serverFrame && !isLocalUserPreset) return;
     const targetName = serverFrame?.name ?? displayName;
-    confirmDeleteFrame({
+    confirmDelete({
       name: targetName,
       onDelete: async () => {
         setDeleting(true);

@@ -4,7 +4,7 @@
 // callbacks the editor passes down: opening the wizard, completing
 // it (ingest + drop on canvas), and long-pressing an existing user
 // sticker for deletion. Pulled out so editor.tsx doesn't have to
-// bundle the imports for confirmDeleteFrame, addUserSticker, etc.
+// bundle the imports for confirmDelete, addUserSticker, etc.
 //
 // Optional second leg: after the local sticker is saved, surface a
 // publish sheet so the user can register it as a server asset. The
@@ -22,7 +22,7 @@ import {
 } from '@/lib/assets/UserStickerStore';
 import { useDialog } from '@/components/dialog/DialogProvider';
 import { useToast } from '@/components/toast/ToastProvider';
-import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete, promptLogin } from '@/lib/dialogs';
 import { hashOfAssetSource, filenameOf } from '@/lib/assetSource';
 import { storePathFor } from '@/lib/assets/AssetStore';
 import { deleteAsset, isSignedIn, publishSticker, type AssetVisibility } from '@/online';
@@ -126,7 +126,7 @@ export function useStickerCreator({ addSticker }: Args): StickerCreatorControlle
   );
 
   const onLongPressUserSticker = useCallback((sticker: UserSticker) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: '스티커',
       onDelete: async () => {
         console.log(
