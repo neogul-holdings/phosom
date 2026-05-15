@@ -1,5 +1,5 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -36,6 +36,11 @@ import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips'
 import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
+import {
+  useExploreFilters,
+  type ExploreMode,
+  type MainTab,
+} from '@/components/explore/hooks/useExploreFilters';
 import { Icon } from '@/components/Icon';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
@@ -43,34 +48,12 @@ import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
 const TAG = '[phosom:explore]';
 
-// Debounce window for keyword input → server hit. Long enough that
-// "burger" doesn't fire 6 requests; short enough to feel responsive.
-const SEARCH_DEBOUNCE_MS = 350;
-
 // "Within how much of a viewport from the bottom" before we ask the
 // hook for the next page. Mirrors the previous FlatList's
 // onEndReachedThreshold={0.6}. loadMore itself is ref-guarded inside
 // the two infinite-query hooks, so calling it on every scroll tick is
 // safe — it no-ops unless a fetch is actually warranted.
 const END_REACH_THRESHOLD_VIEWPORTS = 0.6;
-
-type MainTab = 'frames' | 'assets';
-
-function isMainTab(value: unknown): value is MainTab {
-  return value === 'frames' || value === 'assets';
-}
-
-type ExploreMode =
-  | { kind: 'default' }
-  | { kind: 'tag'; name: string }
-  | { kind: 'search'; keyword: string; tag: string | null };
-
-function deriveMode(keyword: string, tag: string | null): ExploreMode {
-  const k = keyword.trim();
-  if (k) return { kind: 'search', keyword: k, tag };
-  if (tag) return { kind: 'tag', name: tag };
-  return { kind: 'default' };
-}
 
 /**
  * Cache key — main tab + sort go in too so toggling 프레임 ↔ 스티커 or
@@ -163,49 +146,21 @@ function toAssetSummary(a: AssetItem): FrameSummary {
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
-  const params = useLocalSearchParams<{ tab?: string; filter?: string }>();
+  const {
+    mainTab,
+    handleMainTabChange,
+    keyword,
+    setKeyword,
+    tag,
+    setTag,
+    sortMode,
+    handleSortChange,
+    mode,
+    isFiltered,
+  } = useExploreFilters();
 
-  // Main tab: frames(프레임) vs assets(스티커). Routing param 'tab' can
-  // deep-link directly to the sticker tab (e.g. from asset-detail's
-  // category chip pushing /(tabs)/explore?tab=assets&filter=동물).
-  const [mainTab, setMainTab] = useState<MainTab>(
-    isMainTab(params.tab) ? params.tab : 'frames',
-  );
-  // Hydrate filter from route param once on mount — subsequent user
-  // taps drive `tag` directly.
   const [picks, setPicks] = useState<FrameSummary[]>([]);
 
-  // Raw keyword from the input vs the debounced value that drives the
-  // network — keeps the text field responsive while throttling fetches.
-  const [keyword, setKeyword] = useState('');
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
-  const [tag, setTag] = useState<string | null>(
-    typeof params.filter === 'string' && params.filter.length > 0 ? params.filter : null,
-  );
-  const [sortMode, setSortMode] = useState<FrameSort>('popular');
-
-  // React to incoming route params after mount too (e.g. asset-detail
-  // pushes /(tabs)/explore?tab=assets&filter=... while explore is
-  // already mounted — params change without remount).
-  useEffect(() => {
-    if (isMainTab(params.tab) && params.tab !== mainTab) {
-      console.log(`${TAG} param hint tab=${params.tab} → switching`);
-      setMainTab(params.tab);
-    }
-    if (typeof params.filter === 'string' && params.filter.length > 0 && params.filter !== tag) {
-      console.log(`${TAG} param hint filter="${params.filter}" → applying`);
-      setTag(params.filter);
-    }
-    // we explicitly do NOT depend on mainTab/tag so this fires only on param flips
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.tab, params.filter]);
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedKeyword(keyword), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [keyword]);
-
-  const mode = useMemo(() => deriveMode(debouncedKeyword, tag), [debouncedKeyword, tag]);
   const queryKey = useMemo(
     () => modeKey(mainTab, mode, sortMode),
     [mainTab, mode, sortMode],
@@ -217,27 +172,6 @@ export default function ExploreScreen() {
   const assetFetcher = useMemo(
     () => buildAssetFetcher(mode, sortMode),
     [mode, sortMode],
-  );
-
-  const handleSortChange = useCallback((next: FrameSort) => {
-    setSortMode((prev) => {
-      if (prev === next) return prev;
-      console.log(`${TAG} sort change ${prev} → ${next}`);
-      return next;
-    });
-  }, []);
-
-  const handleMainTabChange = useCallback(
-    (next: MainTab) => {
-      if (next === mainTab) return;
-      console.log(`${TAG} main tab ${mainTab} → ${next}`);
-      // Tag categories differ between frames(6개) and assets(10개), so
-      // reset the active filter to "전체" on tab switch — leaving a
-      // stale name would no-op the server filter and confuse the user.
-      setTag(null);
-      setMainTab(next);
-    },
-    [mainTab],
   );
 
   // Two independent infinite-query hooks. Only the active one fetches
@@ -324,8 +258,6 @@ export default function ExploreScreen() {
     });
     return [left, right];
   }, [assetSummaries]);
-
-  const isFiltered = mode.kind !== 'default';
 
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
