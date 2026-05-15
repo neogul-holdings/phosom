@@ -43,6 +43,7 @@ import {
   type AssetDetail,
   type AssetVisibility,
   type FrameVisibility,
+  type UpdateAssetInput,
 } from '@/online';
 
 const TAG = '[phosom:asset-detail]';
@@ -193,8 +194,15 @@ export default function AssetDetailScreen() {
       console.log(`${TAG} visibility ${prev} → ${target} id=${asset.id}`);
       setVisibilityPending(true);
       setAsset({ ...asset, isPublic: target });
+      // 백엔드는 PATCH 시 isPublic=PUBLIC을 본 시점에 title의 비어있음
+      // 여부를 검증한다("공개 에셋은 이름이 필요합니다"). PATCH 바디에서
+      // 빠진 필드를 서버가 기존 값으로 메우지 않으므로, 부분 patch라도
+      // 기존 title을 같이 실어 보내야 검증을 통과한다. PRIVATE 전환에는
+      // 검증이 없지만 동일하게 보내도 동작이 같아 분기를 두지 않는다.
+      const patch: UpdateAssetInput = { isPublic: target };
+      if (asset.title) patch.title = asset.title;
       try {
-        await updateAsset(asset.id, { isPublic: target });
+        await updateAsset(asset.id, patch);
         console.log(`${TAG} visibility ok id=${asset.id} isPublic=${target}`);
       } catch (e) {
         console.warn(`${TAG} visibility failed id=${asset.id}`, e);
