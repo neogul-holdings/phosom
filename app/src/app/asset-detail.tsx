@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
 import { FrameDetailHeader } from '@/components/frame-detail/FrameDetailHeader';
 import { FrameDetailMeta } from '@/components/frame-detail/FrameDetailMeta';
 import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard';
@@ -271,8 +272,6 @@ export default function AssetDetailScreen() {
         liked={likedByMe}
         onToggleLike={handleToggleLike}
         onShare={canShare ? handleShare : undefined}
-        onDelete={isOwner ? handleDelete : undefined}
-        deleting={deleting}
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
@@ -319,6 +318,15 @@ export default function AssetDetailScreen() {
               excludeLinkOnly
             />
           </View>
+        )}
+
+        {isOwner && (
+          <FrameDetailActions
+            onDelete={handleDelete}
+            canDelete
+            deleting={deleting}
+            deleteLabel="이 스티커 삭제"
+          />
         )}
       </ScrollView>
     </View>
