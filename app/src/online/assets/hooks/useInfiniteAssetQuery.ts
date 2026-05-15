@@ -20,8 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { subscribeDelete } from '@/lib/deleteBus';
-import { subscribeLike } from '@/lib/likeBus';
+import { entityBus } from '@/lib/entityBus';
 
 import type { AssetItem, AssetPage } from '../api';
 
@@ -171,33 +170,29 @@ export function useInfiniteAssetQuery({
     setItems(updater);
   }, []);
 
-  // 다른 화면(상세 등)에서 발생한 좋아요 토글을 인메모리로 반영. listing이
-  // 이 id를 들고 있지 않으면 no-op. listing 정체가 asset일 때만 반응.
+  // 다른 화면(상세 등)에서 발생한 asset 좋아요·삭제를 인메모리로
+  // 반영. listing이 이 id를 들고 있지 않으면 no-op.
   useEffect(() => {
-    return subscribeLike((e) => {
-      if (e.kind !== 'asset') return;
-      setItems((prev) => {
-        let changed = false;
-        const next = prev.map((a) => {
-          if (a.id === e.id && a.likedByMe !== e.liked) {
-            changed = true;
-            return { ...a, likedByMe: e.liked };
-          }
-          return a;
+    return entityBus.subscribe((e) => {
+      if (e.entity !== 'asset') return;
+      if (e.type === 'like') {
+        setItems((prev) => {
+          let changed = false;
+          const next = prev.map((a) => {
+            if (a.id === e.id && a.likedByMe !== e.liked) {
+              changed = true;
+              return { ...a, likedByMe: e.liked };
+            }
+            return a;
+          });
+          return changed ? next : prev;
         });
-        return changed ? next : prev;
-      });
-    });
-  }, []);
-
-  // 다른 화면에서 삭제한 asset을 인메모리에서 제거. id가 없으면 no-op.
-  useEffect(() => {
-    return subscribeDelete((e) => {
-      if (e.kind !== 'asset') return;
-      setItems((prev) => {
-        const next = prev.filter((a) => a.id !== e.id);
-        return next.length === prev.length ? prev : next;
-      });
+      } else if (e.type === 'delete') {
+        setItems((prev) => {
+          const next = prev.filter((a) => a.id !== e.id);
+          return next.length === prev.length ? prev : next;
+        });
+      }
     });
   }, []);
 
