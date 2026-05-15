@@ -9,13 +9,14 @@
 // publish or not.
 
 import { Image as ExpoImage } from 'expo-image';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -25,7 +26,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AssetVisibilitySelector } from '@/components/editor/AssetVisibilitySelector';
 import { Icon } from '@/components/Icon';
+import { useToast } from '@/components/toast/ToastProvider';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import {
+  ASSET_CATEGORIES,
+  MAX_ASSET_CATEGORY_SELECT,
+  toggleMultiSelect,
+} from '@/lib/categories';
 import type { AssetVisibility } from '@/online';
 
 type Props = {
@@ -37,7 +44,11 @@ type Props = {
      the sheet can disable inputs without owning the upload. */
   publishing: boolean;
   onCancel: () => void;
-  onPublish: (input: { title: string; isPublic: AssetVisibility }) => void;
+  onPublish: (input: {
+    title: string;
+    isPublic: AssetVisibility;
+    categoryIds: number[];
+  }) => void;
 };
 
 export function StickerPublishSheet({
@@ -48,15 +59,37 @@ export function StickerPublishSheet({
   onPublish,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [title, setTitle] = useState('');
   const [visibility, setVisibility] = useState<AssetVisibility>('PUBLIC');
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
 
   useEffect(() => {
     if (visible) {
       setTitle('');
       setVisibility('PUBLIC');
+      setCategoryIds([]);
     }
   }, [visible]);
+
+  const onToggleCategory = useCallback(
+    (id: number) => {
+      const { next, result } = toggleMultiSelect(
+        categoryIds,
+        id,
+        MAX_ASSET_CATEGORY_SELECT,
+      );
+      if (result === 'limit') {
+        toast.show({
+          kind: 'info',
+          message: `카테고리는 최대 ${MAX_ASSET_CATEGORY_SELECT}개까지 선택할 수 있어요.`,
+        });
+        return;
+      }
+      setCategoryIds(next);
+    },
+    [categoryIds, toast],
+  );
 
   const canSubmit = title.trim().length > 0 && !publishing;
 
@@ -106,6 +139,35 @@ export function StickerPublishSheet({
             </View>
 
             <View style={{ gap: 6 }}>
+              <View style={styles.categoryHeader}>
+                <Text style={styles.label}>카테고리</Text>
+                <Text style={styles.labelHint}>최대 {MAX_ASSET_CATEGORY_SELECT}개</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}>
+                {ASSET_CATEGORIES.map((cat) => {
+                  const selected = categoryIds.includes(cat.id);
+                  return (
+                    <Pressable
+                      key={cat.id}
+                      onPress={publishing ? undefined : () => onToggleCategory(cat.id)}
+                      style={[styles.chip, selected && styles.chipSelected]}>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          selected && styles.chipTextSelected,
+                        ]}>
+                        {cat.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <View style={{ gap: 6 }}>
               <Text style={styles.label}>공개 범위</Text>
               <AssetVisibilitySelector
                 value={visibility}
@@ -123,7 +185,12 @@ export function StickerPublishSheet({
               <Pressable
                 onPress={
                   canSubmit
-                    ? () => onPublish({ title: title.trim(), isPublic: visibility })
+                    ? () =>
+                        onPublish({
+                          title: title.trim(),
+                          isPublic: visibility,
+                          categoryIds,
+                        })
                     : undefined
                 }
                 style={[styles.btn, styles.btnPrimary, !canSubmit && { opacity: 0.5 }]}>
@@ -178,6 +245,27 @@ const styles = StyleSheet.create({
   },
   previewImg: { width: '90%', height: '90%' },
   label: { fontSize: 12, color: ThemeA.ink2, fontWeight: '600' },
+  labelHint: { fontSize: 10, color: ThemeA.muted, fontWeight: '500' },
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  chipRow: { gap: 6, paddingVertical: 4 },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radii.pill,
+    backgroundColor: ThemeA.card,
+    borderWidth: 1,
+    borderColor: ThemeA.line,
+  },
+  chipSelected: {
+    backgroundColor: ThemeA.accent,
+    borderColor: ThemeA.accent,
+  },
+  chipText: { fontSize: 12, color: ThemeA.ink2, fontWeight: '600' },
+  chipTextSelected: { color: '#fff', fontWeight: '700' },
   input: {
     borderWidth: 1,
     borderColor: ThemeA.line,

@@ -86,9 +86,17 @@ type ServerAssetDetail = {
   categories: { id: number; name: string }[];
 };
 
+/**
+ * Spring Data `Slice<T>` 직렬화. Jackson 기본 설정에서 `isLast()`는
+ * 표준 boolean getter라 `"last"` 필드로 노출되지만 `hasNext()`는
+ * has-prefix라 노출되지 않는 환경이 있다 — `frames/dto.ts`의 adaptListing
+ * 가 같은 이유로 'hasNext' in res ? res.hasNext : !res.last 패턴을 이미
+ * 쓰고 있다. 둘 다 optional로 받아 어느 쪽이 와도 처리.
+ */
 type ServerSlice<T> = {
   content: T[];
-  hasNext: boolean;
+  hasNext?: boolean;
+  last?: boolean;
   number: number;
   size: number;
 };
@@ -144,11 +152,21 @@ function adaptAssetDetail(d: ServerAssetDetail): AssetDetail {
 }
 
 function adaptSlice(res: ServerSlice<ServerAssetSummary>): AssetPage {
+  // hasNext가 응답에 실리지 않는 경우(Spring Slice의 기본 Jackson
+  // 직렬화) `last`로 폴백한다. frames/dto.ts:adaptListing와 같은 패턴.
+  // 둘 다 없으면 더 이상 페이지가 없다고 보수적으로 가정해 무한루프를
+  // 막는다(hasMore=false).
+  const hasMore =
+    typeof res.hasNext === 'boolean'
+      ? res.hasNext
+      : typeof res.last === 'boolean'
+      ? !res.last
+      : false;
   return {
     items: res.content.map(adaptAssetSummary),
     page: res.number,
     size: res.size,
-    hasMore: res.hasNext,
+    hasMore,
   };
 }
 

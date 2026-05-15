@@ -22,14 +22,20 @@ import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
 
 type Args = {
-  preset: Preset;
+  /** Getter for the latest preset. A getter (rather than a Preset
+      value) lets the caller hand us a ref-backed reader, so an
+      upstream auto-commit that mutates preset state right before
+      save() runs (e.g. flushing pending drawing strokes) is visible by
+      the time we actually read it — instead of being captured stale
+      via the useCallback closure. */
+  getPreset: () => Preset;
   presetId: string | undefined;
   canvasRef: React.RefObject<EditorCanvasHandle | null>;
   /** Clear selection so SelectionFrame/handles/popover are not in the thumbnail. */
   clearSelection: () => void;
 };
 
-export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: Args) {
+export function useEditorSave({ getPreset, presetId, canvasRef, clearSelection }: Args) {
   return useCallback(async () => {
     try {
       // Drop the selection chrome before capturing — otherwise the bbox
@@ -38,6 +44,7 @@ export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: A
       clearSelection();
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const thumb = await canvasRef.current?.capture({ format: 'png' });
+      const preset = getPreset();
       const updatedPreset = {
         ...preset,
         meta: { ...preset.meta, updatedAt: Date.now() },
@@ -66,5 +73,5 @@ export function useEditorSave({ preset, presetId, canvasRef, clearSelection }: A
       console.warn('save failed', e);
       alertActionFailed('저장 실패', e);
     }
-  }, [preset, presetId, canvasRef, clearSelection]);
+  }, [getPreset, presetId, canvasRef, clearSelection]);
 }

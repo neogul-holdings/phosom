@@ -22,6 +22,11 @@ export type PublishStickerInput = {
   title: string;
   description?: string;
   isPublic: AssetVisibility;
+  /** Optional. Empty / undefined → server stores asset without any
+      category tag (the user can still find it via search / mine list,
+      just not under a tag filter). Up to MAX_ASSET_CATEGORY_SELECT
+      enforced at the call site. */
+  categoryIds?: number[];
 };
 
 /**
@@ -31,7 +36,7 @@ export type PublishStickerInput = {
  */
 export async function publishSticker(input: PublishStickerInput): Promise<AssetItem> {
   console.log(
-    `${TAG} publish requested title="${input.title}" isPublic=${input.isPublic}`,
+    `${TAG} publish requested title="${input.title}" isPublic=${input.isPublic} categories=[${(input.categoryIds ?? []).join(',')}]`,
   );
   const fileUrl = await uploadFileByUri(input.fileUri, input.ext, 'ASSETS');
   console.log(`${TAG} put ok → ${fileUrl}`);
@@ -40,6 +45,7 @@ export async function publishSticker(input: PublishStickerInput): Promise<AssetI
     description: input.description,
     imageUrl: fileUrl,
     isPublic: input.isPublic,
+    categoryIds: input.categoryIds,
   });
   console.log(`${TAG} publish ok id=${asset.id}`);
   return asset;

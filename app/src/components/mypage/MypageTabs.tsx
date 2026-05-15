@@ -3,10 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing, ThemeA } from '@/constants/theme';
 
-export type MypageTabId = 'frames' | 'photos' | 'likes';
+export type MypageTabId = 'frames' | 'stickers' | 'photos' | 'likes';
 
 const TABS: { id: MypageTabId; label: string }[] = [
   { id: 'frames', label: '내 프레임' },
+  { id: 'stickers', label: '내 스티커' },
   { id: 'photos', label: '촬영한 사진' },
   { id: 'likes', label: '좋아요' },
 ];
@@ -48,7 +49,7 @@ export function MypageTabs({ active, onChange }: Props) {
 }
 
 export function isMypageTabId(v: unknown): v is MypageTabId {
-  return v === 'frames' || v === 'photos' || v === 'likes';
+  return v === 'frames' || v === 'stickers' || v === 'photos' || v === 'likes';
 }
 
 const styles = StyleSheet.create({
