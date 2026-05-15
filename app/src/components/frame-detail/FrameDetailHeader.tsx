@@ -16,23 +16,9 @@ type Props = {
       published frames whose visibility lets a non-creator open the
       shareId URL (PUBLIC / LINK_ONLY). */
   onShare?: () => void;
-  /** When provided, renders a trash button on the far right (owner-
-      only flows). Frame-detail keeps delete inside FrameDetailActions
-      because it has many actions; asset-detail has no action card and
-      surfaces delete from the header. */
-  onDelete?: () => void;
-  /** When true, the trash button is non-interactive (mid-delete). */
-  deleting?: boolean;
 };
 
-export function FrameDetailHeader({
-  title,
-  liked,
-  onToggleLike,
-  onShare,
-  onDelete,
-  deleting = false,
-}: Props) {
+export function FrameDetailHeader({ title, liked, onToggleLike, onShare }: Props) {
   const showLike = liked !== null && !!onToggleLike;
   return (
     <View style={styles.topBar}>
@@ -54,14 +40,6 @@ export function FrameDetailHeader({
           onPress={onToggleLike}
           accessibilityLabel={liked ? '좋아요 해제' : '좋아요'}
           color={liked ? ThemeA.accent : ThemeA.ink}
-          iconSize={18}
-        />
-      )}
-      {onDelete && (
-        <RoundIconButton
-          icon="trash"
-          onPress={deleting ? undefined : onDelete}
-          accessibilityLabel="삭제"
           iconSize={18}
         />
       )}
