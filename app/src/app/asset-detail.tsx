@@ -29,6 +29,7 @@ import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard
 import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
+import { toggleAssetLike } from '@/lib/assetLike';
 import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
 import { entityBus } from '@/lib/entityBus';
 import { getToastController } from '@/lib/toastController';
@@ -121,34 +122,13 @@ export default function AssetDetailScreen() {
 
   const handleToggleLike = useCallback(async () => {
     if (!asset) return;
-    if (!online) {
-      getToastController().show({
-        kind: 'info',
-        message: '오프라인이라 좋아요는 잠시 쉬어가요.',
-      });
-      return;
-    }
-    if (!(await isSignedIn())) {
-      promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
-      return;
-    }
-    const wasLiked = likedByMe;
-    const next = !wasLiked;
-    console.log(
-      `${TAG} like toggle id=${asset.id} → ${next ? 'like' : 'unlike'}`,
-    );
-    setLikedByMe(next);
-    try {
-      if (next) await likeAsset(asset.id);
-      else await unlikeAsset(asset.id);
-      console.log(`${TAG} like ok id=${asset.id} liked=${next}`);
-      // 탐색/마이페이지의 asset listing 캐시도 같이 갱신되도록 broadcast.
-      entityBus.emit({ type: 'like', entity: 'asset', id: asset.id, liked: next });
-    } catch (e) {
-      console.warn(`${TAG} like failed id=${asset.id}`, e);
-      setLikedByMe(wasLiked);
-      alertActionFailed('좋아요 실패', e);
-    }
+    await toggleAssetLike({
+      assetId: asset.id,
+      wasLiked: likedByMe,
+      online,
+      applyOptimistic: setLikedByMe,
+      applyRollback: setLikedByMe,
+    });
   }, [asset, likedByMe, online]);
 
   const handleDelete = useCallback(() => {
