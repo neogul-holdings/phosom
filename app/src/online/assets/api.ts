@@ -1,9 +1,11 @@
-// Typed wrappers over the main-server asset endpoints. Mirrors the
-// pattern in frames/api.ts: server DTOs come in, client `AssetItem`
-// goes out. The asset domain on the backend currently powers the
-// editor's sticker rail — anything browseable from the canvas comes
-// through these calls.
+// Typed wrappers over the main-server asset endpoints. This module owns
+// the endpoint call shape — the network boundary (DTO types + DTO→Asset
+// adapters) lives in ./dto.ts, and the public client-facing types live
+// in ./types.ts (re-exported below so `import { AssetItem, ... } from '@/online'`
+// call sites keep compiling unchanged).
 //
+// The asset domain on the backend currently powers the editor's sticker
+// rail — anything browseable from the canvas comes through these calls.
 // Identifier story: assets use a single Long PK (`id`) — there is no
 // shareId equivalent. The CDN URL on `imageUrl` is what the client
 // downloads and ingests into the local AssetStore.
