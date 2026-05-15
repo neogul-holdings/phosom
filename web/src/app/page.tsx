@@ -39,6 +39,39 @@ import type { EditorInitialAction } from '@/lib/editor/editorInitialAction';
 
 type View = 'landing' | 'home' | 'editor' | 'mypage' | 'camera' | 'explore' | 'manage-frames';
 
+/** 촬영 화면에서 뒤로가기 시 복귀 가능한 뷰로 정규화 */
+function pickSafeCameraReturnView(from: View): View {
+  switch (from) {
+    case 'home':
+    case 'explore':
+    case 'mypage':
+    case 'editor':
+    case 'manage-frames':
+      return from;
+    case 'landing':
+      return 'home';
+    default:
+      return 'home';
+  }
+}
+
+/** 프레임/에셋 상세 등 SPA 밖 경로로만 복귀 허용 (오픈 리다이렉트 방지) */
+function parseSafeCameraReturnPath(raw: string | null): string | null {
+  if (!raw) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(raw.trim());
+  } catch {
+    return null;
+  }
+  if (!decoded.startsWith('/') || decoded.startsWith('//')) return null;
+  if (decoded.includes('://')) return null;
+  if (decoded.startsWith('/frames/') || decoded.startsWith('/assets/')) {
+    return decoded.split('?')[0] || null;
+  }
+  return null;
+}
+
 export default function App() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -53,6 +86,11 @@ export default function App() {
   const user = useAuthStore((s) => s.user);
 
   const [currentView, setCurrentView] = useState<View>('landing');
+  const currentViewRef = useRef<View>(currentView);
+  currentViewRef.current = currentView;
+  const viewBeforeCameraRef = useRef<View>('home');
+  /** `/frames/...` 등 메인 앱 밖으로 돌아갈 때 router.push에 사용 */
+  const cameraReturnExternalHrefRef = useRef<string | null>(null);
   const isHydrated = React.useRef(false);
 
   useEffect(() => {
@@ -149,6 +187,8 @@ export default function App() {
         editFrameId?: string;
         remix?: boolean;
         editorReturnFrom?: 'detail' | 'explore' | 'manage-frames' | 'home';
+        cameraReturnView?: View;
+        cameraReturnExternalHref?: string;
       };
 
       const applyEditorReturnFrom = (
@@ -193,6 +233,9 @@ export default function App() {
       }
 
       if (intent.view === 'editor' || intent.view === 'mypage' || intent.view === 'camera') {
+        if (intent.view !== 'camera') {
+          cameraReturnExternalHrefRef.current = null;
+        }
         if (intent.savedFrame) {
           setSavedFrame(intent.savedFrame);
         }
@@ -203,6 +246,25 @@ export default function App() {
           setInitialCameraShowResult(intent.showResult);
         }
         setEditorInitialAction(intent.action ?? null);
+        if (intent.view === 'camera') {
+          const ext = parseSafeCameraReturnPath(
+            intent.cameraReturnExternalHref ?? null,
+          );
+          if (ext) {
+            cameraReturnExternalHrefRef.current = ext;
+          } else {
+            cameraReturnExternalHrefRef.current = null;
+            const fromIntent = intent.cameraReturnView;
+            if (fromIntent) {
+              viewBeforeCameraRef.current = pickSafeCameraReturnView(fromIntent);
+            } else if (typeof window !== 'undefined') {
+              const stored = sessionStorage.getItem('phosom_current_view') as View | null;
+              viewBeforeCameraRef.current = pickSafeCameraReturnView(stored ?? 'home');
+            } else {
+              viewBeforeCameraRef.current = 'home';
+            }
+          }
+        }
         setCurrentView(intent.view);
       }
     } catch {
@@ -281,6 +343,10 @@ export default function App() {
       } else if (useFrameId) {
         // [2순위] 촬영 모드 진입 (기존 세션 데이터 소거)
         if (pendingUseFrame) sessionStorage.removeItem("phosom.pending_use_frame");
+        const cameraReturnSnapshot = currentViewRef.current;
+        const returnPathFromQuery = parseSafeCameraReturnPath(
+          searchParams.get('return_path'),
+        );
 
         fetchApi<any>(`/frames/${useFrameId}`)
           .then(res => {
@@ -301,6 +367,12 @@ export default function App() {
               backgroundColor: extractBackgroundFromFrame(frame),
               type: parseFrameType(frame),
             });
+            if (returnPathFromQuery) {
+              cameraReturnExternalHrefRef.current = returnPathFromQuery;
+            } else {
+              cameraReturnExternalHrefRef.current = null;
+              viewBeforeCameraRef.current = cameraReturnSnapshot;
+            }
             setCurrentView('camera');
             router.replace('/', { scroll: false });
           })
@@ -335,6 +407,12 @@ export default function App() {
       shots: cameraStateRef.current.shots,
       showResult: cameraStateRef.current.showResult,
     };
+    const intentTargetView = pendingView || currentView;
+    if (intentTargetView === 'camera') {
+      intent.cameraReturnView = viewBeforeCameraRef.current;
+      const ext = cameraReturnExternalHrefRef.current;
+      if (ext) intent.cameraReturnExternalHref = ext;
+    }
     if (pendingEdit) {
       try {
         Object.assign(intent, JSON.parse(pendingEdit));
@@ -344,6 +422,17 @@ export default function App() {
     }
     setPendingIntentRaw(JSON.stringify(intent));
   };
+
+  /** 촬영에서 SPA 밖(프레임 상세 등) 또는 메인 탭으로 복귀 */
+  const exitCameraToReturnTarget = useCallback(() => {
+    const href = cameraReturnExternalHrefRef.current;
+    if (href) {
+      cameraReturnExternalHrefRef.current = null;
+      router.push(href);
+      return;
+    }
+    setCurrentView(pickSafeCameraReturnView(viewBeforeCameraRef.current));
+  }, [router]);
 
   const syncLikedFrames = useCallback((likedIds: number[], allIds: number[]) => {
     const currentSet = new Set(likedFrameIds);
@@ -443,6 +532,8 @@ export default function App() {
           <HomeView
             onStartEditor={() => handleViewChange('editor')}
             onUseFrame={(frame) => {
+              cameraReturnExternalHrefRef.current = null;
+              viewBeforeCameraRef.current = currentViewRef.current;
               setSavedFrame({
                 id: frame.id || frame.frameId || null,
                 url: frame.presetObjectKey || frame.presetUrl || frame.imageUrl || frame.thumbnailUrl || frame.overlayImage || null,
@@ -483,6 +574,8 @@ export default function App() {
           syncLikedFrames={syncLikedFrames}
           syncLikedAssets={syncLikedAssets}
           onUseFrame={(frame) => {
+            const returnTarget = currentViewRef.current;
+            cameraReturnExternalHrefRef.current = null;
             framesApi.getByShareId(frame.shareId)
               .then((detail) => {
                 setSavedFrame({
@@ -491,6 +584,7 @@ export default function App() {
                   backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
+                viewBeforeCameraRef.current = returnTarget;
                 setCurrentView('camera');
               })
               .catch(() => {
@@ -501,6 +595,7 @@ export default function App() {
                   backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
+                viewBeforeCameraRef.current = returnTarget;
                 setCurrentView('camera');
               });
           }}
@@ -517,6 +612,9 @@ export default function App() {
           onSaveFrame={(frameData) => {
             // [추가] 저장 후 바로 촬영으로 넘어갈 때 세션 찌꺼기 청소
             sessionStorage.removeItem("phosom.pending_use_frame");
+            // 촬영에서 뒤로가기/완료 후 이탈 시 에디터가 아니라 에디터 진입 전 화면으로
+            cameraReturnExternalHrefRef.current = null;
+            viewBeforeCameraRef.current = pickSafeCameraReturnView(editorReturnView);
             setEditorInitialAction(null);
             setEditingFrameData(null);
             setSavedFrame(frameData);
@@ -544,15 +642,20 @@ export default function App() {
               }}
               onComplete={(shots) => {
                 setLastShots(shots);
-                setCurrentView('home');
+                exitCameraToReturnTarget();
               }}
-              onBack={() => setCurrentView('home')}
-              onGoToMyPage={() => setCurrentView('mypage')}
+              onBack={exitCameraToReturnTarget}
+              onGoToMyPage={() => {
+                cameraReturnExternalHrefRef.current = null;
+                setCurrentView('mypage');
+              }}
           />
       );
       case 'mypage': return (
         <MyPageView
           onUseFrame={(frame) => {
+            const returnTarget = currentViewRef.current;
+            cameraReturnExternalHrefRef.current = null;
             framesApi.getByShareId(frame.shareId)
               .then((detail) => {
                 setSavedFrame({
@@ -561,6 +664,7 @@ export default function App() {
                   backgroundColor: extractBackgroundFromFrame(detail),
                   type: parseFrameType(detail),
                 });
+                viewBeforeCameraRef.current = returnTarget;
                 setCurrentView('camera');
               })
               .catch(() => {
@@ -571,6 +675,7 @@ export default function App() {
                   backgroundColor: extractBackgroundFromFrame(frame),
                   type: parseFrameType(frame),
                 });
+                viewBeforeCameraRef.current = returnTarget;
                 setCurrentView('camera');
               });
           }}

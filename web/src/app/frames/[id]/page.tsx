@@ -94,7 +94,11 @@ export default function FrameDetailPage() {
   }
 
   const handleUseFrame = () => {
-    router.replace(`/?use_frame_id=${id}`);
+    const returnPath =
+      typeof window !== 'undefined' ? window.location.pathname : `/frames/${id}`;
+    router.replace(
+      `/?use_frame_id=${id}&return_path=${encodeURIComponent(returnPath)}`,
+    );
   };
 
   const handleShare = async () => {
