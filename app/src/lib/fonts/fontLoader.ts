@@ -132,7 +132,13 @@ export async function ensureFontsByFamily(families: Iterable<string>): Promise<v
     const entry = FONT_CATALOG.find((f) => f.family === fam);
     if (entry) ids.push(entry.id);
   }
-  await Promise.all(ids.map((id) => ensureFont(id).catch(() => {})));
+  await Promise.all(
+    ids.map((id) =>
+      ensureFont(id).catch((err) => {
+        console.warn('[phosom:fonts] ensureFontsByFamily: ensureFont failed', id, err);
+      }),
+    ),
+  );
 }
 
 /**
