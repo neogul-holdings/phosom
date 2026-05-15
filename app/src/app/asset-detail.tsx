@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
     marginTop: Spacing.three,
-    marginBottom: -Spacing.two,
+    marginBottom: Spacing.two,
   },
   tagChip: {
     paddingHorizontal: 10,
