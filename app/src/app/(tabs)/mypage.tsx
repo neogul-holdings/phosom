@@ -196,7 +196,9 @@ export default function MyPage() {
             <FramesTab
               myFrames={myFrames}
               localFrames={localFrames}
-              onOpenServer={(f) => openFrameDetail({ presetId: f.id })}
+              onOpenServer={(f) =>
+                openFrameDetail({ presetId: f.id, likedByMe: f.likedByMe })
+              }
               onOpenLocal={(f) => openFrameDetail({ presetId: f.presetId })}
               onLongPressServer={confirmDeleteMyFrame}
               onLongPressLocal={confirmDeleteLocalFrame}
