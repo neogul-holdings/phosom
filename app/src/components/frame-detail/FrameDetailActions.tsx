@@ -14,6 +14,9 @@ type Props = {
   onDelete?: () => void;
   canDelete?: boolean;
   deleting?: boolean;
+  /** Delete 버튼 라벨. 기본은 "이 프레임 삭제" — 스티커 호출 시
+      "이 스티커 삭제"처럼 도메인 명칭으로 바꿔 넘긴다. */
+  deleteLabel?: string;
   onUpload?: () => void;
   canUpload?: boolean;
   uploading?: boolean;
@@ -36,6 +39,7 @@ export function FrameDetailActions({
   onDelete,
   canDelete,
   deleting,
+  deleteLabel = '이 프레임 삭제',
   onUpload,
   canUpload,
   uploading,
@@ -46,6 +50,11 @@ export function FrameDetailActions({
 }: Props) {
   const blocked = !isDownloaded;
   const handleBlocked = () => onPresetActionBlocked?.();
+  // 위에 다른 액션이 하나도 없으면 deleteWrap의 상단 디바이더가 무에서
+  // 시작해 어색하다. 스티커 상세처럼 delete만 노출되는 케이스에서는
+  // divider 없이 단순 가운데 정렬만 둔다.
+  const hasMainActions =
+    !!onShoot || !!onEdit || !!onUpload || (!isDownloaded && !!onDownload);
   return (
     <View style={styles.container}>
       {!isDownloaded && onDownload && (
@@ -98,7 +107,7 @@ export function FrameDetailActions({
         </Pressable>
       )}
       {canDelete && onDelete && (
-        <View style={styles.deleteWrap}>
+        <View style={hasMainActions ? styles.deleteWrap : styles.deleteWrapStandalone}>
           <Pressable
             style={[styles.deleteBtn, deleting && { opacity: 0.5 }]}
             onPress={onDelete}
@@ -109,7 +118,7 @@ export function FrameDetailActions({
             ) : (
               <>
                 <Icon name="trash" size={14} color={ThemeA.danger} />
-                <Text style={styles.deleteBtnText}>이 프레임 삭제</Text>
+                <Text style={styles.deleteBtnText}>{deleteLabel}</Text>
               </>
             )}
           </Pressable>
@@ -174,6 +183,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     borderTopWidth: 1,
     borderTopColor: ThemeA.line,
+    alignItems: 'center',
+  },
+  deleteWrapStandalone: {
     alignItems: 'center',
   },
   deleteBtn: {
