@@ -7,8 +7,10 @@ import { Radii, Spacing, ThemeA } from '@/constants/theme';
 const DOWNLOAD_NUDGE = '이 프레임으로 촬영하려면 먼저 다운로드해 주세요.';
 
 type Props = {
-  onShoot: () => void;
-  onEdit: () => void;
+  /** Frame 전용. 스티커 상세는 촬영 자체가 없어 호출 시 생략한다. */
+  onShoot?: () => void;
+  /** Frame 전용. 스티커는 외부 에디터에서 다시 편집할 흐름이 없다. */
+  onEdit?: () => void;
   onDelete?: () => void;
   canDelete?: boolean;
   deleting?: boolean;
@@ -64,18 +66,22 @@ export function FrameDetailActions({
           </Pressable>
         </View>
       )}
-      <Pressable
-        style={[styles.shootBtn, blocked && styles.dimmed]}
-        onPress={blocked ? handleBlocked : onShoot}>
-        <Icon name="camera" size={18} color="#fff" />
-        <Text style={styles.shootBtnText}>촬영하기</Text>
-      </Pressable>
-      <Pressable
-        style={[styles.editBtn, blocked && styles.dimmed]}
-        onPress={blocked ? handleBlocked : onEdit}>
-        <Icon name="pen" size={18} color={ThemeA.ink} />
-        <Text style={styles.editBtnText}>수정하기</Text>
-      </Pressable>
+      {onShoot && (
+        <Pressable
+          style={[styles.shootBtn, blocked && styles.dimmed]}
+          onPress={blocked ? handleBlocked : onShoot}>
+          <Icon name="camera" size={18} color="#fff" />
+          <Text style={styles.shootBtnText}>촬영하기</Text>
+        </Pressable>
+      )}
+      {onEdit && (
+        <Pressable
+          style={[styles.editBtn, blocked && styles.dimmed]}
+          onPress={blocked ? handleBlocked : onEdit}>
+          <Icon name="pen" size={18} color={ThemeA.ink} />
+          <Text style={styles.editBtnText}>수정하기</Text>
+        </Pressable>
+      )}
       {canUpload && onUpload && (
         <Pressable
           style={[styles.uploadBtn, uploading && { opacity: 0.5 }]}
