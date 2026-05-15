@@ -1,5 +1,4 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -287,8 +286,9 @@ export default function ExploreScreen() {
     }, [online, mainTab]),
   );
 
-  // Masonry distribution (frames only). Sticker grid is uniform 3-col
-  // so it doesn't need a column-balancing pass.
+  // Masonry distribution. Frames use 2 columns; stickers reuse the
+  // exact same card style but pack into 3 columns — that's the only
+  // structural difference between the two modes' grids.
   const frameColumns = useMemo(() => {
     const summaries = frameGrid.items.map(toFrameSummary);
     const left: FrameSummary[] = [];
@@ -313,6 +313,30 @@ export default function ExploreScreen() {
     for (const f of frameGrid.items) m.set(f.id, f.likedByMe);
     return m;
   }, [frameGrid.items]);
+
+  const assetSummaries = useMemo(
+    () => assetGrid.items.map(toAssetSummary),
+    [assetGrid.items],
+  );
+
+  const assetById = useMemo(() => {
+    const m = new Map<string, AssetItem>();
+    for (const a of assetGrid.items) m.set(a.id, a);
+    return m;
+  }, [assetGrid.items]);
+
+  const assetColumns = useMemo(() => {
+    const cols: FrameSummary[][] = [[], [], []];
+    const heights = [0, 0, 0];
+    for (const s of assetSummaries) {
+      const h = s.tall ? 280 : 170;
+      let idx = 0;
+      for (let i = 1; i < 3; i++) if (heights[i] < heights[idx]) idx = i;
+      cols[idx].push(s);
+      heights[idx] += h;
+    }
+    return cols;
+  }, [assetSummaries]);
 
   const isFiltered = mode.kind !== 'default';
 
@@ -449,7 +473,19 @@ export default function ExploreScreen() {
           ))}
         </View>
       ) : (
-        <StickerGrid items={assetGrid.items} onPress={openAsset} />
+        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
+          {assetColumns.map((col, ci) => (
+            <View key={ci} style={{ flex: 1, gap: 10 }}>
+              {col.map((s) => {
+                const raw = assetById.get(s.id);
+                if (!raw) return null;
+                return (
+                  <ExploreGridCard key={s.id} frame={s} onPress={() => openAsset(raw)} />
+                );
+              })}
+            </View>
+          ))}
+        </View>
       )}
 
       {activeGrid.loadingMore && (
@@ -483,42 +519,6 @@ function MainTabButton({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function StickerGrid({
-  items,
-  onPress,
-}: {
-  items: AssetItem[];
-  onPress: (asset: AssetItem) => void;
-}) {
-  // 3-column uniform grid. Each tile is square and renders the sticker
-  // bytes from imageUrl (CDN). Title + author live below the tile.
-  return (
-    <View style={styles.stickerGrid}>
-      {items.map((a) => (
-        <Pressable
-          key={a.id}
-          onPress={() => onPress(a)}
-          style={styles.stickerTile}
-          accessibilityRole="button">
-          <View style={styles.stickerImageBox}>
-            <ExpoImage
-              source={{ uri: a.imageUrl }}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="contain"
-            />
-          </View>
-          <Text style={styles.stickerTitle} numberOfLines={1}>
-            {a.title || '스티커'}
-          </Text>
-          <Text style={styles.stickerAuthor} numberOfLines={1}>
-            @{a.creator.nickname}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
   );
 }
 
