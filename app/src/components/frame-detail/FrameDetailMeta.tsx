@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { OfflineBanner, type Frame } from '@/online';
+import { OfflineBanner } from '@/online';
 import { Icon } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
 
@@ -11,7 +11,6 @@ type Props = {
   description: string;
   updatedDate: string;
   online: boolean;
-  serverFrame: Frame | null;
   showOfflineBanner: boolean;
 };
 
@@ -21,7 +20,6 @@ export function FrameDetailMeta({
   description,
   updatedDate,
   online,
-  serverFrame,
   showOfflineBanner,
 }: Props) {
   return (

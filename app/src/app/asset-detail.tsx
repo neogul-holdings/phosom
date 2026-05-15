@@ -284,7 +284,6 @@ export default function AssetDetailScreen() {
           description={asset.description ?? ''}
           updatedDate={updatedDate}
           online={online}
-          serverFrame={null}
           showOfflineBanner
         />
 
