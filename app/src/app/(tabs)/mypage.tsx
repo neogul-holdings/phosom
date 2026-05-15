@@ -100,6 +100,7 @@ export default function MyPage() {
     enabled: !!user && online,
     myFramesRefresh: myFramesState.refresh,
     likedFramesRefresh: likedFramesState.refresh,
+    myAssetsRefresh: myAssetsState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
