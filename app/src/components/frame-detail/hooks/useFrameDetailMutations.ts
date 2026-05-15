@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { deleteFrame, type Frame } from '@/online';
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
+import { entityBus } from '@/lib/entityBus';
 import { pickThumbnailFromGallery } from '@/lib/pickThumbnail';
 import { deletePreset, packPreset, type LoadedPreset } from '@/lib/preset';
 
@@ -61,7 +62,7 @@ export function useFrameDetailMutations({
     if (deleting) return;
     if (!serverFrame && !isLocalUserPreset) return;
     const targetName = serverFrame?.name ?? displayName;
-    confirmDeleteFrame({
+    confirmDelete({
       name: targetName,
       onDelete: async () => {
         setDeleting(true);
@@ -73,6 +74,9 @@ export function useFrameDetailMutations({
               `[phosom:frames] delete server serverId=${serverFrame.serverId} shareId=${serverFrame.id}`,
             );
             await deleteFrame(serverFrame.serverId);
+            // 다른 화면(마이페이지·탐색)의 grid가 이 frame을 들고 있으면
+            // 인메모리에서 제거되도록 broadcast.
+            entityBus.emit({ type: 'delete', entity: 'frame', id: serverFrame.id });
           } else if (presetId) {
             console.log(`[phosom:frames] delete local presetId=${presetId}`);
             await deletePreset(presetId);

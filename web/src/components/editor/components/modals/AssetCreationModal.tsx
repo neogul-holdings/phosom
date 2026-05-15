@@ -15,13 +15,14 @@ import { exploreStorage } from "@/utils/storage/exploreStorage";
 import { TERMS } from "@/lib/constants/terms";
 
 import { ASSET_CATEGORIES, MAX_ASSET_CATEGORY_SELECT } from "@/lib/constants/categories";
+import type { EditorInitialAction } from "@/lib/editor/editorInitialAction";
 
 export type AssetVisibility = "public" | "private";
 
 interface AssetCreationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialAction?: "sticker-upload" | null;
+  initialAction?: EditorInitialAction;
   forcedMode?: "remove-bg" | "normal";
   onStickerCreated: (url: string) => void;
   onAddStickerToCanvas: (url: string) => void;
@@ -52,7 +53,7 @@ export default function AssetCreationModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isOpen && initialAction === "sticker-upload") {
+    if (isOpen && initialAction?.startsWith("sticker-upload")) {
       setBgRemovalState("upload");
     }
   }, [isOpen, initialAction]);
@@ -203,7 +204,7 @@ export default function AssetCreationModal({
       
       // 6. 성공 후 처리
       onStickerCreated(fileUrl);
-      if (initialAction !== "sticker-upload") {
+      if (!initialAction?.startsWith("sticker-upload")) {
         onAddStickerToCanvas(fileUrl);
         handleModalClose();
       } else {
@@ -246,7 +247,7 @@ export default function AssetCreationModal({
       exploreStorage.setTabHint("assets", "전체");
       
       onStickerCreated(fileUrl);
-      if (initialAction !== "sticker-upload") {
+      if (!initialAction?.startsWith("sticker-upload")) {
         onAddStickerToCanvas(fileUrl);
         handleModalClose();
       } else {

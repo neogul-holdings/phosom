@@ -226,7 +226,6 @@ export default function FrameDetail() {
           description={displayDescription}
           updatedDate={updatedDate}
           online={online}
-          serverFrame={serverFrame}
           showOfflineBanner={!!serverFrame || (!!presetId && !resolvedPath)}
         />
 

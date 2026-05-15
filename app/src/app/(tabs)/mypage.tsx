@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertActionFailed, confirmDeleteFrame } from '@/lib/dialogs';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
 import { deletePreset } from '@/lib/preset';
 import {
   deleteAsset,
@@ -91,7 +91,7 @@ export default function MyPage() {
   const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: frame.name,
       onDelete: async () => {
         // Optimistic drop — if the server rejects we refresh to restore.
@@ -113,7 +113,7 @@ export default function MyPage() {
   };
 
   const confirmDeleteLocalFrame = (frame: { presetId: string; name: string }) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: frame.name,
       onDelete: async () => {
         setLocalFrames((prev) => prev.filter((f) => f.presetId !== frame.presetId));
@@ -128,7 +128,7 @@ export default function MyPage() {
   };
 
   const confirmDeleteMyAsset = (asset: AssetItem) => {
-    confirmDeleteFrame({
+    confirmDelete({
       name: asset.title || '스티커',
       onDelete: async () => {
         // Optimistic drop, mirror of the frame delete path. /assets/{id}

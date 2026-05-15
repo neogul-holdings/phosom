@@ -11,14 +11,18 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import { useAuth } from '@/hooks/auth/useAuth';
-import { STORAGE_KEYS } from '@/lib/auth/storage-keys';
+import {
+  clearPendingIntentRaw,
+  setPendingIntentRaw,
+} from '@/lib/auth/pendingIntentStorage';
 import { toast } from 'sonner';
 import LoginModal from '@/components/auth/LoginModal';
 
 export default function FrameDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const id = params?.id;
+  const routeIdRaw = params?.id;
+  const id = Array.isArray(routeIdRaw) ? routeIdRaw[0] : routeIdRaw;
   const user = useAuthStore(s => s.user);
   const { isAuthenticated } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -90,7 +94,11 @@ export default function FrameDetailPage() {
   }
 
   const handleUseFrame = () => {
-    router.replace(`/?use_frame_id=${id}`);
+    const returnPath =
+      typeof window !== 'undefined' ? window.location.pathname : `/frames/${id}`;
+    router.replace(
+      `/?use_frame_id=${id}&return_path=${encodeURIComponent(returnPath)}`,
+    );
   };
 
   const handleShare = async () => {
@@ -166,18 +174,25 @@ export default function FrameDetailPage() {
     }
   };
 
-  const handleLoginStart = () => {
-    // 로그인이 끝난 후 에디터로 바로 가도록 인텐트 저장
-    const intent = {
-      view: 'editor',
-      // 본인이면 수정, 아니면 가져오기(remix) 모드로 설정
-      action: user && user.id === frame?.creator?.id ? null : 'remix',
-      editingFrameData: frame // 필요한 경우 프레임 데이터도 포함
-    };
-    sessionStorage.setItem(
-      STORAGE_KEYS.PENDING_INTENT,
-      JSON.stringify(intent)
+  const persistPostLoginEditorIntent = () => {
+    const editId =
+      frame?.shareId != null
+        ? String(frame.shareId)
+        : id != null
+          ? String(id)
+          : '';
+    if (!editId) return;
+    setPendingIntentRaw(
+      JSON.stringify({
+        view: 'editor',
+        editFrameId: editId,
+        editorReturnFrom: 'detail',
+      }),
     );
+  };
+
+  const handleLoginStart = () => {
+    persistPostLoginEditorIntent();
   };
 
   const handleBack = () => {
@@ -318,7 +333,7 @@ export default function FrameDetailPage() {
               </div>
             </div>
 
-            <div className="text-[13px] text-gray-500 leading-relaxed font-medium">
+            <div className="text-[13px] text-gray-500 leading-relaxed font-medium whitespace-pre-wrap break-words">
               {frame?.description || (loading ? '정보를 불러오는 중...' : '이 프레임을 사용하여 멋진 네컷 사진을 만들어보세요!')}
             </div>
           </div>
@@ -342,6 +357,7 @@ export default function FrameDetailPage() {
             <Button
               onClick={() => {
                 if (!isAuthenticated) {
+                  persistPostLoginEditorIntent();
                   setShowLoginModal(true);
                   return;
                 }
@@ -463,7 +479,10 @@ export default function FrameDetailPage() {
       </AnimatePresence>
       <LoginModal 
         isOpen={showLoginModal} 
-        onClose={() => setShowLoginModal(false)} 
+        onClose={() => {
+          setShowLoginModal(false);
+          clearPendingIntentRaw();
+        }} 
         onLoginStart={handleLoginStart}
       />
     </div>

@@ -35,6 +35,7 @@ import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 import { useFabricSnap } from "./hooks/useFabricSnap";
 import { useObjectAlignment } from "./hooks/useObjectAlignment";
 import { usePenStraighten } from "./hooks/usePenStraighten";
+import type { EditorInitialAction } from "@/lib/editor/editorInitialAction";
 
 export default function EditorView({
   onBack,
@@ -47,7 +48,7 @@ export default function EditorView({
   onBack: () => void;
   onSaveFrame: (data: SavedFrameData) => void;
   onGoToExplore: () => void;
-  initialAction?: "sticker-upload" | null;
+  initialAction?: EditorInitialAction;
   editingFrameData?: any | null;
   returnView?: "home" | "explore" | "mypage" | "manage-frames";
 }) {
@@ -61,6 +62,7 @@ export default function EditorView({
     frameType, setFrameType,
     frameName, setFrameName,
     frameDesc, setFrameDesc,
+    remixAttributionLine,
     visibility, setVisibility,
     categoryIds, setCategoryIds,
     showRegistration, setShowRegistration,
@@ -82,6 +84,7 @@ export default function EditorView({
   const {
     fabricCanvas, canvasSize, selectedObject, initCanvas,
     addSlot, addText, addSticker, addShape, updateOrder, deleteSelected, cloneObject, updateTextProperty,
+    syncTextCreationDefaults,
     isDrawing, setIsDrawing, brushColor, setBrushColor, brushWidth, setBrushWidth,
     fontSize, setFontSize
   } = useFabricCanvas({
@@ -271,11 +274,24 @@ export default function EditorView({
   }, [fabricCanvas, setActiveTab, setIsMinimized]);
 
   const onSave = () => {
+    const line = remixAttributionLine?.trim();
+    const composedFrameDesc =
+      line
+        ? frameDesc.trim()
+          ? `${frameDesc.trim()}\n\n${line}`
+          : line
+        : frameDesc;
     handleSave({
-      fabricCanvas, frameName, frameDesc, frameColor, bgImage, visibility, categoryIds,
+      fabricCanvas,
+      frameName,
+      frameDesc: composedFrameDesc,
+      frameColor,
+      bgImage,
+      visibility,
+      categoryIds,
       editingFrameId: editingFrameData?.id,
       editingFrameShareId: editingFrameData?.shareId,
-      onSuccess: () => setShowRegistration(false)
+      onSuccess: () => setShowRegistration(false),
     });
   };
 
@@ -283,11 +299,15 @@ export default function EditorView({
     <div className="flex flex-col h-full bg-[#EBE4D8] overflow-hidden relative font-sans select-none">
       <div
         ref={containerRef}
-        className={cn(
-          "flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden",
-          initialAction === "sticker-upload" && "opacity-0 invisible pointer-events-none"
-        )}
+        className="flex-1 flex flex-col relative h-full max-h-full mx-auto w-full max-w-[500px] bg-white shadow-2xl overflow-hidden"
       >
+        {/* 탐색 스티커 업로드: 본문만 숨김. 모달은 형제로 두어 보이게·클릭 가능하게 */}
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            initialAction?.startsWith("sticker-upload") && "pointer-events-none invisible opacity-0",
+          )}
+        >
         <EditorHeader
           onBack={handleHeaderBackPress}
           onUndo={() => undo(fabricCanvas)} onRedo={() => redo(fabricCanvas)}
@@ -326,7 +346,7 @@ export default function EditorView({
                   <button onClick={() => setActiveTab(null)} className="p-2 rounded-full hover:bg-gray-100 transition-colors"><X size={18} className="text-gray-400" /></button>
                 </div>
                 {activeTab === "camera" && <SlotPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} onAddSlot={addSlot} updateOrder={updateOrder} deleteSelected={deleteSelected} />}
-                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
+                {activeTab === "text" && <TextPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} fontSize={fontSize} setFontSize={setFontSize} onAddText={addText} syncTextCreationDefaults={syncTextCreationDefaults} updateOrder={updateOrder} deleteSelected={deleteSelected} updateTextProperty={updateTextProperty} onOpenColorPicker={openColorPicker} />}
                 {activeTab === "sticker" && <StickerPanel fabricCanvas={fabricCanvas} selectedObject={selectedObject} updateOrder={updateOrder} deleteSelected={deleteSelected} onOpenStickerModal={() => setShowStickerModal(true)} onOpenAssetCreation={(mode) => { setStickerUploadMode(mode); setShowBgRemovalModal(true); }} onAddSticker={addSticker} serverAssets={serverAssets} myStickers={myStickers} publicAssets={publicAssets} likedAssets={likedAssets} />}
                 {activeTab === "draw" && (
                   <DrawPanel
@@ -414,13 +434,29 @@ export default function EditorView({
             fabricCanvas?.renderAll();
           }}
         />
+        </div>
         <EditorHelpModal isOpen={showHelp} onClose={dismissHelp} />
         <EditorExitConfirmModal
           isOpen={showExitConfirm}
           onCancel={() => setShowExitConfirm(false)}
           onConfirm={confirmExitEditor}
         />
-        <FrameRegistrationModal isOpen={showRegistration} onClose={() => setShowRegistration(false)} onRegister={onSave} frameName={frameName} setFrameName={setFrameName} frameDesc={frameDesc} setFrameDesc={setFrameDesc} categoryIds={categoryIds} setCategoryIds={setCategoryIds} visibility={visibility as any} setVisibility={setVisibility} isRegistering={isSavingFrame} />
+        <FrameRegistrationModal
+          isOpen={showRegistration}
+          onClose={() => setShowRegistration(false)}
+          onRegister={onSave}
+          frameName={frameName}
+          setFrameName={setFrameName}
+          frameDesc={frameDesc}
+          setFrameDesc={setFrameDesc}
+          categoryIds={categoryIds}
+          setCategoryIds={setCategoryIds}
+          visibility={visibility as any}
+          setVisibility={setVisibility}
+          isRegistering={isSavingFrame}
+          mode={editingFrameData?.id != null ? "edit" : "register"}
+          fixedAttributionLine={remixAttributionLine}
+        />
         <StickerBrowserModal isOpen={showStickerModal} onClose={() => setShowStickerModal(false)} myStickers={myStickers} onSelectSticker={addSticker} serverAssets={serverAssets} publicAssets={publicAssets} likedAssets={likedAssets} />
         <AssetCreationModal
           isOpen={showBgRemovalModal} onClose={() => { setShowBgRemovalModal(false); if (initialAction?.startsWith("sticker-upload")) onBack(); }}

@@ -3,41 +3,62 @@
 // 진입: 탐색의 스티커 grid card · 마이페이지의 내 스티커 grid · (추후)
 // 좋아요 한 스티커 grid. openAssetDetail 헬퍼가 단일 진입점.
 //
-// frame-detail과 달리 단순 표시 + 좋아요만 — 다운로드/업로드/공개 변경
-// 같은 워크플로가 없어 hook 사슬을 빼고 한 파일에 모든 viewmodel을
-// 인라인으로 둔다. 본인 소유 스티커는 헤더에 삭제 버튼이 뜬다.
+// 화면 셸은 frame-detail과 동일한 컴포넌트 묶음(FrameDetailHeader /
+// FrameThumbnailCard / FrameDetailMeta / VisibilitySelector)을 재사용해
+// 두 상세 화면의 디자인을 통일했다. 스티커 고유 사정에 맞춰 prop만
+// 다르게 호출한다 — 썸네일은 정사각 contain, visibility는 LINK_ONLY 제외,
+// 삭제 버튼은 헤더에 옵셔널 trash로(스티커는 별도 액션 카드가 없다).
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image as ExpoImage } from 'expo-image';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/Icon';
+import { FrameDetailActions } from '@/components/frame-detail/FrameDetailActions';
+import { FrameDetailHeader } from '@/components/frame-detail/FrameDetailHeader';
+import { FrameDetailMeta } from '@/components/frame-detail/FrameDetailMeta';
+import { FrameThumbnailCard } from '@/components/frame-detail/FrameThumbnailCard';
+import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector';
 import { RoundIconButton } from '@/components/RoundIconButton';
 import { Radii, Spacing, ThemeA } from '@/constants/theme';
-import { alertActionFailed, confirmDeleteFrame, promptLogin } from '@/lib/dialogs';
+import { toggleAssetLike } from '@/lib/assetLike';
+import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
+import { entityBus } from '@/lib/entityBus';
 import { getToastController } from '@/lib/toastController';
 import { goBackOrHome } from '@/lib/navigation';
 import {
   deleteAsset,
   getAsset,
-  isSignedIn,
-  likeAsset,
-  unlikeAsset,
+  updateAsset,
   useCurrentUser,
   useOnlineStatus,
   type AssetDetail,
+  type AssetVisibility,
+  type FrameVisibility,
+  type UpdateAssetInput,
 } from '@/online';
 
 const TAG = '[phosom:asset-detail]';
+
+// 백엔드 createdAt이 ISO 8601 → frame-detail의 updatedDate와 같은
+// "YYYY-MM-DD" 문자열로 정규화. FrameDetailMeta가 "{date} 수정" 형태로
+// 렌더하므로 형식이 다르면 두 화면이 어긋난다.
+function formatUpdatedDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export default function AssetDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -55,11 +76,13 @@ export default function AssetDetailScreen() {
   const [asset, setAsset] = useState<AssetDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [likedByMe, setLikedByMe] = useState<boolean>(likedSeed === true);
-  // Detail endpoint doesn't carry likeCount today, so the screen shows
-  // an outlined/filled heart only. If the backend starts echoing the
-  // count we can layer a number under the heart here.
+  // likedSeed가 unknown(null) 상태도 그대로 carry — frame-detail의
+  // serverFrame.likedByMe와 동일한 boolean | null 모델. 컴포넌트에 카릴
+  // 때 `?? false`로 fallback해 ❤는 항상 표시되고, anonymous 진입에서
+  // 토글 시도하면 toggleAssetLike의 promptLogin 가드가 잡는다.
+  const [likedByMe, setLikedByMe] = useState<boolean | null>(likedSeed);
   const [deleting, setDeleting] = useState(false);
+  const [visibilityPending, setVisibilityPending] = useState(false);
 
   useEffect(() => {
     if (!assetId) {
@@ -100,37 +123,18 @@ export default function AssetDetailScreen() {
 
   const handleToggleLike = useCallback(async () => {
     if (!asset) return;
-    if (!online) {
-      getToastController().show({
-        kind: 'info',
-        message: '오프라인이라 좋아요는 잠시 쉬어가요.',
-      });
-      return;
-    }
-    if (!(await isSignedIn())) {
-      promptLogin('좋아요를 누르려면 먼저 로그인해 주세요.');
-      return;
-    }
-    const wasLiked = likedByMe;
-    const next = !wasLiked;
-    console.log(
-      `${TAG} like toggle id=${asset.id} → ${next ? 'like' : 'unlike'}`,
-    );
-    setLikedByMe(next);
-    try {
-      if (next) await likeAsset(asset.id);
-      else await unlikeAsset(asset.id);
-      console.log(`${TAG} like ok id=${asset.id} liked=${next}`);
-    } catch (e) {
-      console.warn(`${TAG} like failed id=${asset.id}`, e);
-      setLikedByMe(wasLiked);
-      alertActionFailed('좋아요 실패', e);
-    }
+    await toggleAssetLike({
+      assetId: asset.id,
+      wasLiked: likedByMe ?? false,
+      online,
+      applyOptimistic: setLikedByMe,
+      applyRollback: setLikedByMe,
+    });
   }, [asset, likedByMe, online]);
 
   const handleDelete = useCallback(() => {
     if (!asset) return;
-    confirmDeleteFrame({
+    confirmDelete({
       name: '스티커',
       onDelete: async () => {
         if (deleting) return;
@@ -139,6 +143,9 @@ export default function AssetDetailScreen() {
         try {
           await deleteAsset(asset.id);
           console.log(`${TAG} delete ok id=${asset.id}`);
+          // 다른 화면(마이페이지·탐색)의 grid가 이 asset을 들고 있으면
+          // 인메모리에서 제거되도록 broadcast.
+          entityBus.emit({ type: 'delete', entity: 'asset', id: asset.id });
           getToastController().show({
             kind: 'success',
             message: '스티커를 삭제했어요.',
@@ -162,18 +169,65 @@ export default function AssetDetailScreen() {
     });
   }, []);
 
+  // VisibilitySelector의 onChange 시그니처는 FrameVisibility지만
+  // excludeLinkOnly로 LINK_ONLY 세그먼트가 렌더 안 됨 → 런타임에는
+  // PUBLIC/PRIVATE만 들어온다. 타입 가드를 한 번 더 두어 캐스팅.
+  const handleVisibilityChange = useCallback(
+    async (next: FrameVisibility) => {
+      if (!asset || visibilityPending) return;
+      if (next === 'LINK_ONLY') return;
+      const prev = asset.isPublic;
+      const target = next as AssetVisibility;
+      if (target === prev) return;
+      console.log(`${TAG} visibility ${prev} → ${target} id=${asset.id}`);
+      setVisibilityPending(true);
+      setAsset({ ...asset, isPublic: target });
+      // 백엔드는 PATCH 시 isPublic=PUBLIC을 본 시점에 title의 비어있음
+      // 여부를 검증한다("공개 에셋은 이름이 필요합니다"). PATCH 바디에서
+      // 빠진 필드를 서버가 기존 값으로 메우지 않으므로, 부분 patch라도
+      // 기존 title을 같이 실어 보내야 검증을 통과한다. PRIVATE 전환에는
+      // 검증이 없지만 동일하게 보내도 동작이 같아 분기를 두지 않는다.
+      const patch: UpdateAssetInput = { isPublic: target };
+      if (asset.title) patch.title = asset.title;
+      try {
+        await updateAsset(asset.id, patch);
+        console.log(`${TAG} visibility ok id=${asset.id} isPublic=${target}`);
+      } catch (e) {
+        console.warn(`${TAG} visibility failed id=${asset.id}`, e);
+        setAsset((cur) => (cur ? { ...cur, isPublic: prev } : cur));
+        alertActionFailed('공개 범위 변경 실패', e);
+      } finally {
+        setVisibilityPending(false);
+      }
+    },
+    [asset, visibilityPending],
+  );
+
   const isOwner =
     !!user && !!asset && String(user.id) === String(asset.creator.id);
 
+  // Share는 공개 스티커만 — 비공개는 링크가 의미 없음. frame-detail의
+  // canShare 규칙과 동일 패턴.
+  const canShare = !!asset && asset.isPublic !== 'PRIVATE';
+  const handleShare = useCallback(async () => {
+    if (!asset) return;
+    const url = `https://phosom.me/assets/${asset.id}`;
+    const title = asset.title || '스티커';
+    const message = `"${title}" 스티커를 공유했어요.\n${url}`;
+    console.log(`[phosom:share] open shareSheet assetId=${asset.id}`);
+    try {
+      await Share.share({ message, url });
+    } catch (e) {
+      console.warn('[phosom:share] share failed', e);
+    }
+  }, [asset]);
+
   if (loading) {
     return (
-      <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.headerRow}>
-          <RoundIconButton icon="chevron-left" onPress={goBackOrHome} />
-          <View style={{ flex: 1 }} />
-        </View>
-        <View style={styles.center}>
-          <ActivityIndicator color={ThemeA.muted} />
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+        <PlaceholderHeader />
+        <View style={styles.placeholderBody}>
+          <ActivityIndicator color={ThemeA.accent} />
         </View>
       </View>
     );
@@ -181,122 +235,128 @@ export default function AssetDetailScreen() {
 
   if (error || !asset) {
     return (
-      <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-        <View style={styles.headerRow}>
-          <RoundIconButton icon="chevron-left" onPress={goBackOrHome} />
-          <View style={{ flex: 1 }} />
-        </View>
-        <View style={styles.center}>
-          <Text style={styles.errText}>{error ?? '스티커 정보를 불러올 수 없어요.'}</Text>
+      <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+        <PlaceholderHeader />
+        <View style={styles.placeholderBody}>
+          <Text style={styles.placeholderError}>
+            {error ?? '스티커 정보를 불러올 수 없어요.'}
+          </Text>
         </View>
       </View>
     );
   }
 
+  const title = asset.title || '스티커';
+  const updatedDate = formatUpdatedDate(asset.createdAt);
+
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
-      <View style={styles.headerRow}>
-        <RoundIconButton icon="chevron-left" onPress={goBackOrHome} />
-        <View style={{ flex: 1 }} />
+    <View style={{ flex: 1, backgroundColor: ThemeA.bg, paddingTop: insets.top }}>
+      <FrameDetailHeader
+        title={title}
+        liked={likedByMe ?? false}
+        onToggleLike={handleToggleLike}
+        onShare={canShare ? handleShare : undefined}
+      />
+
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <FrameThumbnailCard
+          thumbnailUri={asset.imageUrl}
+          aspectRatio={1}
+          showDownloadedBadge={false}
+          canEditThumbnail={false}
+          updatingThumbnail={false}
+          onEditThumbnail={() => {}}
+          contentFit="contain"
+        />
+
+        {asset.categories.length > 0 && (
+          <View style={styles.tagRow}>
+            {asset.categories.map((cat) => (
+              <Pressable
+                key={cat.id}
+                onPress={() => handleTagPress(cat.name)}
+                style={styles.tagChip}>
+                <Text style={styles.tagText}>#{cat.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        <FrameDetailMeta
+          name={title}
+          author={`@${asset.creator.nickname}`}
+          description={asset.description ?? ''}
+          updatedDate={updatedDate}
+          online={online}
+          showOfflineBanner
+          offlineBannerMessage="오프라인이라 좋아요는 잠시 쉬어가요."
+        />
+
         {isOwner && (
-          <RoundIconButton
-            icon="trash"
-            onPress={deleting ? undefined : handleDelete}
+          <View style={styles.visibilitySection}>
+            <Text style={styles.visibilityLabel}>공개 범위</Text>
+            <VisibilitySelector
+              value={asset.isPublic}
+              onChange={handleVisibilityChange}
+              disabled={visibilityPending}
+              excludeLinkOnly
+            />
+          </View>
+        )}
+
+        {isOwner && (
+          <FrameDetailActions
+            onDelete={handleDelete}
+            canDelete
+            deleting={deleting}
+            deleteLabel="이 스티커 삭제"
           />
         )}
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: Spacing.five,
-          paddingBottom: insets.bottom + 80,
-          gap: 16,
-        }}>
-        <View style={styles.imageBox}>
-          <ExpoImage
-            source={{ uri: asset.imageUrl }}
-            style={styles.image}
-            contentFit="contain"
-          />
-        </View>
-
-        <View style={styles.metaCard}>
-          <View style={styles.titleRow}>
-            <View style={{ flex: 1 }}>
-              {asset.categories.length > 0 && (
-                <View style={styles.tagRow}>
-                  {asset.categories.map((cat) => (
-                    <Pressable
-                      key={cat.id}
-                      onPress={() => handleTagPress(cat.name)}
-                      style={styles.tagChip}>
-                      <Text style={styles.tagText}>#{cat.name}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-              <Text style={styles.title}>{asset.title}</Text>
-              <Text style={styles.author}>@{asset.creator.nickname}</Text>
-            </View>
-            <Pressable
-              onPress={handleToggleLike}
-              style={[styles.likeBtn, likedByMe && styles.likeBtnActive]}>
-              <Icon
-                name={likedByMe ? 'heart-fill' : 'heart'}
-                size={20}
-                color={likedByMe ? ThemeA.accent : ThemeA.ink2}
-              />
-            </Pressable>
-          </View>
-
-          {!!asset.description && (
-            <Text style={styles.description}>{asset.description}</Text>
-          )}
-
-          <View style={styles.row}>
-            <Text style={styles.metaLabel}>공개 범위</Text>
-            <Text style={styles.metaValue}>
-              {asset.isPublic === 'PRIVATE' ? '비공개' : '전체 공개'}
-            </Text>
-          </View>
-        </View>
       </ScrollView>
     </View>
   );
 }
 
+// Minimal header used during loading / error states. Renders only the
+// back button so the user always has a way out — the full header
+// requires data we don't yet have. Mirrors frame-detail's placeholder.
+function PlaceholderHeader() {
+  return (
+    <View style={styles.placeholderHeader}>
+      <RoundIconButton icon="chevron-left" onPress={goBackOrHome} iconSize={18} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ThemeA.bg },
-  headerRow: {
-    paddingHorizontal: Spacing.five,
-    paddingBottom: Spacing.four,
+  placeholderHeader: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: ThemeA.line,
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.five },
-  errText: { fontSize: 14, color: ThemeA.muted, fontWeight: '500' },
-  imageBox: {
-    alignSelf: 'center',
-    width: '85%',
-    aspectRatio: 1,
-    borderRadius: Radii.xxl,
-    backgroundColor: ThemeA.card,
-    padding: 24,
+  placeholderBody: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 24,
   },
-  image: { width: '100%', height: '100%' },
-  metaCard: {
-    backgroundColor: ThemeA.card,
-    borderRadius: Radii.xl,
-    padding: Spacing.five,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
+  placeholderError: {
+    color: ThemeA.danger,
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 20,
   },
-  titleRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  tagRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
+  tagRow: {
+    paddingHorizontal: Spacing.five,
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+    marginTop: Spacing.three,
+    marginBottom: Spacing.two,
+  },
   tagChip: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -304,24 +364,15 @@ const styles = StyleSheet.create({
     backgroundColor: ThemeA.bg2,
   },
   tagText: { fontSize: 11, color: ThemeA.ink2, fontWeight: '700' },
-  title: { fontSize: 18, fontWeight: '800', color: ThemeA.ink, lineHeight: 24 },
-  author: { fontSize: 12, color: ThemeA.muted, fontWeight: '600', marginTop: 4 },
-  likeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: ThemeA.bg2,
-    borderWidth: 1,
-    borderColor: ThemeA.line,
+  visibilitySection: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    gap: 8,
   },
-  likeBtnActive: {
-    backgroundColor: ThemeA.peach,
-    borderColor: ThemeA.accent,
+  visibilityLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ThemeA.ink2,
   },
-  description: { fontSize: 13, color: ThemeA.ink2, lineHeight: 19 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  metaLabel: { fontSize: 12, color: ThemeA.muted, fontWeight: '600' },
-  metaValue: { fontSize: 12, color: ThemeA.ink, fontWeight: '700' },
 });

@@ -5,12 +5,15 @@ import { Canvas } from "fabric";
 import { cn } from "@/lib/utils";
 import { FRAME_COLORS } from "../../constants/frameColors";
 
+import type { TextCreationStyle } from "../../hooks/useCanvasObjects";
+
 interface TextPanelProps {
   fabricCanvas: Canvas | null;
   selectedObject: any | null;
   fontSize: number;
   setFontSize: (size: number) => void;
   onAddText: () => void;
+  syncTextCreationDefaults?: (patch: TextCreationStyle) => void;
   updateOrder: (direction: "up" | "down") => void;
   deleteSelected: () => void;
   updateTextProperty: (property: string, value: any) => void;
@@ -48,6 +51,7 @@ export default function TextPanel({
   fontSize,
   setFontSize,
   onAddText,
+  syncTextCreationDefaults,
   updateOrder,
   deleteSelected,
   updateTextProperty,
@@ -61,6 +65,29 @@ export default function TextPanel({
   const [strokeWidth, setStrokeWidth] = useState(0);
   const [isFontDropdownOpen, setIsFontDropdownOpen] = useState(false);
   const fontDropdownRef = useRef<HTMLDivElement>(null);
+
+  // 패널에서 고른 스타일을 "새 텍스트 추가" / 단축키에 반영
+  useEffect(() => {
+    if (!syncTextCreationDefaults) return;
+    syncTextCreationDefaults({
+      fontFamily: currentFont,
+      fontWeight: isBold ? "bold" : "normal",
+      fontStyle: isItalic ? "italic" : "normal",
+      fill: currentColor,
+      stroke: strokeWidth > 0 ? strokeColor : undefined,
+      strokeWidth,
+      fontSize,
+    });
+  }, [
+    syncTextCreationDefaults,
+    currentFont,
+    isBold,
+    isItalic,
+    currentColor,
+    strokeColor,
+    strokeWidth,
+    fontSize,
+  ]);
 
   // 드롭다운 바깥 클릭 시 닫기
   useEffect(() => {
@@ -142,8 +169,8 @@ export default function TextPanel({
     if (typeof document === "undefined" || !document.fonts) return;
     FONT_FAMILIES.forEach(({ value }) => {
       const primary = value.match(/^"([^"]+)"/)?.[1] ?? value.split(",")[0].trim();
-      document.fonts.load(`16px "${primary}"`).catch(() => {});
-      document.fonts.load(`bold 16px "${primary}"`).catch(() => {});
+      document.fonts.load(`16px "${primary}"`).catch(() => { });
+      document.fonts.load(`bold 16px "${primary}"`).catch(() => { });
     });
   }, []);
 

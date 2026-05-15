@@ -15,7 +15,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     const title = frame.title || frame.name || '포솜 프레임';
     const description = frame.description || '이 프레임을 사용하여 멋진 네컷 사진을 만들어보세요!';
-    const imageUrl = frame.imageUrl || frame.thumbnailUrl || frame.image || 'https://phosom.com/logo.png';
+    const imageUrl =
+      frame.imageUrl ||
+      frame.thumbnailUrl ||
+      frame.image ||
+      'https://phosom.me/logo_share.png';
 
     return {
       title: title,
@@ -23,12 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       openGraph: {
         title: title,
         description: description,
-        url: `https://phosom.com/frames/${id}`,
+        url: `https://phosom.me/frames/${id}`,
         images: [
           {
             url: imageUrl,
-            width: 800,
-            height: 600,
             alt: title,
           },
         ],
@@ -41,9 +43,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       },
     };
   } catch (error) {
+    const fallbackImage = 'https://phosom.me/logo_share.png';
     return {
       title: '포솜 프레임',
       description: '포솜에서 아름다운 네컷 프레임을 만들어보세요.',
+      openGraph: {
+        images: [{ url: fallbackImage, alt: '포솜' }],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        images: [fallbackImage],
+      },
     };
   }
 }
