@@ -68,5 +68,15 @@ export const exploreStorage = {
     if (typeof window === 'undefined') return 0;
     const saved = sessionStorage.getItem(SCROLL_KEY);
     return saved ? parseInt(saved, 10) : 0;
+  },
+
+  /** 필터·탭 변경 등으로 복원을 취소할 때 저장 스크롤 제거 */
+  clearScroll() {
+    if (typeof window === 'undefined') return;
+    try {
+      sessionStorage.removeItem(SCROLL_KEY);
+    } catch (e) {
+      console.warn('sessionStorage clearScroll failed', e);
+    }
   }
 };

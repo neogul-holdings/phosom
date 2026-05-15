@@ -80,7 +80,25 @@ export default function ExploreView({
   const suppressExploreFooterSpinnerRef = React.useRef(false);
   const observerRef = React.useRef<HTMLDivElement>(null);
 
+  const contentScrollRef = React.useRef<HTMLDivElement>(null);
+  const isHydrated = React.useRef(false);
+  /** 뒤로가기 등으로 복원할 세로 스크롤(px). 목록 높이가 충분해질 때까지 유지 */
+  const pendingScrollTopRef = React.useRef<number | null>(null);
+  /** 복원이 유효한 탭·필터·검색·정렬 키 (사용자가 목록 조건을 바꾸면 무효화) */
+  const scrollRestoreKeyRef = React.useRef<string | null>(null);
+  /** 스크롤 복원을 위해 자동으로 불러온 추가 페이지 수 (비정상 값·API 이상 시 상한) */
+  const scrollRestoreAutoPagesRef = React.useRef(0);
+  const MAX_SCROLL_RESTORE_AUTO_PAGES = 24;
+
+  const invalidatePendingScrollRestore = React.useCallback(() => {
+    scrollRestoreKeyRef.current = null;
+    pendingScrollTopRef.current = null;
+    scrollRestoreAutoPagesRef.current = 0;
+    exploreStorage.clearScroll();
+  }, []);
+
   const resetListState = useCallback(() => {
+    invalidatePendingScrollRestore();
     if (activeMainTab === 'frames') {
       setFramePage(0);
       setFrameHasMore(true);
@@ -92,12 +110,9 @@ export default function ExploreView({
       setAssets([]);
       setIsAssetLoading(true);
     }
-  }, [activeMainTab]);
+  }, [activeMainTab, invalidatePendingScrollRestore]);
 
   const router = useRouter();
-
-  const contentScrollRef = React.useRef<HTMLDivElement>(null);
-  const isHydrated = React.useRef(false);
 
   // 이미 불러온 페이지를 추적하여 중복 호출 방지
   const lastFetchedFramePage = React.useRef<number>(-1);
@@ -106,40 +121,182 @@ export default function ExploreView({
   const lastFetchedQuery = React.useRef<string>('');
   const lastFetchedSortMode = React.useRef<ExploreSortMode | ''>('');
 
-  React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const state = exploreStorage.load();
-      if (state) {
-        if (state.tab) setActiveMainTab(state.tab);
-        if (state.filter) setActiveFilter(state.filter);
-        if (state.query !== undefined) {
-          setSearchQuery(state.query);
-          setDebouncedSearchQuery(state.query);
-        }
-        if (state.sortMode === 'latest' || state.sortMode === 'popular') {
-          setSortMode(state.sortMode);
-        }
+  const listRestoreKey = React.useCallback(
+    () =>
+      `${activeMainTab}|${activeFilter}|${debouncedSearchQuery}|${sortMode}`,
+    [activeMainTab, activeFilter, debouncedSearchQuery, sortMode]
+  );
 
-        // 목록은 복구하지 않음 — 항상 API로 받도록 페치 추적 초기화
-        lastFetchedFramePage.current = -1;
-        lastFetchedAssetPage.current = -1;
-        lastFetchedFilter.current = '';
-        lastFetchedQuery.current = '';
-        lastFetchedSortMode.current = '';
+  React.useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const state = exploreStorage.load();
+    let restoreKey: string;
+    if (state) {
+      if (state.tab) setActiveMainTab(state.tab);
+      if (state.filter) setActiveFilter(state.filter);
+      if (state.query !== undefined) {
+        setSearchQuery(state.query);
+        setDebouncedSearchQuery(state.query);
       }
-
-      const savedScroll = exploreStorage.loadScroll();
-      if (savedScroll > 0 && contentScrollRef.current) {
-        setTimeout(() => {
-          if (contentScrollRef.current) {
-            contentScrollRef.current.scrollTop = savedScroll;
-          }
-        }, 50);
+      if (state.sortMode === 'latest' || state.sortMode === 'popular') {
+        setSortMode(state.sortMode);
       }
-
-      isHydrated.current = true;
+      lastFetchedFramePage.current = -1;
+      lastFetchedAssetPage.current = -1;
+      lastFetchedFilter.current = '';
+      lastFetchedQuery.current = '';
+      lastFetchedSortMode.current = '';
+      restoreKey = `${state.tab ?? 'frames'}|${state.filter ?? '전체'}|${state.query ?? ''}|${state.sortMode ?? 'latest'}`;
+    } else {
+      setActiveMainTab('frames');
+      if (initialCategory) setActiveFilter(initialCategory);
+      restoreKey = `frames|${initialCategory || '전체'}||latest`;
     }
+    scrollRestoreKeyRef.current = restoreKey;
+    const savedScroll = exploreStorage.loadScroll();
+    pendingScrollTopRef.current = savedScroll > 0 ? savedScroll : null;
+    scrollRestoreAutoPagesRef.current = 0;
+    isHydrated.current = true;
   }, [initialCategory]);
+
+  /** 목록 높이·이미지 로드로 scrollHeight만 변할 때 scrollTop만 맞춤 (페이지 증가 없음) */
+  React.useEffect(() => {
+    const el = contentScrollRef.current;
+    if (!el) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const applyDomScroll = () => {
+      const pending = pendingScrollTopRef.current;
+      if (pending == null || pending <= 0) return;
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const TOL = 10;
+      el.scrollTop = Math.min(pending, maxScroll);
+      if (
+        Math.abs(el.scrollTop - pending) <= TOL ||
+        maxScroll + TOL >= pending
+      ) {
+        pendingScrollTopRef.current = null;
+        scrollRestoreKeyRef.current = null;
+        scrollRestoreAutoPagesRef.current = 0;
+      }
+    };
+    const ro = new ResizeObserver(() => {
+      if (pendingScrollTopRef.current == null) return;
+      clearTimeout(t);
+      t = setTimeout(applyDomScroll, 48);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      clearTimeout(t);
+    };
+  }, [activeMainTab, frames.length, assets.length]);
+
+  /** 스크롤 영역에 가능한 만큼 즉시 반영 + 복원 종료 판정 (페이지 자동 증가는 하지 않음 → 무한 setState 방지) */
+  React.useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const pending = pendingScrollTopRef.current;
+    const expectedKey = scrollRestoreKeyRef.current;
+    if (pending == null || pending <= 0 || expectedKey == null) return;
+    if (listRestoreKey() !== expectedKey) return;
+
+    const el = contentScrollRef.current;
+    if (!el) return;
+
+    const loading = activeMainTab === 'frames' ? isFrameLoading : isAssetLoading;
+    if (loading) return;
+
+    const hasMore = activeMainTab === 'frames' ? frameHasMore : assetHasMore;
+    const listLen = activeMainTab === 'frames' ? frames.length : assets.length;
+    if (listLen === 0 && !hasMore) {
+      pendingScrollTopRef.current = null;
+      scrollRestoreKeyRef.current = null;
+      scrollRestoreAutoPagesRef.current = 0;
+      return;
+    }
+
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const TOL = 10;
+    el.scrollTop = Math.min(pending, maxScroll);
+
+    if (
+      Math.abs(el.scrollTop - pending) <= TOL ||
+      maxScroll + TOL >= pending ||
+      !hasMore ||
+      scrollRestoreAutoPagesRef.current >= MAX_SCROLL_RESTORE_AUTO_PAGES
+    ) {
+      pendingScrollTopRef.current = null;
+      scrollRestoreKeyRef.current = null;
+      scrollRestoreAutoPagesRef.current = 0;
+    }
+  }, [
+    listRestoreKey,
+    isFrameLoading,
+    isAssetLoading,
+    frames.length,
+    assets.length,
+    frameHasMore,
+    assetHasMore,
+    framePage,
+    assetPage,
+    activeMainTab,
+  ]);
+
+  /**
+   * 현재 페이지까지 fetch가 끝난 뒤에만 다음 페이지 요청.
+   * useLayoutEffect에서 setFramePage 하면 fetch(useEffect)보다 먼저 돌아가며 연속 증가(Maximum update depth)가 난다.
+   */
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const pending = pendingScrollTopRef.current;
+    const expectedKey = scrollRestoreKeyRef.current;
+    if (pending == null || pending <= 0 || expectedKey == null) return;
+    if (listRestoreKey() !== expectedKey) return;
+
+    const loading = activeMainTab === 'frames' ? isFrameLoading : isAssetLoading;
+    if (loading || fetchingRef.current) return;
+
+    const el = contentScrollRef.current;
+    if (!el) return;
+
+    const hasMore = activeMainTab === 'frames' ? frameHasMore : assetHasMore;
+    const listLen = activeMainTab === 'frames' ? frames.length : assets.length;
+    if (listLen === 0 || !hasMore) return;
+
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const TOL = 10;
+    if (maxScroll + TOL >= pending) return;
+
+    const fetchedThrough =
+      activeMainTab === 'frames'
+        ? lastFetchedFramePage.current
+        : lastFetchedAssetPage.current;
+    const page = activeMainTab === 'frames' ? framePage : assetPage;
+    if (fetchedThrough !== page) return;
+
+    if (scrollRestoreAutoPagesRef.current >= MAX_SCROLL_RESTORE_AUTO_PAGES) {
+      const ms = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.min(pending, ms);
+      pendingScrollTopRef.current = null;
+      scrollRestoreKeyRef.current = null;
+      scrollRestoreAutoPagesRef.current = 0;
+      return;
+    }
+
+    scrollRestoreAutoPagesRef.current += 1;
+    if (activeMainTab === 'frames') setFramePage((p) => p + 1);
+    else setAssetPage((p) => p + 1);
+  }, [
+    listRestoreKey,
+    isFrameLoading,
+    isAssetLoading,
+    frames.length,
+    assets.length,
+    frameHasMore,
+    assetHasMore,
+    framePage,
+    assetPage,
+    activeMainTab,
+  ]);
 
   React.useEffect(() => {
     if (isHydrated.current) {
@@ -163,15 +320,6 @@ export default function ExploreView({
   const handleNavigateToAsset = (assetId: number | string, fileUuid?: string) => {
     router.push(`/assets/${fileUuid || assetId}`);
   };
-
-  React.useEffect(() => {
-    if (!isHydrated.current) {
-      setActiveMainTab('frames');
-      if (initialCategory) {
-        setActiveFilter(initialCategory);
-      }
-    }
-  }, [initialCategory]);
 
   React.useEffect(() => {
     // 이미 디바운스된 쿼리와 현재 쿼리가 다를 때만 실행
@@ -219,6 +367,7 @@ export default function ExploreView({
 
   const applySortMode = useCallback((mode: ExploreSortMode) => {
     if (mode === sortMode) return;
+    invalidatePendingScrollRestore();
     suppressExploreFooterSpinnerRef.current = true;
     setSortMode(mode);
     setFramePage(0);
@@ -237,7 +386,7 @@ export default function ExploreView({
     lastFetchedFilter.current = '';
     lastFetchedQuery.current = '';
     lastFetchedSortMode.current = '';
-  }, [sortMode, activeMainTab]);
+  }, [sortMode, activeMainTab, invalidatePendingScrollRestore]);
 
 
 
@@ -414,6 +563,7 @@ export default function ExploreView({
             <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-6 shadow-inner">
               <button
                 onClick={() => {
+                  if (activeMainTab !== 'frames') invalidatePendingScrollRestore();
                   setActiveMainTab('frames');
                 }}
                 className={cn(
@@ -432,6 +582,7 @@ export default function ExploreView({
               </button>
               <button
                 onClick={() => {
+                  if (activeMainTab !== 'assets') invalidatePendingScrollRestore();
                   setActiveMainTab('assets');
                 }}
                 className={cn(
