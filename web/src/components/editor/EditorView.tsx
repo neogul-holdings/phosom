@@ -35,6 +35,8 @@ import { useEditorShortcuts } from "./hooks/useEditorShortcuts";
 import { useFabricSnap } from "./hooks/useFabricSnap";
 import { useObjectAlignment } from "./hooks/useObjectAlignment";
 import { usePenStraighten } from "./hooks/usePenStraighten";
+import { useShapeDrawing } from "./hooks/useShapeDrawing";
+import type { ShapeType, ShapeMode } from "./hooks/useCanvasObjects";
 import type { EditorInitialAction } from "@/lib/editor/editorInitialAction";
 
 export default function EditorView({
@@ -114,6 +116,9 @@ export default function EditorView({
   } = useEditorAssets();
 
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  // 도형 도구: 활성화된 도형 타입(null = 비활성). 활성 상태에서 캔버스 드래그로 도형 생성.
+  const [activeShapeTool, setActiveShapeTool] = useState<ShapeType | null>(null);
+  const [shapeMode, setShapeMode] = useState<ShapeMode>("fill");
   const [isPcDevice, setIsPcDevice] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const helpAutoShownRef = useRef(false);
@@ -225,18 +230,32 @@ export default function EditorView({
   useEffect(() => {
     if (activeTab !== "draw") {
       setIsDrawing(false);
+      setActiveShapeTool(null);
     }
   }, [activeTab, setIsDrawing]);
 
-  // 도형 추가 시 그리기 모드 해제하여 도형이 즉시 선택/조작 가능하게.
-  const handleAddShape = useCallback(
-    (type: Parameters<typeof addShape>[0], color: string, mode: Parameters<typeof addShape>[2]) => {
-      if (fabricCanvas) fabricCanvas.isDrawingMode = false;
-      setIsDrawing(false);
-      addShape(type, color, mode);
+  // 도형 도구 활성화 시 펜툴을 끄고, 펜툴 켤 때 도형 도구를 끔 (상호 배타)
+  const handleSelectShapeTool = useCallback(
+    (type: ShapeType | null) => {
+      setActiveShapeTool(type);
+      if (type) setIsDrawing(false);
     },
-    [fabricCanvas, setIsDrawing, addShape],
+    [setIsDrawing],
   );
+
+  const handleTogglePen = useCallback(() => {
+    const nextDrawing = !isDrawing;
+    setIsDrawing(nextDrawing);
+    if (nextDrawing) setActiveShapeTool(null);
+  }, [isDrawing, setIsDrawing]);
+
+  useShapeDrawing({
+    fabricCanvas,
+    activeShapeTool,
+    brushColor,
+    shapeMode,
+    saveToHistory,
+  });
 
   // 캔버스에 객체를 누르거나(드래그 시작) 그리기 모드에서 펜을 누르면 패널 자동 접힘.
   useEffect(() => {
@@ -355,9 +374,12 @@ export default function EditorView({
                     brushColor={brushColor}
                     setBrushColor={setBrushColor}
                     onOpenPicker={() => openColorPicker(brushColor, setBrushColor)}
-                    onAddShape={handleAddShape}
                     isDrawing={isDrawing}
-                    onTogglePen={() => setIsDrawing(!isDrawing)}
+                    onTogglePen={handleTogglePen}
+                    activeShapeTool={activeShapeTool}
+                    onSelectShapeTool={handleSelectShapeTool}
+                    shapeMode={shapeMode}
+                    setShapeMode={setShapeMode}
                   />
                 )}
                 {activeTab === "background" && (

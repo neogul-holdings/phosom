@@ -30,6 +30,9 @@ export function useEditorShortcuts({
   enabled = true,
 }: UseEditorShortcutsProps) {
   const clipboardRef = useRef<FabricObject | null>(null);
+  // fabric.clone()이 toObject/loadFromJSON 경로를 거치며 커스텀 name을 떨어뜨리므로
+  // 복사 시점에 원본 이름을 별도로 보관해 붙여넣기 시 slot/sticker 복원에 사용.
+  const clipboardNameRef = useRef<string | undefined>(undefined);
 
   const isTypingTarget = useCallback(() => {
     const el = document.activeElement;
@@ -119,6 +122,8 @@ export function useEditorShortcuts({
       if (!active) return;
       try {
         clipboardRef.current = await active.clone();
+        // clone()으로 떨어져나가기 전에 원본 name을 별도 보관
+        clipboardNameRef.current = (active as unknown as { name?: string }).name;
       } catch (err) {
         console.error("Copy failed:", err);
       }
@@ -133,6 +138,7 @@ export function useEditorShortcuts({
     async () => {
       if (blocked() || !fabricCanvas) return;
       const stored = clipboardRef.current;
+      const storedName = clipboardNameRef.current;
       if (stored) {
         try {
           const cloned = await stored.clone();
@@ -140,8 +146,12 @@ export function useEditorShortcuts({
             left: (stored.left ?? 0) + 20,
             top: (stored.top ?? 0) + 20,
           });
-          if ((stored as { name?: string }).name?.startsWith("slot")) {
+          // 복사 시점에 보관해둔 원본 name을 기반으로 복원
+          // slot은 새 ID로, 그 외 (sticker 등)는 원본 name 그대로
+          if (storedName?.startsWith("slot") && !storedName.includes("label")) {
             (cloned as unknown as { name?: string }).name = `slot-manual-${Date.now()}`;
+          } else if (storedName) {
+            (cloned as unknown as { name?: string }).name = storedName;
           }
           fabricCanvas.add(cloned);
           fabricCanvas.setActiveObject(cloned);

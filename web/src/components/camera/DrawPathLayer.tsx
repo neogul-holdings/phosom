@@ -11,6 +11,7 @@ export type DrawPathLayerOp = {
   path?: string;
   stroke?: string;
   strokeWidth?: number;
+  fill?: string | null;
   opacity?: number;
   rotation?: number;
   angle?: number;
@@ -53,12 +54,18 @@ function drawVectorPath(
   ctx.translate(-(op.pathOffsetX || 0), -(op.pathOffsetY || 0));
 
   const p = new Path2D(op.path);
-  ctx.strokeStyle = op.stroke || "#000000";
-  ctx.lineWidth = op.strokeWidth / (op.dslScaleX || 1);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ctx.stroke(p);
+  // 채움(도형) — 펜툴 stroke과 달리 도형은 fill을 가짐
+  if (op.fill && op.fill !== "transparent") {
+    ctx.fillStyle = op.fill;
+    ctx.fill(p);
+  }
+  if (op.stroke && op.stroke !== "transparent" && (op.strokeWidth ?? 0) > 0) {
+    ctx.strokeStyle = op.stroke;
+    ctx.lineWidth = (op.strokeWidth ?? 0) / (op.dslScaleX || 1);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke(p);
+  }
   ctx.restore();
 }
 
