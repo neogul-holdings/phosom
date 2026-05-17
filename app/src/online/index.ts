@@ -135,8 +135,6 @@ export {
   resolveServerPresetUri,
 } from './frames/presetDownload';
 
-export { toFrameDetail, toFrameSummary } from './frames/adapters';
-
 export {
   useInfiniteFrameQuery,
   type FrameQueryFetcher,

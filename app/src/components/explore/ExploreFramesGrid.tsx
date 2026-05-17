@@ -4,8 +4,8 @@
 // 없고 다른 그리드와 같은 모양으로 props를 전달한다.
 //
 // 도메인 차이(가변 높이·card variant·PhotoPlaceholder fallback)는 이
-// 컴포넌트 내부에 가둔다. Frame 자체의 width/height에서 tall 여부를
-// 결정하므로 FrameSummary 중간 모델이 필요 없다.
+// 컴포넌트 내부에 가둔다. Frame.width/height에서 슬롯 높이를 결정하고
+// tone/layout label은 frameCardViewModel utility에 분리.
 
 import React from 'react';
 
@@ -13,32 +13,12 @@ import { MediaCard } from '@/components/media/MediaCard';
 import { MediaGrid } from '@/components/media/MediaGrid';
 import type { GridSubViewProps } from '@/components/media/GridSubViewProps';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
-import type { Tone } from '@/constants/theme';
+import {
+  frameSlotHeight,
+  layoutLabelForFrame,
+  toneForFrame,
+} from '@/components/explore/frameCardViewModel';
 import type { Frame } from '@/online';
-
-const TONES: Tone[] = ['peach', 'sage', 'blush', 'cream', 'lilac', 'sky', 'mono', 'rose'];
-
-/** Frame id 기반 결정 — 같은 frame은 항상 같은 tone (placeholder 안정). */
-function toneFor(id: string): Tone {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  return TONES[Math.abs(hash) % TONES.length];
-}
-
-/** width/height ratio로 카드 라벨 결정 (placeholder 표시용). */
-function layoutLabel(width: number, height: number): string {
-  if (height === 0) return '프레임';
-  const ratio = width / height;
-  if (ratio > 1.3) return '가로';
-  if (ratio < 0.77) return '세로';
-  return '정방형';
-}
-
-function slotHeightOf(frame: Frame): number {
-  return frame.height > frame.width ? 280 : 170;
-}
 
 export function ExploreFramesGrid({
   items,
@@ -55,10 +35,10 @@ export function ExploreFramesGrid({
       initialLoading={initialLoading}
       loadingMore={loadingMore}
       layout="masonry-2"
-      heightOfMasonryItem={slotHeightOf}
+      heightOfMasonryItem={frameSlotHeight}
       keyExtractor={(frame) => frame.id}
       renderItem={(frame) => {
-        const h = slotHeightOf(frame);
+        const h = frameSlotHeight(frame);
         return (
           <MediaCard
             thumbnail={frame.thumbnailUrl}
@@ -69,9 +49,9 @@ export function ExploreFramesGrid({
               <PhotoPlaceholder
                 w="100%"
                 h={h}
-                tone={toneFor(frame.id)}
+                tone={toneForFrame(frame.id)}
                 radius={0}
-                label={layoutLabel(frame.width, frame.height)}
+                label={layoutLabelForFrame(frame.width, frame.height)}
               />
             }
             onPress={() => onOpen(frame)}

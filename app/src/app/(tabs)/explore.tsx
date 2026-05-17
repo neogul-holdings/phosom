@@ -27,11 +27,6 @@ import { Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
 
-function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
-  if (!frame.presetId) return;
-  openFrameDetail({ presetId: frame.presetId, likedByMe });
-}
-
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
@@ -147,7 +142,14 @@ export default function ExploreScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
             {picks.map((p, i) => (
-              <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
+              <EditorPickCard
+                key={p.id}
+                frame={p}
+                index={i}
+                onPress={() =>
+                  openFrameDetail({ presetId: p.id, likedByMe: p.likedByMe })
+                }
+              />
             ))}
           </ScrollView>
         </View>
