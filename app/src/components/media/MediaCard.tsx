@@ -27,7 +27,7 @@
 
 import { Image as ExpoImage } from 'expo-image';
 import React, { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Radii, ThemeA } from '@/constants/theme';
@@ -76,6 +76,13 @@ export type MediaCardProps = {
   onLongPress?: () => void;
   /** 접근성 라벨. 기본값은 label.title. */
   accessibilityLabel?: string;
+  /**
+   * 외부 레이아웃 스타일(예: 그리드 슬롯 너비). MediaCard 본체는 너비를
+   * `100%`로 두고 슬롯 폭은 호출처(부모 그리드)가 결정한다 — 6 사용처가
+   * 31% 3열 / 50% 2열 / 자체 분배 등 서로 다른 컨테이너 안에서 살기
+   * 때문이다.
+   */
+  style?: StyleProp<ViewStyle>;
 };
 
 const DEFAULT_VARIANT: MediaCardVariant = 'overlay';
@@ -93,6 +100,7 @@ export function MediaCard({
   onPress,
   onLongPress,
   accessibilityLabel,
+  style,
 }: MediaCardProps) {
   const showLabel = !!label && label.title.length > 0;
   const containerStyle = variant === 'card' ? styles.cardContainer : styles.overlayContainer;
@@ -102,7 +110,7 @@ export function MediaCard({
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[styles.base, containerStyle]}
+      style={[styles.base, containerStyle, style]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label?.title}>
       <View style={thumbnailStyle}>
