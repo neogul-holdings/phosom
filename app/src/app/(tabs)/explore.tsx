@@ -1,4 +1,5 @@
-import React from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -55,6 +56,15 @@ export default function ExploreScreen() {
   } = useExploreGrid({ mainTab, mode, sortMode, online });
 
   const picks = useExploreEditorPicks({ mainTab, online });
+
+  // 탭 재진입 시 활성 그리드를 catchup. mypage의 useFocusEffect와
+  // 같은 흐름으로, 다른 화면에서 만든 변경이 stale로 남지 않게 한다.
+  useFocusEffect(
+    useCallback(() => {
+      if (!online) return;
+      activeGrid.refresh();
+    }, [activeGrid, online]),
+  );
 
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
