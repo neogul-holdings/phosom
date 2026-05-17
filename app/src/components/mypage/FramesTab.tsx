@@ -1,59 +1,48 @@
+// 마이페이지 내 프레임 탭. 6 그리드 통일에서 GridSubViewProps<Frame>
+// 시그니처로 정렬 — 다른 탭과 같은 모양(items / onOpen / onLongPress /
+// trailing / initialLoading? / loadingMore?). 로컬 preset은 trailing
+// 슬롯에 호출처가 미리 만든 MediaCard 노드를 전달해 도메인 결합을
+// FramesTab 외부(mypage.tsx)에 가둔다.
+
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
+import { MediaCard } from '@/components/media/MediaCard';
+import { MediaGrid } from '@/components/media/MediaGrid';
+import type { GridSubViewProps } from '@/components/media/GridSubViewProps';
 import type { Frame } from '@/online';
-import { EmptyState } from '@/components/mypage/EmptyState';
-import { GridTile } from '@/components/mypage/GridTile';
 
-type LocalFrame = { presetId: string; name: string; thumbnailUri?: string };
-
-type Props = {
-  myFrames: Frame[] | null;
-  localFrames: LocalFrame[];
-  onOpenServer: (frame: Frame) => void;
-  onOpenLocal: (frame: LocalFrame) => void;
-  onLongPressServer: (frame: Frame) => void;
-  onLongPressLocal: (frame: LocalFrame) => void;
-};
-
-// Renders server-hosted uploads first (signed-in users), followed by any
-// presets stored on-device (imports, drafts). Both lists coexist so an
-// imported .frame.preset shows up immediately even when the user is also
-// signed in and has server frames.
 export function FramesTab({
-  myFrames,
-  localFrames,
-  onOpenServer,
-  onOpenLocal,
-  onLongPressServer,
-  onLongPressLocal,
-}: Props) {
-  const hasServer = !!myFrames && myFrames.length > 0;
-  const hasLocal = localFrames.length > 0;
-  if (!hasServer && !hasLocal) {
-    return <EmptyState icon="layers" label="아직 만든 프레임이 없어요" />;
-  }
+  items,
+  onOpen,
+  onLongPress,
+  trailing,
+  initialLoading,
+  loadingMore,
+}: GridSubViewProps<Frame>) {
   return (
-    <>
-      {hasServer &&
-        myFrames!.map((frame) => (
-          <GridTile
-            key={`server:${frame.id}`}
-            name={frame.name}
-            thumbnailUri={frame.thumbnailUrl}
-            onPress={() => onOpenServer(frame)}
-            onLongPress={() => onLongPressServer(frame)}
-          />
-        ))}
-      {hasLocal &&
-        localFrames.map((frame) => (
-          <GridTile
-            key={`local:${frame.presetId}`}
-            name={frame.name}
-            thumbnailUri={frame.thumbnailUri}
-            onPress={() => onOpenLocal(frame)}
-            onLongPress={() => onLongPressLocal(frame)}
-          />
-        ))}
-    </>
+    <MediaGrid
+      items={items}
+      empty={{ icon: 'layers', label: '아직 만든 프레임이 없어요' }}
+      initialLoading={initialLoading}
+      loadingMore={loadingMore}
+      keyExtractor={(frame) => `server:${frame.id}`}
+      renderItem={(frame) => (
+        <MediaCard
+          style={styles.slot}
+          thumbnail={frame.thumbnailUrl}
+          aspectRatio={3 / 4}
+          variant="overlay"
+          label={{ title: frame.name }}
+          onPress={() => onOpen(frame)}
+          onLongPress={onLongPress ? () => onLongPress(frame) : undefined}
+        />
+      )}
+      trailing={trailing}
+    />
   );
 }
+
+const styles = StyleSheet.create({
+  slot: { width: '31%' },
+});

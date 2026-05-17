@@ -12,10 +12,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnlineStatus, type AssetItem } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
-import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
+import { ExploreFramesGrid } from '@/components/explore/ExploreFramesGrid';
 import { ExploreOfflinePlaceholder } from '@/components/explore/ExploreOfflinePlaceholder';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
+import { ExploreStickersGrid } from '@/components/explore/ExploreStickersGrid';
 import { MainTabButton } from '@/components/explore/MainTabButton';
 import { useExploreEditorPicks } from '@/components/explore/hooks/useExploreEditorPicks';
 import { useExploreFilters } from '@/components/explore/hooks/useExploreFilters';
@@ -163,43 +164,17 @@ export default function ExploreScreen() {
           </Text>
         </View>
       ) : mainTab === 'frames' ? (
-        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          {frameColumns.map((col, ci) => (
-            <View key={ci} style={{ flex: 1, gap: 10 }}>
-              {col.map((f) => (
-                <ExploreGridCard
-                  key={f.id}
-                  frame={f}
-                  onPress={() =>
-                    openFrame(
-                      f,
-                      f.presetId ? frameLikedById.get(f.presetId) ?? null : null,
-                    )
-                  }
-                />
-              ))}
-            </View>
-          ))}
-        </View>
+        <ExploreFramesGrid
+          columns={frameColumns}
+          frameLikedById={frameLikedById}
+          onOpenFrame={(f, likedSeed) => openFrame(f, likedSeed)}
+        />
       ) : (
-        <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
-          {assetColumns.map((col, ci) => (
-            <View key={ci} style={{ flex: 1, gap: 10 }}>
-              {col.map((s) => {
-                const raw = assetById.get(s.id);
-                if (!raw) return null;
-                return (
-                  <ExploreGridCard
-                    key={s.id}
-                    frame={s}
-                    onPress={() => openAsset(raw)}
-                    square
-                  />
-                );
-              })}
-            </View>
-          ))}
-        </View>
+        <ExploreStickersGrid
+          columns={assetColumns}
+          assetById={assetById}
+          onOpenAsset={openAsset}
+        />
       )}
 
       {activeGrid.loadingMore && (

@@ -32,8 +32,6 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { Icon } from '@/components/Icon';
 import { Radii, ThemeA } from '@/constants/theme';
 
-const TAG = '[phosom:media]';
-
 export type MediaCardVariant = 'overlay' | 'card';
 
 export type MediaCardLabel = {
@@ -41,9 +39,17 @@ export type MediaCardLabel = {
   subtitle?: string;
 };
 
+/**
+ * 썸네일 소스. 다음 세 형태를 받는다:
+ *   - `string`: 외부 URI (http/file/data). expo-image가 `{ uri }` 로 자동 변환.
+ *   - `{ uri: string }`: 명시적 URI 객체. 탐색 그리드의 FrameSummary.thumbnail 호환.
+ *   - `number`: `require(...)` 모듈 ID. 번들된 에디터 픽 등 호환.
+ */
+export type MediaCardThumbnail = string | number | { uri: string };
+
 export type MediaCardProps = {
-  /** 썸네일 URI. 미지정 시 fallback이 렌더링됨. */
-  thumbnailUri?: string;
+  /** 썸네일 소스. 미지정 시 fallback이 렌더링됨. */
+  thumbnail?: MediaCardThumbnail;
   /**
    * 썸네일 영역 비율. 마이페이지 4탭은 3/4(프레임 계열) 또는 1(스티커),
    * 탐색 스티커는 1을 쓴다. 탐색 프레임은 비율 대신 `height`로 직접
@@ -89,7 +95,7 @@ const DEFAULT_VARIANT: MediaCardVariant = 'overlay';
 const DEFAULT_CONTENT_FIT: 'cover' | 'contain' = 'cover';
 
 export function MediaCard({
-  thumbnailUri,
+  thumbnail,
   aspectRatio,
   height,
   contentFit = DEFAULT_CONTENT_FIT,
@@ -114,9 +120,9 @@ export function MediaCard({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label?.title}>
       <View style={thumbnailStyle}>
-        {thumbnailUri ? (
+        {thumbnail !== undefined ? (
           <ExpoImage
-            source={{ uri: thumbnailUri }}
+            source={typeof thumbnail === 'string' ? { uri: thumbnail } : thumbnail}
             style={styles.image}
             contentFit={contentFit}
           />
@@ -173,56 +179,6 @@ function computeThumbnailStyle({
   // 둘 다 미지정이면 부모가 결정하도록 비워둔다 (드물게 사용될 듯).
   return { width: '100%' as const };
 }
-
-// 매트릭스 검증을 코드로 표현: 6 사용처가 위 props 시그니처로 표현
-// 가능한지를 type-level로 확인하는 sample. 도입처 마이그레이션 PR이
-// 끝나면 이 sample 객체들은 제거된다.
-export const __SAMPLE_USAGES__: Record<string, MediaCardProps> = {
-  myFrames: {
-    thumbnailUri: 'https://cdn.example/thumb.png',
-    aspectRatio: 3 / 4,
-    variant: 'overlay',
-    label: { title: '여행 프레임' },
-  },
-  myStickers: {
-    thumbnailUri: 'https://cdn.example/sticker.png',
-    aspectRatio: 1,
-    contentFit: 'contain',
-    variant: 'overlay',
-    label: { title: '하트 스티커' },
-    topRight: null, // PRIVATE 뱃지가 들어갈 자리 (호출처가 visibility로 결정)
-  },
-  myPhotos: {
-    thumbnailUri: 'file:///data/.../photo.jpg',
-    aspectRatio: 3 / 4,
-    variant: 'overlay',
-    label: { title: '폴라로이드' }, // presetName이 없으면 label 자체 omit
-    topRight: null, // CloudBadge가 들어갈 자리 (호출처가 serverId로 결정)
-  },
-  myLiked: {
-    thumbnailUri: 'https://cdn.example/liked.png',
-    aspectRatio: 3 / 4,
-    variant: 'overlay',
-    label: { title: '좋아요한 프레임' },
-  },
-  exploreFrame: {
-    thumbnailUri: 'https://cdn.example/explore.png',
-    height: 280, // tall ? 280 : 170
-    variant: 'card',
-    label: { title: '인기 프레임', subtitle: '작성자' },
-  },
-  exploreSticker: {
-    thumbnailUri: 'https://cdn.example/explore-sticker.png',
-    aspectRatio: 1,
-    contentFit: 'contain',
-    variant: 'card',
-    label: { title: '곰돌이', subtitle: 'someone' },
-  },
-};
-
-// eslint 경고 회피: sample은 PR-1에서만 export, 후속 PR에서 제거.
-// runtime에 사용되지 않으므로 TAG는 미사용 — placeholder.
-void TAG;
 
 const styles = StyleSheet.create({
   base: {

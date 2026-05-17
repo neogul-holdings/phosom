@@ -21,6 +21,7 @@ import {
   type Frame,
 } from '@/online';
 import { PhotoPreviewModal } from '@/components/PhotoPreviewModal';
+import { MediaCard } from '@/components/media/MediaCard';
 import { FramesTab } from '@/components/mypage/FramesTab';
 import { LikesTab } from '@/components/mypage/LikesTab';
 import { MypageHeader } from '@/components/mypage/MypageHeader';
@@ -213,30 +214,39 @@ export default function MyPage() {
         <View style={styles.grid}>
           {tab === 'frames' && (
             <FramesTab
-              myFrames={myFrames}
-              localFrames={localFrames}
-              onOpenServer={(f) =>
+              items={myFrames ?? []}
+              onOpen={(f) =>
                 openFrameDetail({ presetId: f.id, likedByMe: resolveMineLikedSeed(f) })
               }
-              onOpenLocal={(f) => openFrameDetail({ presetId: f.presetId })}
-              onLongPressServer={confirmDeleteMyFrame}
-              onLongPressLocal={confirmDeleteLocalFrame}
+              onLongPress={confirmDeleteMyFrame}
+              trailing={localFrames.map((local) => (
+                <MediaCard
+                  key={`local:${local.presetId}`}
+                  style={localFrameSlot.slot}
+                  thumbnail={local.thumbnailUri}
+                  aspectRatio={3 / 4}
+                  variant="overlay"
+                  label={{ title: local.name }}
+                  onPress={() => openFrameDetail({ presetId: local.presetId })}
+                  onLongPress={() => confirmDeleteLocalFrame(local)}
+                />
+              ))}
             />
           )}
           {tab === 'stickers' && (
             <StickersTab
-              assets={myAssets}
-              onPress={(a) =>
+              items={myAssets}
+              onOpen={(a) =>
                 openAssetDetail({ assetId: a.id, likedByMe: a.likedByMe })
               }
               onLongPress={confirmDeleteMyAsset}
             />
           )}
-          {tab === 'photos' && <PhotosTab photos={photos} onPress={setPreviewPhoto} />}
+          {tab === 'photos' && <PhotosTab items={photos} onOpen={setPreviewPhoto} />}
           {tab === 'likes' && (
             <LikesTab
-              likedFrames={likedFrames}
-              onPress={(f) => openFrameDetail({ presetId: f.id, likedByMe: true })}
+              items={likedFrames}
+              onOpen={(f) => openFrameDetail({ presetId: f.id, likedByMe: true })}
             />
           )}
         </View>
@@ -250,6 +260,12 @@ export default function MyPage() {
     </>
   );
 }
+
+const localFrameSlot = StyleSheet.create({
+  // FramesTab의 server 카드와 동일한 31% 슬롯 — local preset이 같은
+  // 그리드의 trailing 슬롯에 끼어들기 때문에 같은 폭을 유지해야 한다.
+  slot: { width: '31%' },
+});
 
 const styles = StyleSheet.create({
   grid: {
