@@ -31,6 +31,7 @@ import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { StickersTab } from '@/components/mypage/StickersTab';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
+import { useMyPhotos } from '@/components/mypage/useMyPhotos';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
@@ -110,20 +111,21 @@ export default function MyPage() {
       likedFramesState.mutate((prev) => prev.filter((f) => f.id !== e.id));
     });
   }, [likedFramesState]);
+  const myPhotosState = useMyPhotos({ enabled: !!user && online });
+  const photos = myPhotosState.items;
   const {
     localFrames,
-    photos,
     reloadLocalFrames,
-    setPhotos,
     setLocalFrames,
   } = useMyPageData({
     enabled: !!user && online,
     myFramesRefresh: myFramesState.refresh,
     likedFramesRefresh: likedFramesState.refresh,
     myAssetsRefresh: myAssetsState.refresh,
+    myPhotosRefresh: myPhotosState.refresh,
   });
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
-  const photoActions = usePhotoActions({ setPhotos, setPreviewPhoto });
+  const photoActions = usePhotoActions({ mutatePhotos: myPhotosState.mutate, setPreviewPhoto });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDelete({
