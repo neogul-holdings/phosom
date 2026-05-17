@@ -1,21 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
-import { entityBus } from '@/lib/entityBus';
 import { deletePreset } from '@/lib/preset';
 import {
   deleteAsset,
   deleteFrame,
-  listMyAssets,
-  listMyFrames,
-  listMyLikedFrames,
   OfflineBanner,
   useCurrentUser,
-  useInfiniteAssetQuery,
-  useInfiniteFrameQuery,
   useOnlineStatus,
   type AssetItem,
   type Frame,
@@ -31,7 +25,7 @@ import { ProfileCard } from '@/components/mypage/ProfileCard';
 import { StatsRow } from '@/components/mypage/StatsRow';
 import { StickersTab } from '@/components/mypage/StickersTab';
 import { useMyPageData } from '@/components/mypage/useMyPageData';
-import { useMyPhotos } from '@/components/mypage/useMyPhotos';
+import { useMyPageGrids } from '@/components/mypage/useMyPageGrids';
 import { usePhotoActions } from '@/components/mypage/usePhotoActions';
 import { Spacing, ThemeA } from '@/constants/theme';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
@@ -44,6 +38,7 @@ export default function MyPage() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: MypageTabId }>();
   const user = useCurrentUser();
+  const online = useOnlineStatus();
   const [tab, setTab] = useState<MypageTabId>(
     isMypageTabId(params.tab) ? params.tab : 'frames',
   );
@@ -51,90 +46,30 @@ export default function MyPage() {
   useEffect(() => {
     if (isMypageTabId(params.tab)) setTab(params.tab);
   }, [params.tab]);
-  const online = useOnlineStatus();
-  // queryKey embeds user.id so switching accounts re-keys the list and
-  // wipes the previous user's frames instead of briefly showing them
-  // while the next fetch is in flight.
+
+  // queryKey에 user.id를 임베드해 계정 전환 시 list가 자동 reset 된다.
   const userKey = user?.id ?? 'none';
-  const myFramesState = useInfiniteFrameQuery({
-    queryKey: `mine:${userKey}`,
-    fetcher: ({ page, size }) => listMyFrames({ page, size }),
-    enabled: !!user && online,
-    pageSize: 20,
-  });
-  const likedFramesState = useInfiniteFrameQuery({
-    queryKey: `liked:${userKey}`,
-    fetcher: ({ page, size }) => listMyLikedFrames({ page, size }),
-    enabled: !!user && online,
-    pageSize: 20,
-  });
-  // Mine-assets infinite query. Enabled only while signed in + online
-  // so anonymous/offline mypage doesn't fire /users/me/assets.
-  const myAssetsState = useInfiniteAssetQuery({
-    queryKey: `mine-assets:${userKey}`,
-    fetcher: ({ page, size }) => listMyAssets({ page, size }),
-    enabled: !!user && online,
-    pageSize: 20,
-  });
-  const myFrames = myFramesState.items;
-  const likedFrames = likedFramesState.items;
-  const myAssets = myAssetsState.items;
+  const grids = useMyPageGrids({ userKey, enabled: !!user && online });
 
-  // mine 탭 카드의 likedByMe 시드 보강. /users/me/frames 응답의
-  // isLiked가 본인이 만든 frame에 대해 항상 정확히 채워지지 않는
-  // 백엔드 응답 케이스가 있어, 같은 화면이 들고 있는 likedFrames
-  // listing을 교차 참조해 seed를 보정한다 (likedFrames는 정확).
-  // entityBus가 like 토글마다 두 listing의 likedByMe를 동기화하므로
-  // 화면 안에서 만든 좋아요·취소도 즉시 반영된다.
-  const likedFrameIdSet = useMemo(
-    () => new Set(likedFrames.map((f) => f.id)),
-    [likedFrames],
-  );
-  const resolveMineLikedSeed = useCallback(
-    (f: Frame): boolean | null | undefined => {
-      if (f.likedByMe === true) return true;
-      if (likedFrameIdSet.has(f.id)) return true;
-      return f.likedByMe;
-    },
-    [likedFrameIdSet],
-  );
-
-  // frame-detail 같은 다른 화면에서 좋아요 토글이 일어났을 때, usePagedInfiniteQuery의
-  // generic listener는 likedByMe 플래그만 flip한다. 좋아요 탭은 "내가 좋아요한
-  // frame만" 보여주는 listing이라 unlike된 카드는 list에서 즉시 제거되어야
-  // UI가 일관된다 — focus refresh를 기다리지 않고 entityBus를 직접 구독해
-  // 좋아요 해제 이벤트면 likedFrames에서 빼고, 새로 좋아요한 frame은 다음 focus
-  // 시 refresh로 채워진다.
-  useEffect(() => {
-    return entityBus.subscribe((e) => {
-      if (e.entity !== 'frame' || e.type !== 'like' || e.liked) return;
-      likedFramesState.mutate((prev) => prev.filter((f) => f.id !== e.id));
-    });
-  }, [likedFramesState]);
-  const myPhotosState = useMyPhotos({ enabled: !!user && online });
-  const photos = myPhotosState.items;
-  const {
-    localFrames,
-    reloadLocalFrames,
-    setLocalFrames,
-  } = useMyPageData({
+  const { localFrames, reloadLocalFrames, setLocalFrames } = useMyPageData({
     enabled: !!user && online,
-    myFramesRefresh: myFramesState.refresh,
-    likedFramesRefresh: likedFramesState.refresh,
-    myAssetsRefresh: myAssetsState.refresh,
-    myPhotosRefresh: myPhotosState.refresh,
+    myFramesRefresh: grids.mine.refresh,
+    likedFramesRefresh: grids.liked.refresh,
+    myAssetsRefresh: grids.assets.refresh,
+    myPhotosRefresh: grids.photos.refresh,
   });
+
   const [previewPhoto, setPreviewPhoto] = useState<CapturedPhotoRecord | null>(null);
-  const photoActions = usePhotoActions({ mutatePhotos: myPhotosState.mutate, setPreviewPhoto });
+  const photoActions = usePhotoActions({
+    mutatePhotos: grids.photos.mutate,
+    setPreviewPhoto,
+  });
 
   const confirmDeleteMyFrame = (frame: Frame) => {
     confirmDelete({
       name: frame.name,
       onDelete: async () => {
-        // Optimistic drop — if the server rejects we refresh to restore.
-        // The list keeps id (= shareId) as its dedup key; the DELETE
-        // endpoint takes the numeric Long PK (frame.serverId).
-        myFramesState.mutate((prev) => prev.filter((f) => f.id !== frame.id));
+        grids.mine.mutate((prev) => prev.filter((f) => f.id !== frame.id));
         console.log(
           `[phosom:frames] mypage delete serverId=${frame.serverId} shareId=${frame.id}`,
         );
@@ -143,7 +78,7 @@ export default function MyPage() {
         } catch (e) {
           console.warn('[phosom:frames] mypage delete failed', e);
           alertActionFailed('삭제 실패', e);
-          myFramesState.refresh();
+          grids.mine.refresh();
         }
       },
     });
@@ -168,9 +103,7 @@ export default function MyPage() {
     confirmDelete({
       name: asset.title || '스티커',
       onDelete: async () => {
-        // Optimistic drop, mirror of the frame delete path. /assets/{id}
-        // returns 204 on success; refresh on failure to restore.
-        myAssetsState.mutate((prev) => prev.filter((a) => a.id !== asset.id));
+        grids.assets.mutate((prev) => prev.filter((a) => a.id !== asset.id));
         console.log(`${TAG} delete sticker id=${asset.id} title="${asset.title}"`);
         try {
           await deleteAsset(asset.id);
@@ -178,11 +111,13 @@ export default function MyPage() {
         } catch (e) {
           console.warn(`${TAG} delete sticker failed id=${asset.id}`, e);
           alertActionFailed('삭제 실패', e);
-          myAssetsState.refresh();
+          grids.assets.refresh();
         }
       },
     });
   };
+
+  const totalFrameCount = grids.mine.items.length + localFrames.length;
 
   return (
     <>
@@ -197,17 +132,17 @@ export default function MyPage() {
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <ProfileCard
             user={user}
-            frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            likedCount={likedFrames.length}
-            photoCount={photos.length}
+            frameCount={totalFrameCount}
+            likedCount={grids.liked.items.length}
+            photoCount={grids.photos.items.length}
           />
         </View>
 
         <View style={{ paddingHorizontal: Spacing.five, paddingBottom: Spacing.five }}>
           <StatsRow
-            frameCount={(myFrames?.length ?? 0) + localFrames.length}
-            likedCount={likedFrames.length}
-            photoCount={photos.length}
+            frameCount={totalFrameCount}
+            likedCount={grids.liked.items.length}
+            photoCount={grids.photos.items.length}
           />
         </View>
 
@@ -216,11 +151,13 @@ export default function MyPage() {
         <View style={styles.grid}>
           {tab === 'frames' && (
             <FramesTab
-              items={myFrames ?? []}
+              items={grids.mine.items}
               onOpen={(f) =>
-                openFrameDetail({ presetId: f.id, likedByMe: resolveMineLikedSeed(f) })
+                openFrameDetail({ presetId: f.id, likedByMe: grids.resolveMineLikedSeed(f) })
               }
               onLongPress={confirmDeleteMyFrame}
+              initialLoading={grids.mine.initialLoading}
+              loadingMore={grids.mine.loadingMore}
               trailing={localFrames.map((local) => (
                 <MediaCard
                   key={`local:${local.presetId}`}
@@ -237,18 +174,29 @@ export default function MyPage() {
           )}
           {tab === 'stickers' && (
             <StickersTab
-              items={myAssets}
+              items={grids.assets.items}
               onOpen={(a) =>
                 openAssetDetail({ assetId: a.id, likedByMe: a.likedByMe })
               }
               onLongPress={confirmDeleteMyAsset}
+              initialLoading={grids.assets.initialLoading}
+              loadingMore={grids.assets.loadingMore}
             />
           )}
-          {tab === 'photos' && <PhotosTab items={photos} onOpen={setPreviewPhoto} />}
+          {tab === 'photos' && (
+            <PhotosTab
+              items={grids.photos.items}
+              onOpen={setPreviewPhoto}
+              initialLoading={grids.photos.initialLoading}
+              loadingMore={grids.photos.loadingMore}
+            />
+          )}
           {tab === 'likes' && (
             <LikesTab
-              items={likedFrames}
+              items={grids.liked.items}
               onOpen={(f) => openFrameDetail({ presetId: f.id, likedByMe: true })}
+              initialLoading={grids.liked.initialLoading}
+              loadingMore={grids.liked.loadingMore}
             />
           )}
         </View>
