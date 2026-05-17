@@ -42,7 +42,7 @@ export function PhotosTab({ photos, onPress }: Props) {
         return (
           <MediaCard
             style={styles.slot}
-            thumbnailUri={uri ?? undefined}
+            thumbnail={uri ?? undefined}
             aspectRatio={3 / 4}
             variant="overlay"
             label={label}

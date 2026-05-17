@@ -33,7 +33,7 @@ export function LikesTab({ likedFrames, onPress }: Props) {
       renderItem={(frame) => (
         <MediaCard
           style={styles.slot}
-          thumbnailUri={frame.thumbnailUrl}
+          thumbnail={frame.thumbnailUrl}
           aspectRatio={3 / 4}
           variant="overlay"
           label={{ title: frame.name }}

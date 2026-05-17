@@ -38,7 +38,7 @@ export function StickersTab({ assets, onPress, onLongPress }: Props) {
       renderItem={(asset) => (
         <MediaCard
           style={styles.slot}
-          thumbnailUri={asset.imageUrl}
+          thumbnail={asset.imageUrl}
           aspectRatio={1}
           contentFit="contain"
           variant="overlay"
