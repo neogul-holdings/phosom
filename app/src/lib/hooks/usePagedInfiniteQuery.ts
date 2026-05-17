@@ -137,17 +137,22 @@ export function usePagedInfiniteQuery<T extends ListItem>({
         console.warn(`${logTag} query[${queryKey}] failed page=${pageIndex}`, e);
         setError(e instanceof Error ? e : new Error(String(e)));
       } finally {
-        if (myReq === requestId.current) {
-          if (mode === 'initial') {
-            initialLoadingRef.current = false;
-            setInitialLoading(false);
-          } else if (mode === 'append') {
-            loadingMoreRef.current = false;
-            setLoadingMore(false);
-          } else {
-            refreshingRef.current = false;
-            setRefreshing(false);
-          }
+        // spinner 상태는 자기 mode 기준으로 항상 reset한다. cancelled된
+        // 페치도(myReq !== requestId.current) finally에서 자기 spinner는
+        // 꺼야 한다. 그렇지 않으면 동시에 초기 mount + focus refresh가
+        // 호출됐을 때 첫 페치가 cancelled되며 setInitialLoading(false)를
+        // 건너뛰어 spinner가 영구히 남는 회귀가 생긴다.
+        // setItems / setError 같은 데이터 갱신은 try/catch 블록에 cancel
+        // 가드가 있어 cancelled 페치가 결과를 덮어쓰지 않는다.
+        if (mode === 'initial') {
+          initialLoadingRef.current = false;
+          setInitialLoading(false);
+        } else if (mode === 'append') {
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+        } else {
+          refreshingRef.current = false;
+          setRefreshing(false);
         }
       }
     },

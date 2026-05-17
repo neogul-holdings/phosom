@@ -1,13 +1,18 @@
+// 탐색 화면 상단 "이번 주 에디터 픽" 가로 캐러셀 카드. 도메인은 Frame
+// 직접. tone은 frameCardViewModel utility로 결정해 ExploreFramesGrid와
+// 시각이 일치한다.
+
 import { Image as ExpoImage } from 'expo-image';
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { FrameSummary } from '@/api/mockApi';
+import { toneForFrame } from '@/components/explore/frameCardViewModel';
 import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Radii, ThemeA } from '@/constants/theme';
+import type { Frame } from '@/online';
 
 type Props = {
-  frame: FrameSummary;
+  frame: Frame;
   index: number;
   onPress: () => void;
 };
@@ -15,17 +20,23 @@ type Props = {
 export function EditorPickCard({ frame, index, onPress }: Props) {
   return (
     <Pressable style={{ width: 120 }} onPress={onPress}>
-      {frame.thumbnail ? (
+      {frame.thumbnailUrl ? (
         <ExpoImage
-          source={frame.thumbnail}
+          source={{ uri: frame.thumbnailUrl }}
           style={{ width: 120, height: 160, borderRadius: Radii.lg }}
           contentFit="cover"
         />
       ) : (
-        <PhotoPlaceholder w={120} h={160} tone={frame.tone} radius={Radii.lg} label={`pick-${index + 1}`} />
+        <PhotoPlaceholder
+          w={120}
+          h={160}
+          tone={toneForFrame(frame.id)}
+          radius={Radii.lg}
+          label={`pick-${index + 1}`}
+        />
       )}
-      <Text style={styles.title}>{frame.title}</Text>
-      <Text style={styles.author}>{frame.author}</Text>
+      <Text style={styles.title}>{frame.name}</Text>
+      <Text style={styles.author}>{frame.owner.name}</Text>
     </Pressable>
   );
 }

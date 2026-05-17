@@ -1,10 +1,14 @@
-// 탐색 화면의 두 무한 그리드(프레임/스티커)와 그 파생 표시값을 한 곳에
-// 모은 훅. useExploreFilters가 결정한 mode/sortMode/mainTab을 받아
-// queryKey와 fetcher를 빌드하고, 두 useInfiniteQuery를 동시에 마운트하되
-// `enabled` 게이팅으로 활성 그리드 하나만 실제로 페치하게 한다.
+// 탐색 화면의 두 무한 그리드(프레임/스티커)를 한 곳에 모은 훅.
+// useExploreFilters가 결정한 mode/sortMode/mainTab을 받아 queryKey와
+// fetcher를 빌드하고, 두 useInfiniteQuery를 동시에 마운트하되 `enabled`
+// 게이팅으로 활성 그리드 하나만 실제로 페치하게 한다.
 //
 // 비활성 그리드도 메모리에 list를 유지(가벼움)하므로 탭 토글 시 새 페치
 // 없이 즉시 이전 결과를 보여줄 수 있다.
+//
+// 컬럼 분배·중간 모델 변환 책임은 가지지 않는다 — 그건 MediaGrid
+// (layout='masonry-2' / 'roundRobin-2')와 각 그리드 컴포넌트(Frame/
+// AssetItem 직접 매핑)가 한다.
 
 import { useCallback, useMemo } from 'react';
 import {
@@ -12,7 +16,6 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
-import { FrameSummary } from '@/api/mockApi';
 import {
   listAssets,
   listAssetsByTag,
@@ -20,10 +23,8 @@ import {
   listFramesByTag,
   searchAssets,
   searchFrames,
-  toFrameSummary,
   useInfiniteAssetQuery,
   useInfiniteFrameQuery,
-  type AssetItem,
   type AssetQueryFetcher,
   type FrameQueryFetcher,
   type FrameSort,
@@ -100,25 +101,6 @@ function buildAssetFetcher(mode: ExploreMode, sort: FrameSort): AssetQueryFetche
   }
 }
 
-// Bridge AssetItem → FrameSummary so the sticker grid can reuse
-// ExploreGridCard verbatim. The sticker grid renders in `square` mode
-// (uniform 1:1 slots), so `tall` is intentionally omitted — every tile
-// is the same height. `tone` is only consumed by the placeholder
-// fallback (we always pass a thumbnail) so a fixed value is fine.
-function toAssetSummary(a: AssetItem): FrameSummary {
-  return {
-    id: a.id,
-    presetId: a.id,
-    title: a.title || '스티커',
-    author: a.creator.nickname,
-    layout: '스티커',
-    tone: 'peach',
-    likes: 0,
-    tags: [],
-    thumbnail: { uri: a.imageUrl },
-  };
-}
-
 type Args = {
   mainTab: MainTab;
   mode: ExploreMode;
@@ -130,14 +112,6 @@ export type ExploreGridState = {
   frameGrid: InfiniteFrameQueryState;
   assetGrid: InfiniteAssetQueryState;
   activeGrid: InfiniteFrameQueryState | InfiniteAssetQueryState;
-  /** Frames split into balanced masonry columns (variable-height cards). */
-  frameColumns: FrameSummary[][];
-  /** Assets split into round-robin columns (uniform 1:1 cards). */
-  assetColumns: FrameSummary[][];
-  /** listing의 likedByMe → openFrameDetail에 전달할 초기 좋아요 상태 매핑. */
-  frameLikedById: Map<string, boolean | null>;
-  /** Sticker summary → raw AssetItem 역참조 (asset-detail 진입 시 사용). */
-  assetById: Map<string, AssetItem>;
   /** ScrollView onScroll 핸들러 — 뷰포트 끝에 가까워지면 loadMore. */
   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
@@ -173,54 +147,6 @@ export function useExploreGrid({ mainTab, mode, sortMode, online }: Args): Explo
   });
   const activeGrid = mainTab === 'frames' ? frameGrid : assetGrid;
 
-  // Both modes pack into 2 columns. Frames use balanced masonry over
-  // variable-height cards; stickers reuse the same card in `square`
-  // mode (uniform 1:1 slots) so a simple round-robin is enough.
-  const frameColumns = useMemo(() => {
-    const summaries = frameGrid.items.map(toFrameSummary);
-    const left: FrameSummary[] = [];
-    const right: FrameSummary[] = [];
-    let leftHeight = 0;
-    let rightHeight = 0;
-    for (const f of summaries) {
-      const h = f.tall ? 280 : 170;
-      if (leftHeight <= rightHeight) {
-        left.push(f);
-        leftHeight += h;
-      } else {
-        right.push(f);
-        rightHeight += h;
-      }
-    }
-    return [left, right];
-  }, [frameGrid.items]);
-
-  const frameLikedById = useMemo(() => {
-    const m = new Map<string, boolean | null>();
-    for (const f of frameGrid.items) m.set(f.id, f.likedByMe);
-    return m;
-  }, [frameGrid.items]);
-
-  const assetSummaries = useMemo(
-    () => assetGrid.items.map(toAssetSummary),
-    [assetGrid.items],
-  );
-
-  const assetById = useMemo(() => {
-    const m = new Map<string, AssetItem>();
-    for (const a of assetGrid.items) m.set(a.id, a);
-    return m;
-  }, [assetGrid.items]);
-
-  const assetColumns = useMemo(() => {
-    const left: FrameSummary[] = [];
-    const right: FrameSummary[] = [];
-    assetSummaries.forEach((s, i) => {
-      (i % 2 === 0 ? left : right).push(s);
-    });
-    return [left, right];
-  }, [assetSummaries]);
-
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -237,10 +163,6 @@ export function useExploreGrid({ mainTab, mode, sortMode, online }: Args): Explo
     frameGrid,
     assetGrid,
     activeGrid,
-    frameColumns,
-    assetColumns,
-    frameLikedById,
-    assetById,
     onScroll,
   };
 }

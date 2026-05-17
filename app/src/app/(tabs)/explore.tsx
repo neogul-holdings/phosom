@@ -1,4 +1,5 @@
-import React from 'react';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -9,7 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useOnlineStatus, type AssetItem } from '@/online';
+import { useOnlineStatus } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreFramesGrid } from '@/components/explore/ExploreFramesGrid';
@@ -25,15 +26,6 @@ import { Icon } from '@/components/Icon';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
-
-function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
-  if (!frame.presetId) return;
-  openFrameDetail({ presetId: frame.presetId, likedByMe });
-}
-
-function openAsset(asset: AssetItem) {
-  openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
-}
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
@@ -52,15 +44,31 @@ export default function ExploreScreen() {
   } = useExploreFilters();
 
   const {
-    frameColumns,
-    assetColumns,
-    frameLikedById,
-    assetById,
+    frameGrid,
+    assetGrid,
     activeGrid,
     onScroll,
   } = useExploreGrid({ mainTab, mode, sortMode, online });
 
   const picks = useExploreEditorPicks({ mainTab, online });
+
+  // 탭 재진입 시 활성 그리드를 catchup. mypage의 useFocusEffect와
+  // 같은 흐름으로, 다른 화면에서 만든 변경이 stale로 남지 않게 한다.
+  //
+  // Callback identity rule: activeGrid는 매 렌더마다 새 reference가
+  // 될 수 있으므로 deps에 직접 두면 fetch가 끝날 때마다 effect가 재발동
+  // 되어 무한 루프가 된다. ref로 mirror해 effect는 online/mainTab flip에만
+  // 반응하게 한다 (useMyPageData의 패턴과 동일).
+  const activeGridRef = useRef(activeGrid);
+  useEffect(() => {
+    activeGridRef.current = activeGrid;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (!online) return;
+      activeGridRef.current.refresh();
+    }, [online, mainTab]),
+  );
 
   if (!online) {
     return <ExploreOfflinePlaceholder insetsTop={insets.top} />;
@@ -143,44 +151,37 @@ export default function ExploreScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 10, paddingRight: Spacing.five }}>
             {picks.map((p, i) => (
-              <EditorPickCard key={p.id} frame={p} index={i} onPress={() => openFrame(p)} />
+              <EditorPickCard
+                key={p.id}
+                frame={p}
+                index={i}
+                onPress={() =>
+                  openFrameDetail({ presetId: p.id, likedByMe: p.likedByMe })
+                }
+              />
             ))}
           </ScrollView>
         </View>
       )}
 
-      {activeGrid.initialLoading ? (
-        <View style={{ paddingTop: 40, alignItems: 'center' }}>
-          <ActivityIndicator color={ThemeA.muted} />
-        </View>
-      ) : activeGrid.items.length === 0 ? (
+      {isFiltered && !activeGrid.initialLoading && activeGrid.items.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyText}>
-            {isFiltered
-              ? '검색 결과가 없어요'
-              : mainTab === 'frames'
-              ? '아직 표시할 프레임이 없어요'
-              : '아직 표시할 스티커가 없어요'}
-          </Text>
+          <Text style={styles.emptyText}>검색 결과가 없어요</Text>
         </View>
       ) : mainTab === 'frames' ? (
         <ExploreFramesGrid
-          columns={frameColumns}
-          frameLikedById={frameLikedById}
-          onOpenFrame={(f, likedSeed) => openFrame(f, likedSeed)}
+          items={frameGrid.items}
+          onOpen={(f) => openFrameDetail({ presetId: f.id, likedByMe: f.likedByMe })}
+          initialLoading={frameGrid.initialLoading}
+          loadingMore={frameGrid.loadingMore}
         />
       ) : (
         <ExploreStickersGrid
-          columns={assetColumns}
-          assetById={assetById}
-          onOpenAsset={openAsset}
+          items={assetGrid.items}
+          onOpen={(a) => openAssetDetail({ assetId: a.id, likedByMe: a.likedByMe })}
+          initialLoading={assetGrid.initialLoading}
+          loadingMore={assetGrid.loadingMore}
         />
-      )}
-
-      {activeGrid.loadingMore && (
-        <View style={{ paddingVertical: Spacing.five }}>
-          <ActivityIndicator color={ThemeA.accent} />
-        </View>
       )}
     </ScrollView>
   );

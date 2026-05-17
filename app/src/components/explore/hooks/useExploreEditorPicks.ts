@@ -9,8 +9,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { FrameSummary } from '@/api/mockApi';
-import { listFrames, toFrameSummary } from '@/online';
+import { listFrames, type Frame } from '@/online';
 
 import type { MainTab } from './useExploreFilters';
 
@@ -19,8 +18,8 @@ type Args = {
   online: boolean;
 };
 
-export function useExploreEditorPicks({ mainTab, online }: Args): FrameSummary[] {
-  const [picks, setPicks] = useState<FrameSummary[]>([]);
+export function useExploreEditorPicks({ mainTab, online }: Args): Frame[] {
+  const [picks, setPicks] = useState<Frame[]>([]);
 
   useFocusEffect(
     useCallback(() => {
@@ -31,7 +30,7 @@ export function useExploreEditorPicks({ mainTab, online }: Args): FrameSummary[]
       let cancelled = false;
       listFrames({ size: 10, sort: 'popular' })
         .then((p) => {
-          if (!cancelled) setPicks(p.items.map(toFrameSummary));
+          if (!cancelled) setPicks(p.items);
         })
         .catch((err) => console.warn('[phosom:explore] picks failed', err));
       return () => {

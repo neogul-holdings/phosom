@@ -13,7 +13,7 @@
 // server id + CDN URL it returns and keeps the preview modal pointed
 // at the updated record so the action button collapses immediately.
 
-import { Dispatch, SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 
 import { useToast } from '@/components/toast/ToastProvider';
 import {
@@ -31,7 +31,8 @@ function guessPhotoExt(filename: string): string {
 }
 
 type Args = {
-  setPhotos: Dispatch<SetStateAction<CapturedPhotoRecord[]>>;
+  /** useMyPhotos.mutate — 다른 그리드 hook의 mutate와 동일한 모양. */
+  mutatePhotos: (updater: (prev: CapturedPhotoRecord[]) => CapturedPhotoRecord[]) => void;
   setPreviewPhoto: (p: CapturedPhotoRecord | null) => void;
 };
 
@@ -40,7 +41,7 @@ export type PhotoActions = {
   onBackup: (p: CapturedPhotoRecord) => Promise<void>;
 };
 
-export function usePhotoActions({ setPhotos, setPreviewPhoto }: Args): PhotoActions {
+export function usePhotoActions({ mutatePhotos, setPreviewPhoto }: Args): PhotoActions {
   const toast = useToast();
 
   const onDelete = useCallback(
@@ -58,9 +59,9 @@ export function usePhotoActions({ setPhotos, setPreviewPhoto }: Args): PhotoActi
       }
       await deleteCapturedPhoto(p.id);
       setPreviewPhoto(null);
-      setPhotos((prev) => prev.filter((x) => x.id !== p.id));
+      mutatePhotos((prev) => prev.filter((x) => x.id !== p.id));
     },
-    [setPhotos, setPreviewPhoto, toast],
+    [mutatePhotos, setPreviewPhoto, toast],
   );
 
   const onBackup = useCallback(
@@ -79,7 +80,7 @@ export function usePhotoActions({ setPhotos, setPreviewPhoto }: Args): PhotoActi
           imageUrl: photo.imageUrl,
         });
         const next = { ...p, serverId: photo.id, imageUrl: photo.imageUrl };
-        setPhotos((prev) => prev.map((x) => (x.id === p.id ? next : x)));
+        mutatePhotos((prev) => prev.map((x) => (x.id === p.id ? next : x)));
         setPreviewPhoto(next);
         toast.show({ kind: 'success', message: '클라우드에 백업했어요.' });
       } catch (e) {
@@ -87,7 +88,7 @@ export function usePhotoActions({ setPhotos, setPreviewPhoto }: Args): PhotoActi
         alertActionFailed('백업 실패', e);
       }
     },
-    [setPhotos, setPreviewPhoto, toast],
+    [mutatePhotos, setPreviewPhoto, toast],
   );
 
   return { onDelete, onBackup };
