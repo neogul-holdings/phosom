@@ -12,7 +12,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useOnlineStatus, type AssetItem } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
-import { ExploreGridCard } from '@/components/explore/ExploreGridCard';
 import { ExploreOfflinePlaceholder } from '@/components/explore/ExploreOfflinePlaceholder';
 import { ExploreSearchBar } from '@/components/explore/ExploreSearchBar';
 import { ExploreSortDropdown } from '@/components/explore/ExploreSortDropdown';
@@ -21,6 +20,8 @@ import { useExploreEditorPicks } from '@/components/explore/hooks/useExploreEdit
 import { useExploreFilters } from '@/components/explore/hooks/useExploreFilters';
 import { useExploreGrid } from '@/components/explore/hooks/useExploreGrid';
 import { Icon } from '@/components/Icon';
+import { MediaCard } from '@/components/media/MediaCard';
+import { PhotoPlaceholder } from '@/components/PhotoPlaceholder';
 import { Spacing, ThemeA } from '@/constants/theme';
 import { openAssetDetail } from '@/lib/navigation/openAssetDetail';
 import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
@@ -166,18 +167,33 @@ export default function ExploreScreen() {
         <View style={{ paddingHorizontal: Spacing.five, flexDirection: 'row', gap: 10 }}>
           {frameColumns.map((col, ci) => (
             <View key={ci} style={{ flex: 1, gap: 10 }}>
-              {col.map((f) => (
-                <ExploreGridCard
-                  key={f.id}
-                  frame={f}
-                  onPress={() =>
-                    openFrame(
-                      f,
-                      f.presetId ? frameLikedById.get(f.presetId) ?? null : null,
-                    )
-                  }
-                />
-              ))}
+              {col.map((f) => {
+                const slotHeight = f.tall ? 280 : 170;
+                return (
+                  <MediaCard
+                    key={f.id}
+                    thumbnail={f.thumbnail}
+                    height={slotHeight}
+                    variant="card"
+                    label={{ title: f.title, subtitle: f.author || undefined }}
+                    fallback={
+                      <PhotoPlaceholder
+                        w="100%"
+                        h={slotHeight}
+                        tone={f.tone}
+                        radius={0}
+                        label={f.layout}
+                      />
+                    }
+                    onPress={() =>
+                      openFrame(
+                        f,
+                        f.presetId ? frameLikedById.get(f.presetId) ?? null : null,
+                      )
+                    }
+                  />
+                );
+              })}
             </View>
           ))}
         </View>
@@ -189,11 +205,23 @@ export default function ExploreScreen() {
                 const raw = assetById.get(s.id);
                 if (!raw) return null;
                 return (
-                  <ExploreGridCard
+                  <MediaCard
                     key={s.id}
-                    frame={s}
+                    thumbnail={s.thumbnail}
+                    aspectRatio={1}
+                    contentFit="contain"
+                    variant="card"
+                    label={{ title: s.title, subtitle: s.author || undefined }}
+                    fallback={
+                      <PhotoPlaceholder
+                        w="100%"
+                        h={0}
+                        tone={s.tone}
+                        radius={0}
+                        label={s.layout}
+                      />
+                    }
                     onPress={() => openAsset(raw)}
-                    square
                   />
                 );
               })}
