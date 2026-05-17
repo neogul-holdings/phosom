@@ -19,6 +19,7 @@
 // 호환. 호출처에서 mine/liked/assets/photos를 같은 방식으로 사용 가능.
 
 import { useCallback, useEffect, useMemo } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { entityBus } from '@/lib/entityBus';
 import {
@@ -33,16 +34,30 @@ import {
 } from '@/online';
 
 import { useMyPhotos } from '@/components/mypage/useMyPhotos';
+import type { MypageTabId } from '@/components/mypage/MypageTabs';
 import type { InfinitePagedQueryState } from '@/lib/hooks/usePagedInfiniteQuery';
 import type { CapturedPhotoRecord } from '@/lib/capturedPhotos';
 
 const PAGE_SIZE = 20;
+// "Within how much of a viewport from the bottom" before we ask the
+// active grid for the next page. Mirrors useExploreGrid's threshold so
+// 두 화면이 동일한 무한 스크롤 감각으로 동작한다.
+const END_REACH_THRESHOLD_VIEWPORTS = 0.6;
+
+export type MyPageGridsActive = InfiniteFrameQueryState | InfiniteAssetQueryState | InfinitePagedQueryState<CapturedPhotoRecord>;
 
 export type MyPageGrids = {
   mine: InfiniteFrameQueryState;
   liked: InfiniteFrameQueryState;
   assets: InfiniteAssetQueryState;
   photos: InfinitePagedQueryState<CapturedPhotoRecord>;
+  /**
+   * 활성 탭에 해당하는 grid state. mypage.tsx의 ScrollView RefreshControl /
+   * onScroll 분기에 사용된다 — explore.tsx의 activeGrid와 같은 역할.
+   */
+  activeGrid: MyPageGridsActive;
+  /** ScrollView onScroll 핸들러 — 뷰포트 끝에 가까워지면 activeGrid.loadMore. */
+  onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /**
    * 본인 frame 진입 시 detail로 전달할 likedByMe 시드. /users/me/frames의
    * isLiked가 본인이 만든 frame에 대해 항상 정확히 채워지지 않는 케이스
@@ -60,9 +75,11 @@ type Args = {
   userKey: string;
   /** True when the user is signed in AND online. */
   enabled: boolean;
+  /** 현재 활성 탭. activeGrid 결정 + onScroll의 loadMore 라우팅. */
+  activeTab: MypageTabId;
 };
 
-export function useMyPageGrids({ userKey, enabled }: Args): MyPageGrids {
+export function useMyPageGrids({ userKey, enabled, activeTab }: Args): MyPageGrids {
   const mine = useInfiniteFrameQuery({
     queryKey: `mine:${userKey}`,
     fetcher: ({ page, size }) => listMyFrames({ page, size }),
@@ -106,5 +123,23 @@ export function useMyPageGrids({ userKey, enabled }: Args): MyPageGrids {
     [likedFrameIdSet],
   );
 
-  return { mine, liked, assets, photos, resolveMineLikedSeed };
+  const activeGrid: MyPageGridsActive =
+    activeTab === 'frames' ? mine
+      : activeTab === 'stickers' ? assets
+      : activeTab === 'photos' ? photos
+      : liked;
+
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+      const remaining =
+        contentSize.height - (contentOffset.y + layoutMeasurement.height);
+      if (remaining < layoutMeasurement.height * END_REACH_THRESHOLD_VIEWPORTS) {
+        activeGrid.loadMore();
+      }
+    },
+    [activeGrid],
+  );
+
+  return { mine, liked, assets, photos, activeGrid, onScroll, resolveMineLikedSeed };
 }

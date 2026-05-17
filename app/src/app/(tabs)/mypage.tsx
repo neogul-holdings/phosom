@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { alertActionFailed, confirmDelete } from '@/lib/dialogs';
@@ -49,7 +49,7 @@ export default function MyPage() {
 
   // queryKey에 user.id를 임베드해 계정 전환 시 list가 자동 reset 된다.
   const userKey = user?.id ?? 'none';
-  const grids = useMyPageGrids({ userKey, enabled: !!user && online });
+  const grids = useMyPageGrids({ userKey, enabled: !!user && online, activeTab: tab });
 
   const { localFrames, reloadLocalFrames, setLocalFrames } = useMyPageData({
     enabled: !!user && online,
@@ -124,7 +124,15 @@ export default function MyPage() {
       <ScrollView
         style={{ flex: 1, backgroundColor: ThemeA.bg }}
         contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: Spacing.eight + 40 }}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        onScroll={grids.onScroll}
+        scrollEventThrottle={64}
+        refreshControl={
+          <RefreshControl
+            refreshing={grids.activeGrid.refreshing}
+            onRefresh={grids.activeGrid.refresh}
+          />
+        }>
         <MypageHeader user={user} online={online} />
 
         {!online && <OfflineBanner message="오프라인이라 게시한 프레임은 잠시 숨겼어요." />}
