@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -54,11 +54,20 @@ export default function ExploreScreen() {
 
   // 탭 재진입 시 활성 그리드를 catchup. mypage의 useFocusEffect와
   // 같은 흐름으로, 다른 화면에서 만든 변경이 stale로 남지 않게 한다.
+  //
+  // Callback identity rule: activeGrid는 매 렌더마다 새 reference가
+  // 될 수 있으므로 deps에 직접 두면 fetch가 끝날 때마다 effect가 재발동
+  // 되어 무한 루프가 된다. ref로 mirror해 effect는 online/mainTab flip에만
+  // 반응하게 한다 (useMyPageData의 패턴과 동일).
+  const activeGridRef = useRef(activeGrid);
+  useEffect(() => {
+    activeGridRef.current = activeGrid;
+  });
   useFocusEffect(
     useCallback(() => {
       if (!online) return;
-      activeGrid.refresh();
-    }, [activeGrid, online]),
+      activeGridRef.current.refresh();
+    }, [online, mainTab]),
   );
 
   if (!online) {
