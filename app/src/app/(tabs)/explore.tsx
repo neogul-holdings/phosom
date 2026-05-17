@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useOnlineStatus, type AssetItem } from '@/online';
+import { useOnlineStatus } from '@/online';
 import { EditorPickCard } from '@/components/explore/EditorPickCard';
 import { ExploreCategoryChips } from '@/components/explore/ExploreCategoryChips';
 import { ExploreFramesGrid } from '@/components/explore/ExploreFramesGrid';
@@ -31,10 +31,6 @@ function openFrame(frame: { presetId?: string }, likedByMe?: boolean | null) {
   openFrameDetail({ presetId: frame.presetId, likedByMe });
 }
 
-function openAsset(asset: AssetItem) {
-  openAssetDetail({ assetId: asset.id, likedByMe: asset.likedByMe });
-}
-
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const online = useOnlineStatus();
@@ -52,10 +48,8 @@ export default function ExploreScreen() {
   } = useExploreFilters();
 
   const {
-    frameColumns,
-    assetColumns,
-    frameLikedById,
-    assetById,
+    frameGrid,
+    assetGrid,
     activeGrid,
     onScroll,
   } = useExploreGrid({ mainTab, mode, sortMode, online });
@@ -149,38 +143,24 @@ export default function ExploreScreen() {
         </View>
       )}
 
-      {activeGrid.initialLoading ? (
-        <View style={{ paddingTop: 40, alignItems: 'center' }}>
-          <ActivityIndicator color={ThemeA.muted} />
-        </View>
-      ) : activeGrid.items.length === 0 ? (
+      {isFiltered && !activeGrid.initialLoading && activeGrid.items.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyText}>
-            {isFiltered
-              ? '검색 결과가 없어요'
-              : mainTab === 'frames'
-              ? '아직 표시할 프레임이 없어요'
-              : '아직 표시할 스티커가 없어요'}
-          </Text>
+          <Text style={styles.emptyText}>검색 결과가 없어요</Text>
         </View>
       ) : mainTab === 'frames' ? (
         <ExploreFramesGrid
-          columns={frameColumns}
-          frameLikedById={frameLikedById}
-          onOpenFrame={(f, likedSeed) => openFrame(f, likedSeed)}
+          items={frameGrid.items}
+          onOpen={(f) => openFrameDetail({ presetId: f.id, likedByMe: f.likedByMe })}
+          initialLoading={frameGrid.initialLoading}
+          loadingMore={frameGrid.loadingMore}
         />
       ) : (
         <ExploreStickersGrid
-          columns={assetColumns}
-          assetById={assetById}
-          onOpenAsset={openAsset}
+          items={assetGrid.items}
+          onOpen={(a) => openAssetDetail({ assetId: a.id, likedByMe: a.likedByMe })}
+          initialLoading={assetGrid.initialLoading}
+          loadingMore={assetGrid.loadingMore}
         />
-      )}
-
-      {activeGrid.loadingMore && (
-        <View style={{ paddingVertical: Spacing.five }}>
-          <ActivityIndicator color={ThemeA.accent} />
-        </View>
       )}
     </ScrollView>
   );
