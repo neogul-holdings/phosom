@@ -204,7 +204,7 @@ export default function CameraView({
         height: Number(op.height || 0),
         angle: Number(op.angle || op.rotation || 0),
         rx: Number(op.borderRadius || 0),
-        shape: op.shape || "rect"
+        shape: op.shape || (op.borderRadius === 9999 ? "circle" : "rect")
       }));
 
       setSelectedFrameType(customType);
@@ -394,7 +394,7 @@ export default function CameraView({
                 if (op.angle) ctx.rotate((op.angle * Math.PI) / 180);
                 
                 // 둥근 모서리 및 원형 클리핑
-                if (op.shape === "circle") {
+                if (op.shape === "circle" || op.borderRadius === 9999) {
                   ctx.beginPath();
                   ctx.ellipse(0, 0, dw / 2, dh / 2, 0, 0, 2 * Math.PI);
                   ctx.clip();
@@ -574,7 +574,7 @@ export default function CameraView({
                 height: op.height,
                 angle: op.angle || 0,
                 rx: op.borderRadius || 0,
-                shape: op.shape || "rect"
+                shape: op.shape || (op.borderRadius === 9999 ? "circle" : "rect")
               };
 
               return (
