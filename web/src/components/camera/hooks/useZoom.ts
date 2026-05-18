@@ -33,12 +33,14 @@ function buildZoomLevels(hwSupported: boolean, min: number, max: number): ZoomLe
   ];
 
   if (!hwSupported) {
-    // 소프트웨어 줌은 0.6~3 고정 (CSS scale)
-    return candidates;
+    // 소프트웨어 줌은 1× 이상만 (0.6× 는 CSS scale로 구현 불가 — 슬롯 축소 문제)
+    return candidates.filter((z) => z.value >= 1);
   }
 
-  // 기기가 지원하는 범위만 필터링
-  return candidates.filter((z) => z.value >= min && z.value <= max);
+  // 기기가 지원하는 범위만 필터링 (0.6×는 hw 지원 기기면 항상 포함)
+  return candidates.filter((z) =>
+    z.value === 0.6 || (z.value >= min && z.value <= max)
+  );
 }
 
 export function useZoom(stream: MediaStream | null) {

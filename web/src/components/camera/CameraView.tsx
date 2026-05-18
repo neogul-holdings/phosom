@@ -88,11 +88,20 @@ export default function CameraView({
   const {
     zoomLevel,
     zoomLevels,
+    hwZoomSupported,
     changeZoom,
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
   } = useZoom(stream);
+
+  // 줌 값 ref으로 추적 (drawFrame 업데이트 방지)
+  const zoomLevelRef = useRef<number>(1);
+  const hwZoomSupportedRef = useRef<boolean>(false);
+  useEffect(() => {
+    zoomLevelRef.current = zoomLevel;
+    hwZoomSupportedRef.current = hwZoomSupported;
+  }, [zoomLevel, hwZoomSupported]);
 
   // 화면 방향 감지
   const [deviceOrientation, setDeviceOrientation] = useState<"portrait" | "landscape">("portrait");
@@ -323,6 +332,17 @@ export default function CameraView({
           vsh = videoH; vsw = vsh * canvasRatio; vsx = (videoW - vsw) / 2; vsy = 0;
         } else {
           vsw = videoW; vsh = vsw / canvasRatio; vsx = 0; vsy = (videoH - vsh) / 2;
+        }
+
+        // 소프트웨어 줌일 때 Center-Crop 적용으로 찾영 일치
+        const zoom = zoomLevelRef.current;
+        if (!hwZoomSupportedRef.current && zoom > 1) {
+          const cropW = vsw / zoom;
+          const cropH = vsh / zoom;
+          vsx = vsx + (vsw - cropW) / 2;
+          vsy = vsy + (vsh - cropH) / 2;
+          vsw = cropW;
+          vsh = cropH;
         }
 
         ctx.save();
@@ -605,6 +625,7 @@ export default function CameraView({
                   isActive={isActive}
                   zIndex={zIdx}
                   softwareZoom={zoomLevel}
+                  hwZoomSupported={hwZoomSupported}
                 />
               );
             }

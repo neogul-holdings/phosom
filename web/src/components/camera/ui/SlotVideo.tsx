@@ -13,6 +13,7 @@ export const SlotVideo = ({
   isActive,
   zIndex,
   softwareZoom = 1,
+  hwZoomSupported = false,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -24,6 +25,7 @@ export const SlotVideo = ({
   isActive?: boolean;
   zIndex?: number;
   softwareZoom?: number;
+  hwZoomSupported?: boolean;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -87,8 +89,13 @@ export const SlotVideo = ({
             muted
             className="w-full h-full object-cover pointer-events-none"
             style={{
-              transform: `scaleX(${isMirror ? -softwareZoom : softwareZoom}) scaleY(${softwareZoom})`,
+              // 하드웨어 줌 지원시: 스트림이 이미 줌됨 → CSS scale 불필요
+              // 소프트웨어 줌이고 zoom > 1일 때만 scale 적용
+              transform: (!hwZoomSupported && softwareZoom > 1)
+                ? `scaleX(${isMirror ? -softwareZoom : softwareZoom}) scaleY(${softwareZoom})`
+                : isMirror ? "scaleX(-1)" : "none",
               transformOrigin: "center",
+              transition: "transform 0.15s ease-out",
             }}
           />
         )
