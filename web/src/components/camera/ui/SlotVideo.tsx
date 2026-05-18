@@ -12,6 +12,7 @@ export const SlotVideo = ({
   shot,
   isActive,
   zIndex,
+  softwareZoom = 1,
 }: {
   stream: MediaStream | null;
   isMirror: boolean;
@@ -22,6 +23,7 @@ export const SlotVideo = ({
   shot?: string;
   isActive?: boolean;
   zIndex?: number;
+  softwareZoom?: number;
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -85,7 +87,8 @@ export const SlotVideo = ({
             muted
             className="w-full h-full object-cover pointer-events-none"
             style={{
-              transform: isMirror ? "scaleX(-1)" : "none",
+              transform: `scaleX(${isMirror ? -softwareZoom : softwareZoom}) scaleY(${softwareZoom})`,
+              transformOrigin: "center",
             }}
           />
         )
