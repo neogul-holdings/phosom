@@ -144,6 +144,10 @@ export function fabricCanvasToDsl(
                 fontFamily: (obj as any).fontFamily,
                 align: (obj as any).textAlign || "left",
                 weight: (obj as any).fontWeight,
+                fontStyle: (obj as any).fontStyle,
+                stroke: (obj as any).stroke,
+                strokeWidth: (obj as any).strokeWidth ? Math.round((obj as any).strokeWidth * objScaleY * scaleX) : undefined,
+                textBackgroundColor: (obj as any).textBackgroundColor,
                 opacity: obj.opacity ?? 1,
                 ...base,
             });

@@ -63,6 +63,7 @@ export default function TextPanel({
   const [currentFont, setCurrentFont] = useState<string>("Pretendard");
   const [strokeColor, setStrokeColor] = useState("#000000");
   const [strokeWidth, setStrokeWidth] = useState(0);
+  const [textBgColor, setTextBgColor] = useState("transparent");
   const [isFontDropdownOpen, setIsFontDropdownOpen] = useState(false);
   const fontDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -112,6 +113,7 @@ export default function TextPanel({
       setCurrentFont(selectedObject.fontFamily || "Pretendard");
       setStrokeColor((selectedObject.stroke as string) || "#000000");
       setStrokeWidth(selectedObject.strokeWidth || 0);
+      setTextBgColor((selectedObject.textBackgroundColor as string) || "transparent");
 
       // Also sync font size if it's a text object
       if (selectedObject.fontSize) {
@@ -190,6 +192,11 @@ export default function TextPanel({
     if (strokeWidth === 0) {
       handleStrokeWidthChange(2);
     }
+  };
+
+  const handleTextBgColorChange = (color: string) => {
+    setTextBgColor(color);
+    updateTextProperty("textBackgroundColor", color === "transparent" ? null : color);
   };
 
   const isTextSelected = selectedObject && (selectedObject.type === "i-text" || selectedObject.type === "text");
@@ -430,6 +437,62 @@ export default function TextPanel({
                 className={cn(
                   "w-6 h-6 rounded-full border transition-all active:scale-90",
                   strokeColor === item.color ? "border-[#2B2621] scale-110 shadow-md" : "border-transparent shadow-sm"
+                )}
+                style={{ backgroundColor: item.color }}
+                title={item.name}
+              />
+            ))}
+          </div>
+        </div>
+        
+        {/* 배경색 서브섹션 */}
+        <div className="border-t border-gray-200/70 pt-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black text-gray-500">배경 색상</span>
+              <div
+                className={cn(
+                  "w-3 h-3 rounded-full border shadow-sm relative overflow-hidden",
+                  textBgColor === "transparent" ? "border-red-300" : "border-gray-200"
+                )}
+                style={{ backgroundColor: textBgColor === "transparent" ? "#ffffff" : textBgColor }}
+              >
+                {textBgColor === "transparent" && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-[120%] h-px bg-red-400 rotate-45" />
+                  </div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenColorPicker(textBgColor === "transparent" ? "#000000" : textBgColor, handleTextBgColorChange)}
+              className="cursor-pointer p-1.5 bg-white rounded-lg border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors active:scale-95"
+              title="커스텀 색상 선택"
+            >
+              <Palette size={12} className="text-gray-600" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleTextBgColorChange("transparent")}
+              className={cn(
+                "w-6 h-6 rounded-full border transition-all active:scale-90 relative overflow-hidden flex items-center justify-center",
+                textBgColor === "transparent" ? "border-[#2B2621] scale-110 shadow-md bg-white" : "border-gray-200 bg-white shadow-sm hover:bg-gray-50"
+              )}
+              title="배경 없음"
+            >
+              <div className="absolute w-[120%] h-px bg-red-400 rotate-45" />
+            </button>
+            {FRAME_COLORS.map((item) => (
+              <button
+                key={item.color}
+                type="button"
+                onClick={() => handleTextBgColorChange(item.color)}
+                className={cn(
+                  "w-6 h-6 rounded-full border transition-all active:scale-90",
+                  textBgColor === item.color ? "border-[#2B2621] scale-110 shadow-md" : "border-transparent shadow-sm"
                 )}
                 style={{ backgroundColor: item.color }}
                 title={item.name}
