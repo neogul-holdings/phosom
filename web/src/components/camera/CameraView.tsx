@@ -24,7 +24,9 @@ import { NukkiPreview } from "./ui/NukkiPreview";
 import { SlotVideo } from "./ui/SlotVideo";
 import { DrawPathLayer } from "./DrawPathLayer";
 import { DrawTextOpLayer } from "./ui/DrawTextOpLayer";
+import { DrawImageOpLayer } from "./ui/DrawImageOpLayer";
 import { fillDrawTextOpMultiline } from "./utils/drawTextOpCanvas";
+import { getFrameCanvasSize, getFrameContainerStyle } from "./utils/frameLayoutUtils";
 
 interface CameraViewProps {
   frameData?: {
@@ -541,21 +543,10 @@ export default function CameraView({
         <div
           ref={frameContainerRef}
           className="relative shadow-2xl transition-all duration-300 overflow-hidden bg-white"
-          style={(() => {
-            const ratioVal = selectedFrameType?.canvasSize
-              ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
-              : (selectedFrameType?.ratio ? 1 / selectedFrameType.ratio : 1 / 1.4);
-            const maxW = isLandscapeUI ? "70vh" : "90vw";
-            const maxH = isLandscapeUI
-              ? "85vh"
-              : "calc(75vh - 7.5rem - env(safe-area-inset-bottom, 0px))";
-            return {
-              containerType: "inline-size",
-              width: `min(${maxW}, calc(${maxH} * ${ratioVal}))`,
-              height: `min(${maxH}, calc(${maxW} / ${ratioVal}))`,
-              backgroundColor: frameData?.backgroundColor || "#FFFFFF",
-            };
-          })()}
+          style={{
+            ...getFrameContainerStyle(selectedFrameType, { isLandscapeUI }),
+            backgroundColor: frameData?.backgroundColor || "#FFFFFF",
+          }}
         >
           {frameData?.backgroundImage && (
             <div
@@ -566,7 +557,7 @@ export default function CameraView({
 
           {/* 통합 렌더링 엔진: operations 배열 순서대로 실시간 화면 구성 */}
           {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
-            const canvasSize = selectedFrameType.canvasSize ?? { width: 1080, height: 1920 };
+            const canvasSize = getFrameCanvasSize(selectedFrameType);
             const zIdx = opIdx + 1;
 
             // [A] 카메라 슬롯 (Live Video / Photo)
@@ -604,23 +595,12 @@ export default function CameraView({
 
             // [B] 이미지 (스티커 / 오버레이)
             if (op.op === "drawImage") {
-              const src = op.source || op.image_url;
-              if (!src) return null;
               return (
-                <img
+                <DrawImageOpLayer
                   key={`img-${opIdx}`}
-                  src={src}
-                  className="absolute pointer-events-none"
-                  style={{
-                    zIndex: zIdx,
-                    left: `${(op.x / canvasSize.width) * 100}%`,
-                    top: `${(op.y / canvasSize.height) * 100}%`,
-                    width: `${(op.width / canvasSize.width) * 100}%`,
-                    height: `${(op.height / canvasSize.height) * 100}%`,
-                    transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                    opacity: op.opacity ?? 1,
-                    objectFit: "contain", // 스티커 찌그러짐 방지
-                  }}
+                  op={op}
+                  canvasSize={canvasSize}
+                  zIndex={zIdx}
                 />
               );
             }
@@ -696,8 +676,7 @@ export default function CameraView({
         selectedFrameType={selectedFrameType}
         frameData={frameData}
         shots={shots}
-        isFrameLandscape={isFrameLandscape}
-        frameOverlay={frameOverlay}
+        isLandscapeUI={isLandscapeUI}
         confirmShot={confirmShot}
         retakeShot={retakeShot}
         isNukkiMode={isNukkiMode}
