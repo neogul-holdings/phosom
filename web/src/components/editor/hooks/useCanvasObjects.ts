@@ -13,6 +13,11 @@ import {
 import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 import { ensureFontsLoadedForText } from "../utils/ensureCanvasTextFonts";
 
+export interface CustomFabricObject extends FabricObject {
+  name?: string;
+  slotShape?: "rect" | "circle";
+}
+
 export type ShapeType = "rect" | "circle" | "triangle";
 export type ShapeMode = "fill" | "outline";
 
@@ -31,7 +36,7 @@ interface UseCanvasObjectsProps {
   fabricCanvas: Canvas | null;
   canvasSize: { width: number; height: number };
   saveToHistory: (canvas: Canvas | null) => void;
-  createSlotGroup: (left: number, top: number, width: number, height: number, name: string) => Group;
+  createSlotGroup: (left: number, top: number, width: number, height: number, name: string, shapeType?: "rect" | "circle") => Group;
   frameColor: string;
 }
 
@@ -51,13 +56,14 @@ export function useCanvasObjects({
     textCreationDefaultsRef.current = { ...textCreationDefaultsRef.current, ...patch };
   }, []);
 
-  const addSlot = useCallback(() => {
+  const addSlot = useCallback((shape: "rect" | "circle" = "rect") => {
     if (!fabricCanvas) return;
     const group = createSlotGroup(
       canvasSize.width / 2,
       canvasSize.height / 2,
       150, 150,
-      `slot-manual-${Date.now()}`
+      `slot-manual-${Date.now()}`,
+      shape
     );
     fabricCanvas.add(group);
     fabricCanvas.setActiveObject(group);
@@ -258,9 +264,10 @@ export function useCanvasObjects({
     const cloned = await activeObject.clone();
     cloned.set({ left: activeObject.left! + 20, top: activeObject.top! + 20 });
     // Fabric clone()는 toObject/loadFromJSON 경로라 커스텀 `name`이 빠짐 → fabricCanvasToDsl에서 takeCamera로 안 나감
-    const origName = (activeObject as unknown as { name?: string }).name;
+    const origName = (activeObject as CustomFabricObject).name;
     if (origName?.startsWith("slot") && !origName.includes("label")) {
-      (cloned as unknown as { name?: string }).name = `slot-manual-${Date.now()}`;
+      (cloned as CustomFabricObject).name = `slot-manual-${Date.now()}`;
+      (cloned as CustomFabricObject).slotShape = (activeObject as CustomFabricObject).slotShape;
     }
     fabricCanvas.add(cloned);
     fabricCanvas.setActiveObject(cloned);

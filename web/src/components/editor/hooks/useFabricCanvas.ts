@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import {
   Canvas,
   Rect,
+  Ellipse,
   FabricText,
   IText,
   Path,
@@ -12,7 +13,7 @@ import {
   FabricImage
 } from "fabric";
 import { useCanvasDraw } from "./useCanvasDraw";
-import { useCanvasObjects } from "./useCanvasObjects";
+import { useCanvasObjects, CustomFabricObject } from "./useCanvasObjects";
 import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 import { ensureFontsLoadedForText } from "../utils/ensureCanvasTextFonts";
 
@@ -81,14 +82,25 @@ export function useFabricCanvas({
   const createSlotGroup = useCallback((
     left: number, top: number,
     width: number, height: number,
-    name: string
+    name: string,
+    shapeType: "rect" | "circle" = "rect"
   ): Group => {
-    const rect = new Rect({
-      width, height, fill: "rgba(0, 0, 0, 0.12)", rx: 8, ry: 8,
-      originX: "center", originY: "center",
-      stroke: "rgba(0, 0, 0, 0.25)", strokeWidth: 2, strokeDashArray: [8, 4],
-      shadow: { color: "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any,
-    });
+    let rect;
+    if (shapeType === "circle") {
+      rect = new Ellipse({
+        rx: width / 2, ry: height / 2, fill: "rgba(0, 0, 0, 0.12)",
+        originX: "center", originY: "center",
+        stroke: "rgba(0, 0, 0, 0.25)", strokeWidth: 2, strokeDashArray: [8, 4],
+        shadow: { color: "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any,
+      });
+    } else {
+      rect = new Rect({
+        width, height, fill: "rgba(0, 0, 0, 0.12)", rx: 8, ry: 8,
+        originX: "center", originY: "center",
+        stroke: "rgba(0, 0, 0, 0.25)", strokeWidth: 2, strokeDashArray: [8, 4],
+        shadow: { color: "rgba(0, 0, 0, 0.1)", blur: 8, offsetX: 0, offsetY: 2 } as any,
+      });
+    }
 
     const icon = new FabricText("📷", {
       fontSize: Math.min(width, height) * 0.25, originX: "center", originY: "center",
@@ -116,14 +128,19 @@ export function useFabricCanvas({
       if (sx === 1 && sy === 1) return;
       const newWidth = group.width * sx; const newHeight = group.height * sy;
       group.set({ width: newWidth, height: newHeight, scaleX: 1, scaleY: 1 });
-      rect.set({ width: newWidth, height: newHeight, strokeWidth: 2 });
+      if (shapeType === "circle") {
+        rect.set({ rx: newWidth / 2, ry: newHeight / 2, strokeWidth: 2 });
+      } else {
+        rect.set({ width: newWidth, height: newHeight, strokeWidth: 2 });
+      }
       const minDim = Math.min(newWidth, newHeight);
       icon.set({ fontSize: minDim * 0.25, top: -minDim * 0.07, scaleX: 1, scaleY: 1 });
       label.set({ fontSize: minDim * 0.1, top: minDim * 0.17, scaleX: 1, scaleY: 1 });
       group.setCoords();
     });
 
-    (group as any).name = name;
+    (group as CustomFabricObject).name = name;
+    (group as CustomFabricObject).slotShape = shapeType;
     return group;
   }, []);
 
@@ -178,7 +195,8 @@ export function useFabricCanvas({
               (op.y + op.height / 2) * scaleY,
               op.width * scaleX,
               op.height * scaleY,
-              `slot-${op.slot ?? 0}`
+              `slot-${op.slot ?? 0}`,
+              op.shape === "circle" ? "circle" : "rect"
             );
             if (op.angle) group.set({ angle: op.angle });
             canvas.add(group);
