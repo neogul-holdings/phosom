@@ -31,7 +31,7 @@ interface UseCanvasObjectsProps {
   fabricCanvas: Canvas | null;
   canvasSize: { width: number; height: number };
   saveToHistory: (canvas: Canvas | null) => void;
-  createSlotGroup: (left: number, top: number, width: number, height: number, name: string) => Group;
+  createSlotGroup: (left: number, top: number, width: number, height: number, name: string, shapeType?: "rect" | "circle") => Group;
   frameColor: string;
 }
 
@@ -51,13 +51,14 @@ export function useCanvasObjects({
     textCreationDefaultsRef.current = { ...textCreationDefaultsRef.current, ...patch };
   }, []);
 
-  const addSlot = useCallback(() => {
+  const addSlot = useCallback((shape: "rect" | "circle" = "rect") => {
     if (!fabricCanvas) return;
     const group = createSlotGroup(
       canvasSize.width / 2,
       canvasSize.height / 2,
       150, 150,
-      `slot-manual-${Date.now()}`
+      `slot-manual-${Date.now()}`,
+      shape
     );
     fabricCanvas.add(group);
     fabricCanvas.setActiveObject(group);
@@ -261,6 +262,7 @@ export function useCanvasObjects({
     const origName = (activeObject as unknown as { name?: string }).name;
     if (origName?.startsWith("slot") && !origName.includes("label")) {
       (cloned as unknown as { name?: string }).name = `slot-manual-${Date.now()}`;
+      (cloned as any).slotShape = (activeObject as any).slotShape;
     }
     fabricCanvas.add(cloned);
     fabricCanvas.setActiveObject(cloned);

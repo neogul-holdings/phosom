@@ -93,7 +93,7 @@ export function ShotReviewOverlay({
                       width: `${(op.width / canvasSize.width) * 100}%`,
                       height: `${(op.height / canvasSize.height) * 100}%`,
                       transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                      borderRadius: op.borderRadius ? `${op.borderRadius}px` : "0px",
+                      borderRadius: op.shape === "circle" ? "50%" : (op.borderRadius ? `${op.borderRadius}px` : "0px"),
                     }}
                   >
                     {shotSrc && (

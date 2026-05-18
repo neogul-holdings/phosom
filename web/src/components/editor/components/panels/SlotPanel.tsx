@@ -1,12 +1,12 @@
 import React from "react";
 import { Canvas } from "fabric";
-import { Layers, Plus, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
+import { Layers, Plus, ArrowUp, ArrowDown, Trash2, Square, Circle as CircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SlotPanelProps {
   fabricCanvas: Canvas | null;
   selectedObject: any | null;
-  onAddSlot: () => void;
+  onAddSlot: (shape: "rect" | "circle") => void;
   updateOrder: (direction: "up" | "down") => void;
   deleteSelected: () => void;
 }
@@ -68,13 +68,22 @@ export default function SlotPanel({
           </span>
         </div>
 
-        <button
-          onClick={onAddSlot}
-          className="w-full h-20 rounded-xl bg-white border border-gray-200 shadow-sm flex flex-col items-center justify-center gap-1 group active:scale-[0.98] transition-all hover:bg-gray-50"
-        >
-          <Plus size={18} className="text-[#E55737]" />
-          <span className="text-[10px] font-black text-gray-600">새 사진 영역 추가</span>
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => onAddSlot("rect")}
+            className="w-full h-20 rounded-xl bg-white border border-gray-200 shadow-sm flex flex-col items-center justify-center gap-1 group active:scale-[0.98] transition-all hover:bg-gray-50"
+          >
+            <Square size={18} className="text-[#E55737]" />
+            <span className="text-[10px] font-black text-gray-600">사각형 영역</span>
+          </button>
+          <button
+            onClick={() => onAddSlot("circle")}
+            className="w-full h-20 rounded-xl bg-white border border-gray-200 shadow-sm flex flex-col items-center justify-center gap-1 group active:scale-[0.98] transition-all hover:bg-gray-50"
+          >
+            <CircleIcon size={18} className="text-[#E55737]" />
+            <span className="text-[10px] font-black text-gray-600">원형 영역</span>
+          </button>
+        </div>
       </div>
 
       {/* [3] 도움말 섹션 */}

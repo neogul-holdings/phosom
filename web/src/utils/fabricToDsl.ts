@@ -93,6 +93,7 @@ export function fabricCanvasToDsl(
                 op: "takeCamera",
                 id: name,
                 slot: slotToIndex.get(obj) ?? 0, // 시각적 위치 기반 순차 인덱스 사용
+                shape: (obj as any).slotShape || "rect",
                 ...base,
             });
             continue;
