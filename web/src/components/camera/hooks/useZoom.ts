@@ -26,27 +26,22 @@ async function detectZoomCapability(stream: MediaStream | null): Promise<{
 // 지원 배율 범위에 맞춰 표시할 줌 버튼 목록 결정
 function buildZoomLevels(hwSupported: boolean, min: number, max: number): ZoomLevel[] {
   const candidates: ZoomLevel[] = [
-    { label: "0.6×", value: 0.6 },
     { label: "1×", value: 1 },
     { label: "2×", value: 2 },
     { label: "3×", value: 3 },
   ];
 
   if (!hwSupported) {
-    // 소프트웨어 줌은 1× 이상만 (0.6× 는 CSS scale로 구현 불가 — 슬롯 축소 문제)
-    return candidates.filter((z) => z.value >= 1);
+    return candidates;
   }
 
-  // 기기가 지원하는 범위만 필터링 (0.6×는 hw 지원 기기면 항상 포함)
-  return candidates.filter((z) =>
-    z.value === 0.6 || (z.value >= min && z.value <= max)
-  );
+  // 기기가 지원하는 범위만 필터링
+  return candidates.filter((z) => z.value >= min && z.value <= max);
 }
 
 export function useZoom(stream: MediaStream | null) {
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [zoomLevels, setZoomLevels] = useState<ZoomLevel[]>([
-    { label: "0.6×", value: 0.6 },
     { label: "1×", value: 1 },
     { label: "2×", value: 2 },
     { label: "3×", value: 3 },
