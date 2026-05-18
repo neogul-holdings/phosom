@@ -61,7 +61,7 @@ export const SlotVideo = ({
         width: `${widthPct}%`,
         height: `${heightPct}%`,
         transform: `rotate(${slot.angle || 0}deg)`,
-        borderRadius: slot.shape === "circle" ? "50%" : `${slot.rx || 0}px`,
+        borderRadius: slot.shape === "circle" || slot.rx === 9999 ? "50%" : `${slot.rx || 0}px`,
       }}
     >
       {/* 이미 촬영된 사진이 있으면 사진 표시 */}
