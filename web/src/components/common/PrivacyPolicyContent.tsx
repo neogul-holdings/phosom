@@ -10,9 +10,6 @@ export function PrivacyPolicyContent() {
 
       <p className="font-semibold text-gray-700 mt-3">1.1 카카오 계정 로그인 시</p>
       <ul className="list-disc pl-4 mt-1 space-y-1">
-        <li>이메일 주소</li>
-        <li>프로필 이름(표시명)</li>
-        <li>프로필 사진 URL</li>
         <li>카카오 계정 식별자</li>
       </ul>
 
