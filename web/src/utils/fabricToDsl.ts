@@ -91,11 +91,15 @@ export function fabricCanvasToDsl(
         };
 
         if (name.startsWith("slot") && !name.includes("label")) {
+            const children = (obj as any).getObjects?.() || [];
+            const isCircle = children[0]?.type === "ellipse" || children[0]?.type === "Ellipse" || (obj as CustomFabricObject).slotShape === "circle";
+            
             operations.push({
                 op: "takeCamera",
                 id: name,
                 slot: slotToIndex.get(obj) ?? 0, // 시각적 위치 기반 순차 인덱스 사용
-                shape: (obj as CustomFabricObject).slotShape || "rect",
+                shape: isCircle ? "circle" : "rect",
+                borderRadius: isCircle ? 9999 : 0,
                 ...base,
             });
             continue;
