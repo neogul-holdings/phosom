@@ -13,7 +13,7 @@ import {
   FabricImage
 } from "fabric";
 import { useCanvasDraw } from "./useCanvasDraw";
-import { useCanvasObjects } from "./useCanvasObjects";
+import { useCanvasObjects, CustomFabricObject } from "./useCanvasObjects";
 import { refreshSlotCaptureLabels } from "../utils/refreshSlotCaptureLabels";
 import { ensureFontsLoadedForText } from "../utils/ensureCanvasTextFonts";
 
@@ -139,8 +139,8 @@ export function useFabricCanvas({
       group.setCoords();
     });
 
-    (group as any).name = name;
-    (group as any).slotShape = shapeType;
+    (group as CustomFabricObject).name = name;
+    (group as CustomFabricObject).slotShape = shapeType;
     return group;
   }, []);
 

@@ -1,3 +1,5 @@
+import { CustomFabricObject } from "../components/editor/hooks/useCanvasObjects";
+
 /** HTMLImageElement 또는 Fabric Image의 로컬 비트맵 크기 (픽셀). */
 function getFabricImageNaturalSize(obj: any): { natW: number; natH: number } | null {
     const el = obj._element ?? (typeof obj.getElement === "function" ? obj.getElement() : null);
@@ -93,7 +95,7 @@ export function fabricCanvasToDsl(
                 op: "takeCamera",
                 id: name,
                 slot: slotToIndex.get(obj) ?? 0, // 시각적 위치 기반 순차 인덱스 사용
-                shape: (obj as any).slotShape || "rect",
+                shape: (obj as CustomFabricObject).slotShape || "rect",
                 ...base,
             });
             continue;
