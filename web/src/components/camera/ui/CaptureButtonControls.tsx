@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import React from "react";
 
 /** w-20 버튼 + border-[8px] 링에 맞춘 카운트다운 원주 (r=40) */
 const COUNTDOWN_RING_LEN = 2 * Math.PI * 40;
@@ -13,6 +14,7 @@ interface CaptureButtonControlsProps {
   countdown: number | null;
   needsLandscape: boolean;
   timerDuration: number;
+  zoomControls?: React.ReactNode;
 }
 
 export function CaptureButtonControls({
@@ -24,6 +26,7 @@ export function CaptureButtonControls({
   countdown,
   needsLandscape,
   timerDuration,
+  zoomControls,
 }: CaptureButtonControlsProps) {
   const shutterRing = countdown !== null && (
     <div className="absolute inset-0 -m-[8px] flex items-center justify-center pointer-events-none">
@@ -67,7 +70,12 @@ export function CaptureButtonControls({
   // 세로 모드 UI (하단·작은 셔터, 긴 프레임 하단 가림 최소화)
   if (!isLandscapeUI) {
     return (
-      <div className="absolute bottom-0 left-0 right-0 z-[70] flex justify-center items-end pointer-events-none px-6 pt-12 pb-[max(1.25rem,calc(0.75rem+env(safe-area-inset-bottom,0px)))] bg-gradient-to-t from-black/75 via-black/30 to-transparent">
+      <div className="absolute bottom-0 left-0 right-0 z-[70] flex flex-col items-center pointer-events-none px-6 pt-8 pb-[max(1.25rem,calc(0.75rem+env(safe-area-inset-bottom,0px)))] bg-gradient-to-t from-black/75 via-black/30 to-transparent">
+        {zoomControls && (
+          <div className="mb-3 pointer-events-auto">
+            {zoomControls}
+          </div>
+        )}
         <motion.button
           whileTap={{ scale: 0.88 }}
           onClick={handleCaptureClick}
@@ -81,14 +89,21 @@ export function CaptureButtonControls({
     );
   }
 
-  // 가로 모드 UI (우측 고정)
+  // 가로 모드 UI (우측 고정) — 줌 컬럼(왼) + 촬영 버튼(오른, 세로 중앙)
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-20 pr-[max(0.25rem,env(safe-area-inset-right,0px))] bg-gradient-to-l from-black/75 via-black/25 to-transparent flex flex-col items-center justify-center z-[70] pointer-events-none">
+    <div className="absolute right-0 top-0 bottom-0 w-32 pr-1 pl-1 bg-gradient-to-l from-black/75 via-black/25 to-transparent flex flex-row items-center justify-end gap-3 z-[70] pointer-events-none">
+      {/* 줌 버튼 컬럼 — 세로로 쌓임, 가운데 정렬 */}
+      {zoomControls && (
+        <div className="flex flex-col items-center justify-center gap-2 pointer-events-auto">
+          {zoomControls}
+        </div>
+      )}
+      {/* 촬영 버튼 — 세로 중앙 (flex items-center가 담당) */}
       <motion.button
         whileTap={{ scale: 0.88 }}
         onClick={handleCaptureClick}
         disabled={isDisabled}
-        className={cn(captureButtonClass, "pointer-events-auto")}
+        className={cn(captureButtonClass, "pointer-events-auto shrink-0")}
       >
         {captureInner}
         {shutterRing}

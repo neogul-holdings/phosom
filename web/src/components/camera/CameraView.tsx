@@ -27,6 +27,8 @@ import { DrawTextOpLayer } from "./ui/DrawTextOpLayer";
 import { DrawImageOpLayer } from "./ui/DrawImageOpLayer";
 import { fillDrawTextOpMultiline } from "./utils/drawTextOpCanvas";
 import { getFrameCanvasSize, getFrameContainerStyle } from "./utils/frameLayoutUtils";
+import { useZoom } from "./hooks/useZoom";
+import { ZoomControls } from "./ui/ZoomControls";
 
 interface CameraViewProps {
   frameData?: {
@@ -81,6 +83,16 @@ export default function CameraView({
     needsLandscape,
     isFrameLandscape,
   } = useCamera({ selectedFrameType });
+
+  // 카메라 줌
+  const {
+    zoomLevel,
+    zoomLevels,
+    changeZoom,
+    handleTouchStart,
+    handleTouchMove,
+    handleTouchEnd,
+  } = useZoom(stream);
 
   // 화면 방향 감지
   const [deviceOrientation, setDeviceOrientation] = useState<"portrait" | "landscape">("portrait");
@@ -547,6 +559,9 @@ export default function CameraView({
             ...getFrameContainerStyle(selectedFrameType, { isLandscapeUI }),
             backgroundColor: frameData?.backgroundColor || "#FFFFFF",
           }}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
         >
           {frameData?.backgroundImage && (
             <div
@@ -589,6 +604,7 @@ export default function CameraView({
                   shot={hasShot ? shots[slotIdx] : undefined}
                   isActive={isActive}
                   zIndex={zIdx}
+                  softwareZoom={zoomLevel}
                 />
               );
             }
@@ -669,6 +685,14 @@ export default function CameraView({
         countdown={countdown}
         needsLandscape={needsLandscape}
         timerDuration={timer}
+        zoomControls={
+          <ZoomControls
+            zoomLevel={zoomLevel}
+            zoomLevels={zoomLevels}
+            onZoomChange={changeZoom}
+            vertical={isLandscapeUI}
+          />
+        }
       />
 
       <ShotReviewOverlay
