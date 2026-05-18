@@ -11,6 +11,7 @@ import { filesApi, uploadToPresignedUrl } from "@/lib/api/files";
 import { photosApi } from "@/lib/api/photos";
 import { toast } from "sonner";
 import { Download, CloudUpload, ChevronLeft, RefreshCw } from "lucide-react";
+import { applyPhotoBranding, canvasToPngBlob } from "@/lib/image/applyPhotoBranding";
 
 /** 기기 저장용: OS 금지 문자 없음, 연속 저장 시 파일명 충돌 완화 */
 function phosomResultDownloadBasename(category: string | undefined) {
@@ -62,10 +63,15 @@ export function FinalResultOverlay({
     const filename = `phosom-${phosomResultDownloadBasename(category)}-${Date.now()}.png`;
 
     try {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/png")
-      );
-      if (!blob) throw new Error("이미지 생성에 실패했습니다.");
+      let blob: Blob;
+      try {
+        const branded = await applyPhotoBranding(canvas);
+        blob = await canvasToPngBlob(branded);
+      } catch (err) {
+        console.error("[phosom] applyPhotoBranding failed:", err);
+        blob = await canvasToPngBlob(canvas);
+        toast.message("워터마크를 붙이지 못해 원본으로 저장했어요");
+      }
 
       const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -229,8 +235,9 @@ export function FinalResultOverlay({
 
           <Button
             onClick={handleDownload}
+            disabled={isComposing}
             variant="ghost"
-            className="w-full text-white/50 hover:text-white hover:bg-white/5 rounded-[1.5rem] py-6 font-bold text-base transition-all active:scale-95 flex items-center justify-center gap-2"
+            className="w-full text-white/50 hover:text-white hover:bg-white/5 rounded-[1.5rem] py-6 font-bold text-base transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-40"
           >
             <Download size={18} className="opacity-50" />
             기기에 저장

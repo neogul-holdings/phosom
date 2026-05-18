@@ -3,13 +3,16 @@ import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
 import { DrawPathLayer } from "../DrawPathLayer";
 import { DrawTextOpLayer } from "./DrawTextOpLayer";
+import { DrawImageOpLayer } from "./DrawImageOpLayer";
+import { getFrameCanvasSize, getFrameContainerStyle } from "../utils/frameLayoutUtils";
 
 interface ShotReviewOverlayProps {
   pendingShot: string | null;
   selectedFrameType: FrameType | null;
   frameData: FrameData | null;
   shots: string[];
-  isFrameLandscape: boolean;
+  /** 촬영 화면과 동일한 프레임 max 크기 분기 */
+  isLandscapeUI: boolean;
   confirmShot: () => void;
   retakeShot: () => void;
   isNukkiMode?: boolean;
@@ -20,7 +23,7 @@ export function ShotReviewOverlay({
   selectedFrameType,
   frameData,
   shots,
-  isFrameLandscape,
+  isLandscapeUI,
   confirmShot,
   retakeShot,
   isNukkiMode,
@@ -39,27 +42,13 @@ export function ShotReviewOverlay({
           <div
             className="relative shadow-2xl overflow-hidden flex items-center justify-center rounded-lg"
             style={{
-              containerType: "inline-size",
-              aspectRatio: (() => {
-                if (selectedFrameType.canvasSize) return `${selectedFrameType.canvasSize.width} / ${selectedFrameType.canvasSize.height}`;
-                return selectedFrameType.ratio ? `1 / ${selectedFrameType.ratio}` : "1 / 1.4";
-              })(),
-              width: (() => {
-                const r = selectedFrameType.canvasSize
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
-                  : (1 / (selectedFrameType.ratio || 1.4));
-                const screenR = window.innerWidth / window.innerHeight;
-                return r < screenR ? "auto" : "100%";
-              })(),
-              height: (() => {
-                const r = selectedFrameType.canvasSize
-                  ? selectedFrameType.canvasSize.width / selectedFrameType.canvasSize.height
-                  : (1 / (selectedFrameType.ratio || 1.4));
-                const screenR = window.innerWidth / window.innerHeight;
-                return r > screenR ? "auto" : "100%";
-              })(),
-              maxWidth: "95vw",
-              maxHeight: "70vh",
+              ...getFrameContainerStyle(selectedFrameType, {
+                isLandscapeUI,
+                maxWidthPortrait: "95vw",
+                maxHeightPortrait: "70vh",
+                maxWidthLandscape: "70vh",
+                maxHeightLandscape: "70vh",
+              }),
               backgroundColor: frameData?.backgroundColor || "#FFFFFF",
               ...(frameData?.backgroundImage
                 ? {
@@ -72,7 +61,7 @@ export function ShotReviewOverlay({
           >
             {/* 통합 렌더링 엔진: operations 배열 순서대로 렌더링 (Z-Order 보장) */}
             {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
-              const canvasSize = selectedFrameType.canvasSize || { width: 1080, height: 1920 };
+              const canvasSize = getFrameCanvasSize(selectedFrameType);
               const zIdx = opIdx + 1;
 
               // [A] 사진 슬롯 (이미 찍은 사진 + 방금 찍은 사진)
@@ -93,6 +82,7 @@ export function ShotReviewOverlay({
                       width: `${(op.width / canvasSize.width) * 100}%`,
                       height: `${(op.height / canvasSize.height) * 100}%`,
                       transform: `rotate(${op.angle || op.rotation || 0}deg)`,
+                      transformOrigin: "center",
                       borderRadius: op.shape === "circle" || op.borderRadius === 9999 ? "50%" : (op.borderRadius ? `${op.borderRadius}px` : "0px"),
                     }}
                   >
@@ -109,23 +99,12 @@ export function ShotReviewOverlay({
 
               // [B] 이미지 (스티커 / 오버레이)
               if (op.op === "drawImage") {
-                const src = op.source || op.image_url;
-                if (!src) return null;
                 return (
-                  <img
+                  <DrawImageOpLayer
                     key={`img-${opIdx}`}
-                    src={src}
-                    className="absolute pointer-events-none"
-                    style={{
-                      zIndex: zIdx,
-                      left: `${(op.x / canvasSize.width) * 100}%`,
-                      top: `${(op.y / canvasSize.height) * 100}%`,
-                      width: `${(op.width / canvasSize.width) * 100}%`,
-                      height: `${(op.height / canvasSize.height) * 100}%`,
-                      transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                      opacity: op.opacity ?? 1,
-                      objectFit: "contain", // 스티커 찌그러짐 방지
-                    }}
+                    op={op}
+                    canvasSize={canvasSize}
+                    zIndex={zIdx}
                   />
                 );
               }

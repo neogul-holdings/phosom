@@ -22,6 +22,7 @@ import { photosApi } from '@/lib/api/photos';
 import { getErrorMessage } from '@/lib/api/errorMessages';
 import type { AssetResponse, FrameResponse, Page } from '@/lib/api/types';
 import { usePagedInfiniteQuery } from '@/hooks/common/usePagedInfiniteQuery';
+import { applyPhotoBranding, canvasToPngBlob } from '@/lib/image/applyPhotoBranding';
 import { useInfiniteScrollSentinel } from '@/hooks/common/useInfiniteScrollSentinel';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { SettingsModal } from './SettingsModal';
@@ -135,14 +136,33 @@ export default function MyPageView({
 
     const handleDownloadPhoto = async (id: number, imageUrl: string) => {
         try {
-            const res = await fetch(imageUrl, { mode: 'cors' });
-            if (!res.ok) throw new Error('네트워크 오류');
-            const blob = await res.blob();
-            const ext = imageUrl.match(/\.([a-z0-9]+)(?:\?|$)/i)?.[1]?.toLowerCase() ?? 'png';
+            const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+                const el = new Image();
+                el.crossOrigin = 'anonymous';
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error('image load failed'));
+                el.src = imageUrl;
+            });
+
+            let blob: Blob;
+            try {
+                const branded = await applyPhotoBranding(img);
+                blob = await canvasToPngBlob(branded);
+            } catch {
+                const fallback = document.createElement('canvas');
+                fallback.width = img.naturalWidth;
+                fallback.height = img.naturalHeight;
+                const ctx = fallback.getContext('2d');
+                if (!ctx) throw new Error('canvas unavailable');
+                ctx.drawImage(img, 0, 0);
+                blob = await canvasToPngBlob(fallback);
+                toast.message('워터마크를 붙이지 못해 원본으로 저장했어요');
+            }
+
             const objectUrl = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = objectUrl;
-            a.download = `phosom-photo-${id}.${ext}`;
+            a.download = `phosom-photo-${id}.png`;
             document.body.appendChild(a);
             a.click();
             a.remove();

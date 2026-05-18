@@ -4,7 +4,7 @@ const nextConfig = {
   reactStrictMode: true,
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
-  transpilePackages: ['@imgly/background-removal', 'onnxruntime-web'],
+  transpilePackages: ['@imgly/background-removal', 'onnxruntime-web', 'qrcode'],
   webpack: (config, { isServer }) => {
     if (!isServer) {
         config.resolve.fallback = {

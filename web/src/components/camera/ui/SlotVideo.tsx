@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { NukkiPreview } from "./NukkiPreview";
+import { getFrameCanvasSize } from "../utils/frameLayoutUtils";
 
 export const SlotVideo = ({
   stream,
@@ -41,8 +42,7 @@ export const SlotVideo = ({
   if (!slot) return null;
 
   // 캔버스 크기 기준으로 픽셀 좌표를 퍼센트로 변환
-  const canvasW = frameType?.canvasSize?.width || 1080;
-  const canvasH = frameType?.canvasSize?.height || Math.round(1080 * (frameType?.ratio || 1.4));
+  const { width: canvasW, height: canvasH } = getFrameCanvasSize(frameType);
   const leftPct = ((slot.centerX - slot.width / 2) / canvasW) * 100;
   const topPct = ((slot.centerY - slot.height / 2) / canvasH) * 100;
   const widthPct = (slot.width / canvasW) * 100;
@@ -61,6 +61,7 @@ export const SlotVideo = ({
         width: `${widthPct}%`,
         height: `${heightPct}%`,
         transform: `rotate(${slot.angle || 0}deg)`,
+        transformOrigin: "center",
         borderRadius: slot.shape === "circle" || slot.rx === 9999 ? "50%" : `${slot.rx || 0}px`,
       }}
     >
