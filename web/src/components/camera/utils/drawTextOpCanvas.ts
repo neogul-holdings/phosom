@@ -5,6 +5,10 @@ export type DrawTextOpLike = {
   fontFamily?: string;
   weight?: string;
   align?: string;
+  fontStyle?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  textBackgroundColor?: string;
   opacity?: number;
 };
 
@@ -35,7 +39,8 @@ export function fillDrawTextOpMultiline(
   ctx.rect(-dw / 2 - clipPadX, -dh / 2 - clipPadY, dw + clipPadX * 2, dh + clipPadY * 2);
   ctx.clip();
 
-  ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+  const fontStyle = op.fontStyle || "normal";
+  ctx.font = `${fontStyle} ${weight} ${fontSize}px ${fontFamily}`;
   ctx.fillStyle = op.color || "#000000";
   ctx.globalAlpha = op.opacity ?? 1;
 
@@ -55,7 +60,26 @@ export function fillDrawTextOpMultiline(
   else x = 0;
 
   for (const line of lines) {
+    if (op.textBackgroundColor) {
+      const textMetrics = ctx.measureText(line);
+      const bgWidth = textMetrics.width;
+      let bgX = x;
+      if (textAlign === "center") {
+        bgX = x - bgWidth / 2;
+      } else if (textAlign === "right") {
+        bgX = x - bgWidth;
+      }
+      ctx.save();
+      ctx.fillStyle = op.textBackgroundColor;
+      ctx.fillRect(bgX, y, bgWidth, lineHeight);
+      ctx.restore();
+    }
     ctx.fillText(line, x, y);
+    if (op.stroke && op.strokeWidth) {
+      ctx.strokeStyle = op.stroke;
+      ctx.lineWidth = op.strokeWidth;
+      ctx.strokeText(line, x, y);
+    }
     y += lineHeight;
   }
   ctx.restore();

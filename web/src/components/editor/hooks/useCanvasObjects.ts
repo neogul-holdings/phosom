@@ -30,6 +30,7 @@ export type TextCreationStyle = {
   fill?: string;
   stroke?: string | null;
   strokeWidth?: number;
+  textBackgroundColor?: string | null;
 };
 
 interface UseCanvasObjectsProps {
@@ -93,6 +94,7 @@ export function useCanvasObjects({
     const resolvedFill = snap.fill ?? defaultFill;
     const sw = snap.strokeWidth ?? 0;
     const resolvedStroke = sw > 0 ? (snap.stroke ?? "#000000") : undefined;
+    const resolvedBgColor = snap.textBackgroundColor ?? undefined;
 
     void (async () => {
       await ensureFontsLoadedForText({
@@ -113,6 +115,7 @@ export function useCanvasObjects({
         fill: resolvedFill,
         stroke: resolvedStroke,
         strokeWidth: sw > 0 ? sw : 0,
+        textBackgroundColor: resolvedBgColor,
         originX: "center",
         originY: "center",
         textAlign: "center",
@@ -126,6 +129,7 @@ export function useCanvasObjects({
       text.removeStyle("fill");
       text.removeStyle("stroke");
       text.removeStyle("strokeWidth");
+      text.removeStyle("textBackgroundColor");
       text.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       text.initDimensions();
       canvas.add(text);

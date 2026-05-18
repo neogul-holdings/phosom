@@ -13,6 +13,10 @@ export function DrawTextOpLayer({
     color?: string;
     fontFamily?: string;
     weight?: string;
+    fontStyle?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    textBackgroundColor?: string;
     align?: string;
     rotation?: number;
     angle?: number;
@@ -50,12 +54,16 @@ export function DrawTextOpLayer({
           color: op.color,
           fontFamily: op.fontFamily || "inherit",
           fontWeight: op.weight || "normal",
+          fontStyle: op.fontStyle || "normal",
           textAlign: (align as CSSProperties["textAlign"]) || "center",
           whiteSpace: "pre",
           lineHeight: 1.16,
+          WebkitTextStroke: op.stroke && op.strokeWidth ? `${op.strokeWidth}px ${op.stroke}` : undefined,
         }}
       >
-        {op.text ?? ""}
+        <span style={{ backgroundColor: op.textBackgroundColor || "transparent" }}>
+          {op.text ?? ""}
+        </span>
       </div>
     </div>
   );
