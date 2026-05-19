@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { FrameType, FrameData } from "../types";
 import { getSlotRect } from "../utils/slotUtils";
+import { toast } from "sonner";
 
 interface UseCaptureProps {
   selectedFrameType: FrameType | null;
@@ -17,6 +18,13 @@ interface UseCaptureProps {
   stream: MediaStream | null;
   cameraFacing: "user" | "environment";
 }
+
+// 1프레임당 약 33ms로 계산했을 때, 카메라의 자동 노출/밝기(AE)가 주변 광량을 감지하여 
+// 피드백 루프를 돌며 센서 이득을 조율하는 데 필요한 최적의 데드타임(최소 3~5프레임 이상)
+const FLASH_AE_DELAY = 300; 
+
+// 전면 화면 화이트 오버레이 트랜지션 애니메이션 대기 최적 딜레이
+const SCREEN_FLASH_DELAY = 250;
 
 export function useCapture({
   selectedFrameType,
@@ -182,25 +190,24 @@ export function useCapture({
     if (isFlashActive && cameraFacing === "environment" && stream) {
       track = stream.getVideoTracks()[0];
       try {
-        const capabilities = (typeof track.getCapabilities === "function" ? track.getCapabilities() : {}) as any;
-        if (capabilities && capabilities.torch) {
-          await track.applyConstraints({
-            advanced: [{ torch: true }]
-          } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
-          appliedTorch = true;
-          // 카메라가 밝기/노출을 조절할 시간을 줍니다.
-          await new Promise(resolve => setTimeout(resolve, 300));
-        }
+        await track.applyConstraints({
+          advanced: [{ torch: true }]
+        } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
+        appliedTorch = true;
+        // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+        await new Promise(resolve => setTimeout(resolve, FLASH_AE_DELAY));
       } catch (e) {
         console.warn("Torch failed:", e);
+        toast("후면 플래시를 켤 수 없습니다", {
+          description: "기기가 지원하지 않거나 다른 권한 제약이 있을 수 있어요 🥲",
+        });
       }
     }
 
     // 2. 전면 카메라(user)인 경우 -> 화면 반짝임(Screen Flash)만 구동 (하드웨어 플래시 X)
     if (isFlashActive && cameraFacing === "user") {
       setShowFlash(true);
-      // 화면이 완전히 하얗게 변하는 시간(100ms) + 빛 반사 유지 시간(150ms) = 250ms
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise(resolve => setTimeout(resolve, SCREEN_FLASH_DELAY));
     }
 
     handleCaptureProcess(source);
