@@ -8,13 +8,14 @@ interface UseCameraProps {
 
 export function useCamera({ selectedFrameType }: UseCameraProps) {
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [flashMode, setFlashMode] = useState<"off" | "on" | "auto">("off");
-  const [isFlashSupported, setIsFlashSupported] = useState<boolean>(true);
-  
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
+  const [userFlashMode, setUserFlashMode] = useState<"off" | "on" | "auto">("off");
+  const [isFlashSupported, setIsFlashSupported] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraFacingRef = useRef<"user" | "environment">("user");
+
+  const flashMode = isFlashSupported ? userFlashMode : "off";
 
   useEffect(() => {
     cameraFacingRef.current = cameraFacing;
@@ -70,7 +71,8 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
       
       const supported = hasTorch || facing === "user";
       setIsFlashSupported(supported);
-      if (!supported) setFlashMode("off"); // 미지원 시 강제 끔
+      // 의도: 지원되지 않는 카메라로 전환해도 사용자의 원래 플래시 설정(userFlashMode)은 유지하고, 
+      // effective flashMode만 'off'로 동작하도록 합니다.
 
     } catch (err) {
       console.error("Camera error:", err);
@@ -121,7 +123,7 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
       return;
     }
 
-    setFlashMode((prev) => {
+    setUserFlashMode((prev) => {
       if (prev === "off") return "on";
       if (prev === "on") return "auto";
       return "off";

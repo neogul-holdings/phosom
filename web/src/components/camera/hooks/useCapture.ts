@@ -194,8 +194,8 @@ export function useCapture({
     // 하드웨어 플래시를 쓰지 않았는데, 플래시가 On/Auto라면 (iOS 화면 플래시)
     if (!appliedTorch && (flashMode === "on" || flashMode === "auto")) {
       setShowFlash(true);
-      // 화면이 하얗게 변할 시간을 줍니다.
-      await new Promise(resolve => setTimeout(resolve, 150));
+      // 화면이 완전히 하얗게 변하는 시간(100ms) + 빛 반사 유지 시간(150ms) = 250ms
+      await new Promise(resolve => setTimeout(resolve, 250));
     }
 
     handleCaptureProcess(source);
