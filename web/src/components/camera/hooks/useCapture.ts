@@ -182,15 +182,12 @@ export function useCapture({
     if (isFlashActive && cameraFacing === "environment" && stream) {
       track = stream.getVideoTracks()[0];
       try {
-        const capabilities = (typeof track.getCapabilities === "function" ? track.getCapabilities() : {}) as any;
-        if (capabilities && capabilities.torch) {
-          await track.applyConstraints({
-            advanced: [{ torch: true }]
-          } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
-          appliedTorch = true;
-          // 카메라가 밝기/노출을 조절할 시간을 줍니다.
-          await new Promise(resolve => setTimeout(resolve, 300));
-        }
+        await track.applyConstraints({
+          advanced: [{ torch: true }]
+        } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
+        appliedTorch = true;
+        // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+        await new Promise(resolve => setTimeout(resolve, 300));
       } catch (e) {
         console.warn("Torch failed:", e);
       }
