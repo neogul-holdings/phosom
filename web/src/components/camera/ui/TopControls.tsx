@@ -37,11 +37,11 @@ export function TopControls({
       className={cn(
         "absolute z-50 pointer-events-none transition-all duration-500",
         isLandscapeUI
-          ? "left-0 top-0 bottom-0 w-20 flex flex-col items-center justify-start py-8 gap-8" // 이미지 4: 가로 모드 (왼쪽 벽)
-          : "top-0 left-0 right-0 p-6 flex justify-between items-start"                   // 이미지 3: 세로 모드 (상단 바)
+          ? "left-0 top-0 bottom-0 w-20 flex flex-col items-center justify-start py-8 gap-6" // 가로 모드 (왼쪽 벽)
+          : "top-0 left-0 right-0 px-4 py-6 flex justify-between items-start" // 세로 모드 (상단 바)
       )}
     >
-      <div className={cn("flex gap-4 pointer-events-auto items-center", isLandscapeUI ? "flex-col" : "flex-row")}>
+      <div className={cn("flex pointer-events-auto items-center", isLandscapeUI ? "flex-col gap-6" : "flex-row gap-2")}>
         {/* 뒤로가기 버튼 */}
         <button
           onClick={onBack}
@@ -107,11 +107,11 @@ export function TopControls({
         <button
           onClick={() => setIsNukkiMode(!isNukkiMode)}
           className={cn(
-            "h-12 rounded-full flex items-center justify-center gap-2 transition-all duration-300 active:scale-95 border shadow-lg",
+            "h-12 rounded-full flex items-center justify-center gap-1.5 transition-all duration-300 active:scale-95 border shadow-lg",
             isNukkiMode
               ? "bg-cotton-pink text-white border-cotton-pink shadow-[0_0_15px_rgba(232,96,60,0.5)]"
               : "bg-black/40 backdrop-blur-md text-white border-white/10",
-            isLandscapeUI ? "w-16 px-0 flex-col h-16" : "px-4"
+            isLandscapeUI ? "w-16 px-0 flex-col h-16" : "px-3"
           )}
         >
           {!isLandscapeUI && <span className="text-sm font-bold whitespace-nowrap">라이브 배경제거</span>}
