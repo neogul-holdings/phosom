@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { FrameType } from "../types";
+import { toast } from "sonner";
 
 interface UseCameraProps {
   selectedFrameType: FrameType | null;
@@ -7,10 +8,14 @@ interface UseCameraProps {
 
 export function useCamera({ selectedFrameType }: UseCameraProps) {
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
+  const [userFlashMode, setUserFlashMode] = useState<"off" | "on" | "auto">("off");
+  const [isFlashSupported, setIsFlashSupported] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraFacingRef = useRef<"user" | "environment">("user");
+
+  const flashMode = isFlashSupported ? userFlashMode : "off";
 
   useEffect(() => {
     cameraFacingRef.current = cameraFacing;
@@ -53,6 +58,22 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
       streamRef.current = newStream;
       setStream(newStream);
       setCameraError(null);
+
+      // 플래시 지원 여부 확인 (torch 하드웨어 지원 or 전면 카메라의 화면 플래시)
+      const track = newStream.getVideoTracks()[0];
+      let hasTorch = false;
+      try {
+        const capabilities = track.getCapabilities() as any;
+        hasTorch = !!capabilities?.torch;
+      } catch (e) {
+        // getCapabilities 미지원
+      }
+      
+      const supported = hasTorch || facing === "user";
+      setIsFlashSupported(supported);
+      // 의도: 지원되지 않는 카메라로 전환해도 사용자의 원래 플래시 설정(userFlashMode)은 유지하고, 
+      // effective flashMode만 'off'로 동작하도록 합니다.
+
     } catch (err) {
       console.error("Camera error:", err);
       setCameraError("카메라를 불러올 수 없습니다. 권한을 확인해주세요.");
@@ -94,13 +115,31 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
     };
   }, [acquireStream]);
 
+  const toggleFlash = useCallback(() => {
+    if (!isFlashSupported) {
+      toast("기기가 지원하지 않습니다", {
+        description: "현재 웹 환경에서는 후면 카메라 플래시를 켤 수 없어요 🥲",
+      });
+      return;
+    }
+
+    setUserFlashMode((prev) => {
+      if (prev === "off") return "on";
+      if (prev === "on") return "auto";
+      return "off";
+    });
+  }, [isFlashSupported]);
+
   return {
     stream,
     cameraFacing,
     cameraError,
+    flashMode,
+    isFlashSupported,
     startCamera,
     stopCamera,
     toggleCamera,
+    toggleFlash,
     needsLandscape,
     isFrameLandscape,
   };

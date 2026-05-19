@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import React from "react";
 
@@ -15,6 +16,7 @@ interface CaptureButtonControlsProps {
   needsLandscape: boolean;
   timerDuration: number;
   zoomControls?: React.ReactNode;
+  toggleCamera: () => void;
 }
 
 export function CaptureButtonControls({
@@ -27,6 +29,7 @@ export function CaptureButtonControls({
   needsLandscape,
   timerDuration,
   zoomControls,
+  toggleCamera,
 }: CaptureButtonControlsProps) {
   const shutterRing = countdown !== null && (
     <div className="absolute inset-0 -m-[8px] flex items-center justify-center pointer-events-none">
@@ -76,15 +79,26 @@ export function CaptureButtonControls({
             {zoomControls}
           </div>
         )}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={handleCaptureClick}
-          disabled={isDisabled || needsLandscape}
-          className={cn(captureButtonClass, "pointer-events-auto")}
-        >
-          {captureInner}
-          {shutterRing}
-        </motion.button>
+        <div className="relative w-full max-w-[320px] flex items-center justify-center pointer-events-none">
+          <motion.button
+            whileTap={{ scale: 0.88 }}
+            onClick={handleCaptureClick}
+            disabled={isDisabled || needsLandscape}
+            className={cn(captureButtonClass, "pointer-events-auto shrink-0")}
+          >
+            {captureInner}
+            {shutterRing}
+          </motion.button>
+
+          <div className="absolute right-0 pointer-events-auto flex justify-end">
+            <button
+              onClick={toggleCamera}
+              className="p-3 bg-black/40 backdrop-blur-md rounded-full text-white border border-white/10 transition-all duration-300 active:scale-90 hover:bg-white/20 shadow-lg"
+            >
+              <RefreshCw size={24} />
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -98,16 +112,28 @@ export function CaptureButtonControls({
           {zoomControls}
         </div>
       )}
-      {/* 촬영 버튼 — 세로 중앙 (flex items-center가 담당) */}
-      <motion.button
-        whileTap={{ scale: 0.88 }}
-        onClick={handleCaptureClick}
-        disabled={isDisabled}
-        className={cn(captureButtonClass, "pointer-events-auto shrink-0")}
-      >
-        {captureInner}
-        {shutterRing}
-      </motion.button>
+      
+      {/* 촬영 버튼 & 전환 버튼 컬럼 */}
+      <div className="flex flex-col items-center justify-center gap-6 pointer-events-auto h-full">
+        <div className="flex-1" />
+        <motion.button
+          whileTap={{ scale: 0.88 }}
+          onClick={handleCaptureClick}
+          disabled={isDisabled}
+          className={cn(captureButtonClass, "shrink-0")}
+        >
+          {captureInner}
+          {shutterRing}
+        </motion.button>
+        <div className="flex-1 flex flex-col justify-start w-full items-center pt-2">
+          <button
+            onClick={toggleCamera}
+            className="p-3 bg-black/40 backdrop-blur-md rounded-full text-white border border-white/10 transition-all duration-300 active:scale-90 hover:bg-white/20 shadow-lg"
+          >
+            <RefreshCw size={24} />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

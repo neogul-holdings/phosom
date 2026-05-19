@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, UserPlus, RefreshCw, Timer as TimerIcon } from "lucide-react";
+import { ChevronLeft, Timer as TimerIcon, Zap, ZapOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface TopControlsProps {
   onBack: () => void;
   isNukkiMode: boolean;
   setIsNukkiMode: (val: boolean) => void;
-  toggleCamera: () => void;
+  flashMode: "auto" | "on" | "off";
+  isFlashSupported: boolean;
+  toggleFlash: () => void;
   deviceOrientation: "portrait" | "landscape";
   isLandscapeUI: boolean;
   timer: number;
@@ -18,14 +20,15 @@ export function TopControls({
   onBack,
   isNukkiMode,
   setIsNukkiMode,
-  toggleCamera,
+  flashMode,
+  isFlashSupported,
+  toggleFlash,
   deviceOrientation,
   isLandscapeUI,
   timer,
   setTimer,
 }: TopControlsProps) {
-  const [isTimerMenuOpen, setIsTimerMenuOpen] = useState(false);
-  const rotateClass = "rotate-0"; 
+  const [isTimerMenuOpen, setIsTimerMenuOpen] = useState(false); 
 
   const timerOptions = [0, 2, 5, 10];
 
@@ -34,11 +37,11 @@ export function TopControls({
       className={cn(
         "absolute z-50 pointer-events-none transition-all duration-500",
         isLandscapeUI
-          ? "left-0 top-0 bottom-0 w-20 flex flex-col items-center justify-start py-8 gap-8" // 이미지 4: 가로 모드 (왼쪽 벽)
-          : "top-0 left-0 right-0 p-6 flex justify-between items-start"                   // 이미지 3: 세로 모드 (상단 바)
+          ? "left-0 top-0 bottom-0 w-20 flex flex-col items-center justify-start py-8 gap-6" // 가로 모드 (왼쪽 벽)
+          : "top-0 left-0 right-0 px-4 py-6 flex justify-between items-start" // 세로 모드 (상단 바)
       )}
     >
-      <div className={cn("flex gap-4 pointer-events-auto items-center", isLandscapeUI ? "flex-col" : "flex-row")}>
+      <div className={cn("flex pointer-events-auto items-center", isLandscapeUI ? "flex-col gap-6" : "flex-row gap-2")}>
         {/* 뒤로가기 버튼 */}
         <button
           onClick={onBack}
@@ -104,11 +107,11 @@ export function TopControls({
         <button
           onClick={() => setIsNukkiMode(!isNukkiMode)}
           className={cn(
-            "h-12 rounded-full flex items-center justify-center gap-2 transition-all duration-300 active:scale-95 border shadow-lg",
+            "h-12 rounded-full flex items-center justify-center gap-1.5 transition-all duration-300 active:scale-95 border shadow-lg",
             isNukkiMode
               ? "bg-cotton-pink text-white border-cotton-pink shadow-[0_0_15px_rgba(232,96,60,0.5)]"
               : "bg-black/40 backdrop-blur-md text-white border-white/10",
-            isLandscapeUI ? "w-16 px-0 flex-col h-16" : "px-4"
+            isLandscapeUI ? "w-16 px-0 flex-col h-16" : "px-3"
           )}
         >
           {!isLandscapeUI && <span className="text-sm font-bold whitespace-nowrap">라이브 배경제거</span>}
@@ -116,13 +119,23 @@ export function TopControls({
         </button>
       </div>
 
-      {/* 카메라 전환 버튼 */}
-      <div className={cn("pointer-events-auto", isLandscapeUI ? "mt-auto" : "ml-auto")}>
+      {/* 플래시 전환 버튼 */}
+      <div className={cn("pointer-events-auto flex flex-col items-center", isLandscapeUI ? "mt-auto" : "ml-auto")}>
         <button
-          onClick={toggleCamera}
-          className="p-3 bg-black/40 backdrop-blur-md rounded-full text-white border border-white/10 transition-all duration-300 active:scale-90 hover:bg-white/20 shadow-lg"
+          onClick={toggleFlash}
+          className={cn(
+            "p-3 rounded-full border transition-all duration-300 active:scale-90 shadow-lg relative",
+            flashMode === "on" 
+              ? "bg-yellow-400 text-black border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.5)]" 
+              : "bg-black/40 backdrop-blur-md text-white border-white/10 hover:bg-white/20"
+          )}
         >
-          <RefreshCw size={24} />
+          {flashMode === "off" ? <ZapOff size={24} /> : <Zap size={24} className={flashMode === "auto" ? "opacity-70" : ""} />}
+          {flashMode === "auto" && (
+            <span className="absolute -bottom-1 -right-1 bg-black text-white text-[9px] w-5 h-5 rounded-full flex items-center justify-center font-bold border border-white/20">
+              A
+            </span>
+          )}
         </button>
       </div>
     </div>
