@@ -13,6 +13,8 @@ interface UseCaptureProps {
   timerDuration: number;
   initialShots?: string[];
   initialShowResult?: boolean;
+  flashMode: "off" | "on" | "auto";
+  stream: MediaStream | null;
 }
 
 export function useCapture({
@@ -26,6 +28,8 @@ export function useCapture({
   timerDuration,
   initialShots = [],
   initialShowResult = false,
+  flashMode,
+  stream,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -69,16 +73,12 @@ export function useCapture({
       return;
     }
 
-    // Trigger shutter flash
-    setShowFlash(true);
-    
     // Play shutter sound
     if (shutterSoundRef.current) {
       shutterSoundRef.current.currentTime = 0;
       shutterSoundRef.current.play().catch(err => console.warn("Shutter sound play failed:", err));
     }
 
-    setTimeout(() => setShowFlash(false), 150);
     setIsCapturing(true);
 
     const canvas = document.createElement("canvas");
@@ -153,7 +153,7 @@ export function useCapture({
     setTimeout(() => setIsCapturing(false), 300);
   }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode]);
 
-  const capturePhoto = useCallback(() => {
+  const capturePhoto = useCallback(async () => {
     const hasBg = !!frameData?.backgroundImage;
     const nukkiCanvasReady = isNukkiMode && segmentationReady;
     
@@ -171,8 +171,48 @@ export function useCapture({
       return;
     }
 
+    let track: MediaStreamTrack | null = null;
+    let appliedTorch = false;
+
+    // 플래시가 On/Auto일 때 처리
+    if (stream && (flashMode === "on" || flashMode === "auto")) {
+      track = stream.getVideoTracks()[0];
+      try {
+        const capabilities = track.getCapabilities() as any;
+        if (capabilities.torch) {
+          // @ts-ignore
+          await track.applyConstraints({ advanced: [{ torch: true }] });
+          appliedTorch = true;
+          // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
+      } catch (e) {
+        console.warn("Torch failed:", e);
+      }
+    }
+
+    // 하드웨어 플래시를 쓰지 않았는데, 플래시가 On/Auto라면 (iOS 화면 플래시)
+    if (!appliedTorch && (flashMode === "on" || flashMode === "auto")) {
+      setShowFlash(true);
+      // 화면이 하얗게 변할 시간을 줍니다.
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+
     handleCaptureProcess(source);
-  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef]);
+
+    // 촬영이 끝난 후 플래시 원상복구
+    if (appliedTorch && track) {
+      setTimeout(() => {
+        try {
+          // @ts-ignore
+          track!.applyConstraints({ advanced: [{ torch: false }] });
+        } catch (e) {}
+      }, 100);
+    } else if (!appliedTorch && (flashMode === "on" || flashMode === "auto")) {
+      setTimeout(() => setShowFlash(false), 150);
+    }
+
+  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef, stream, flashMode]);
 
   const handleCaptureClick = useCallback(() => {
     if (!selectedFrameType || countdown !== null || pendingShot) return;

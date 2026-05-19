@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, UserPlus, RefreshCw, Timer as TimerIcon } from "lucide-react";
+import { ChevronLeft, Timer as TimerIcon, Zap, ZapOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface TopControlsProps {
   onBack: () => void;
   isNukkiMode: boolean;
   setIsNukkiMode: (val: boolean) => void;
-  toggleCamera: () => void;
+  flashMode: "auto" | "on" | "off";
+  isFlashSupported: boolean;
+  toggleFlash: () => void;
   deviceOrientation: "portrait" | "landscape";
   isLandscapeUI: boolean;
   timer: number;
@@ -18,14 +20,15 @@ export function TopControls({
   onBack,
   isNukkiMode,
   setIsNukkiMode,
-  toggleCamera,
+  flashMode,
+  isFlashSupported,
+  toggleFlash,
   deviceOrientation,
   isLandscapeUI,
   timer,
   setTimer,
 }: TopControlsProps) {
-  const [isTimerMenuOpen, setIsTimerMenuOpen] = useState(false);
-  const rotateClass = "rotate-0"; 
+  const [isTimerMenuOpen, setIsTimerMenuOpen] = useState(false); 
 
   const timerOptions = [0, 2, 5, 10];
 
@@ -116,13 +119,23 @@ export function TopControls({
         </button>
       </div>
 
-      {/* 카메라 전환 버튼 */}
-      <div className={cn("pointer-events-auto", isLandscapeUI ? "mt-auto" : "ml-auto")}>
+      {/* 플래시 전환 버튼 */}
+      <div className={cn("pointer-events-auto flex flex-col items-center", isLandscapeUI ? "mt-auto" : "ml-auto")}>
         <button
-          onClick={toggleCamera}
-          className="p-3 bg-black/40 backdrop-blur-md rounded-full text-white border border-white/10 transition-all duration-300 active:scale-90 hover:bg-white/20 shadow-lg"
+          onClick={toggleFlash}
+          className={cn(
+            "p-3 rounded-full border transition-all duration-300 active:scale-90 shadow-lg relative",
+            flashMode === "on" 
+              ? "bg-yellow-400 text-black border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.5)]" 
+              : "bg-black/40 backdrop-blur-md text-white border-white/10 hover:bg-white/20"
+          )}
         >
-          <RefreshCw size={24} />
+          {flashMode === "off" ? <ZapOff size={24} /> : <Zap size={24} className={flashMode === "auto" ? "opacity-70" : ""} />}
+          {flashMode === "auto" && (
+            <span className="absolute -bottom-1 -right-1 bg-black text-white text-[9px] w-5 h-5 rounded-full flex items-center justify-center font-bold border border-white/20">
+              A
+            </span>
+          )}
         </button>
       </div>
     </div>
