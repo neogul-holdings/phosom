@@ -184,8 +184,9 @@ export function useCapture({
       try {
         const capabilities = (typeof track.getCapabilities === "function" ? track.getCapabilities() : {}) as any;
         if (capabilities && capabilities.torch) {
-          // @ts-ignore
-          await track.applyConstraints({ advanced: [{ torch: true }] });
+          await track.applyConstraints({
+            advanced: [{ torch: true }]
+          } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
           appliedTorch = true;
           // 카메라가 밝기/노출을 조절할 시간을 줍니다.
           await new Promise(resolve => setTimeout(resolve, 300));
@@ -208,12 +209,13 @@ export function useCapture({
     if (appliedTorch && track && cameraFacing === "environment") {
       setTimeout(() => {
         try {
-          // @ts-ignore
-          track!.applyConstraints({ advanced: [{ torch: false }] });
+          track!.applyConstraints({
+            advanced: [{ torch: false }]
+          } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
         } catch (e) {}
       }, 100);
     } else if (isFlashActive && cameraFacing === "user") {
-      setTimeout(() => setShowFlash(false), 150);
+      setShowFlash(false);
     }
 
   }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef, stream, flashMode, cameraFacing]);
