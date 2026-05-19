@@ -20,6 +20,7 @@ import {
   setPendingEditFrameRaw,
   setPendingIntentRaw,
 } from '@/lib/auth/pendingIntentStorage';
+import { exploreStorage } from '@/utils/storage/exploreStorage';
 import HomeView from '@/components/home/HomeView';
 import EditorView from '@/components/editor/EditorView';
 import CameraView from '@/components/camera/CameraView';
@@ -93,26 +94,6 @@ export default function App() {
   const cameraReturnExternalHrefRef = useRef<string | null>(null);
   const isHydrated = React.useRef(false);
 
-  /** 마지막 탭 복구: useEffect가 아니라 layout 단계에서 적용해 새로고침 시 랜딩이 한 프레임 보이는 현상 제거 */
-  useLayoutEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams(window.location.search);
-    if (sp.get('use_frame_id')) {
-      isHydrated.current = true;
-      return;
-    }
-    if (sessionStorage.getItem('phosom.pending_use_frame')) {
-      isHydrated.current = true;
-      return;
-    }
-    const savedView = sessionStorage.getItem('phosom_current_view');
-    const stableViews = ['home', 'explore', 'mypage'];
-    if (savedView && stableViews.includes(savedView)) {
-      setCurrentView(savedView as View);
-    }
-    isHydrated.current = true;
-  }, []);
-
   /** 상세→촬영 등 URL/세션으로 곧바로 촬영 들어갈 때, 탭 복구 전에 카메라 UI를 잡아 중간 탭이 한 프레임도 안 보이게 함 */
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
@@ -161,6 +142,26 @@ export default function App() {
   const intentRestoredRef = useRef(false);
   const prevViewRef = useRef<View>('landing');
 
+  /** 마지막 탭 복구: layout 단계에서 적용해 새로고침 시 랜딩이 한 프레임 보이는 현상 제거 */
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('use_frame_id')) {
+      isHydrated.current = true;
+      return;
+    }
+    if (sessionStorage.getItem('phosom.pending_use_frame')) {
+      isHydrated.current = true;
+      return;
+    }
+    const savedView = sessionStorage.getItem('phosom_current_view');
+    const stableViews = ['home', 'explore', 'mypage'];
+    if (savedView && stableViews.includes(savedView)) {
+      setCurrentView(savedView as View);
+    }
+    isHydrated.current = true;
+  }, []);
+
   // 콜백에서 전달된 로그인 에러 메시지를 1회 픽업
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -197,6 +198,7 @@ export default function App() {
       const intent = JSON.parse(raw) as {
         view?: View;
         action?: EditorInitialAction;
+        exploreStickers?: boolean;
         savedFrame?: any;
         shots?: string[];
         showResult?: boolean;
@@ -206,6 +208,15 @@ export default function App() {
         cameraReturnView?: View;
         cameraReturnExternalHref?: string;
       };
+
+      if (
+        intent.exploreStickers ||
+        intent.action?.startsWith('sticker-upload')
+      ) {
+        exploreStorage.setTabHint('assets');
+        setCurrentView('explore');
+        return;
+      }
 
       const applyEditorReturnFrom = (
         from?: typeof intent.editorReturnFrom,
@@ -289,16 +300,17 @@ export default function App() {
   }, [isAuthenticated, user]);
   
   // 휘발성 초기 상태(로그인 복원용) 사용 후 정리
-  // 직전 뷰가 해당 뷰였을 때만 정리하여, 인텐트 복원으로 첫 마운트되는 경우
-  // 같은 commit phase의 cleanup이 복원값을 덮어쓰지 않도록 함
+  // 직전 뷰가 해당 뷰였을 때만 정리하여, 인텐트 복원으로 editor 진입 시
+  // 같은 commit phase에서 editorInitialAction이 덮어쓰이지 않도록 함
   useEffect(() => {
     if (prevViewRef.current === 'camera' && currentView !== 'camera') {
       setInitialCameraShots([]);
       setInitialCameraShowResult(false);
     }
-    if (currentView !== 'editor') {
+    if (prevViewRef.current === 'editor' && currentView !== 'editor') {
       setEditorInitialAction(null);
     }
+    prevViewRef.current = currentView;
   }, [currentView]);
 
   useEffect(() => {
@@ -410,6 +422,16 @@ export default function App() {
 
   const handleViewChange = (view: View, initialAction: EditorInitialAction = null) => {
     if ((view === 'editor' || view === 'mypage') && !isAuthenticated) {
+      if (initialAction?.startsWith('sticker-upload')) {
+        exploreStorage.setTabHint('assets');
+        setPendingView('explore');
+        setPendingAction(null);
+        setPendingIntentRaw(
+          JSON.stringify({ view: 'explore', exploreStickers: true }),
+        );
+        setShowLoginModal(true);
+        return;
+      }
       setPendingView(view);
       setPendingAction(initialAction);
       setShowLoginModal(true);
@@ -421,14 +443,24 @@ export default function App() {
 
   const handleLoginStart = () => {
     const pendingEdit = consumePendingEditFrameRaw();
-    const intent: Record<string, unknown> = {
-      view: pendingView || currentView,
-      action: pendingAction,
-      savedFrame: savedFrame,
-      shots: cameraStateRef.current.shots,
-      showResult: cameraStateRef.current.showResult,
-    };
-    const intentTargetView = pendingView || currentView;
+    const isStickerExplore =
+      pendingView === 'explore' ||
+      pendingAction?.startsWith('sticker-upload');
+    if (isStickerExplore) {
+      exploreStorage.setTabHint('assets');
+    }
+    const intent: Record<string, unknown> = isStickerExplore
+      ? { view: 'explore', exploreStickers: true }
+      : {
+          view: pendingView || currentView,
+          action: pendingAction,
+          savedFrame,
+          shots: cameraStateRef.current.shots,
+          showResult: cameraStateRef.current.showResult,
+        };
+    const intentTargetView = isStickerExplore
+      ? 'explore'
+      : pendingView || currentView;
     if (intentTargetView === 'camera') {
       intent.cameraReturnView = viewBeforeCameraRef.current;
       const ext = cameraReturnExternalHrefRef.current;
