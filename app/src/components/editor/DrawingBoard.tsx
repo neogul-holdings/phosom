@@ -33,6 +33,9 @@ import Svg, { Path } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 
 type Stroke = { d: string; color: string; width: number };
+type Point = { x: number; y: number };
+type Size = { w: number; h: number };
+type LocalPoint = { x: number; y: number; oob: boolean };
 
 export type DrawingBoardHandle = {
   captureAsPng: () => Promise<string>;
@@ -49,11 +52,63 @@ type Props = {
   style?: any;
 };
 
-type TouchPoint = {
-  identifier: number | string;
-  pageX: number;
-  pageY: number;
-};
+// Primary touch ID에 해당하는 finger의 page 좌표를 골라낸다. touches[]가
+// 비어 있는 release event에서는 nativeEvent의 최상위 좌표로 fallback.
+function findPrimaryTouchPage(
+  e: GestureResponderEvent,
+  primaryId: string,
+): Point | null {
+  for (const t of e.nativeEvent.touches ?? []) {
+    if (t.identifier === primaryId) return { x: t.pageX, y: t.pageY };
+  }
+  if (e.nativeEvent.identifier === primaryId) {
+    return { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+  }
+  return null;
+}
+
+// page 좌표를 view 기준 local로 변환 + 캔버스 경계로 clamp + OOB 여부.
+// size가 아직 측정되기 전(0,0)이면 clamp 없이 그대로 반환.
+function pageToLocalClamped(page: Point, viewWin: Point, size: Size): LocalPoint {
+  const rawX = page.x - viewWin.x;
+  const rawY = page.y - viewWin.y;
+  if (size.w <= 0 || size.h <= 0) return { x: rawX, y: rawY, oob: false };
+  const oob = rawX < 0 || rawY < 0 || rawX > size.w || rawY > size.h;
+  return {
+    x: Math.max(0, Math.min(size.w, rawX)),
+    y: Math.max(0, Math.min(size.h, rawY)),
+    oob,
+  };
+}
+
+// 모든 stroke의 좌표를 훑어 캔버스 경계로 clamp한 bbox를 만든다.
+// stroke pad(strokeWidth/2)가 우측·하단을 넘기면 useDrawingCommit의
+// crop이 PNG 범위를 벗어나 silent fail 하던 회귀가 있어 max도 clamp한다.
+function computeBoundingBox(strokes: Stroke[], size: Size) {
+  if (strokes.length === 0) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const stroke of strokes) {
+    const nums = (stroke.d.match(/-?[\d.]+/g) ?? []).map(Number);
+    const pad = stroke.width / 2;
+    for (let i = 0; i + 1 < nums.length; i += 2) {
+      minX = Math.min(minX, nums[i] - pad);
+      minY = Math.min(minY, nums[i + 1] - pad);
+      maxX = Math.max(maxX, nums[i] + pad);
+      maxY = Math.max(maxY, nums[i + 1] + pad);
+    }
+  }
+  if (!isFinite(minX)) return null;
+  const cx = Math.max(0, minX);
+  const cy = Math.max(0, minY);
+  const cMaxX = size.w > 0 ? Math.min(size.w, maxX) : maxX;
+  const cMaxY = size.h > 0 ? Math.min(size.h, maxY) : maxY;
+  return {
+    x: cx,
+    y: cy,
+    width: Math.max(0, cMaxX - cx),
+    height: Math.max(0, cMaxY - cy),
+  };
+}
 
 export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function DrawingBoard(
   { color, strokeWidth, style },
@@ -63,12 +118,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [current, setCurrent] = useState<Stroke | null>(null);
 
-  const primaryTouchIdRef = useRef<number | string | null>(null);
+  const primaryTouchIdRef = useRef<string | null>(null);
   // OOB 상태에 있다가 다시 in-bounds로 들어왔는지 추적 — M segment 시작용
   const wasOOBRef = useRef(false);
-  const sizeRef = useRef({ w: 0, h: 0 });
+  const sizeRef = useRef<Size>({ w: 0, h: 0 });
   // view의 화면 절대 위치 (pageX/pageY를 local로 변환할 때 사용)
-  const viewPageRef = useRef({ x: 0, y: 0 });
+  const viewWinRef = useRef<Point>({ x: 0, y: 0 });
   // stroke 통계 (release/terminate 한 줄에 요약)
   const moveCountRef = useRef(0);
   const oobCountRef = useRef(0);
@@ -83,42 +138,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
       setCurrent(null);
     },
     hasStrokes: () => strokes.length > 0 || !!current,
-    getBoundingBox: () => {
-      const all = current ? [...strokes, current] : strokes;
-      if (all.length === 0) return null;
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const stroke of all) {
-        const nums = (stroke.d.match(/-?[\d.]+/g) ?? []).map(Number);
-        const pad = stroke.width / 2;
-        for (let i = 0; i + 1 < nums.length; i += 2) {
-          minX = Math.min(minX, nums[i] - pad);
-          minY = Math.min(minY, nums[i + 1] - pad);
-          maxX = Math.max(maxX, nums[i] + pad);
-          maxY = Math.max(maxY, nums[i + 1] + pad);
-        }
-      }
-      if (!isFinite(minX)) return null;
-      // 캔버스 경계로 clamp. stroke pad(=strokeWidth/2)가 우측/하단을
-      // 살짝 넘기면 useDrawingCommit의 crop이 PNG 범위를 벗어나
-      // ImageManipulator가 조용히 실패하던 회귀가 있었다.
-      const sizeW = sizeRef.current.w;
-      const sizeH = sizeRef.current.h;
-      const cx = Math.max(0, minX);
-      const cy = Math.max(0, minY);
-      const cMaxX = sizeW > 0 ? Math.min(sizeW, maxX) : maxX;
-      const cMaxY = sizeH > 0 ? Math.min(sizeH, maxY) : maxY;
-      return {
-        x: cx,
-        y: cy,
-        width: Math.max(0, cMaxX - cx),
-        height: Math.max(0, cMaxY - cy),
-      };
-    },
+    getBoundingBox: () =>
+      computeBoundingBox(current ? [...strokes, current] : strokes, sizeRef.current),
   }));
 
   const measureWindow = () => {
     viewRef.current?.measureInWindow((x, y) => {
-      viewPageRef.current = { x, y };
+      viewWinRef.current = { x, y };
     });
   };
 
@@ -128,52 +154,30 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
     measureWindow();
   };
 
-  const resolvePrimary = (e: GestureResponderEvent): TouchPoint | null => {
-    const id = primaryTouchIdRef.current;
-    if (id == null) return null;
-    const touches = (e.nativeEvent.touches ?? []) as unknown as TouchPoint[];
-    for (const t of touches) {
-      if (t.identifier === id) return t;
-    }
-    // touches 비었지만 마지막 event가 primary면 그 좌표 사용 (release 등)
-    if ((e.nativeEvent as any).identifier === id) {
-      const ne = e.nativeEvent as any;
-      return { identifier: id, pageX: ne.pageX, pageY: ne.pageY };
-    }
-    return null;
-  };
-
-  // page 좌표를 우리 view 기준 local로 변환. clamp 결과와 OOB 여부도 함께.
-  const toLocalClamped = (pageX: number, pageY: number) => {
-    const rawX = pageX - viewPageRef.current.x;
-    const rawY = pageY - viewPageRef.current.y;
-    const { w, h } = sizeRef.current;
-    const oob =
-      w > 0 && h > 0 && (rawX < 0 || rawY < 0 || rawX > w || rawY > h);
-    const cx = w > 0 ? Math.max(0, Math.min(w, rawX)) : rawX;
-    const cy = h > 0 ? Math.max(0, Math.min(h, rawY)) : rawY;
-    return { x: cx, y: cy, oob };
-  };
-
   const onStart = (e: GestureResponderEvent) => {
-    const ne = e.nativeEvent as any;
-    const id = ne.identifier ?? 'unknown';
+    const id = e.nativeEvent.identifier;
     primaryTouchIdRef.current = id;
     moveCountRef.current = 0;
     oobCountRef.current = 0;
     wasOOBRef.current = false;
     measureWindow();
 
-    const { x, y } = toLocalClamped(ne.pageX, ne.pageY);
+    const { x, y } = pageToLocalClamped(
+      { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY },
+      viewWinRef.current,
+      sizeRef.current,
+    );
     setCurrent({ d: `M${x.toFixed(1)},${y.toFixed(1)}`, color, width: strokeWidth });
   };
 
   const onMove = (e: GestureResponderEvent) => {
     moveCountRef.current += 1;
-    const primary = resolvePrimary(e);
-    if (!primary) return; // 두 번째 finger의 이벤트 — 무시
+    const primaryId = primaryTouchIdRef.current;
+    if (primaryId == null) return;
+    const page = findPrimaryTouchPage(e, primaryId);
+    if (!page) return; // 두 번째 finger의 이벤트 — 무시
 
-    const { x, y, oob } = toLocalClamped(primary.pageX, primary.pageY);
+    const { x, y, oob } = pageToLocalClamped(page, viewWinRef.current, sizeRef.current);
 
     if (oob) {
       oobCountRef.current += 1;
@@ -185,7 +189,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, Props>(function Drawi
     wasOOBRef.current = false;
     setCurrent((prev) => {
       if (!prev) return prev;
-      const cmd = startNewSegment ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
+      const cmd = startNewSegment
+        ? `M${x.toFixed(1)},${y.toFixed(1)}`
+        : `L${x.toFixed(1)},${y.toFixed(1)}`;
       return { ...prev, d: `${prev.d} ${cmd}` };
     });
   };
