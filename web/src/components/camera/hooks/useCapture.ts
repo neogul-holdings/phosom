@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { FrameType, FrameData } from "../types";
 import { getSlotRect } from "../utils/slotUtils";
+import { toast } from "sonner";
 
 interface UseCaptureProps {
   selectedFrameType: FrameType | null;
@@ -13,7 +14,17 @@ interface UseCaptureProps {
   timerDuration: number;
   initialShots?: string[];
   initialShowResult?: boolean;
+  flashMode: "off" | "on" | "auto";
+  stream: MediaStream | null;
+  cameraFacing: "user" | "environment";
 }
+
+// 1프레임당 약 33ms로 계산했을 때, 카메라의 자동 노출/밝기(AE)가 주변 광량을 감지하여 
+// 피드백 루프를 돌며 센서 이득을 조율하는 데 필요한 최적의 데드타임(최소 3~5프레임 이상)
+const FLASH_AE_DELAY = 300; 
+
+// 전면 화면 화이트 오버레이 트랜지션 애니메이션 대기 최적 딜레이
+const SCREEN_FLASH_DELAY = 250;
 
 export function useCapture({
   selectedFrameType,
@@ -26,6 +37,9 @@ export function useCapture({
   timerDuration,
   initialShots = [],
   initialShowResult = false,
+  flashMode,
+  stream,
+  cameraFacing,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -69,16 +83,12 @@ export function useCapture({
       return;
     }
 
-    // Trigger shutter flash
-    setShowFlash(true);
-    
     // Play shutter sound
     if (shutterSoundRef.current) {
       shutterSoundRef.current.currentTime = 0;
       shutterSoundRef.current.play().catch(err => console.warn("Shutter sound play failed:", err));
     }
 
-    setTimeout(() => setShowFlash(false), 150);
     setIsCapturing(true);
 
     const canvas = document.createElement("canvas");
@@ -153,7 +163,7 @@ export function useCapture({
     setTimeout(() => setIsCapturing(false), 300);
   }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode]);
 
-  const capturePhoto = useCallback(() => {
+  const capturePhoto = useCallback(async () => {
     const hasBg = !!frameData?.backgroundImage;
     const nukkiCanvasReady = isNukkiMode && segmentationReady;
     
@@ -171,8 +181,51 @@ export function useCapture({
       return;
     }
 
+    let track: MediaStreamTrack | null = null;
+    let appliedTorch = false;
+
+    const isFlashActive = flashMode === "on" || flashMode === "auto";
+
+    // 1. 후면 카메라(environment)인 경우 -> 하드웨어 플래시만 구동 (화면 반짝임 X)
+    if (isFlashActive && cameraFacing === "environment" && stream) {
+      track = stream.getVideoTracks()[0];
+      try {
+        await track.applyConstraints({
+          advanced: [{ torch: true }]
+        } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
+        appliedTorch = true;
+        // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+        await new Promise(resolve => setTimeout(resolve, FLASH_AE_DELAY));
+      } catch (e) {
+        console.warn("Torch failed:", e);
+        toast("후면 플래시를 켤 수 없습니다", {
+          description: "기기가 지원하지 않거나 다른 권한 제약이 있을 수 있어요 🥲",
+        });
+      }
+    }
+
+    // 2. 전면 카메라(user)인 경우 -> 화면 반짝임(Screen Flash)만 구동 (하드웨어 플래시 X)
+    if (isFlashActive && cameraFacing === "user") {
+      setShowFlash(true);
+      await new Promise(resolve => setTimeout(resolve, SCREEN_FLASH_DELAY));
+    }
+
     handleCaptureProcess(source);
-  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef]);
+
+    // 촬영이 끝난 후 플래시 원상복구
+    if (appliedTorch && track && cameraFacing === "environment") {
+      setTimeout(() => {
+        try {
+          track!.applyConstraints({
+            advanced: [{ torch: false }]
+          } as MediaTrackConstraints & { advanced?: Array<{ torch?: boolean }> });
+        } catch (e) {}
+      }, 100);
+    } else if (isFlashActive && cameraFacing === "user") {
+      setShowFlash(false);
+    }
+
+  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef, stream, flashMode, cameraFacing]);
 
   const handleCaptureClick = useCallback(() => {
     if (!selectedFrameType || countdown !== null || pendingShot) return;

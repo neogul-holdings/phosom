@@ -77,9 +77,12 @@ export default function CameraView({
     stream,
     cameraFacing,
     cameraError,
+    flashMode,
+    isFlashSupported,
     startCamera,
     stopCamera,
     toggleCamera,
+    toggleFlash,
     needsLandscape,
     isFrameLandscape,
   } = useCamera({ selectedFrameType });
@@ -146,6 +149,9 @@ export default function CameraView({
     timerDuration: timer,
     initialShots,
     initialShowResult,
+    flashMode,
+    stream,
+    cameraFacing,
   });
  
   useEffect(() => {
@@ -557,6 +563,18 @@ export default function CameraView({
 
   return (
     <div className="fixed inset-0 bg-[#121212] flex flex-col items-center justify-center overflow-hidden">
+      <AnimatePresence>
+        {showFlash && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.1 }}
+            className="fixed inset-0 bg-white z-[9999] pointer-events-none"
+          />
+        )}
+      </AnimatePresence>
+
       <canvas ref={virtualCanvasRef} className="hidden" />
       <video ref={sourceVideoRef} autoPlay playsInline muted className="hidden" />
 
@@ -564,7 +582,9 @@ export default function CameraView({
         onBack={onBack}
         isNukkiMode={isNukkiMode}
         setIsNukkiMode={setIsNukkiMode}
-        toggleCamera={toggleCamera}
+        flashMode={flashMode}
+        isFlashSupported={isFlashSupported}
+        toggleFlash={toggleFlash}
         deviceOrientation={isLandscapeUI ? "landscape" : "portrait"}
         isLandscapeUI={isLandscapeUI}
         timer={timer}
@@ -669,18 +689,6 @@ export default function CameraView({
           })}
 
           <AnimatePresence>
-            {showFlash && (
-              <motion.div
-                initial={{ opacity: 1 }}
-                animate={{ opacity: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="absolute inset-0 bg-white z-[60] pointer-events-none"
-              />
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence>
             {countdown !== null && (
               <motion.div
                 initial={{ scale: 0.5, opacity: 0 }}
@@ -714,6 +722,7 @@ export default function CameraView({
             vertical={isLandscapeUI}
           />
         }
+        toggleCamera={toggleCamera}
       />
 
       <ShotReviewOverlay
