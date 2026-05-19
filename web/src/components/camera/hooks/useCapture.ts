@@ -15,6 +15,7 @@ interface UseCaptureProps {
   initialShowResult?: boolean;
   flashMode: "off" | "on" | "auto";
   stream: MediaStream | null;
+  cameraFacing: "user" | "environment";
 }
 
 export function useCapture({
@@ -30,6 +31,7 @@ export function useCapture({
   initialShowResult = false,
   flashMode,
   stream,
+  cameraFacing,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -174,24 +176,27 @@ export function useCapture({
     let track: MediaStreamTrack | null = null;
     let appliedTorch = false;
 
-    // 플래시가 On/Auto일 때 처리
-    if (stream && (flashMode === "on" || flashMode === "auto")) {
+    const isFlashActive = flashMode === "on" || flashMode === "auto";
+
+    // 1. 후면 카메라(environment)인 경우 -> 하드웨어 플래시만 구동 (화면 반짝임 X)
+    if (isFlashActive && cameraFacing === "environment" && stream) {
       track = stream.getVideoTracks()[0];
       try {
-        // getCapabilities()가 기기나 브라우저 상태에 따라 torch를 누락시키는 경우가 많으므로,
-        // 검사 없이 직접 applyConstraints를 시도하고 실패하면 catch로 넘어가서 스크린 플래시로 대응합니다.
-        // @ts-ignore
-        await track.applyConstraints({ advanced: [{ torch: true }] });
-        appliedTorch = true;
-        // 카메라가 밝기/노출을 조절할 시간을 줍니다.
-        await new Promise(resolve => setTimeout(resolve, 300));
+        const capabilities = (typeof track.getCapabilities === "function" ? track.getCapabilities() : {}) as any;
+        if (capabilities && capabilities.torch) {
+          // @ts-ignore
+          await track.applyConstraints({ advanced: [{ torch: true }] });
+          appliedTorch = true;
+          // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+          await new Promise(resolve => setTimeout(resolve, 300));
+        }
       } catch (e) {
         console.warn("Torch failed:", e);
       }
     }
 
-    // 하드웨어 플래시를 쓰지 않았는데, 플래시가 On/Auto라면 (iOS 화면 플래시)
-    if (!appliedTorch && (flashMode === "on" || flashMode === "auto")) {
+    // 2. 전면 카메라(user)인 경우 -> 화면 반짝임(Screen Flash)만 구동 (하드웨어 플래시 X)
+    if (isFlashActive && cameraFacing === "user") {
       setShowFlash(true);
       // 화면이 완전히 하얗게 변하는 시간(100ms) + 빛 반사 유지 시간(150ms) = 250ms
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -200,18 +205,18 @@ export function useCapture({
     handleCaptureProcess(source);
 
     // 촬영이 끝난 후 플래시 원상복구
-    if (appliedTorch && track) {
+    if (appliedTorch && track && cameraFacing === "environment") {
       setTimeout(() => {
         try {
           // @ts-ignore
           track!.applyConstraints({ advanced: [{ torch: false }] });
         } catch (e) {}
       }, 100);
-    } else if (!appliedTorch && (flashMode === "on" || flashMode === "auto")) {
+    } else if (isFlashActive && cameraFacing === "user") {
       setTimeout(() => setShowFlash(false), 150);
     }
 
-  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef, stream, flashMode]);
+  }, [frameData?.backgroundImage, handleCaptureProcess, isNukkiMode, segmentationReady, sourceVideoRef, virtualCanvasRef, stream, flashMode, cameraFacing]);
 
   const handleCaptureClick = useCallback(() => {
     if (!selectedFrameType || countdown !== null || pendingShot) return;
