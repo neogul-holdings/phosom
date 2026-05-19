@@ -178,14 +178,13 @@ export function useCapture({
     if (stream && (flashMode === "on" || flashMode === "auto")) {
       track = stream.getVideoTracks()[0];
       try {
-        const capabilities = track.getCapabilities() as any;
-        if (capabilities.torch) {
-          // @ts-ignore
-          await track.applyConstraints({ advanced: [{ torch: true }] });
-          appliedTorch = true;
-          // 카메라가 밝기/노출을 조절할 시간을 줍니다.
-          await new Promise(resolve => setTimeout(resolve, 300));
-        }
+        // getCapabilities()가 기기나 브라우저 상태에 따라 torch를 누락시키는 경우가 많으므로,
+        // 검사 없이 직접 applyConstraints를 시도하고 실패하면 catch로 넘어가서 스크린 플래시로 대응합니다.
+        // @ts-ignore
+        await track.applyConstraints({ advanced: [{ torch: true }] });
+        appliedTorch = true;
+        // 카메라가 밝기/노출을 조절할 시간을 줍니다.
+        await new Promise(resolve => setTimeout(resolve, 300));
       } catch (e) {
         console.warn("Torch failed:", e);
       }

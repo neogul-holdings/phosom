@@ -69,7 +69,9 @@ export function useCamera({ selectedFrameType }: UseCameraProps) {
         // getCapabilities 미지원
       }
       
-      const supported = hasTorch || facing === "user";
+      const isAndroid = typeof window !== "undefined" && /Android/i.test(navigator.userAgent);
+      // 안드로이드 후면 카메라의 경우, stream을 막 얻은 직후에는 getCapabilities에 torch가 누락되는 기기가 많으므로 예외 처리
+      const supported = hasTorch || facing === "user" || (isAndroid && facing === "environment");
       setIsFlashSupported(supported);
       // 의도: 지원되지 않는 카메라로 전환해도 사용자의 원래 플래시 설정(userFlashMode)은 유지하고, 
       // effective flashMode만 'off'로 동작하도록 합니다.
