@@ -151,6 +151,7 @@ export default function CameraView({
     initialShowResult,
     flashMode,
     stream,
+    cameraFacing,
   });
  
   useEffect(() => {
