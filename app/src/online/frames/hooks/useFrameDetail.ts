@@ -31,7 +31,7 @@ type Args = {
 const SHARE_ID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isLikelyShareId(id: string): boolean {
+export function isLikelyShareId(id: string): boolean {
   return SHARE_ID_REGEX.test(id);
 }
 

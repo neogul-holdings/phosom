@@ -29,6 +29,24 @@ export function confirmDelete({ name, onDelete }: ConfirmDeleteArgs): void {
     });
 }
 
+type ConfirmRestoreArgs = {
+  name: string;
+  onRestore: () => void | Promise<void>;
+};
+
+export function confirmRestoreOriginal({ name, onRestore }: ConfirmRestoreArgs): void {
+  void getDialogController()
+    .confirm({
+      title: '원본으로 되돌리기',
+      message: `"${name}"에 적용한 수정 내용이 사라지고 원본 상태로 돌아가요. 되돌릴 수 없어요.`,
+      confirmText: '되돌리기',
+      destructive: true,
+    })
+    .then((ok) => {
+      if (ok) void onRestore();
+    });
+}
+
 export function promptLogin(message: string): void {
   void getDialogController()
     .confirm({
