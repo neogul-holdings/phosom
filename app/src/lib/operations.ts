@@ -184,6 +184,30 @@ export function getCameraSlots(preset: Preset): TakeCameraOp[] {
   return preset.operations.filter((o) => o.op === 'takeCamera') as TakeCameraOp[];
 }
 
+/**
+ * Renumber takeCamera slot indices to a contiguous 0-based sequence in
+ * operation order. The camera session keys its active slot from 0, so a
+ * preset whose slots have a gap (e.g. [1, 2] after the first slot was
+ * deleted in an older editor build) left the live preview and shutter
+ * with no slot to match. This repairs presets persisted before the
+ * editor-side renumber-on-delete fix landed — see S14P31F201-426.
+ * Returns the same reference when nothing needs changing.
+ */
+export function normalizeCameraSlots(preset: Preset): Preset {
+  let nextSlot = 0;
+  let changed = false;
+  const operations = preset.operations.map((op) => {
+    if (op.op !== 'takeCamera') return op;
+    const slot = nextSlot++;
+    if ((op as TakeCameraOp).slot === slot) return op;
+    changed = true;
+    return { ...op, slot } as Operation;
+  });
+  if (!changed) return preset;
+  console.log(`[phosom:slot] normalized non-contiguous camera slots → 0..${nextSlot - 1}`);
+  return { ...preset, operations };
+}
+
 export function uid(prefix = 'op') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
