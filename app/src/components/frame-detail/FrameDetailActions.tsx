@@ -11,6 +11,9 @@ type Props = {
   onShoot?: () => void;
   /** Frame 전용. 스티커는 외부 에디터에서 다시 편집할 흐름이 없다. */
   onEdit?: () => void;
+  /** 다운로드 후 로컬 편집한 프레임을 원격 원본 상태로 되돌린다. */
+  onRestore?: () => void;
+  restoring?: boolean;
   onDelete?: () => void;
   canDelete?: boolean;
   deleting?: boolean;
@@ -36,6 +39,8 @@ type Props = {
 export function FrameDetailActions({
   onShoot,
   onEdit,
+  onRestore,
+  restoring,
   onDelete,
   canDelete,
   deleting,
@@ -89,6 +94,21 @@ export function FrameDetailActions({
           onPress={blocked ? handleBlocked : onEdit}>
           <Icon name="pen" size={18} color={ThemeA.ink} />
           <Text style={styles.editBtnText}>수정하기</Text>
+        </Pressable>
+      )}
+      {onRestore && (
+        <Pressable
+          style={[styles.editBtn, restoring && { opacity: 0.5 }]}
+          onPress={onRestore}
+          disabled={restoring}>
+          {restoring ? (
+            <ActivityIndicator color={ThemeA.ink} />
+          ) : (
+            <>
+              <Icon name="rotate" size={18} color={ThemeA.ink} />
+              <Text style={styles.editBtnText}>원본으로 되돌리기</Text>
+            </>
+          )}
         </Pressable>
       )}
       {canUpload && onUpload && (
