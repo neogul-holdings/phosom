@@ -143,7 +143,13 @@ export default function FrameRegister() {
         </View>
 
         <ScrollView
-          contentContainerStyle={{ padding: Spacing.five, gap: 20 }}
+          contentContainerStyle={{
+            padding: Spacing.five,
+            // Clear the home indicator / gesture bar so the save button at
+            // the end of the content isn't overlapped — see S14P31F201-428.
+            paddingBottom: Spacing.five + insets.bottom,
+            gap: 20,
+          }}
           keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: 8 }}>
             <Pressable onPress={pickThumbnail}>
