@@ -29,6 +29,7 @@ import {
   SCHEMA_VERSION,
   type TakeCameraOp,
   ensureCanvas,
+  normalizeCameraSlots,
 } from './operations';
 
 export class PresetIntegrityError extends Error {
@@ -146,7 +147,7 @@ export async function decodePresetZip(bytes: Uint8Array): Promise<DecodedPreset>
   const frameRaw = await zip.file('frame.json')?.async('string');
   if (!frameRaw) throw new Error('frame.json을 찾을 수 없어요');
   const rawPreset: Preset = JSON.parse(frameRaw);
-  const preset = normalizePresetSources(rawPreset);
+  const preset = normalizeCameraSlots(normalizePresetSources(rawPreset));
 
   const entries: Record<string, Uint8Array> = {};
   const reads: Promise<void>[] = [];
