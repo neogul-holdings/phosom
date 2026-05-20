@@ -12,6 +12,7 @@ import { VisibilitySelector } from '@/components/frame-detail/VisibilitySelector
 import { useFrameDetailDownload } from '@/components/frame-detail/hooks/useFrameDetailDownload';
 import { useFrameDetailLike } from '@/components/frame-detail/hooks/useFrameDetailLike';
 import { useFrameDetailMutations } from '@/components/frame-detail/hooks/useFrameDetailMutations';
+import { useFrameDetailRestore } from '@/components/frame-detail/hooks/useFrameDetailRestore';
 import { useFrameDetailUpload } from '@/components/frame-detail/hooks/useFrameDetailUpload';
 import { useFrameDetailViewModel } from '@/components/frame-detail/hooks/useFrameDetailViewModel';
 import { useFrameDetailVisibility } from '@/components/frame-detail/hooks/useFrameDetailVisibility';
@@ -118,6 +119,12 @@ export default function FrameDetail() {
   const { handleDownload, handleBlockedAction } = useFrameDetailDownload({
     download,
     online,
+  });
+  const { canRestore, restoring, handleRestore } = useFrameDetailRestore({
+    presetId,
+    isLocalUserPreset,
+    displayName,
+    reload,
   });
   const { pending: visibilityPending, change: changeVisibility } =
     useFrameDetailVisibility({ serverFrame, setServerFrame });
@@ -243,6 +250,8 @@ export default function FrameDetail() {
         <FrameDetailActions
           onShoot={shootFrame}
           onEdit={editFrame}
+          onRestore={canRestore ? handleRestore : undefined}
+          restoring={restoring}
           onDelete={handleDelete}
           canDelete={canDelete}
           deleting={deleting}
