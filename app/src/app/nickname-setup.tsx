@@ -60,7 +60,12 @@ export default function NicknameSetupScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // The input + submit live at the bottom (justifyContent: space-between)
+      // and there's no scroll view, so on Android the keyboard covered them
+      // when behavior was undefined (edge-to-edge means the window doesn't
+      // resize on its own). 'height' shrinks the container above the
+      // keyboard. See S14P31F201-421.
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.hero}>
         <Text style={styles.title}>닉네임을 정해주세요</Text>
