@@ -175,7 +175,11 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   // beneath the current selection so covered stickers become reachable.
   const handleElementTap = (op: Operation, local: Point) => {
     const point = localToCanvasPoint(local, toDisplay(op));
-    const stack = renderOps
+    // Cycle over the stable preset z-order, NOT the Option-2 render order:
+    // raising the selected element to the top would otherwise pin it at
+    // index 0, so "the next one beneath" stays the same neighbour forever
+    // and the bottommost of 3+ overlapping elements is never reachable.
+    const stack = ops
       .filter(isTransformable)
       .filter((o) => pointInTransform(point, toDisplay(o)))
       .reverse(); // paint order → front-to-back
