@@ -11,6 +11,7 @@
 // as a follow-up).
 
 import { Image as ExpoImage } from 'expo-image';
+import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -25,13 +26,16 @@ type Props = {
 };
 
 export function BannerHero({ banner }: Props) {
-  // Always fire the press handler so logcat captures every tap; the
-  // empty-linkUrl case branches inside instead of disabling the
-  // Pressable. Disabling silently was masking the operations team's
-  // banner-without-link rows during debugging.
+  // A tap always lands somewhere: a cosmetic banner (empty linkUrl) or
+  // any open failure (no handler / malformed URL / thrown error) falls
+  // back to the explore tab rather than silently doing nothing — see
+  // S14P31F201-430.
+  const goExplore = () => router.push('/(tabs)/explore');
+
   const handlePress = async () => {
     if (!banner.linkUrl) {
-      console.log(`${TAG} press id=${banner.id} (no linkUrl — skipping openURL)`);
+      console.log(`${TAG} press id=${banner.id} (no linkUrl — explore fallback)`);
+      goExplore();
       return;
     }
     console.log(`${TAG} press id=${banner.id} → ${banner.linkUrl}`);
@@ -42,13 +46,15 @@ export function BannerHero({ banner }: Props) {
       const canOpen = await Linking.canOpenURL(banner.linkUrl);
       if (!canOpen) {
         console.warn(
-          `${TAG} canOpenURL=false id=${banner.id} linkUrl=${banner.linkUrl}`,
+          `${TAG} canOpenURL=false id=${banner.id} linkUrl=${banner.linkUrl} — explore fallback`,
         );
+        goExplore();
         return;
       }
       await Linking.openURL(banner.linkUrl);
     } catch (e) {
-      console.warn(`${TAG} openURL failed id=${banner.id}`, e);
+      console.warn(`${TAG} openURL failed id=${banner.id} — explore fallback`, e);
+      goExplore();
     }
   };
 
