@@ -14,10 +14,17 @@ export function useOpMutations(setPreset: Dispatch<SetStateAction<Preset>>) {
   }, [setPreset]);
 
   const deleteOp = useCallback((id: string) => {
-    setPreset((prev) => ({
-      ...prev,
-      operations: prev.operations.filter((o) => o.id !== id),
-    }));
+    setPreset((prev) => {
+      // Renumber takeCamera slots to a contiguous 0-based sequence after
+      // removal. The camera session keys its active slot from 0, so a gap
+      // (e.g. deleting the first slot) would leave the live preview and
+      // shutter with no slot to match — see S14P31F201-426.
+      let nextSlot = 0;
+      const operations = prev.operations
+        .filter((o) => o.id !== id)
+        .map((o) => (o.op === 'takeCamera' ? ({ ...o, slot: nextSlot++ } as Operation) : o));
+      return { ...prev, operations };
+    });
   }, [setPreset]);
 
   const addOp = useCallback((op: Operation) => {
