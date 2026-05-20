@@ -20,6 +20,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue } from 'react-native-reanimated';
 
 import { ThemeA } from '@/constants/theme';
+import type { Point } from './hitTest';
 
 export type EditableTransform = {
   x: number;
@@ -33,9 +34,12 @@ type Props = {
   transform: EditableTransform;
   selected?: boolean;
   locked?: boolean;
-  onSelect?: () => void;
-  /** Tapping a selected element invokes this; non-selected taps select first. */
-  onEnterEdit?: () => void;
+  /**
+   * Fired on tap. Carries the tap point in this element's local box space
+   * (Pressable locationX/Y) so the canvas can hit-test the full stack of
+   * overlapping elements and cycle selection — see {@link hitTest}.
+   */
+  onSelect?: (localPoint: Point) => void;
   onChange?: (t: EditableTransform) => void;
   /**
    * Fired when the pan gesture activates. Pair with {@link onChangeEnd} to
@@ -53,7 +57,6 @@ export function EditableElement({
   selected = false,
   locked = false,
   onSelect,
-  onEnterEdit,
   onChange,
   onChangeStart,
   onChangeEnd,
@@ -105,10 +108,10 @@ export function EditableElement({
             { transform: [{ rotate: `${transform.rotation}deg` }] },
           ]}>
           <Pressable
-            onPress={() => {
+            onPress={(e) => {
               if (locked) return;
-              if (selected && onEnterEdit) onEnterEdit();
-              else onSelect?.();
+              const { locationX, locationY } = e.nativeEvent;
+              onSelect?.({ x: locationX, y: locationY });
             }}
             style={StyleSheet.absoluteFill}>
             {children}

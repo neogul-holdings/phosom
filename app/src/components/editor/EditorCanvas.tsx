@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { EditableElement, EditableTransform } from './EditableElement';
+import { localToCanvasPoint, pointInTransform, type Point } from './hitTest';
 import { OpRenderer } from './OpRenderer';
 import { ResizeCorner, Corner } from './ResizeCorner';
 import { RotationHandle } from './RotationHandle';
@@ -152,6 +153,60 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
   const selectedTransform =
     selectedOp && isTransformable(selectedOp) ? toDisplay(selectedOp) : null;
 
+  // Option 2 — visual-only raise: the selected element paints last (on
+  // top) so dragging it over neighbours doesn't tuck it underneath.
+  // preset.operations order (and therefore the saved composite, which is
+  // recomposed from ops, plus the thumbnail, captured after the selection
+  // is cleared) is untouched. See S14P31F201-425.
+  const renderOps = (() => {
+    if (!selectedId) return ops;
+    const idx = ops.findIndex((o) => o.id === selectedId);
+    if (idx < 0) return ops;
+    const reordered = [...ops];
+    const [sel] = reordered.splice(idx, 1);
+    reordered.push(sel);
+    return reordered;
+  })();
+
+  // Option 1 — tap-cycle selection. A tap is delivered (by RN) to the
+  // topmost element whose box covers it, but its box may sit over others.
+  // Rebuild the full front-to-back stack under the tap point: select the
+  // topmost on a fresh tap, and on a repeat tap step to the next element
+  // beneath the current selection so covered stickers become reachable.
+  const handleElementTap = (op: Operation, local: Point) => {
+    const point = localToCanvasPoint(local, toDisplay(op));
+    // Cycle over the stable preset z-order, NOT the Option-2 render order:
+    // raising the selected element to the top would otherwise pin it at
+    // index 0, so "the next one beneath" stays the same neighbour forever
+    // and the bottommost of 3+ overlapping elements is never reachable.
+    const stack = ops
+      .filter(isTransformable)
+      .filter((o) => pointInTransform(point, toDisplay(o)))
+      .reverse(); // paint order → front-to-back
+    if (stack.length === 0) {
+      onSelect?.(op.id);
+      return;
+    }
+    const selIdx = stack.findIndex((o) => o.id === selectedId);
+    if (selIdx === -1) {
+      onSelect?.(stack[0].id);
+      return;
+    }
+    const current = stack[selIdx];
+    // Re-tapping a selected text element re-opens inline editing rather
+    // than cycling — preserves the prior tap-to-edit affordance.
+    if (current.op === 'drawText') {
+      if (editingId !== current.id) onEnterEdit?.(current.id);
+      return;
+    }
+    const next = stack[(selIdx + 1) % stack.length];
+    if (next.id === current.id) return;
+    console.log(
+      `[phosom:editor] tap-cycle stack=${stack.length} from=${current.id} -> ${next.id}`,
+    );
+    onSelect?.(next.id);
+  };
+
   return (
     <View
       ref={viewRef}
@@ -162,7 +217,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
         height: h,
         backgroundColor: canvas.background ?? '#fff',
       }}>
-      {ops.map((op) => {
+      {renderOps.map((op) => {
         if (!isTransformable(op)) return null;
         const t = toDisplay(op);
         const isSelected = selectedId === op.id;
@@ -172,8 +227,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
             key={op.id}
             transform={t}
             selected={isSelected}
-            onSelect={() => onSelect?.(op.id)}
-            onEnterEdit={op.op === 'drawText' ? () => onEnterEdit?.(op.id) : undefined}
+            onSelect={(local) => handleElementTap(op, local)}
             onChange={(nt) => onChangeOp?.(op.id, toCanvas(nt))}
             onChangeStart={() => onChangeOpStart?.(op.id)}
             onChangeEnd={() => onChangeOpEnd?.()}>
