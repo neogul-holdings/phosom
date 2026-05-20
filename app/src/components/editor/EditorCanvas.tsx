@@ -241,6 +241,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, Props>(function Edito
                       autoFocus: true,
                       onChangeText: (s) =>
                         onChangeOp?.(op.id, { text: s } as Partial<Operation>),
+                      onMeasureHeight: (canvasHeight) => {
+                        // Grow the box to fit the text. Skip sub-pixel
+                        // noise so we don't churn the preset (and the edit
+                        // session's undo entry) on every content callback.
+                        const curr = getTransform(op)?.height ?? 0;
+                        if (Math.abs(canvasHeight - curr) < 1) return;
+                        console.log(
+                          `[phosom:editor] text-grow ${op.id} h=${Math.round(canvasHeight)}`,
+                        );
+                        onChangeOp?.(op.id, { height: canvasHeight } as Partial<Operation>);
+                      },
                     }
                   : undefined
               }

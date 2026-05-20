@@ -85,10 +85,11 @@ export function drawDrawTextOp(canvas: SkCanvas, op: DrawTextOp) {
   const fontFamilies = resolveFontFamilies(op.fontFamily);
   const weight = resolveFontWeight(op.weight);
 
+  // No line cap: the element box is grown to fit the text in the editor
+  // (S14P31F201-424), so the composite must render every wrapped line to
+  // match the on-screen preview rather than truncating at 3 lines.
   const paragraphStyle: SkParagraphStyle = {
     textAlign: align,
-    maxLines: 3,
-    ellipsis: '…',
   };
 
   const baseTextStyle: SkTextStyle = {

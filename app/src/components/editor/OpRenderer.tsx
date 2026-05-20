@@ -24,6 +24,13 @@ export type TextEditingProps = {
   onChangeText: (s: string) => void;
   autoFocus?: boolean;
   onBlur?: () => void;
+  /**
+   * Measured content height in canvas-native px. The editor grows the
+   * element box to this so text taller than the initial box (many lines
+   * or a large font) stays fully visible instead of clipping at the box
+   * bottom — see S14P31F201-424.
+   */
+  onMeasureHeight?: (canvasHeight: number) => void;
 };
 
 type Props = {
@@ -128,12 +135,13 @@ function DrawText({
           autoFocus={editing.autoFocus}
           multiline
           scrollEnabled={false}
+          onContentSizeChange={(e) =>
+            editing.onMeasureHeight?.(e.nativeEvent.contentSize.height / displayScale)
+          }
           style={[textStyle, { width: '100%', padding: 0, margin: 0 }]}
         />
       ) : (
-        <Text numberOfLines={3} style={textStyle}>
-          {op.text}
-        </Text>
+        <Text style={textStyle}>{op.text}</Text>
       )}
     </View>
   );
