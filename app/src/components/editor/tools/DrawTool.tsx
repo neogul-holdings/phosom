@@ -28,7 +28,12 @@ export function DrawTool({ draw, onCommitDraw, onClearDraw }: Props) {
               width: 32,
               height: 32,
               borderRadius: 16,
-              backgroundColor: drawSize === s ? ThemeA.bg : 'transparent',
+              // Selected state mirrors the colour swatches' accent ring.
+              // The previous ThemeA.bg fill was white-on-white against the
+              // white panel, so the selection was invisible — S14P31F201-427.
+              borderWidth: 2,
+              borderColor: drawSize === s ? ThemeA.accent : 'transparent',
+              backgroundColor: drawSize === s ? ThemeA.bg2 : 'transparent',
               alignItems: 'center',
               justifyContent: 'center',
             }}>
