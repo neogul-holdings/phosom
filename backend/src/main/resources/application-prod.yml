@@ -1,0 +1,22 @@
+spring:
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.phosom: INFO
+    org.springframework.security: WARN
+
+oauth:
+  kakao:
+    redirect-uri: ${KAKAO_REDIRECT_URI:https://phosom.me/oauth/callback/kakao}
+
+cookie:
+  secure: true
+  same-site: Lax
+
+cors:
+  allowed-origins:
+    - https://phosom.me
+    - https://www.phosom.me
+    - https://phosom-editor.ouor.workers.dev

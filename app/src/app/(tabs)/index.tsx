@@ -1,0 +1,214 @@
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  listBanners,
+  OfflineBanner,
+  useOnlineStatus,
+  type Banner,
+  type Frame,
+} from '@/online';
+import { BrandMark } from '@/components/BrandMark';
+import { RoundIconButton } from '@/components/RoundIconButton';
+import { BannerCarousel } from '@/components/home/BannerCarousel';
+import { HomeGreeting } from '@/components/home/HomeGreeting';
+import { HomeSection } from '@/components/home/HomeSection';
+import { MascotCard } from '@/components/home/MascotCard';
+import { MiniFrameCard, MiniFrameCardSkeleton } from '@/components/home/MiniFrameCard';
+import { useHomeFeed } from '@/components/home/hooks/useHomeFeed';
+import { useHomeLikedFrames } from '@/components/home/hooks/useHomeLikedFrames';
+import { Spacing, ThemeA } from '@/constants/theme';
+import { openFrameDetail } from '@/lib/navigation/openFrameDetail';
+
+const TAG = '[phosom:home]';
+
+// Search button + CategoryChips were removed in an earlier pass because
+// neither was wired to anything. Re-enable when the server gains a tag
+// schema and a search endpoint that the home screen wants to drive.
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const online = useOnlineStatus();
+
+  const feed = useHomeFeed({ enabled: online });
+  const likes = useHomeLikedFrames();
+  // Destructure the stable callback so the hydration effects don't have
+  // to depend on the whole `likes` object — that object's identity
+  // changes on every likedSet update (toggle), which would re-fire the
+  // effect with the *previous* fetch result and overwrite the optimistic
+  // toggle ("orange flash then revert" bug). syncFromList is wrapped in
+  // useCallback([]) so its identity is stable.
+  const { syncFromList } = likes;
+
+  // Hydrate likedSet whenever a list arrives (initial fetch / refresh).
+  useEffect(() => {
+    syncFromList(feed.trendingFrames);
+  }, [feed.trendingFrames, syncFromList]);
+  useEffect(() => {
+    syncFromList(feed.newFrames);
+  }, [feed.newFrames, syncFromList]);
+
+  // Banners refresh on focus so a freshly-published banner shows up
+  // without a cold restart.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (online) {
+        console.log(`${TAG} focus — fetching banners`);
+        listBanners()
+          .then((res) => {
+            if (cancelled) return;
+            setBanners(res);
+            console.log(
+              `[phosom:banner] mount carousel count=${res.length}` +
+                (res.length > 0 ? ` ids=${res.map((b) => b.id).join(',')}` : ''),
+            );
+          })
+          .catch((err) => console.warn('[phosom:banner] fetch failed', err));
+      }
+      return () => {
+        cancelled = true;
+      };
+    }, [online]),
+  );
+
+  const openFrame = useCallback((frame: { id: string; likedByMe: boolean | null }) => {
+    openFrameDetail({ presetId: frame.id, likedByMe: frame.likedByMe });
+  }, []);
+
+  const startEditor = useCallback(() => {
+    console.log(`${TAG} mascot tap → editor`);
+    router.push('/editor');
+  }, []);
+
+  const goExplore = useCallback(() => router.push('/(tabs)/explore'), []);
+
+  const renderTrendingSkeletons = () =>
+    Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`t-skel-${i}`} />);
+  const renderNewSkeletons = () =>
+    Array.from({ length: 5 }).map((_, i) => <MiniFrameCardSkeleton key={`n-skel-${i}`} />);
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: ThemeA.bg }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 4,
+        paddingBottom: Spacing.eight + 40,
+      }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} />
+      }>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <BrandMark size={28} />
+        <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+          <RoundIconButton
+            icon="heart"
+            iconSize={20}
+            accessibilityLabel="좋아요 한 프레임 보기"
+            onPress={() => router.push({ pathname: '/(tabs)/mypage', params: { tab: 'likes' } })}
+          />
+        </View>
+      </View>
+
+      {/* Greeting */}
+      <View style={styles.greetingWrap}>
+        <HomeGreeting />
+        <Text style={styles.greetingTitle}>따뜻한 봄날,{'\n'}네 컷에 담아볼까요?</Text>
+      </View>
+
+      {!online && <OfflineBanner />}
+
+      {/* Banner carousel */}
+      <BannerCarousel banners={banners} />
+
+      {/* Trending frames */}
+      <View style={styles.sectionGap}>
+        <HomeSection title="요즘 뜨는 프레임 🔥" onMore={goExplore}>
+          {feed.loading && feed.trendingFrames.length === 0
+            ? renderTrendingSkeletons()
+            : feed.trendingFrames.map((f: Frame) => (
+                <MiniFrameCard
+                  key={`trending-${f.id}`}
+                  thumbnailUri={f.thumbnailUrl}
+                  title={f.name}
+                  author={f.owner.name || null}
+                  liked={likes.likedSet.has(f.id)}
+                  onPress={() => openFrame({ id: f.id, likedByMe: likes.likedSet.has(f.id) })}
+                  onToggleLike={() => likes.toggle({ id: f.id, serverId: f.serverId })}
+                />
+              ))}
+        </HomeSection>
+      </View>
+
+      {/* Mascot quick-action */}
+      <View style={styles.sectionGap}>
+        <MascotCard onPress={startEditor} />
+      </View>
+
+      {/* New frames */}
+      <View style={styles.sectionGap}>
+        <HomeSection title="방금 올라온 신작 ✨" onMore={goExplore}>
+          {feed.loading && feed.newFrames.length === 0
+            ? renderNewSkeletons()
+            : feed.newFrames.map((f: Frame) => (
+                <MiniFrameCard
+                  key={`new-${f.id}`}
+                  thumbnailUri={f.thumbnailUrl}
+                  title={f.name}
+                  author={f.owner.name || null}
+                  liked={likes.likedSet.has(f.id)}
+                  onPress={() => openFrame({ id: f.id, likedByMe: likes.likedSet.has(f.id) })}
+                  onToggleLike={() => likes.toggle({ id: f.id, serverId: f.serverId })}
+                />
+              ))}
+        </HomeSection>
+      </View>
+
+      {/* Footer */}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>© 2026 PHOSOM. All rights reserved.</Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingHorizontal: Spacing.five,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.three,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  greetingWrap: {
+    paddingHorizontal: Spacing.five,
+    paddingBottom: Spacing.five,
+  },
+  greetingTitle: {
+    fontSize: 22,
+    color: ThemeA.ink,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    lineHeight: 29,
+  },
+  sectionGap: {
+    paddingTop: Spacing.six,
+  },
+  footer: {
+    paddingTop: Spacing.eight,
+    paddingBottom: Spacing.four,
+    alignItems: 'center',
+    opacity: 0.3,
+  },
+  footerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: ThemeA.ink,
+  },
+});

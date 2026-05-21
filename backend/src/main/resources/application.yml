@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+
+server:
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+cloud:
+  aws:
+    credentials:
+      access-key: ${AWS_ACCESS_KEY_ID}
+      secret-key: ${AWS_SECRET_ACCESS_KEY}
+    region:
+      static: ${AWS_REGION}
+    s3:
+      bucket: ${AWS_S3_BUCKET}
+    cloudfront:
+      domain: d38o49xe5rnrnk.cloudfront.net
+
+jwt:
+  secret: ${JWT_SECRET}
+  access-token-expire: ${JWT_ACCESS_EXPIRE:3600000}
+  refresh-token-expire: ${JWT_REFRESH_EXPIRE:1209600000}
+
+oauth:
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID}
+    client-secret: ${KAKAO_CLIENT_SECRET}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:}
+
+cookie:
+  path: /api/v1/auth
+  domain: ""
+  refresh-token-name: refreshToken
+
+nickname:
+  min-length: 2
+  max-length: 12
+  pattern: "^[가-힣a-zA-Z0-9_]+$"
+  reservation-days: 30
+  forbidden-words:
+    - admin
+    - administrator
+    - root
+    - system
+    - 관리자
+    - 운영자
+    - 운영팀
+    - phosom
+    - 포솜
+    - 공식
+    - 시스템
+    - 어드민
+
+runpod:
+  api-key: ${RUNPOD_API_KEY}
+  endpoint-url: https://api.runpod.ai/v2/7obvawirnddq43/runsync
+  status-url: https://api.runpod.ai/v2/7obvawirnddq43/status

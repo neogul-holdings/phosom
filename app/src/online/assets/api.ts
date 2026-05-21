@@ -1,0 +1,161 @@
+// Typed wrappers over the main-server asset endpoints. This module owns
+// the endpoint call shape — the network boundary (DTO types + DTO→Asset
+// adapters) lives in ./dto.ts, and the public client-facing types live
+// in ./types.ts (re-exported below so `import { AssetItem, ... } from '@/online'`
+// call sites keep compiling unchanged).
+//
+// The asset domain on the backend currently powers the editor's sticker
+// rail — anything browseable from the canvas comes through these calls.
+// Identifier story: assets use a single Long PK (`id`) — there is no
+// shareId equivalent. The CDN URL on `imageUrl` is what the client
+// downloads and ingests into the local AssetStore.
+
+import { request } from '../http/client';
+import { adaptServerPage, type ServerPage, type ServerSlice } from '../http/page';
+import { pageQuery } from '../http/pageQuery';
+
+import {
+  adaptAssetDetail,
+  adaptAssetSummary,
+  adaptSlice,
+  type ServerAssetDetail,
+  type ServerAssetSummary,
+} from './dto';
+import type {
+  AssetDetail,
+  AssetItem,
+  AssetPage,
+  CreateAssetInput,
+  UpdateAssetInput,
+} from './types';
+
+export * from './types';
+
+const TAG = '[phosom:assets]';
+
+// ─── Listings ───────────────────────────────────────────────────
+
+export async function listAssets(
+  params: { page?: number; size?: number; sort?: string } = {},
+): Promise<AssetPage> {
+  // Spring's `sort=field,direction` syntax. The home redesign uses
+  // `likeCount,desc` for the popular-assets carousel; default is the
+  // server's natural ordering (createdAt DESC + id).
+  const path = `/api/v1/assets${pageQuery(params, { sort: params.sort })}`;
+  console.log(
+    `${TAG} listAssets page=${params.page ?? 0} size=${params.size ?? '?'}` +
+      (params.sort ? ` sort=${params.sort}` : ''),
+  );
+  const res = await request<ServerSlice<ServerAssetSummary>>(path);
+  return adaptSlice(res);
+}
+
+/** Keyword search. Backend rejects an empty/blank keyword with 400, so
+   the call site should withhold the request until the user has typed
+   something — we don't proactively throw. */
+export async function searchAssets(
+  params: { keyword: string; tag?: string; page?: number; size?: number },
+): Promise<AssetPage> {
+  const path = `/api/v1/assets/search${pageQuery(params, {
+    keyword: params.keyword,
+    tag: params.tag,
+  })}`;
+  console.log(
+    `${TAG} searchAssets keyword="${params.keyword}" tag=${params.tag ?? '-'} page=${params.page ?? 0}`,
+  );
+  const res = await request<ServerSlice<ServerAssetSummary>>(path);
+  return adaptSlice(res);
+}
+
+/** Assets the signed-in user has created. 401 if anonymous. Returns
+   both PUBLIC and PRIVATE assets owned by the caller (PRIVATE assets
+   are otherwise invisible through /assets / /assets/search). Drives
+   the sticker-rehydration flow after an app reinstall. */
+export async function listMyAssets(
+  params: { page?: number; size?: number } = {},
+): Promise<AssetPage> {
+  const path = `/api/v1/users/me/assets${pageQuery(params)}`;
+  console.log(`${TAG} listMyAssets page=${params.page ?? 0} size=${params.size ?? '?'}`);
+  const res = await request<ServerPage<ServerAssetSummary>>(path, { requireAuth: true });
+  return adaptServerPage(res, adaptAssetSummary);
+}
+
+/** Tag-name based listing. The server expects an exact category name. */
+export async function listAssetsByTag(
+  params: { name: string; page?: number; size?: number },
+): Promise<AssetPage> {
+  const path = `/api/v1/assets/tags${pageQuery(params, { name: params.name })}`;
+  console.log(`${TAG} listAssetsByTag name="${params.name}" page=${params.page ?? 0}`);
+  const res = await request<ServerSlice<ServerAssetSummary>>(path);
+  return adaptSlice(res);
+}
+
+/** Detail fetch by Long PK. Auth required per backend annotation. */
+export async function getAsset(id: string): Promise<AssetDetail> {
+  console.log(`${TAG} getAsset id=${id}`);
+  const res = await request<ServerAssetDetail>(
+    `/api/v1/assets/${encodeURIComponent(id)}`,
+    { requireAuth: true },
+  );
+  return adaptAssetDetail(res);
+}
+
+// ─── Mutations ──────────────────────────────────────────────────
+
+export async function createAsset(input: CreateAssetInput): Promise<AssetItem> {
+  console.log(
+    `${TAG} createAsset title="${input.title}" isPublic=${input.isPublic}`,
+  );
+  const body = {
+    title: input.title,
+    description: input.description,
+    imageUrl: input.imageUrl,
+    isPublic: input.isPublic,
+    categoryIds: input.categoryIds ?? [],
+  };
+  const res = await request<ServerAssetSummary>('/api/v1/assets', {
+    method: 'POST',
+    body,
+    requireAuth: true,
+  });
+  return adaptAssetSummary(res);
+}
+
+export async function updateAsset(id: string, patch: UpdateAssetInput): Promise<AssetItem> {
+  console.log(
+    `${TAG} updateAsset id=${id} fields=${Object.keys(patch)
+      .filter((k) => (patch as Record<string, unknown>)[k] !== undefined)
+      .join(',')}`,
+  );
+  const res = await request<ServerAssetSummary>(
+    `/api/v1/assets/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: patch, requireAuth: true },
+  );
+  return adaptAssetSummary(res);
+}
+
+export async function deleteAsset(id: string): Promise<void> {
+  console.log(`${TAG} deleteAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
+}
+
+// ─── Likes ──────────────────────────────────────────────────────
+
+export async function likeAsset(id: string): Promise<void> {
+  console.log(`${TAG} likeAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}/likes`, {
+    method: 'POST',
+    requireAuth: true,
+  });
+}
+
+export async function unlikeAsset(id: string): Promise<void> {
+  console.log(`${TAG} unlikeAsset id=${id}`);
+  await request<void>(`/api/v1/assets/${encodeURIComponent(id)}/likes`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
+}
