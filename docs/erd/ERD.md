@@ -1,8 +1,9 @@
 # 📊 PHOSOM 데이터베이스 설계도 (ERD)
 
 > **최종 수정일:** 2026-04-20
-> ⚠️ **주의사항:** 해당 문서는 Mermaid 기반으로 작성되었습니다. 최신 상세 스펙이나 실시간 변경 사항은 [ERDCloud 링크](https://www.erdcloud.com/d/EJvd6AnmnvAp4gFMk)를 우선적으로 참고해 주세요!
+> ⚠️ **주의사항:** 해당 문서는 Mermaid 기반으로 작성되었습니다. 최신 상세 스펙이나 실시간 변경 사항은 [ERDCloud 링크](https://www.erdcloud.com/d/gdDBHrshtQGiLSDui)를 우선적으로 참고해 주세요!
 
+![ERD](F201_ERD.png)
 ```mermaid
 erDiagram
     Users ||--o{ User_Frames : "owns/likes"
