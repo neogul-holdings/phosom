@@ -33,6 +33,15 @@ export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: A
     setState(slots.length === 0 ? 'done' : 'live');
   }, [slots.length]);
 
+  // Clear a running countdown if the screen unmounts mid-count. Without
+  // this, leaving during a timer lets the interval fire captureActive on a
+  // torn-down component — setState + takePictureAsync on a released camera.
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
   const captureActive = async () => {
     try {
       const active = slots.find((s) => s.slot === activeSlot);
