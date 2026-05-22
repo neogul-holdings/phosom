@@ -1,10 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { FrameType, FrameData } from "../types";
-import { DrawPathLayer } from "../DrawPathLayer";
-import { DrawTextOpLayer } from "./DrawTextOpLayer";
-import { DrawImageOpLayer } from "./DrawImageOpLayer";
-import { getFrameCanvasSize, getFrameContainerStyle } from "../utils/frameLayoutUtils";
 
 interface ShotReviewOverlayProps {
   pendingShot: string | null;
@@ -36,109 +32,11 @@ export function ShotReviewOverlay({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="absolute inset-0 bg-black/90 z-[80] flex flex-col items-center justify-center p-6 backdrop-blur-md"
+        className="absolute inset-0 bg-black/90 z-[80] flex flex-col items-center justify-center p-6 backdrop-blur-md pointer-events-none"
       >
-        <div className="flex-1 w-full flex items-center justify-center py-10">
-          <div
-            className="relative shadow-2xl overflow-hidden flex items-center justify-center rounded-lg"
-            style={{
-              ...getFrameContainerStyle(selectedFrameType, {
-                isLandscapeUI,
-                maxWidthPortrait: "95vw",
-                maxHeightPortrait: "70vh",
-                maxWidthLandscape: "70vh",
-                maxHeightLandscape: "70vh",
-              }),
-              backgroundColor: frameData?.backgroundColor || "#FFFFFF",
-              ...(frameData?.backgroundImage
-                ? {
-                  backgroundImage: `url("${frameData.backgroundImage}")`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }
-                : {}),
-            }}
-          >
-            {/* 통합 렌더링 엔진: operations 배열 순서대로 렌더링 (Z-Order 보장) */}
-            {selectedFrameType?.operations?.map((op: any, opIdx: number) => {
-              const canvasSize = getFrameCanvasSize(selectedFrameType);
-              const zIdx = opIdx + 1;
+        <div className="flex-1 w-full flex items-center justify-center py-10" />
 
-              // [A] 사진 슬롯 (이미 찍은 사진 + 방금 찍은 사진)
-              if (op.op === "takeCamera") {
-                const slotIdx = op.slot ?? 0;
-                const hasShot = shots.length > slotIdx;
-                const isCurrentPending = shots.length === slotIdx;
-                const shotSrc = isCurrentPending ? pendingShot : hasShot ? shots[slotIdx] : null;
-
-                return (
-                  <div
-                    key={`slot-${slotIdx}`}
-                    className={`absolute overflow-hidden ${isNukkiMode ? "bg-transparent" : "bg-[#2A2A2A]"}`}
-                    style={{
-                      zIndex: zIdx,
-                      left: `${(op.x / canvasSize.width) * 100}%`,
-                      top: `${(op.y / canvasSize.height) * 100}%`,
-                      width: `${(op.width / canvasSize.width) * 100}%`,
-                      height: `${(op.height / canvasSize.height) * 100}%`,
-                      transform: `rotate(${op.angle || op.rotation || 0}deg)`,
-                      transformOrigin: "center",
-                      borderRadius: op.shape === "circle" || op.borderRadius === 9999 ? "50%" : (op.borderRadius ? `${op.borderRadius}px` : "0px"),
-                    }}
-                  >
-                    {shotSrc && (
-                      <img
-                        src={shotSrc}
-                        className="w-full h-full object-cover"
-                        alt="shot"
-                      />
-                    )}
-                  </div>
-                );
-              }
-
-              // [B] 이미지 (스티커 / 오버레이)
-              if (op.op === "drawImage") {
-                return (
-                  <DrawImageOpLayer
-                    key={`img-${opIdx}`}
-                    op={op}
-                    canvasSize={canvasSize}
-                    zIndex={zIdx}
-                  />
-                );
-              }
-
-              // [C] 텍스트
-              if (op.op === "drawText") {
-                return (
-                  <DrawTextOpLayer
-                    key={`text-${opIdx}`}
-                    op={op}
-                    canvasSize={canvasSize}
-                    zIndex={zIdx}
-                  />
-                );
-              }
-
-              if (op.op === "drawPath") {
-                return (
-                  <DrawPathLayer
-                    key={`path-${op.id ?? opIdx}`}
-                    op={op}
-                    canvasSize={canvasSize}
-                    zIndex={zIdx}
-                  />
-                );
-              }
-
-              return null;
-            })}
-
-          </div>
-        </div>
-
-        <div className="w-full grid grid-cols-2 gap-4 pb-10">
+        <div className="w-full grid grid-cols-2 gap-4 pb-10 pointer-events-auto">
           <Button
             onClick={retakeShot}
             variant="outline"

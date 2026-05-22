@@ -17,6 +17,8 @@ interface UseCaptureProps {
   flashMode: "off" | "on" | "auto";
   stream: MediaStream | null;
   cameraFacing: "user" | "environment";
+  zoomLevel?: number;
+  hwZoomSupported?: boolean;
 }
 
 // 1프레임당 약 33ms로 계산했을 때, 카메라의 자동 노출/밝기(AE)가 주변 광량을 감지하여 
@@ -40,6 +42,8 @@ export function useCapture({
   flashMode,
   stream,
   cameraFacing,
+  zoomLevel = 1,
+  hwZoomSupported = false,
 }: UseCaptureProps) {
   const [shots, setShots] = useState<string[]>(initialShots);
   const [pendingShot, setPendingShot] = useState<string | null>(null);
@@ -151,6 +155,16 @@ export function useCapture({
       ctx.scale(-1, 1);
     }
 
+    // Apply software zoom crop if capturing raw video on a device that doesn't support hardware zoom
+    if (source instanceof HTMLVideoElement && !hwZoomSupported && zoomLevel > 1) {
+      const cropW = sw / zoomLevel;
+      const cropH = sh / zoomLevel;
+      sx = sx + (sw - cropW) / 2;
+      sy = sy + (sh - cropH) / 2;
+      sw = cropW;
+      sh = cropH;
+    }
+
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
     try {
@@ -161,7 +175,7 @@ export function useCapture({
     }
 
     setTimeout(() => setIsCapturing(false), 300);
-  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode]);
+  }, [isMirror, frameData?.backgroundColor, pendingShot, selectedFrameType, shots.length, isNukkiMode, zoomLevel, hwZoomSupported]);
 
   const capturePhoto = useCallback(async () => {
     const hasBg = !!frameData?.backgroundImage;

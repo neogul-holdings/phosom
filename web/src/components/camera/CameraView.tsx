@@ -152,6 +152,8 @@ export default function CameraView({
     flashMode,
     stream,
     cameraFacing,
+    zoomLevel,
+    hwZoomSupported,
   });
  
   useEffect(() => {
@@ -598,6 +600,8 @@ export default function CameraView({
           style={{
             ...getFrameContainerStyle(selectedFrameType, { isLandscapeUI }),
             backgroundColor: frameData?.backgroundColor || "#FFFFFF",
+            zIndex: pendingShot ? 85 : 1,
+            pointerEvents: pendingShot ? "none" : "auto",
           }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
@@ -641,7 +645,7 @@ export default function CameraView({
                   virtualCanvasRef={virtualCanvasRef}
                   slot={slotRect}
                   frameType={selectedFrameType}
-                  shot={hasShot ? shots[slotIdx] : undefined}
+                  shot={hasShot ? shots[slotIdx] : (isActive && pendingShot) ? pendingShot : undefined}
                   isActive={isActive}
                   zIndex={zIdx}
                   softwareZoom={zoomLevel}
