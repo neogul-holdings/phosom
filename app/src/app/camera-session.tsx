@@ -85,6 +85,8 @@ export default function CameraSession() {
     slots,
     facing,
     timer,
+    onError: () =>
+      toast.show({ kind: 'error', message: '사진 촬영에 실패했어요. 다시 시도해 주세요.' }),
   });
 
   const shotCount = Object.keys(captured).length;

@@ -9,11 +9,16 @@ type Args = {
   slots: TakeCameraOp[];
   facing: 'front' | 'back';
   timer: 0 | 3 | 5 | 10;
+  /** Called when a capture attempt throws. The route surfaces this to the
+      user (toast); the hook stays offline-only and UI-agnostic. Without it
+      a failed takePictureAsync was swallowed silently, leaving the shutter
+      looking dead with no feedback. */
+  onError?: (e: unknown) => void;
 };
 
 export type CamState = 'live' | 'done';
 
-export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
+export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: Args) {
   const [captured, setCaptured] = useState<Record<string, string>>({});
   const [activeSlot, setActiveSlot] = useState(0);
   const [state, setState] = useState<CamState>('live');
@@ -57,7 +62,8 @@ export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
         setState('done');
       }
     } catch (e) {
-      console.warn('shutter failed', e);
+      console.warn('[phosom:shutter] capture failed', e);
+      onError?.(e);
     }
   };
 
