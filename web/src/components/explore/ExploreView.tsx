@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, Check } from 'lucide-react';
+import { Search, X, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -16,6 +16,8 @@ import { useRouter } from 'next/navigation';
 import { exploreStorage, type ExploreSortMode } from '@/utils/storage/exploreStorage';
 import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
 import type { EditorInitialAction } from '@/lib/editor/editorInitialAction';
+
+const SCROLL_TOP_FAB_THRESHOLD = 320;
 
 function appendListSortParams(qs: URLSearchParams, sortMode: ExploreSortMode) {
   if (sortMode === 'popular') {
@@ -52,6 +54,7 @@ export default function ExploreView({
 }: ExploreViewProps) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
   const [showStickerOptions, setShowStickerOptions] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const activeTabRef = React.useRef(activeMainTab);
   React.useEffect(() => {
@@ -319,6 +322,15 @@ export default function ExploreView({
     router.push(`/assets/${fileUuid || assetId}`);
   };
 
+  const handleScrollToTop = useCallback(() => {
+    const el = contentScrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: 'smooth' });
+    exploreStorage.saveScroll(0);
+    pendingScrollTopRef.current = null;
+    setShowScrollTop(false);
+  }, []);
+
   React.useEffect(() => {
     // 이미 디바운스된 쿼리와 현재 쿼리가 다를 때만 실행
     if (searchQuery === debouncedSearchQuery) return;
@@ -558,7 +570,7 @@ export default function ExploreView({
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
-      <div className="flex-1 overflow-hidden flex flex-col">
+      <div className="flex-1 overflow-hidden flex flex-col relative">
         <div className="pt-[calc(1.25rem+env(safe-area-inset-top,0px))] bg-bg-main z-10 shrink-0">
           <div className="px-6">
             {/* Main Tab Toggle */}
@@ -757,7 +769,11 @@ export default function ExploreView({
         <ScrollArea
           ref={contentScrollRef}
           hideScrollbar={false}
-          onScroll={(e) => exploreStorage.saveScroll(e.currentTarget.scrollTop)}
+          onScroll={(e) => {
+            const top = e.currentTarget.scrollTop;
+            exploreStorage.saveScroll(top);
+            setShowScrollTop(top > SCROLL_TOP_FAB_THRESHOLD);
+          }}
           className="flex-1 px-6 pb-24 scrollbar-thin"
         >
           {activeMainTab === 'assets' ? (
@@ -847,6 +863,23 @@ export default function ExploreView({
             </div>
           )}
         </ScrollArea>
+
+        <AnimatePresence>
+          {showScrollTop && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.2 }}
+              onClick={handleScrollToTop}
+              className="absolute right-5 bottom-5 z-20 flex size-11 items-center justify-center rounded-full bg-cotton-pink text-white shadow-lg shadow-cotton-pink/30 active:scale-95"
+              aria-label="맨 위로"
+            >
+              <ChevronUp size={22} strokeWidth={2.5} aria-hidden />
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
