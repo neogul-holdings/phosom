@@ -24,6 +24,9 @@ export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: A
   const [state, setState] = useState<CamState>('live');
   const [countdown, setCountdown] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Guards the await window of a single capture so a rapid double-tap with
+  // timer=0 can't fire two takePictureAsync into the same slot.
+  const capturingRef = useRef(false);
 
   // Frames with no takeCamera ops (e.g. ticket / certificate templates that
   // only need text edits) are treated as already shot — the save button
@@ -43,6 +46,8 @@ export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: A
   }, []);
 
   const captureActive = async () => {
+    if (capturingRef.current) return;
+    capturingRef.current = true;
     try {
       const active = slots.find((s) => s.slot === activeSlot);
       if (!active) return;
@@ -73,11 +78,13 @@ export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: A
     } catch (e) {
       console.warn('[phosom:shutter] capture failed', e);
       onError?.(e);
+    } finally {
+      capturingRef.current = false;
     }
   };
 
   const handleShutter = async () => {
-    if (state !== 'live' || countdown !== null) return;
+    if (state !== 'live' || countdown !== null || capturingRef.current) return;
     if (timer === 0) {
       await captureActive();
       return;
