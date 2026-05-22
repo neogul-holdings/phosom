@@ -774,7 +774,7 @@ export default function ExploreView({
             exploreStorage.saveScroll(top);
             setShowScrollTop(top > SCROLL_TOP_FAB_THRESHOLD);
           }}
-          className="flex-1 px-6 pb-24 scrollbar-thin"
+          className="flex-1 px-6 pb-14 scrollbar-thin"
         >
           {activeMainTab === 'assets' ? (
             <div className="grid grid-cols-3 gap-4 pb-4">
@@ -858,7 +858,7 @@ export default function ExploreView({
             </div>
           )}
           {((activeMainTab === 'frames' && !frameHasMore && frames.length > 0) || (activeMainTab === 'assets' && !assetHasMore && assets.length > 0)) && (
-            <div className="py-10 text-center text-gray-300 text-xs font-medium">
+            <div className="pt-3 pb-0 text-center text-gray-300 text-xs font-medium">
               마지막 목록입니다.
             </div>
           )}
