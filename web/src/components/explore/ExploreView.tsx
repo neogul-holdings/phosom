@@ -11,7 +11,6 @@ import {
 } from '../ui/dropdown-menu';
 import { fetchApi } from '@/lib/api';
 import { FrameCard } from '../home/HomeView';
-import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { exploreStorage, type ExploreSortMode } from '@/utils/storage/exploreStorage';
@@ -36,7 +35,6 @@ export interface ExploreViewProps {
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onStartEditor?: (initialAction?: EditorInitialAction) => void;
-  onLogoClick?: () => void;
   syncLikedFrames?: (likedIds: number[], allIds: number[]) => void;
   syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
 }
@@ -49,7 +47,6 @@ export default function ExploreView({
   likedFrames,
   toggleLike,
   initialCategory,
-  onLogoClick,
   syncLikedFrames,
   syncLikedAssets
 }: ExploreViewProps) {
@@ -561,14 +558,11 @@ export default function ExploreView({
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
-      {/* 상단 앱바 */}
-      <AppHeader onLogoClick={onLogoClick} className="justify-between shrink-0" />
-
       <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="pt-4 bg-bg-main z-10">
+        <div className="pt-[calc(1.25rem+env(safe-area-inset-top,0px))] bg-bg-main z-10 shrink-0">
           <div className="px-6">
             {/* Main Tab Toggle */}
-            <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-6 shadow-inner">
+            <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-3 shadow-inner">
               <button
                 onClick={() => {
                   if (activeMainTab !== 'frames') invalidatePendingScrollRestore();
@@ -609,7 +603,7 @@ export default function ExploreView({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input
@@ -681,7 +675,7 @@ export default function ExploreView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 py-2 pb-5 pl-6 pr-2">
+          <div className="flex items-center gap-2 py-1 pl-6 pr-2">
             <div
               ref={scrollRef}
               onMouseDown={handleMouseDown}
@@ -762,11 +756,12 @@ export default function ExploreView({
 
         <ScrollArea
           ref={contentScrollRef}
+          hideScrollbar={false}
           onScroll={(e) => exploreStorage.saveScroll(e.currentTarget.scrollTop)}
-          className="flex-1 px-6 pb-24"
+          className="flex-1 px-6 pb-24 scrollbar-thin"
         >
           {activeMainTab === 'assets' ? (
-            <div className="grid grid-cols-3 gap-4 py-4">
+            <div className="grid grid-cols-3 gap-4 pb-4">
               {assets.map(asset => {
                 const isSaved = savedAssetIds.includes(asset.id);
                 return (
@@ -813,7 +808,7 @@ export default function ExploreView({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4 pb-4">
               {frames.map((frame) => (
                 <FrameCard
                   key={frame.id}
