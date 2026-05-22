@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, Check } from 'lucide-react';
+import { Search, X, Heart, Image as ImageIcon, Sticker, Plus, Scissors, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import { Input } from '../ui/input';
 import { ScrollArea } from '../ui/scroll-area';
 import {
@@ -11,12 +11,13 @@ import {
 } from '../ui/dropdown-menu';
 import { fetchApi } from '@/lib/api';
 import { FrameCard } from '../home/HomeView';
-import { AppHeader } from '../common/AppHeader';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { exploreStorage, type ExploreSortMode } from '@/utils/storage/exploreStorage';
 import { FRAME_CATEGORIES, ASSET_CATEGORIES } from '@/lib/constants/categories';
 import type { EditorInitialAction } from '@/lib/editor/editorInitialAction';
+
+const SCROLL_TOP_FAB_THRESHOLD = 320;
 
 function appendListSortParams(qs: URLSearchParams, sortMode: ExploreSortMode) {
   if (sortMode === 'popular') {
@@ -36,7 +37,6 @@ export interface ExploreViewProps {
   likedFrames: number[];
   toggleLike: (id: number, e?: React.MouseEvent) => void;
   onStartEditor?: (initialAction?: EditorInitialAction) => void;
-  onLogoClick?: () => void;
   syncLikedFrames?: (likedIds: number[], allIds: number[]) => void;
   syncLikedAssets?: (likedIds: number[], allIds: number[]) => void;
 }
@@ -49,12 +49,12 @@ export default function ExploreView({
   likedFrames,
   toggleLike,
   initialCategory,
-  onLogoClick,
   syncLikedFrames,
   syncLikedAssets
 }: ExploreViewProps) {
   const [activeMainTab, setActiveMainTab] = useState<'frames' | 'assets'>('frames');
   const [showStickerOptions, setShowStickerOptions] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const activeTabRef = React.useRef(activeMainTab);
   React.useEffect(() => {
@@ -322,6 +322,15 @@ export default function ExploreView({
     router.push(`/assets/${fileUuid || assetId}`);
   };
 
+  const handleScrollToTop = useCallback(() => {
+    const el = contentScrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: 0, behavior: 'smooth' });
+    exploreStorage.saveScroll(0);
+    pendingScrollTopRef.current = null;
+    setShowScrollTop(false);
+  }, []);
+
   React.useEffect(() => {
     // 이미 디바운스된 쿼리와 현재 쿼리가 다를 때만 실행
     if (searchQuery === debouncedSearchQuery) return;
@@ -561,14 +570,11 @@ export default function ExploreView({
 
   return (
     <div className="h-full flex flex-col bg-bg-main">
-      {/* 상단 앱바 */}
-      <AppHeader onLogoClick={onLogoClick} className="justify-between shrink-0" />
-
-      <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="pt-4 bg-bg-main z-10">
+      <div className="flex-1 overflow-hidden flex flex-col relative">
+        <div className="pt-[calc(1.25rem+env(safe-area-inset-top,0px))] bg-bg-main z-10 shrink-0">
           <div className="px-6">
             {/* Main Tab Toggle */}
-            <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-6 shadow-inner">
+            <div className="flex bg-gray-100/50 p-1 rounded-2xl mb-3 shadow-inner">
               <button
                 onClick={() => {
                   if (activeMainTab !== 'frames') invalidatePendingScrollRestore();
@@ -609,7 +615,7 @@ export default function ExploreView({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <Input
@@ -681,7 +687,7 @@ export default function ExploreView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 py-2 pb-5 pl-6 pr-2">
+          <div className="flex items-center gap-2 py-1 pl-6 pr-2">
             <div
               ref={scrollRef}
               onMouseDown={handleMouseDown}
@@ -762,11 +768,16 @@ export default function ExploreView({
 
         <ScrollArea
           ref={contentScrollRef}
-          onScroll={(e) => exploreStorage.saveScroll(e.currentTarget.scrollTop)}
-          className="flex-1 px-6 pb-24"
+          hideScrollbar={false}
+          onScroll={(e) => {
+            const top = e.currentTarget.scrollTop;
+            exploreStorage.saveScroll(top);
+            setShowScrollTop(top > SCROLL_TOP_FAB_THRESHOLD);
+          }}
+          className="flex-1 px-6 pb-14 scrollbar-thin"
         >
           {activeMainTab === 'assets' ? (
-            <div className="grid grid-cols-3 gap-4 py-4">
+            <div className="grid grid-cols-3 gap-4 pb-4">
               {assets.map(asset => {
                 const isSaved = savedAssetIds.includes(asset.id);
                 return (
@@ -813,7 +824,7 @@ export default function ExploreView({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 py-4">
+            <div className="grid grid-cols-2 gap-4 pb-4">
               {frames.map((frame) => (
                 <FrameCard
                   key={frame.id}
@@ -847,11 +858,28 @@ export default function ExploreView({
             </div>
           )}
           {((activeMainTab === 'frames' && !frameHasMore && frames.length > 0) || (activeMainTab === 'assets' && !assetHasMore && assets.length > 0)) && (
-            <div className="py-10 text-center text-gray-300 text-xs font-medium">
+            <div className="pt-3 pb-0 text-center text-gray-300 text-xs font-medium">
               마지막 목록입니다.
             </div>
           )}
         </ScrollArea>
+
+        <AnimatePresence>
+          {showScrollTop && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={{ duration: 0.2 }}
+              onClick={handleScrollToTop}
+              className="absolute right-5 bottom-5 z-20 flex size-11 items-center justify-center rounded-full bg-cotton-pink text-white shadow-lg shadow-cotton-pink/30 active:scale-95"
+              aria-label="맨 위로"
+            >
+              <ChevronUp size={22} strokeWidth={2.5} aria-hidden />
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
