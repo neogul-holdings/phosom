@@ -9,16 +9,24 @@ type Args = {
   slots: TakeCameraOp[];
   facing: 'front' | 'back';
   timer: 0 | 3 | 5 | 10;
+  /** Called when a capture attempt throws. The route surfaces this to the
+      user (toast); the hook stays offline-only and UI-agnostic. Without it
+      a failed takePictureAsync was swallowed silently, leaving the shutter
+      looking dead with no feedback. */
+  onError?: (e: unknown) => void;
 };
 
 export type CamState = 'live' | 'done';
 
-export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
+export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: Args) {
   const [captured, setCaptured] = useState<Record<string, string>>({});
   const [activeSlot, setActiveSlot] = useState(0);
   const [state, setState] = useState<CamState>('live');
   const [countdown, setCountdown] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Guards the await window of a single capture so a rapid double-tap with
+  // timer=0 can't fire two takePictureAsync into the same slot.
+  const capturingRef = useRef(false);
 
   // Frames with no takeCamera ops (e.g. ticket / certificate templates that
   // only need text edits) are treated as already shot — the save button
@@ -28,7 +36,18 @@ export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
     setState(slots.length === 0 ? 'done' : 'live');
   }, [slots.length]);
 
+  // Clear a running countdown if the screen unmounts mid-count. Without
+  // this, leaving during a timer lets the interval fire captureActive on a
+  // torn-down component — setState + takePictureAsync on a released camera.
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
   const captureActive = async () => {
+    if (capturingRef.current) return;
+    capturingRef.current = true;
     try {
       const active = slots.find((s) => s.slot === activeSlot);
       if (!active) return;
@@ -57,12 +76,15 @@ export function useCameraShutter({ cameraRef, slots, facing, timer }: Args) {
         setState('done');
       }
     } catch (e) {
-      console.warn('shutter failed', e);
+      console.warn('[phosom:shutter] capture failed', e);
+      onError?.(e);
+    } finally {
+      capturingRef.current = false;
     }
   };
 
   const handleShutter = async () => {
-    if (state !== 'live' || countdown !== null) return;
+    if (state !== 'live' || countdown !== null || capturingRef.current) return;
     if (timer === 0) {
       await captureActive();
       return;
