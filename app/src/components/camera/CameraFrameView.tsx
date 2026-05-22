@@ -100,7 +100,7 @@ export function CameraFrameView({
         shadowOffset: { width: 0, height: 12 },
         elevation: 12,
       }}>
-      {ops.map((op) => {
+      {ops.map((op, index) => {
         const x = (op as any).x * scale;
         const y = (op as any).y * scale;
         const wi = (op as any).width * scale;
@@ -113,6 +113,11 @@ export function CameraFrameView({
           width: wi,
           height: hi,
           transform: [{ rotate: `${rot}deg` }],
+          // Make paint order explicit so the single live CameraView (a
+          // sibling rendered after this map) can be inserted at the active
+          // slot's z-level — above the slot background but below any
+          // decoration overlay drawn on top of the slots.
+          zIndex: index,
         };
         if (op.op === 'takeCamera') {
           const slot = (op as TakeCameraOp).slot;
