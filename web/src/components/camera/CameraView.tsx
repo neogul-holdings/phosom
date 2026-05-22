@@ -152,6 +152,8 @@ export default function CameraView({
     flashMode,
     stream,
     cameraFacing,
+    zoomLevel,
+    hwZoomSupported,
   });
  
   useEffect(() => {
