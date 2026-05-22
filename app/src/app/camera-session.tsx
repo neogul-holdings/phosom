@@ -45,6 +45,9 @@ export default function CameraSession() {
   const [flash, setFlash] = useState<'off' | 'auto' | 'on'>('off');
   const [timer, setTimer] = useState<0 | 3 | 5 | 10>(0);
   const [latestPhotoUri, setLatestPhotoUri] = useState<string | null>(null);
+  // Guards the save pipeline (composite + DB + album + backup) so a
+  // double-tap on the save button doesn't produce duplicate photos/rows.
+  const [saving, setSaving] = useState(false);
   // Per-shoot drawText overrides. Lives only in component state so leaving
   // the screen wipes the edits — the underlying preset file is never
   // touched.
@@ -93,8 +96,9 @@ export default function CameraSession() {
   const title = p.title ?? preset?.meta.name ?? 'Phosom';
 
   const handleSave = async () => {
+    if (saving || !preset) return;
+    setSaving(true);
     try {
-      if (!preset) return;
       const record = await saveCompositeAndAlbum({
         preset,
         captured,
@@ -119,6 +123,8 @@ export default function CameraSession() {
     } catch (e) {
       console.warn('save composite failed', e);
       toast.show({ kind: 'error', message: '사진을 저장하지 못했어요. 다시 시도해 주세요.' });
+      // Success navigates away (unmount), so only the error path re-enables.
+      setSaving(false);
     }
   };
 
@@ -210,6 +216,7 @@ export default function CameraSession() {
         state={state}
         countdown={countdown}
         latestPhotoUri={latestPhotoUri}
+        saving={saving}
         paddingBottom={Math.max(insets.bottom + 12, 20)}
         onShutter={handleShutter}
         onSave={handleSave}

@@ -11,6 +11,8 @@ type Props = {
   state: CamState;
   countdown: number | null;
   latestPhotoUri: string | null;
+  /** Save pipeline in flight — disables the save button to block double-tap. */
+  saving?: boolean;
   paddingBottom: number;
   onShutter: () => void;
   onSave: () => void;
@@ -23,6 +25,7 @@ export function CameraShutterRow({
   state,
   countdown,
   latestPhotoUri,
+  saving = false,
   paddingBottom,
   onShutter,
   onSave,
@@ -51,9 +54,13 @@ export function CameraShutterRow({
         <View style={styles.shutterInner} />
       </Pressable>
       <Pressable
-        style={[styles.circBtn, state === 'done' && { backgroundColor: ThemeA.accent }]}
-        onPress={state === 'done' ? onSave : undefined}
-        disabled={state !== 'done'}
+        style={[
+          styles.circBtn,
+          state === 'done' && { backgroundColor: ThemeA.accent },
+          saving && { opacity: 0.5 },
+        ]}
+        onPress={state === 'done' && !saving ? onSave : undefined}
+        disabled={state !== 'done' || saving}
         accessibilityLabel="촬영 완료 및 저장">
         <Icon name="check" size={22} color="#fff" />
       </Pressable>
