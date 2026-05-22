@@ -1,6 +1,8 @@
-// Renders the preset frame during a camera session. Each takeCamera slot
-// progresses through three states: empty → live (active slot, shows camera
-// preview) → captured (shows the photo). Other op types render normally.
+// Renders the preset frame during a camera session. takeCamera slots show
+// either their captured photo or an empty placeholder; the live preview for
+// the active slot is a SINGLE persistent <CameraView> rendered as a sibling
+// that repositions itself over the active slot (see the single-camera
+// invariant below). Other op types render normally.
 //
 // Preview-only: the saved composite is generated off-screen by composeFrame
 // at canvas-native resolution rather than by capturing this view.
@@ -87,6 +89,21 @@ export function CameraFrameView({
   }
   const scale = w / canvas.width;
 
+  // SINGLE LIVE CAMERA INVARIANT: exactly one <CameraView> is mounted for
+  // the whole shoot. Mounting it inside the active slot (per-slot) tore down
+  // and re-acquired the native camera on every slot advance; the cumulative
+  // churn dropped the camera HAL session and takePictureAsync began failing
+  // with ERR_IMAGE_CAPTURE_FAILED from the 3rd shot. Rendering it as a stable
+  // sibling whose position/zIndex follow the active slot keeps the session
+  // alive across slot transitions. See S14P31F201-436.
+  const activeIdx = ops.findIndex(
+    (o) => o.op === 'takeCamera' && (o as TakeCameraOp).slot === activeSlot,
+  );
+  const activeOp = activeIdx >= 0 ? (ops[activeIdx] as TakeCameraOp) : undefined;
+  const hasCameraSlots = ops.some((o) => o.op === 'takeCamera');
+  // Live preview shows only while the active slot is still empty.
+  const liveVisible = !!activeOp && !captured[activeOp.id];
+
   return (
     <View
       style={{
@@ -100,7 +117,7 @@ export function CameraFrameView({
         shadowOffset: { width: 0, height: 12 },
         elevation: 12,
       }}>
-      {ops.map((op) => {
+      {ops.map((op, index) => {
         const x = (op as any).x * scale;
         const y = (op as any).y * scale;
         const wi = (op as any).width * scale;
@@ -113,9 +130,13 @@ export function CameraFrameView({
           width: wi,
           height: hi,
           transform: [{ rotate: `${rot}deg` }],
+          // Make paint order explicit so the single live CameraView (a
+          // sibling rendered after this map) can be inserted at the active
+          // slot's z-level — above the slot background but below any
+          // decoration overlay drawn on top of the slots.
+          zIndex: index,
         };
         if (op.op === 'takeCamera') {
-          const slot = (op as TakeCameraOp).slot;
           const photo = captured[op.id];
           if (photo) {
             return (
@@ -124,24 +145,9 @@ export function CameraFrameView({
               </View>
             );
           }
-          if (slot === activeSlot) {
-            return (
-              <View key={op.id} style={[layerStyle, { overflow: 'hidden', backgroundColor: '#1a1a1a' }]}>
-                <CameraView
-                  ref={(r) => {
-                    if (cameraRef) cameraRef.current = r;
-                  }}
-                  style={StyleSheet.absoluteFill}
-                  facing={facing}
-                  flash={flash}
-                />
-                <View style={styles.liveBadge}>
-                  <View style={styles.liveDot} />
-                  <Text style={styles.liveText}>LIVE</Text>
-                </View>
-              </View>
-            );
-          }
+          // Empty slot placeholder. The active slot's live preview is the
+          // single persistent CameraView (sibling, rendered after this map)
+          // which sits over this placeholder at the slot's zIndex.
           return (
             <View key={op.id} style={[layerStyle, styles.emptySlot]}>
               <View style={styles.emptySlotIcon}>
@@ -190,6 +196,41 @@ export function CameraFrameView({
           </View>
         );
       })}
+
+      {hasCameraSlots && activeOp && (
+        <View
+          style={{
+            position: 'absolute',
+            left: activeOp.x * scale,
+            top: activeOp.y * scale,
+            width: activeOp.width * scale,
+            height: activeOp.height * scale,
+            transform: [{ rotate: `${activeOp.rotation ?? 0}deg` }],
+            // Sit at the active slot's z-level (above its placeholder, below
+            // any decoration overlay). Hidden via opacity — never unmounted —
+            // once the active slot is captured, to preserve the camera
+            // session until the screen itself unmounts.
+            zIndex: activeIdx,
+            overflow: 'hidden',
+            backgroundColor: '#1a1a1a',
+            opacity: liveVisible ? 1 : 0,
+          }}>
+          <CameraView
+            ref={(r) => {
+              if (cameraRef) cameraRef.current = r;
+            }}
+            style={StyleSheet.absoluteFill}
+            facing={facing}
+            flash={flash}
+          />
+          {liveVisible && (
+            <View style={styles.liveBadge}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText}>LIVE</Text>
+            </View>
+          )}
+        </View>
+      )}
     </View>
   );
 }
