@@ -41,7 +41,7 @@ export const SlotVideo = ({
     } else if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-  }, [stream, isNukkiMode, isActive]);
+  }, [stream, isNukkiMode, isActive, shot]);
 
   if (!slot) return null;
 
