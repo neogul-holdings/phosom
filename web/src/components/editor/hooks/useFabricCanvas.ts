@@ -198,7 +198,8 @@ export function useFabricCanvas({
               `slot-${op.slot ?? 0}`,
               op.shape === "circle" ? "circle" : "rect"
             );
-            if (op.angle) group.set({ angle: op.angle });
+            const slotAngle = op.angle || op.rotation || 0;
+            if (slotAngle) group.set({ angle: slotAngle });
             canvas.add(group);
           } else if (op.op === "drawImage") {
             const src = op.source || op.image_url;

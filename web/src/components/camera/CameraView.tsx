@@ -431,7 +431,8 @@ export default function CameraView({
 
                 ctx.save();
                 ctx.translate(dx + dw / 2, dy + dh / 2);
-                if (op.angle) ctx.rotate((op.angle * Math.PI) / 180);
+                const rot = op.angle || op.rotation || 0;
+                if (rot) ctx.rotate((rot * Math.PI) / 180);
                 
                 // 둥근 모서리 및 원형 클리핑
                 if (op.shape === "circle" || op.borderRadius === 9999) {
@@ -479,14 +480,8 @@ export default function CameraView({
                 const rot = op.angle || op.rotation || 0;
                 if (rot) ctx.rotate((rot * Math.PI) / 180);
 
-                // 스티커 비율 유지 (Object-Contain) - 찌그러짐 방지
-                const imgRatio = opImg.width / opImg.height;
-                const boxRatio = dw / dh;
-                let rw = dw, rh = dh;
-                if (imgRatio > boxRatio) rh = dw / imgRatio;
-                else rw = dh * imgRatio;
-
-                ctx.drawImage(opImg, -rw / 2, -rh / 2, rw, rh);
+                // 스티커를 주어진 박스 크기에 맞춰 꽉 차게 렌더링 (Stretch 방식)
+                ctx.drawImage(opImg, -dw / 2, -dh / 2, dw, dh);
                 ctx.restore();
               } catch (e) { console.warn("Image fail:", e); }
               continue;
@@ -631,7 +626,7 @@ export default function CameraView({
                 centerY: op.y + op.height / 2,
                 width: op.width,
                 height: op.height,
-                angle: op.angle || 0,
+                angle: op.angle || op.rotation || 0,
                 rx: op.borderRadius || 0,
                 shape: op.shape || (op.borderRadius === 9999 ? "circle" : "rect")
               };

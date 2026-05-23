@@ -58,7 +58,9 @@ export function DrawTextOpLayer({
           textAlign: (align as CSSProperties["textAlign"]) || "center",
           whiteSpace: "pre",
           lineHeight: 1.16,
-          WebkitTextStroke: op.stroke && op.strokeWidth ? `${op.strokeWidth}px ${op.stroke}` : undefined,
+          WebkitTextStroke: op.stroke && op.strokeWidth 
+            ? `${(op.strokeWidth / canvasSize.width) * 100}cqw ${op.stroke}` 
+            : undefined,
         }}
       >
         <span style={{ backgroundColor: op.textBackgroundColor || "transparent" }}>

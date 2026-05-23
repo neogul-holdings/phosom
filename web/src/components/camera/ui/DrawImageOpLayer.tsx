@@ -46,7 +46,7 @@ export function DrawImageOpLayer({
         src={src}
         alt=""
         draggable={false}
-        className="block h-full w-full object-contain object-center"
+        className="block h-full w-full object-fill"
       />
     </div>
   );

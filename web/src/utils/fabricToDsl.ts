@@ -82,11 +82,13 @@ export function fabricCanvasToDsl(
     for (let i = 0; i < objects.length; i++) {
         const obj = objects[i];
         const name = (obj as any).name || "";
+        const center = obj.getCenterPoint();
         const base = {
-            x: parseFloat(((obj.left - obj.getScaledWidth() / 2) * scaleX).toFixed(2)),
-            y: parseFloat(((obj.top - obj.getScaledHeight() / 2) * scaleY).toFixed(2)),
+            x: parseFloat(((center.x - obj.getScaledWidth() / 2) * scaleX).toFixed(2)),
+            y: parseFloat(((center.y - obj.getScaledHeight() / 2) * scaleY).toFixed(2)),
             width: parseFloat((obj.getScaledWidth() * scaleX).toFixed(2)),
             height: parseFloat((obj.getScaledHeight() * scaleY).toFixed(2)),
+            angle: parseFloat((obj.angle || 0).toFixed(2)),
             rotation: parseFloat((obj.angle || 0).toFixed(2)),
         };
 
@@ -106,29 +108,13 @@ export function fabricCanvasToDsl(
         }
 
         if (obj.type === "image" || obj.type === "Image") {
-            let out = { ...base };
-            const isSticker = name === "sticker";
-            const angle = (obj as any).angle || 0;
-            if (isSticker && Math.abs(angle) < 0.01) {
-                const nat = getFabricImageNaturalSize(obj);
-                if (nat) {
-                    const fitted = fitBoxToIntrinsicAspect(obj, nat.natW, nat.natH);
-                    out = {
-                        x: parseFloat((fitted.x * scaleX).toFixed(2)),
-                        y: parseFloat((fitted.y * scaleY).toFixed(2)),
-                        width: parseFloat((fitted.width * scaleX).toFixed(2)),
-                        height: parseFloat((fitted.height * scaleY).toFixed(2)),
-                        rotation: base.rotation,
-                    };
-                }
-            }
             operations.push({
                 op: "drawImage",
                 id: name || `img-${i}-${Date.now()}`,
                 source: (obj as any).getSrc?.() || (obj as any).src || (obj as any)._element?.src || "",
                 kind: name === "background" ? "background" : "sticker",
                 opacity: obj.opacity ?? 1,
-                ...out,
+                ...base,
             });
             continue;
         }
