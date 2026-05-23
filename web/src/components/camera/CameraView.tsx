@@ -676,7 +676,7 @@ export default function CameraView({
             if (op.op === "drawPath") {
               return (
                 <DrawPathLayer
-                  key={`path-${op.id ?? opIdx}`}
+                  key={`path-${op.id ?? opIdx}-${opIdx}`}
                   op={op}
                   canvasSize={canvasSize}
                   zIndex={zIdx}
