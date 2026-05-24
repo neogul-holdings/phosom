@@ -153,9 +153,8 @@ export function useCanvasObjects({
           originX: "center",
           originY: "center",
           name: "sticker",
-          lockUniScaling: true
+          lockUniScaling: false
         });
-        img.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
         fabricCanvas.add(img);
         fabricCanvas.setActiveObject(img);
         fabricCanvas.renderAll();
@@ -170,7 +169,6 @@ export function useCanvasObjects({
         originY: "center",
         name: "sticker"
       });
-      text.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false });
       fabricCanvas.add(text);
       fabricCanvas.setActiveObject(text);
       fabricCanvas.renderAll();
