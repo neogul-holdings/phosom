@@ -643,10 +643,10 @@ export default function ExploreView({
                   <AnimatePresence>
                     {showStickerOptions && (
                       <motion.div
-                        initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                        initial={{ opacity: 0, scale: 0.9, y: -10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                        className="absolute bottom-full right-0 mb-3 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 flex flex-col gap-1 w-32 z-50 overflow-hidden"
+                        exit={{ opacity: 0, scale: 0.9, y: -10 }}
+                        className="absolute top-full -right-2 mt-2 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 flex flex-col gap-1 w-32 z-50 overflow-hidden"
                       >
                         <button
                           onClick={() => {
