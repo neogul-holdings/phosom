@@ -46,33 +46,72 @@ export function useCameraShutter({ cameraRef, slots, facing, timer, onError }: A
   }, []);
 
   const captureActive = async () => {
-    if (capturingRef.current) return;
+    if (capturingRef.current) {
+      console.log('[phosom:shutter] captureActive blocked: already capturing');
+      return;
+    }
     capturingRef.current = true;
     try {
       const active = slots.find((s) => s.slot === activeSlot);
-      if (!active) return;
-      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
-      if (photo?.uri) {
-        // Front camera: mirror captured photo to match the natural
-        // selfie preview (which CameraView shows mirrored by default).
-        let finalUri = photo.uri;
-        if (facing === 'front') {
-          const flipped = await ImageManipulator.manipulate(photo.uri)
-            .flip(FlipType.Horizontal)
-            .renderAsync()
-            .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
-          finalUri = flipped.uri;
-        }
-        setCaptured((m) => ({ ...m, [active.id]: finalUri }));
+      if (!active) {
+        console.warn('[phosom:shutter] captureActive: no active slot found', {
+          activeSlot,
+          slotIndices: slots.map((s) => s.slot),
+        });
+        return;
       }
+      console.log('[phosom:shutter] captureActive start', {
+        slot: active.slot,
+        opId: active.id,
+        facing,
+        flash: 'off',
+      });
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.9, shutterSound: false });
+      console.log('[phosom:shutter] takePictureAsync result', {
+        hasUri: !!photo?.uri,
+        uriSample: photo?.uri ? `${photo.uri.slice(0, 40)}...` : 'null',
+        width: photo?.width,
+        height: photo?.height,
+      });
+      if (!photo?.uri) {
+        console.warn('[phosom:shutter] takePictureAsync returned no uri — slot not captured', {
+          slot: active.slot,
+          opId: active.id,
+        });
+        return;
+      }
+      // Front camera: mirror captured photo to match the natural
+      // selfie preview (which CameraView shows mirrored by default).
+      let finalUri = photo.uri;
+      if (facing === 'front') {
+        console.log('[phosom:shutter] front camera flip');
+        const flipped = await ImageManipulator.manipulate(photo.uri)
+          .flip(FlipType.Horizontal)
+          .renderAsync()
+          .then((r) => r.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 }));
+        finalUri = flipped.uri;
+      }
+      setCaptured((m) => ({ ...m, [active.id]: finalUri }));
+      console.log('[phosom:shutter] slot captured', {
+        slot: active.slot,
+        opId: active.id,
+        capturedCount: Object.keys({ ...captured, [active.id]: finalUri }).length,
+        totalSlots: slots.length,
+      });
+
       const nextSlot = slots
         .map((s) => s.slot)
         .sort((a, b) => a - b)
         .find((s) => s > activeSlot);
       if (nextSlot !== undefined) {
+        console.log('[phosom:shutter] advancing to next slot', { from: activeSlot, to: nextSlot });
         setActiveSlot(nextSlot);
         setState('live');
       } else {
+        console.log('[phosom:shutter] all slots captured — session done', {
+          totalCaptured: Object.keys(captured).length + 1,
+          totalSlots: slots.length,
+        });
         setState('done');
       }
     } catch (e) {
