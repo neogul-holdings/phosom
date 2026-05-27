@@ -101,6 +101,10 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   // Public endpoints also return 401 when a stale token is attached, so
   // retrying without a token would mask the fact that we've silently
   // been signed out — refresh is the right recovery for both cases.
+  //
+  // Only ONE refresh+retry is attempted. If the refreshed token ALSO gets
+  // 401, the session is genuinely broken and we throw rather than entering
+  // a refresh→save→retry→401 loop.
   if (res.status === 401 && attachAuth && token) {
     console.log(`[phosom:auth] 401 on ${path} → reissue retry`);
     const refreshed = await refreshAccessToken();
@@ -110,6 +114,12 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       } catch (e) {
         OnlineStatus.recordFailure(e);
         throw e;
+      }
+      // Refreshed-token just got 401 again — session is genuinely
+      // broken. Don't try another refresh; surface immediately.
+      if (res.status === 401) {
+        console.warn(`[phosom:auth] 401 persists after reissue on ${path} — giving up`);
+        throw new ApiError(401, null, 'Session invalid');
       }
     } else if (opts.requireAuth) {
       throw new ApiError(401, null, 'Session expired');
