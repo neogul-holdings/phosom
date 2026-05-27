@@ -16,6 +16,8 @@ import { Preset } from '@/lib/operations';
 import { PresetType, buildStarterPreset } from '@/lib/presetFactory';
 import { loadPresetById } from '@/lib/presetSource';
 
+const TAG = '[phosom:cameraPreset]';
+
 type Args = {
   presetId?: string;
   type?: PresetType;
@@ -25,28 +27,44 @@ type Args = {
 export type CameraPresetState = {
   preset: Preset | null;
   extractDir: string | undefined;
+  /** true while the preset is being resolved (loadPresetById in flight). */
+  loading: boolean;
+  /** Non-null when the requested preset couldn't be loaded and a starter
+      preset was used instead. The caller can surface a toast/banner. */
+  fallbackReason: string | null;
 };
 
 export function useCameraPreset({ presetId, type, layout }: Args): CameraPresetState {
   const [preset, setPreset] = useState<Preset | null>(null);
   const [extractDir, setExtractDir] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
+      setLoading(true);
+      setFallbackReason(null);
       if (presetId) {
         try {
+          console.log(`${TAG} loading by id=${presetId}`);
           const loaded = await loadPresetById(presetId);
           if (loaded) {
             if (!cancelled) {
               setPreset(loaded.preset);
               setExtractDir(loaded.extractDir);
+              setLoading(false);
+              console.log(`${TAG} loaded id=${presetId} type=${loaded.preset.meta.type} canvas=${(loaded.preset.operations[0] as any)?.width}x${(loaded.preset.operations[0] as any)?.height}`);
             }
             return;
           }
-          console.warn('camera-session: preset not on disk, falling back', presetId);
+          const reason = `요청한 프레임을 찾을 수 없어 기본 프레임으로 대체합니다. (id=${presetId})`;
+          console.warn(`${TAG} ${reason}`);
+          if (!cancelled) setFallbackReason(reason);
         } catch (e) {
-          console.warn('Failed to load preset, falling back', e);
+          const reason = `프레임 로드 중 오류가 발생해 기본 프레임으로 대체합니다.`;
+          console.warn(`${TAG} ${reason}`, e);
+          if (!cancelled) setFallbackReason(reason);
         }
       }
       const starter = buildStarterPreset({
@@ -56,6 +74,8 @@ export function useCameraPreset({ presetId, type, layout }: Args): CameraPresetS
       if (!cancelled) {
         setPreset(starter);
         setExtractDir(undefined);
+        setLoading(false);
+        console.log(`${TAG} fallback starter type=${starter.meta.type}`);
       }
     }
     load();
@@ -64,5 +84,5 @@ export function useCameraPreset({ presetId, type, layout }: Args): CameraPresetS
     };
   }, [presetId, type, layout]);
 
-  return { preset, extractDir };
+  return { preset, extractDir, loading, fallbackReason };
 }

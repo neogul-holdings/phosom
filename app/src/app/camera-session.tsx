@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraFrameView } from '@/components/camera/CameraFrameView';
@@ -36,7 +36,7 @@ export default function CameraSession() {
   const dialog = useDialog();
 
   const [permission, requestPermission] = useCameraPermissions();
-  const { preset, extractDir } = useCameraPreset({
+  const { preset, extractDir, loading: presetLoading, fallbackReason } = useCameraPreset({
     presetId: p.presetId,
     type: coercePresetType(p.type, 'multi'),
     layout: p.layout,
@@ -54,6 +54,18 @@ export default function CameraSession() {
   const [textOverrides, setTextOverrides] = useState<Record<string, string>>({});
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const cameraRef = useRef<CameraView | null>(null);
+  // Only auto-request camera permission once per mount to avoid spamming
+  // the system dialog on every re-render.
+  const permissionAskedRef = useRef(false);
+
+  // Surface fallback reason as a toast so the user knows the preset was
+  // substituted (server preset not downloaded, load error, etc.).
+  useEffect(() => {
+    if (fallbackReason) {
+      console.log('[phosom:camera-session] preset fallback:', fallbackReason);
+      toast.show({ kind: 'info', message: fallbackReason, durationMs: 4000 });
+    }
+  }, [fallbackReason]);
 
   const onChangeTextOverride = useCallback((id: string, value: string) => {
     setTextOverrides((prev) => ({ ...prev, [id]: value }));
@@ -66,19 +78,26 @@ export default function CameraSession() {
     }
   }, [editingTextId]);
 
-  // Ensure permission
+  // Ensure camera permission — only auto-request once to avoid re-prompting
+  // the system dialog on re-mount or re-render.
   useEffect(() => {
-    if (!permission?.granted && permission?.canAskAgain) {
+    if (!permission?.granted && permission?.canAskAgain && !permissionAskedRef.current) {
+      permissionAskedRef.current = true;
       requestPermission();
     }
   }, [permission]);
 
   // Load the most recent captured photo for the gallery-shortcut thumbnail.
   useEffect(() => {
+    let cancelled = false;
     listCapturedPhotos().then((rows) => {
+      if (cancelled) return;
       const first = rows[0];
       setLatestPhotoUri(first ? capturedPhotoUri(first.filename) : null);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const slots = useMemo(() => (preset ? getCameraSlots(preset) : []), [preset]);
@@ -97,6 +116,23 @@ export default function CameraSession() {
 
   const handleSave = async () => {
     if (saving || !preset) return;
+    // Validate all camera slots have been captured before composing.
+    // Without this guard, a state bug could produce a composite with
+    // blank areas and the user would only discover it after saving.
+    const cameraSlots = slots;
+    const uncaptured = cameraSlots.filter((s) => !captured[s.id]);
+    if (uncaptured.length > 0) {
+      console.warn('[phosom:camera-session] save blocked: uncaptured slots', {
+        uncaptured: uncaptured.map((s) => ({ slot: s.slot, id: s.id })),
+        totalSlots: cameraSlots.length,
+        totalCaptured: Object.keys(captured).length,
+      });
+      toast.show({
+        kind: 'error',
+        message: `아직 촬영하지 않은 컷이 ${uncaptured.length}개 있어요. 모든 컷을 촬영한 후 저장해 주세요.`,
+      });
+      return;
+    }
     setSaving(true);
     try {
       const { record, savedToAlbum } = await saveCompositeAndAlbum({
@@ -127,7 +163,10 @@ export default function CameraSession() {
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } });
     } catch (e) {
       console.warn('[phosom:camera-session] save composite failed', e);
-      toast.show({ kind: 'error', message: '사진을 저장하지 못했어요. 다시 시도해 주세요.' });
+      const detail = (e as Error)?.message?.includes('canvas')
+        ? '프레임 크기 정보를 확인할 수 없어요.'
+        : '저장 공간이 부족하거나 일시적인 오류입니다. 다시 시도해 주세요.';
+      toast.show({ kind: 'error', message: `사진을 저장하지 못했어요. ${detail}` });
       // Success navigates away (unmount), so only the error path re-enables.
       setSaving(false);
     }
@@ -160,6 +199,17 @@ export default function CameraSession() {
         onRequest={requestPermission}
         permanentlyDenied={!permission.canAskAgain}
       />
+    );
+  }
+
+  if (presetLoading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#1a1612', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+        <ActivityIndicator size="large" color="#fff" />
+        <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+          프레임 불러오는 중...
+        </Text>
+      </View>
     );
   }
 
