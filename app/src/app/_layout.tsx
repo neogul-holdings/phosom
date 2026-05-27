@@ -11,6 +11,7 @@ import { PermissionConsent, usePermissionConsent } from '@/components/Permission
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
+import { pruneOldComposites } from '@/lib/skia/composeFrame';
 import { probeOnline } from '@/online';
 
 export default function RootLayout() {
@@ -21,6 +22,13 @@ export default function RootLayout() {
     // unreferenced assets in the background. Failures are logged
     // inside the helper.
     runStartupAssetSweep();
+
+    // Prune composite temp files older than 7 days. Runs once at
+    // startup alongside the asset sweep rather than inline on every
+    // camera save to avoid per-save I/O overhead.
+    pruneOldComposites().catch((e) =>
+      console.warn('RootLayout: pruneOldComposites failed', e),
+    );
 
     // Seed OnlineStatus on launch and re-probe whenever the app comes
     // back to the foreground — that's when network conditions are most

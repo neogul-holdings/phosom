@@ -153,18 +153,15 @@ export async function composeFrame(
   outFile.create();
   outFile.write(bytes);
 
-  // Prune composites older than 7 days. Runs inline after every save
-  // so the directory doesn't grow unbounded over many camera sessions.
-  pruneOldComposites().catch((e) =>
-    console.warn('composeFrame: pruneOldComposites failed', e),
-  );
-
   return outPath;
 }
 
 const COMPOSITE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-async function pruneOldComposites(): Promise<void> {
+/** Prune composite temp files older than 7 days. Called once at app
+ *  startup rather than inline per composite to avoid scanning the
+ *  directory on every camera save. */
+export async function pruneOldComposites(): Promise<void> {
   const dir = new Directory(COMPOSITES_DIR);
   if (!dir.exists) return;
   const entries = dir.list() as unknown as string[];
