@@ -30,6 +30,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { request } from '../http/client';
 
 import { hashOfAssetSource } from '@/lib/assetSource';
+import { gcAssets, ownerForPreset, unpinOwner } from '@/lib/assets/AssetStore';
 import { getCanvasOp } from '@/lib/operations';
 import type { Preset } from '@/lib/operations';
 import { packPreset } from '@/lib/preset';
@@ -202,4 +203,10 @@ export function getCachedServerPresetUri(shareId: string): string | null {
 export async function invalidateCachedPreset(shareId: string): Promise<void> {
   const dest = cacheFile(shareId);
   if (dest.exists) dest.delete();
+  await unpinOwner(ownerForPreset(shareId)).catch((err) => {
+    console.warn(`${TAG} invalidate: unpinOwner failed for shareId=${shareId}`, err);
+  });
+  await gcAssets().catch((err) => {
+    console.warn(`${TAG} invalidate: gcAssets failed for shareId=${shareId}`, err);
+  });
 }

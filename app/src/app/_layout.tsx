@@ -6,10 +6,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DialogProvider } from '@/components/dialog/DialogProvider';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PermissionConsent, usePermissionConsent } from '@/components/PermissionConsent';
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ThemeA } from '@/constants/theme';
 import { runStartupAssetSweep } from '@/lib/assets/Reconciler';
+import { pruneOldComposites } from '@/lib/skia/composeFrame';
 import { probeOnline } from '@/online';
 
 export default function RootLayout() {
@@ -20,6 +22,13 @@ export default function RootLayout() {
     // unreferenced assets in the background. Failures are logged
     // inside the helper.
     runStartupAssetSweep();
+
+    // Prune composite temp files older than 7 days. Runs once at
+    // startup alongside the asset sweep rather than inline on every
+    // camera save to avoid per-save I/O overhead.
+    pruneOldComposites().catch((e) =>
+      console.warn('RootLayout: pruneOldComposites failed', e),
+    );
 
     // Seed OnlineStatus on launch and re-probe whenever the app comes
     // back to the foreground — that's when network conditions are most
@@ -39,6 +48,7 @@ export default function RootLayout() {
         <ToastProvider>
         <DialogProvider>
           <StatusBar style="dark" backgroundColor={ThemeA.bg} />
+          <ErrorBoundary>
           <Stack
             screenOptions={{
               headerShown: false,
@@ -70,6 +80,7 @@ export default function RootLayout() {
             visible={consent.status === 'show'}
             onAcknowledge={consent.acknowledge}
           />
+          </ErrorBoundary>
         </DialogProvider>
         </ToastProvider>
       </SafeAreaProvider>

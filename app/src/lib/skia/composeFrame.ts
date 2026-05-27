@@ -155,3 +155,27 @@ export async function composeFrame(
 
   return outPath;
 }
+
+const COMPOSITE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Prune composite temp files older than 7 days. Called once at app
+ *  startup rather than inline per composite to avoid scanning the
+ *  directory on every camera save. */
+export async function pruneOldComposites(): Promise<void> {
+  const dir = new Directory(COMPOSITES_DIR);
+  if (!dir.exists) return;
+  const entries = dir.list() as unknown as string[];
+  if (!entries || entries.length === 0) return;
+  const cutoff = Date.now() - COMPOSITE_MAX_AGE_MS;
+  for (const entry of entries) {
+    if (!entry.startsWith('Phosom-')) continue;
+    const file = new File(dir, entry);
+    if (file.exists && file.modificationTime) {
+      const mtime = file.modificationTime * 1000;
+      if (mtime < cutoff) {
+        file.delete();
+        console.log(`composeFrame: pruned old composite ${entry}`);
+      }
+    }
+  }
+}

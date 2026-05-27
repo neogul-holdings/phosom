@@ -20,6 +20,7 @@
 import { Directory, File } from 'expo-file-system';
 
 import { getDb } from './db';
+import { makeId } from './makeId';
 import { CAPTURED_PHOTOS_DIR, capturedPhotoUri } from './paths';
 
 export type CapturedPhotoRecord = {
@@ -45,10 +46,6 @@ export type CapturedPhotoRecord = {
 function ensureDir() {
   const dir = new Directory(CAPTURED_PHOTOS_DIR);
   if (!dir.exists) dir.create({ intermediates: true });
-}
-
-function makeId(): string {
-  return `shot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function guessExt(sourceUri: string): string {
@@ -103,7 +100,7 @@ export function resolvePhotoUri(record: CapturedPhotoRecord): string | null {
 /** Copy a captured composite into app storage and insert metadata. */
 export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhotoRecord> {
   ensureDir();
-  const id = makeId();
+  const id = makeId('shot');
   const ext = guessExt(input.sourceUri);
   const filename = `${id}.${ext}`;
   const dest = capturedPhotoUri(filename);
