@@ -14,6 +14,7 @@
 // resolveAssetSource(); see lib/assetSource.ts and lib/assetResolve.ts.
 
 import type { AssetSource } from './assetSource';
+import { makeId } from './makeId';
 
 export type OperationId = string;
 
@@ -209,7 +210,7 @@ export function normalizeCameraSlots(preset: Preset): Preset {
 }
 
 export function uid(prefix = 'op') {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return makeId(prefix);
 }
 
 /**
@@ -222,7 +223,7 @@ export function uid(prefix = 'op') {
  * archive path / preset_index row.
  */
 export function freshPresetId(): string {
-  return `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return makeId('preset');
 }
 
 export type TransformableOp = DrawImageOp | DrawTextOp | TakeCameraOp;

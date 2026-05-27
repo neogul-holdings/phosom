@@ -20,6 +20,7 @@
 import { Directory, File } from 'expo-file-system';
 
 import { getDb } from './db';
+import { makeId } from './makeId';
 import { CAPTURED_PHOTOS_DIR, capturedPhotoUri } from './paths';
 
 export type CapturedPhotoRecord = {
@@ -48,7 +49,7 @@ function ensureDir() {
 }
 
 function makeId(): string {
-  return `shot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return makeId('shot');
 }
 
 function guessExt(sourceUri: string): string {

@@ -112,10 +112,25 @@ async function flushDraft(id: string): Promise<void> {
       );
       await pruneIfNeeded();
     } catch (e) {
-      console.warn('drafts.saveDraft: write failed', e);
+      console.warn('[phosom:drafts] saveDraft: write failed', e);
+      // Persist the pending preset so the next flush retries it.
+      // Without this, a transient failure (disk full, DB locked)
+      // would silently drop the draft.
+      if (!pendingByDraft.has(id)) {
+        pendingByDraft.set(id, preset);
+      }
     }
   }
+  // Clear in-flight BEFORE checking for a newly-queued pending.
+  // Between the last pendingByDraft.has(id) returning false and
+  // this point, saveDraft might have pushed another preset —
+  // if the in-flight guard is still up, the caller sees it as
+  // in-flight and returns without starting a new flush,
+  // permanently losing the preset.
   inFlightByDraft.delete(id);
+  if (pendingByDraft.has(id)) {
+    inFlightByDraft.set(id, flushDraft(id));
+  }
 }
 
 /**
