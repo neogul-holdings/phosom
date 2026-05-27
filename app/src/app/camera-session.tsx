@@ -18,7 +18,7 @@ import { listCapturedPhotos, markBackedUp } from '@/lib/capturedPhotos';
 import { getCameraSlots } from '@/lib/operations';
 import { capturedPhotoUri } from '@/lib/paths';
 import { coercePresetType } from '@/lib/presetFactory';
-import { backupPhoto, isSignedIn } from '@/online';
+import { backupPhoto, isSignedIn, OnlineStatus } from '@/online';
 
 export default function CameraSession() {
   const p = useLocalSearchParams<{
@@ -328,6 +328,10 @@ async function backupCapturedPhoto(input: {
   frameTitle: string;
 }): Promise<void> {
   if (!input.serverFrameId) return;
+  if (OnlineStatus.isOffline()) {
+    console.log('[phosom:camera-session] backup skipped — offline');
+    return;
+  }
   if (!(await isSignedIn())) return;
   const ext = guessExt(input.fileUri);
   try {

@@ -39,6 +39,10 @@ export type FrameDetailData = {
   loaded: LoadedPreset | null;
   resolvedPath: string | null;
   error: string | null;
+  /** Non-null when the server metadata fetch failed but the frame is still
+      usable (preset may be on disk, or downloading is still available).
+      Callers show a non-blocking inline banner rather than a full error page. */
+  serverMetaError: string | null;
   serverFrame: Frame | null;
   setServerFrame: (f: Frame | ((prev: Frame | null) => Frame | null) | null) => void;
   /** True when the preset is server-hosted (id not bundled and not on local disk). */
@@ -72,6 +76,7 @@ export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailDa
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [serverFrame, setServerFrameState] = useState<Frame | null>(null);
+  const [serverMetaError, setServerMetaError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   // Bumped by reload(); included in load-effect deps so the user can
   // retry a failed fetch without re-entering the screen.
@@ -113,6 +118,7 @@ export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailDa
       return;
     }
     if (!online) return;
+    setServerMetaError(null);
     let cancelled = false;
     console.log(`[phosom:frames] detail fetch shareId=${presetId}`);
     getFrame(presetId)
@@ -121,6 +127,7 @@ export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailDa
           console.log(
             `[phosom:frames] detail ok shareId=${presetId} serverId=${f.serverId} owner=${f.owner.id}`,
           );
+          setServerMetaError(null);
           // Seed likedByMe from the navigating listing (see Args doc).
           // We only override when the seed exists — anonymous viewers
           // and deep-link entries leave it null and the heart starts
@@ -130,9 +137,12 @@ export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailDa
           setServerFrameState(seeded);
         }
       })
-      .catch((err) =>
-        console.warn(`[phosom:frames] detail fetch failed shareId=${presetId}`, err),
-      );
+      .catch((err) => {
+        console.warn(`[phosom:frames] detail fetch failed shareId=${presetId}`, err);
+        if (!cancelled) {
+          setServerMetaError('서버 정보를 불러오지 못했습니다. 좋아요·다운로드 수가 표시되지 않을 수 있습니다.');
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -206,6 +216,7 @@ export function useFrameDetail({ presetId, likedByMeSeed }: Args): FrameDetailDa
     loaded,
     resolvedPath,
     error,
+    serverMetaError,
     serverFrame,
     setServerFrame,
     isServerFrame,

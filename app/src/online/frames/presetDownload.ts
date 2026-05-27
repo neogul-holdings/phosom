@@ -92,20 +92,32 @@ function ingestedAssetPath(source: string): string {
 export async function resolveServerPresetUri(shareId: string): Promise<string> {
   ensureCacheDir();
   const dest = cacheFile(shareId);
-  if (dest.exists && dest.size > 0) {
+  // A valid .frame.preset zip is always > 1KB (manifest + thumbnail).
+  // A partially-written file from an app kill mid-download passes
+  // size > 0 but won't meet this lower bound — treat it as a cache miss
+  // so it gets re-downloaded.
+  if (dest.exists && dest.size >= 1024) {
+    console.log(`${TAG} cache hit shareId=${shareId} size=${dest.size}`);
     return dest.uri;
+  }
+  if (dest.exists && dest.size > 0) {
+    console.warn(`${TAG} cache corruption shareId=${shareId} size=${dest.size} — re-downloading`);
+    dest.delete();
   }
   console.log(`${TAG} cache miss shareId=${shareId} — downloading`);
 
-  // 1. Detail metadata.
+  // 1. Detail metadata. Public endpoint — explicitly disable auth so a
+  //    stale access token doesn't trigger an unnecessary 401→refresh cycle
+  //    on a permitAll endpoint.
   const detail = await request<ServerFrameDetail>(
     `/api/v1/frames/${encodeURIComponent(shareId)}`,
+    { auth: false },
   );
 
   // 2. recipeJson → Preset. The server stores this verbatim from the
   //    upload; if it parses cleanly, the structure already matches our
-  //    Preset type. Surface decode failures explicitly so the cache
-  //    isn't populated with a half-built file.
+  //    Preset type. Validate required fields so a corrupted document
+  //    surfaces early with a clear message rather than deep in packPreset.
   let recipePreset: Preset;
   try {
     recipePreset = JSON.parse(detail.recipeJson) as Preset;
@@ -114,6 +126,17 @@ export async function resolveServerPresetUri(shareId: string): Promise<string> {
       `Invalid recipeJson for shareId=${shareId}: ${(e as Error).message}`,
     );
   }
+  if (!recipePreset.meta || typeof recipePreset.meta.id !== 'string') {
+    throw new Error(
+      `Malformed recipeJson for shareId=${shareId}: missing meta.id`,
+    );
+  }
+  if (!Array.isArray(recipePreset.operations) || recipePreset.operations.length === 0) {
+    throw new Error(
+      `Malformed recipeJson for shareId=${shareId}: missing or empty operations`,
+    );
+  }
+  console.log(`${TAG} recipe parsed ops=${recipePreset.operations.length}`);
 
   // 3. Translate every absolute-URL asset → AssetStore + rewrite ops
   //    to point at `assets/<hash>`. Same dedup applies thumbnails.
@@ -159,7 +182,7 @@ export async function resolveServerPresetUri(shareId: string): Promise<string> {
 /** True when we already have the preset bytes for this server frame on disk. */
 export function hasCachedServerPreset(shareId: string): boolean {
   const dest = cacheFile(shareId);
-  return dest.exists && dest.size > 0;
+  return dest.exists && dest.size >= 1024;
 }
 
 /**
@@ -170,7 +193,8 @@ export function hasCachedServerPreset(shareId: string): boolean {
  */
 export function getCachedServerPresetUri(shareId: string): string | null {
   const dest = cacheFile(shareId);
-  if (dest.exists && dest.size > 0) return dest.uri;
+  if (dest.exists && dest.size >= 1024) return dest.uri;
+  if (dest.exists && dest.size > 0) dest.delete();
   return null;
 }
 

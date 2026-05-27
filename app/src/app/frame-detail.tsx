@@ -49,6 +49,7 @@ export default function FrameDetail() {
     loaded,
     resolvedPath,
     error,
+    serverMetaError,
     serverFrame,
     setServerFrame,
     isServerFrame,
@@ -236,6 +237,15 @@ export default function FrameDetail() {
           showOfflineBanner={!!serverFrame || (!!presetId && !resolvedPath)}
         />
 
+        {serverMetaError && (
+          <View style={styles.metaErrorBanner}>
+            <Text style={styles.metaErrorText}>{serverMetaError}</Text>
+            <Pressable onPress={reload} hitSlop={8}>
+              <Text style={styles.metaErrorRetry}>다시 시도</Text>
+            </Pressable>
+          </View>
+        )}
+
         {isOwner && serverFrame && (
           <View style={styles.visibilitySection}>
             <Text style={styles.visibilityLabel}>공개 범위</Text>
@@ -290,6 +300,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: ThemeA.ink2,
+  },
+  metaErrorBanner: {
+    marginHorizontal: Spacing.five,
+    marginBottom: Spacing.three,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#fef3c7',
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  metaErrorText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#92400e',
+    lineHeight: 16,
+  },
+  metaErrorRetry: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ThemeA.accent,
+    marginLeft: 10,
   },
   placeholderHeader: {
     paddingHorizontal: Spacing.four,
