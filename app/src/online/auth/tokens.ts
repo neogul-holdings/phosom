@@ -24,6 +24,13 @@ const TAG = '[phosom:auth]';
 
 let accessInMemory: string | null | undefined = undefined; // undefined = not yet read
 let refreshInFlight: Promise<string | null> | null = null;
+// Track the last failed refresh timestamp so a genuinely-broken refresh
+// cookie doesn't trigger a refresh attempt on every subsequent 401.
+// Within the cooldown window, callers get the stale token (which will
+// fail) rather than piling onto the same unrecoverable refresh path.
+let lastRefreshFailedAt: number | null = null;
+const REFRESH_TIMEOUT_MS = 10_000; // 10s AbortController timeout
+const REFRESH_COOLDOWN_MS = 30_000; // 30s between failed refresh retries
 
 const tokensClearedListeners = new Set<() => void>();
 
@@ -70,11 +77,29 @@ export async function getAccessToken(): Promise<string | null> {
  * new access token or null if reissue failed (no cookie, expired, etc).
  * Single-flighted — callers racing each other share the same in-flight
  * request.
+ *
+ * Includes a 10s AbortController timeout so a hung server doesn't block
+ * all auth requests indefinitely, and a 30s cooldown after failed refreshes
+ * so a genuinely-broken session doesn't trigger cascading retries.
  */
 export function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
+
+  // Cooldown: don't retry within 30s of a failed refresh. The refresh
+  // cookie isn't going to magically re-validate inside that window, and
+  // every failed attempt clears the access token + broadcasts a null user.
+  if (lastRefreshFailedAt !== null && Date.now() - lastRefreshFailedAt < REFRESH_COOLDOWN_MS) {
+    console.log(`${TAG} reissue skipped — cooldown active (${Math.round((Date.now() - lastRefreshFailedAt) / 1000)}s since last failure)`);
+    return Promise.resolve(null);
+  }
+
   refreshInFlight = (async () => {
     console.log(`${TAG} reissue start`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      console.warn(`${TAG} reissue timeout after ${REFRESH_TIMEOUT_MS}ms`);
+      controller.abort('timeout');
+    }, REFRESH_TIMEOUT_MS);
     try {
       const base = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
       // Body is empty — the server reads the refresh token from the
@@ -84,11 +109,14 @@ export function refreshAccessToken(): Promise<string | null> {
         method: 'POST',
         headers: { Accept: 'application/json' },
         credentials: 'include',
+        signal: controller.signal,
       });
+      clearTimeout(timeout);
       if (!res.ok) {
         // Refresh cookie is bad/expired — drop the access token so the
         // next request forces a fresh login.
         console.warn(`${TAG} reissue failed http=${res.status}`);
+        lastRefreshFailedAt = Date.now();
         await clearTokens();
         return null;
       }
@@ -96,15 +124,26 @@ export function refreshAccessToken(): Promise<string | null> {
       const accessToken = body?.data?.accessToken;
       if (!body?.success || !accessToken) {
         console.warn(`${TAG} reissue body invalid success=${body?.success}`);
+        lastRefreshFailedAt = Date.now();
         await clearTokens();
         return null;
       }
       await saveAccessToken(accessToken);
+      lastRefreshFailedAt = null;
       console.log(`${TAG} reissue ok`);
       return accessToken;
-    } catch (e) {
-      console.warn(`${TAG} reissue threw`, e);
-      throw e;
+    } catch (e: any) {
+      clearTimeout(timeout);
+      if (e?.name === 'AbortError') {
+        console.warn(`${TAG} reissue aborted (timeout)`);
+      } else {
+        console.warn(`${TAG} reissue threw`, e);
+      }
+      lastRefreshFailedAt = Date.now();
+      // Don't throw — a stale refresh cookie or network hiccup should
+      // not propagate as an unhandled rejection. The caller gets null
+      // and can decide how to surface the auth failure.
+      return null;
     } finally {
       refreshInFlight = null;
     }
