@@ -60,6 +60,9 @@ export type SaveResult = {
       storage — it still appears in mypage but won't show in the system
       gallery unless the user grants permission later. */
   savedToAlbum: boolean;
+  /** MediaLibrary permission status after save. Caller can use this
+      to decide whether to show a settings-redirect dialog. */
+  albumPermission: 'granted' | 'denied' | 'undetermined' | 'permanently_denied';
 };
 
 /**
@@ -104,6 +107,7 @@ export async function saveCompositeAndAlbum(
   }
 
   let savedToAlbum = false;
+  let albumPermission: SaveResult['albumPermission'] = 'undetermined';
   try {
     // Use getPermissionsAsync first to avoid re-prompting on every save.
     // requestPermissionsAsync is only called when status is undetermined;
@@ -113,20 +117,23 @@ export async function saveCompositeAndAlbum(
       existing.status === 'undetermined'
         ? await MediaLibrary.requestPermissionsAsync(false)
         : existing;
-    console.log(`${TAG} media permission status=${perm.status}`);
+    console.log(`${TAG} media permission status=${perm.status} canAskAgain=${perm.canAskAgain}`);
     if (perm.granted) {
+      albumPermission = 'granted';
       await saveToPhosomAlbum(uri);
       savedToAlbum = true;
       console.log(`${TAG} album save ok`);
     } else {
-      console.log(`${TAG} album save skipped — permission ${perm.status}`);
+      albumPermission = perm.canAskAgain ? 'denied' : 'permanently_denied';
+      console.log(`${TAG} album save skipped — permission ${albumPermission}`);
     }
   } catch (e) {
+    albumPermission = 'denied';
     // Album registration is best-effort. The user's photo is already
     // committed (DB row + file). Log the failure so it's traceable
     // but don't throw — the caller already has a valid record.
     console.warn(`${TAG} album save failed (best-effort, not fatal)`, e);
   }
 
-  return { record, savedToAlbum };
+  return { record, savedToAlbum, albumPermission };
 }

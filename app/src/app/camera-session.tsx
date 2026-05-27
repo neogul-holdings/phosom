@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, ActivityIndicator, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraFrameView } from '@/components/camera/CameraFrameView';
@@ -135,7 +135,7 @@ export default function CameraSession() {
     }
     setSaving(true);
     try {
-      const { record, savedToAlbum } = await saveCompositeAndAlbum({
+      const { record, savedToAlbum, albumPermission } = await saveCompositeAndAlbum({
         preset,
         captured,
         textOverrides,
@@ -145,6 +145,7 @@ export default function CameraSession() {
       console.log('[phosom:camera-session] save ok', {
         recordId: record.id,
         savedToAlbum,
+        albumPermission,
         presetId: preset.meta.id,
       });
       // Auto-backup leg. Best-effort: a failed upload doesn't block
@@ -156,6 +157,28 @@ export default function CameraSession() {
         serverFrameId: p.serverFrameId,
         frameTitle: preset.meta.name,
       });
+      // Surface album save status to the user. ToastProvider wraps the
+      // root layout so the toast survives router.replace.
+      if (!savedToAlbum) {
+        if (albumPermission === 'permanently_denied') {
+          void dialog.confirm({
+            title: '시스템 갤러리 저장 불가',
+            message:
+              '사진은 앱 내 갤러리에 저장되었지만, 시스템 갤러리 권한이 영구적으로 거부되어 있어요.\n\n설정 앱에서 Phosom의 사진 접근 권한을 허용해 주세요.',
+            confirmText: '설정으로 이동',
+            cancelText: '닫기',
+          }).then((ok) => {
+            if (ok) void Linking.openSettings();
+          });
+        } else {
+          toast.show({
+            kind: 'info',
+            message:
+              '사진은 앱 내 갤러리에 저장되었지만, 시스템 갤러리에는 저장되지 않았습니다.',
+            durationMs: 5000,
+          });
+        }
+      }
       // Land directly on the photos tab — that's where the photo the
       // user just shot will appear. Without the param mypage opens on
       // its last-active tab (typically 'frames') and the user has to
