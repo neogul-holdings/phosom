@@ -2,19 +2,25 @@
 //
 //   composeFrame (Skia composite)
 //     → saveCapturedPhoto (DB row + cache file)
-//     → MediaLibrary Phosom album register
+//     → MediaLibrary Phosom album register (best-effort)
 //
 // By the time this function resolves the user has a usable local photo
 // + a gallery entry. Cloud backup is fire-and-forget on top and lives
 // in the route component (it crosses the offline → online boundary so
 // it must be wired from a route, not from this offline-side module).
+//
+// Album save is best-effort: if it fails, the DB row and file are
+// already committed and the user still has their photo. The album
+// error is logged but does NOT roll back or propagate — the user
+// already has a usable result.
 
 import * as MediaLibrary from 'expo-media-library';
 
-import { type CapturedPhotoRecord, saveCapturedPhoto } from './capturedPhotos';
+import { type CapturedPhotoRecord, deleteCapturedPhoto, saveCapturedPhoto } from './capturedPhotos';
 import { type Preset } from './operations';
 import { composeFrame } from './skia/composeFrame';
 
+const TAG = '[phosom:cameraSave]';
 const PHOSOM_ALBUM = 'Phosom';
 
 /**
@@ -45,6 +51,17 @@ export type SaveCompositeInput = {
   serverFrameId?: string;
 };
 
+export type SaveResult = {
+  /** Always present when the save succeeded. The composite was rendered
+      and the DB row was written. */
+  record: CapturedPhotoRecord;
+  /** true when the composite was successfully registered in the Phosom
+      gallery album. false means the photo is only in the app's internal
+      storage — it still appears in mypage but won't show in the system
+      gallery unless the user grants permission later. */
+  savedToAlbum: boolean;
+};
+
 /**
  * Run the synchronous half of the post-shutter pipeline:
  *   1. Off-screen Skia composite at canvas-native resolution
@@ -52,23 +69,64 @@ export type SaveCompositeInput = {
  *      resolution into the final PNG, unlike the previous view-shot
  *      path which was bound to display size).
  *   2. Persist the captured-photo DB row so it surfaces in mypage.
- *   3. Register into the gallery's Phosom album when MediaLibrary
- *      permission is granted (best-effort — denied permission still
- *      lets the local row exist).
+ *   3. Register into the gallery's Phosom album — best-effort,
+ *      does NOT roll back the DB row on failure.
+ *
+ * The caller receives a SaveResult so it can surface whether the album
+ * save succeeded, but the photo is always usable — the DB row is the
+ * source of truth for "saved successfully".
  */
 export async function saveCompositeAndAlbum(
   input: SaveCompositeInput,
-): Promise<CapturedPhotoRecord> {
+): Promise<SaveResult> {
+  const canvasOp = input.preset.operations[0];
+  const w = (canvasOp as any).width;
+  const h = (canvasOp as any).height;
+  console.log(`${TAG} compose start canvas=${w}x${h} type=${input.preset.meta.type}`);
+
   const uri = await composeFrame(input.preset, input.captured, input.textOverrides, {
     extractDir: input.extractDir,
   });
-  const record = await saveCapturedPhoto({
-    sourceUri: uri,
-    presetId: input.preset.meta.id,
-    presetName: input.preset.meta.name,
-    serverFrameId: input.serverFrameId,
-  });
-  const perm = await MediaLibrary.requestPermissionsAsync();
-  if (perm.granted) await saveToPhosomAlbum(uri);
-  return record;
+  console.log(`${TAG} compose done uri=${uri.slice(0, 50)}...`);
+
+  let record: CapturedPhotoRecord;
+  try {
+    record = await saveCapturedPhoto({
+      sourceUri: uri,
+      presetId: input.preset.meta.id,
+      presetName: input.preset.meta.name,
+      serverFrameId: input.serverFrameId,
+    });
+    console.log(`${TAG} db row saved id=${record.id} filename=${record.filename}`);
+  } catch (e) {
+    console.warn(`${TAG} db save failed — photo lost`, e);
+    throw e;
+  }
+
+  let savedToAlbum = false;
+  try {
+    // Use getPermissionsAsync first to avoid re-prompting on every save.
+    // requestPermissionsAsync is only called when status is undetermined;
+    // if already granted or denied, we skip the system dialog.
+    const existing = await MediaLibrary.getPermissionsAsync(false);
+    const perm =
+      existing.status === 'undetermined'
+        ? await MediaLibrary.requestPermissionsAsync(false)
+        : existing;
+    console.log(`${TAG} media permission status=${perm.status}`);
+    if (perm.granted) {
+      await saveToPhosomAlbum(uri);
+      savedToAlbum = true;
+      console.log(`${TAG} album save ok`);
+    } else {
+      console.log(`${TAG} album save skipped — permission ${perm.status}`);
+    }
+  } catch (e) {
+    // Album registration is best-effort. The user's photo is already
+    // committed (DB row + file). Log the failure so it's traceable
+    // but don't throw — the caller already has a valid record.
+    console.warn(`${TAG} album save failed (best-effort, not fatal)`, e);
+  }
+
+  return { record, savedToAlbum };
 }

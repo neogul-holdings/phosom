@@ -99,12 +99,17 @@ export default function CameraSession() {
     if (saving || !preset) return;
     setSaving(true);
     try {
-      const record = await saveCompositeAndAlbum({
+      const { record, savedToAlbum } = await saveCompositeAndAlbum({
         preset,
         captured,
         textOverrides,
         extractDir,
         serverFrameId: p.serverFrameId,
+      });
+      console.log('[phosom:camera-session] save ok', {
+        recordId: record.id,
+        savedToAlbum,
+        presetId: preset.meta.id,
       });
       // Auto-backup leg. Best-effort: a failed upload doesn't block
       // the gallery navigation — the row stays local-only and the
@@ -121,7 +126,7 @@ export default function CameraSession() {
       // navigate to find their result.
       router.replace({ pathname: '/(tabs)/mypage', params: { tab: 'photos' } });
     } catch (e) {
-      console.warn('save composite failed', e);
+      console.warn('[phosom:camera-session] save composite failed', e);
       toast.show({ kind: 'error', message: '사진을 저장하지 못했어요. 다시 시도해 주세요.' });
       // Success navigates away (unmount), so only the error path re-enables.
       setSaving(false);
