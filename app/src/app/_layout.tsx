@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { DialogProvider } from '@/components/dialog/DialogProvider';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PermissionConsent, usePermissionConsent } from '@/components/PermissionConsent';
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ThemeA } from '@/constants/theme';
@@ -39,6 +40,7 @@ export default function RootLayout() {
         <ToastProvider>
         <DialogProvider>
           <StatusBar style="dark" backgroundColor={ThemeA.bg} />
+          <ErrorBoundary>
           <Stack
             screenOptions={{
               headerShown: false,
@@ -70,6 +72,7 @@ export default function RootLayout() {
             visible={consent.status === 'show'}
             onAcknowledge={consent.acknowledge}
           />
+          </ErrorBoundary>
         </DialogProvider>
         </ToastProvider>
       </SafeAreaProvider>
