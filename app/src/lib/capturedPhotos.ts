@@ -48,10 +48,6 @@ function ensureDir() {
   if (!dir.exists) dir.create({ intermediates: true });
 }
 
-function makeId(): string {
-  return makeId('shot');
-}
-
 function guessExt(sourceUri: string): string {
   const m = /\.([a-zA-Z0-9]{2,5})(?:\?|$)/.exec(sourceUri);
   return m ? m[1].toLowerCase() : 'jpg';
@@ -104,7 +100,7 @@ export function resolvePhotoUri(record: CapturedPhotoRecord): string | null {
 /** Copy a captured composite into app storage and insert metadata. */
 export async function saveCapturedPhoto(input: SaveInput): Promise<CapturedPhotoRecord> {
   ensureDir();
-  const id = makeId();
+  const id = makeId('shot');
   const ext = guessExt(input.sourceUri);
   const filename = `${id}.${ext}`;
   const dest = capturedPhotoUri(filename);
