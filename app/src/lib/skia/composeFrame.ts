@@ -167,7 +167,7 @@ const COMPOSITE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 async function pruneOldComposites(): Promise<void> {
   const dir = new Directory(COMPOSITES_DIR);
   if (!dir.exists) return;
-  const entries = dir.list();
+  const entries = dir.list() as unknown as string[];
   if (!entries || entries.length === 0) return;
   const cutoff = Date.now() - COMPOSITE_MAX_AGE_MS;
   for (const entry of entries) {
