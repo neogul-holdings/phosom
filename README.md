@@ -29,6 +29,23 @@
 
 ## 📌 주요 기능
 
+<table>
+  <tr align="center">
+    <td><img src="docs/features/frame-editor.jpg" width="160" alt="Frame Editor" /></td>
+    <td><img src="docs/features/smart-cutout.jpg" width="160" alt="Smart Cut-out" /></td>
+    <td><img src="docs/features/uuid-sharing.jpg" width="160" alt="UUID Sharing" /></td>
+    <td><img src="docs/features/frame-capture.jpg" width="160" alt="Frame Capture" /></td>
+    <td><img src="docs/features/creator-studio.jpg" width="160" alt="Creator Studio" /></td>
+  </tr>
+  <tr align="center">
+    <td>🎨 <b>Frame Editor</b></td>
+    <td>🤖 <b>Smart Cut-out</b></td>
+    <td>🔗 <b>UUID Sharing</b></td>
+    <td>📸 <b>Frame Capture</b></td>
+    <td>🧑‍🎨 <b>Creator Studio</b></td>
+  </tr>
+</table>
+
 - **🎨 Frame Editor** — 캔버스 위에 스티커·텍스트·배경을 자유롭게 배치 (웹: Fabric.js / 앱: Skia)
 - **🤖 Smart Cut-out (AI 누끼)** — 배경 제거로 이미지를 손쉽게 스티커화
   - 앱: 기기 내 **온디바이스 ONNX**(RMBG 1.4) · 서버: **RunPod GPU**(BRIA RMBG-2.0)
