@@ -126,7 +126,13 @@ docker run -d --name phosom-web -p 3000:3000 phosom-web:local
     <td><a href="https://github.com/nayukyung123"><img src="https://github.com/nayukyung123.png" width="110" alt="나유경" /></a></td>
   </tr>
   <tr align="center">
-    <td><a href="https://github.com/seonzero"><b>이선영</b></a><br/>👑 팀장</td>
+    <td>👑 팀장<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/seonzero"><b>이선영</b></a></td>
     <td><a href="https://github.com/kimjy02"><b>김주연</b></a></td>
     <td><a href="https://github.com/junni413"><b>김준이</b></a></td>
     <td><a href="https://github.com/nayukyung123"><b>나유경</b></a></td>
@@ -135,6 +141,12 @@ docker run -d --name phosom-web -p 3000:3000 phosom-web:local
     <td><a href="https://github.com/psy06004"><img src="https://github.com/psy06004.png" width="110" alt="박서영" /></a></td>
     <td><a href="https://github.com/belavenir21"><img src="https://github.com/belavenir21.png" width="110" alt="손서영" /></a></td>
     <td><a href="https://github.com/ouor"><img src="https://github.com/ouor.png" width="110" alt="허원영" /></a></td>
+    <td></td>
+  </tr>
+  <tr align="center">
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Android App · AI Server</td>
     <td></td>
   </tr>
   <tr align="center">
