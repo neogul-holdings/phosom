@@ -64,6 +64,12 @@
 
 ---
 
+## 🏛️ 아키텍처
+
+![PHOSOM 아키텍처 다이어그램](docs/architecture/architecture.png)
+
+---
+
 ## 📂 저장소 구조 (Monorepo)
 
 ```
