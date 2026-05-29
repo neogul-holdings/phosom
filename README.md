@@ -118,12 +118,29 @@ docker run -d --name phosom-web -p 3000:3000 phosom-web:local
 
 ## 👥 팀원 소개
 
-| 이름 | 역할 | 담당 |
-|---|---|---|
-| **이선영** | 팀장 | Web · Backend |
-| 김주연 | 팀원 | Web · Backend |
-| 김준이 | 팀원 | Web · Backend |
-| 나유경 | 팀원 | Web · Backend |
-| 박서영 | 팀원 | Web · Backend |
-| 손서영 | 팀원 | Web · Backend |
-| 허원영 | 팀원 | Android App · AI Server |
+<table>
+  <tr align="center">
+    <td><a href="https://github.com/seonzero"><img src="https://github.com/seonzero.png" width="110" alt="이선영" /></a></td>
+    <td><a href="https://github.com/kimjy02"><img src="https://github.com/kimjy02.png" width="110" alt="김주연" /></a></td>
+    <td><a href="https://github.com/junni413"><img src="https://github.com/junni413.png" width="110" alt="김준이" /></a></td>
+    <td><a href="https://github.com/nayukyung123"><img src="https://github.com/nayukyung123.png" width="110" alt="나유경" /></a></td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/seonzero"><b>이선영</b></a><br/>👑 팀장</td>
+    <td><a href="https://github.com/kimjy02"><b>김주연</b></a></td>
+    <td><a href="https://github.com/junni413"><b>김준이</b></a></td>
+    <td><a href="https://github.com/nayukyung123"><b>나유경</b></a></td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/psy06004"><img src="https://github.com/psy06004.png" width="110" alt="박서영" /></a></td>
+    <td><a href="https://github.com/belavenir21"><img src="https://github.com/belavenir21.png" width="110" alt="손서영" /></a></td>
+    <td><a href="https://github.com/ouor"><img src="https://github.com/ouor.png" width="110" alt="허원영" /></a></td>
+    <td></td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/psy06004"><b>박서영</b></a></td>
+    <td><a href="https://github.com/belavenir21"><b>손서영</b></a></td>
+    <td><a href="https://github.com/ouor"><b>허원영</b></a></td>
+    <td></td>
+  </tr>
+</table>
