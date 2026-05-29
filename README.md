@@ -113,3 +113,17 @@ docker run -d --name phosom-web -p 3000:3000 phosom-web:local
 - [📜 개발 및 커밋 컨벤션](docs/conventions/CONVENTION.md)
 - [📦 포팅 매뉴얼 (빌드·배포·외부서비스·DB·시연)](exec/README.md)
 - 🎨 API 명세서 (Swagger): 백엔드 기동 후 `/swagger-ui.html`
+
+---
+
+## 👥 팀원 소개
+
+| 이름 | 역할 | 담당 |
+|---|---|---|
+| **이선영** | 팀장 | Web · Backend |
+| 김주연 | 팀원 | Web · Backend |
+| 김준이 | 팀원 | Web · Backend |
+| 나유경 | 팀원 | Web · Backend |
+| 박서영 | 팀원 | Web · Backend |
+| 손서영 | 팀원 | Web · Backend |
+| 허원영 | 팀원 | Android App · AI Server |
