@@ -29,6 +29,23 @@
 
 ## 📌 주요 기능
 
+<table>
+  <tr align="center">
+    <td><img src="docs/features/frame-editor.jpg" width="160" alt="Frame Editor" /></td>
+    <td><img src="docs/features/smart-cutout.jpg" width="160" alt="Smart Cut-out" /></td>
+    <td><img src="docs/features/uuid-sharing.jpg" width="160" alt="UUID Sharing" /></td>
+    <td><img src="docs/features/frame-capture.jpg" width="160" alt="Frame Capture" /></td>
+    <td><img src="docs/features/creator-studio.jpg" width="160" alt="Creator Studio" /></td>
+  </tr>
+  <tr align="center">
+    <td>🎨 <b>Frame Editor</b></td>
+    <td>🤖 <b>Smart Cut-out</b></td>
+    <td>🔗 <b>UUID Sharing</b></td>
+    <td>📸 <b>Frame Capture</b></td>
+    <td>🧑‍🎨 <b>Creator Studio</b></td>
+  </tr>
+</table>
+
 - **🎨 Frame Editor** — 캔버스 위에 스티커·텍스트·배경을 자유롭게 배치 (웹: Fabric.js / 앱: Skia)
 - **🤖 Smart Cut-out (AI 누끼)** — 배경 제거로 이미지를 손쉽게 스티커화
   - 앱: 기기 내 **온디바이스 ONNX**(RMBG 1.4) · 서버: **RunPod GPU**(BRIA RMBG-2.0)
@@ -61,6 +78,12 @@
 ### ☁️ Infra & DevOps
 - **AWS S3 + CloudFront** (이미지 저장·배포) · **Docker / Docker Compose**
 - **Nginx** (TLS, Blue-Green 라우팅) · **Jenkins** CI/CD (무중단 배포)
+
+---
+
+## 🏛️ 아키텍처
+
+![PHOSOM 아키텍처 다이어그램](docs/architecture/architecture.png)
 
 ---
 
@@ -107,3 +130,46 @@ docker run -d --name phosom-web -p 3000:3000 phosom-web:local
 - [📜 개발 및 커밋 컨벤션](docs/conventions/CONVENTION.md)
 - [📦 포팅 매뉴얼 (빌드·배포·외부서비스·DB·시연)](exec/README.md)
 - 🎨 API 명세서 (Swagger): 백엔드 기동 후 `/swagger-ui.html`
+
+---
+
+## 👥 팀원 소개
+
+<table>
+  <tr align="center">
+    <td><a href="https://github.com/seonzero"><img src="https://github.com/seonzero.png" width="110" alt="이선영" /></a></td>
+    <td><a href="https://github.com/kimjy02"><img src="https://github.com/kimjy02.png" width="110" alt="김주연" /></a></td>
+    <td><a href="https://github.com/junni413"><img src="https://github.com/junni413.png" width="110" alt="김준이" /></a></td>
+    <td><a href="https://github.com/nayukyung123"><img src="https://github.com/nayukyung123.png" width="110" alt="나유경" /></a></td>
+  </tr>
+  <tr align="center">
+    <td>👑 팀장<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/seonzero"><b>이선영</b></a></td>
+    <td><a href="https://github.com/kimjy02"><b>김주연</b></a></td>
+    <td><a href="https://github.com/junni413"><b>김준이</b></a></td>
+    <td><a href="https://github.com/nayukyung123"><b>나유경</b></a></td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/psy06004"><img src="https://github.com/psy06004.png" width="110" alt="박서영" /></a></td>
+    <td><a href="https://github.com/belavenir21"><img src="https://github.com/belavenir21.png" width="110" alt="손서영" /></a></td>
+    <td><a href="https://github.com/ouor"><img src="https://github.com/ouor.png" width="110" alt="허원영" /></a></td>
+    <td></td>
+  </tr>
+  <tr align="center">
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Web · Backend</td>
+    <td>팀원<br/>Android App · AI Server</td>
+    <td></td>
+  </tr>
+  <tr align="center">
+    <td><a href="https://github.com/psy06004"><b>박서영</b></a></td>
+    <td><a href="https://github.com/belavenir21"><b>손서영</b></a></td>
+    <td><a href="https://github.com/ouor"><b>허원영</b></a></td>
+    <td></td>
+  </tr>
+</table>
